@@ -210,6 +210,7 @@ struct SentenceScorer {
   Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   std::unordered_map<std::string, int64_t> vocabulary;
   std::unordered_map<std::string, double> scores;
+  std::unordered_map<std::string, float> alone;  // T9UnreadWords: ln P of a word with nothing around it
   bool kv = false;
   int64_t past_layers = 6, past_heads = 6, past_head_dim = 64;
 
@@ -1091,6 +1092,106 @@ bool T9LastCharacterGains(const std::string& model, const std::string& left_cont
   }
 }
 
+namespace {
+// kUnreadSlack: how much less than the counts say a word has to be worth, in the sentence to be asked about at all, and alone to
+// be helped. Asked from 2 or 0.5 on, 4500 + 7802 sentences of the `tune` halves came out the same within 5, for a longer pause.
+constexpr double kUnreadShare = 1.0, kUnreadSlack = 3.5, kUnreadCount = -11.0;
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons: CYIME_UNREAD_SHARE (0: off), CYIME_UNREAD_SLACK, CYIME_UNREAD_COUNT.
+double UnreadShare() { static const double v = Setting("CYIME_UNREAD_SHARE", kUnreadShare); return v; }
+double UnreadSlack() { static const double v = Setting("CYIME_UNREAD_SLACK", kUnreadSlack); return v; }
+#else
+double UnreadShare() { return kUnreadShare; }
+double UnreadSlack() { return kUnreadSlack; }
+#endif
+}  // namespace
+#if defined(CYIME_T9_WORK_COUNTERS)
+double T9UnreadCount() { static const double v = Setting("CYIME_UNREAD_COUNT", kUnreadCount); return v; }
+#else
+double T9UnreadCount() { return kUnreadCount; }
+#endif
+
+bool T9UnreadWords(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                   const std::vector<T9CountedWord>& words, std::vector<double>* help) {
+  if (words.empty() || !help || !(UnreadShare() > 0)) return false;
+  const auto waits = [] { return refining && KeyWaits(); };
+  if (waits()) return false;
+  try {
+    std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    help->assign(words.size(), 0.0);
+    // Asked about before and nothing missing: most of them, after the first key or two.
+    const auto missing = [&](const T9CountedWord& word) {
+      const auto known = s->alone.find(word.text);
+      return known == s->alone.end() || word.counts - known->second - UnreadSlack() > 0;  // (NaN: nothing)
+    };
+    if (std::none_of(words.begin(), words.end(), missing)) return true;
+    // What it makes of the others in the sentences, which it has just read.
+    const auto context = s->Tokens(ExtractTrailingHanContext(left_context));
+    std::vector<char> wanted(texts.size(), 0);
+    for (const auto& word : words)
+      if (missing(word))
+        for (const auto& at : word.at) wanted[at.first] = 1;
+    std::vector<std::vector<int32_t>> tokens(texts.size());
+    for (size_t i = 0; i < texts.size(); ++i) {
+      if (!wanted[i]) continue;
+      tokens[i] = s->Tokens(texts[i]);
+      if (tokens[i].size() > T9MostCharacters() || context.size() + tokens[i].size() >= 126) tokens[i].clear();
+    }
+    std::vector<std::vector<float>> each;
+    s->own->ScoreEach(context, tokens, &each, waits);
+    if (waits() || each.size() != texts.size()) return false;
+    std::vector<std::pair<double, size_t>> dear;  // how much too little in the best of them
+    for (size_t i = 0; i < words.size(); ++i) {
+      if (!missing(words[i])) continue;
+      const auto characters = static_cast<size_t>(cyime::SafeDistance(words[i].text.begin(), words[i].text.end()));
+      double best = -std::numeric_limits<double>::infinity();
+      for (const auto& at : words[i].at) {
+        const auto& read = each[at.first];
+        const auto& text = texts[at.first];
+        const auto from = static_cast<size_t>(cyime::SafeDistance(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at.second)));
+        if (from + characters > read.size()) continue;
+        double sum = 0;
+        for (size_t k = 0; k < characters; ++k) sum += read[from + k];
+        best = std::max(best, sum);
+      }
+      const double less = words[i].counts - best - UnreadSlack();
+      if (std::isfinite(less) && less > 0) dear.emplace_back(less, i);
+    }
+    if (dear.empty()) return true;
+    std::stable_sort(dear.begin(), dear.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    // Those it was not asked about yet, a few at a time and none once the time of the pause is up.
+    constexpr size_t kAloneMost = 4096, kAskedMost = 8;
+    if (s->alone.size() > kAloneMost) s->alone.clear();
+    std::vector<size_t> ask;
+    std::vector<std::vector<int32_t>> alone;
+    for (const auto& word : dear) {
+      if (ask.size() >= kAskedMost) break;
+      if (s->alone.count(words[word.second].text)) continue;
+      ask.push_back(word.second);
+      alone.push_back(s->Tokens(words[word.second].text));
+      auto& read = alone.back();
+      if (std::find(read.begin(), read.end(), 3) != read.end()) read.clear();  // <unk>: its ln P says nothing of this character
+    }
+    if (!ask.empty() && !(search_open && SearchTimeUp())) {
+      const auto read = s->own->Score({}, alone, waits);
+      if (waits() || read.size() != ask.size()) return false;
+      for (size_t i = 0; i < ask.size(); ++i) s->alone[words[ask[i]].text] = static_cast<float>(read[i]);
+    }
+    for (const auto& word : dear) {
+      const auto known = s->alone.find(words[word.second].text);
+      if (known == s->alone.end()) continue;
+      const double less = words[word.second].counts - known->second - UnreadSlack();
+      if (less > 0) (*help)[word.second] = UnreadShare() * less;  // (not for NaN)
+    }
+    return true;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 words not looked up: " << error.what();
+    return false;
+  }
+}
+
 unsigned T9KeysQueued() {
   return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
 }
@@ -1503,13 +1604,16 @@ bool T9SentenceModelLoaded(const std::string& model) {
 namespace {
 bool wanted = false, only_wanted = false;  // the refinement under way was asked for by T9WantRefinement alone
 int whole_pause = 0;
+thread_local int as_typed = 0;
 }
+T9AsTyped::T9AsTyped() { ++as_typed; }
+T9AsTyped::~T9AsTyped() { --as_typed; }
 void T9WantRefinement() { wanted = true; }
 void T9ForgetWanted() { wanted = false; }
 int T9SentenceRefinementState() { return wanted ? 2 : !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = wanted = false; if (scorer) scorer->Cancel(); }
 static void T9CancelWanted() { wanted = false; }
-bool T9RefiningSentences() { return refining && (!only_wanted || whole_pause); }
+bool T9RefiningSentences() { return refining && !as_typed && (!only_wanted || whole_pause); }
 bool T9InPause() { return refining; }
 bool T9KeyCame() {
   return refining && (KeyWaits() || (!awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before));

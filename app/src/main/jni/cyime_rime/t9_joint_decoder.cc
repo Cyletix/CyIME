@@ -943,6 +943,7 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const cyime::LearnedContext* learned = q.translator->learned_context();
   if (learned && learned->empty()) learned = nullptr;
   T9AddLearnedCharacters(learned, learned ? q.translator->LearnedBefore(q.start) : string(), texts, &neural);
+  T9HelpUnreadSentences(o.t9_sentence_model_, context, o.t9_ngram_.get(), texts, [&](size_t j) -> const Sentence& { return *read[j]; }, &neural);
   const auto last_key = T9WeighLastKey(o.t9_sentence_model_, context, q.input, q.start, q.translator->dict(), texts,
                                        [&](size_t j) -> const Sentence& { return *read[j]; }, o.t9_last_key_begun_, &neural);
   size_t winner = 0;
@@ -1132,6 +1133,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
              : std::isfinite(neural[0]));
     // What the user typed after the same characters, for the sentence model too (learned_characters.h).
     if (apply && kv) T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+    if (apply && kv)
+      T9HelpUnreadSentences(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), texts,
+                            [&](size_t j) -> const Sentence& { return paths[indices[j]].sentence; }, &neural);
     vector<double> last_key;
     if (apply && kv)
       last_key = T9WeighLastKey(o.t9_sentence_model_, kv_ctx, input, 0, dict, texts,
@@ -1448,6 +1452,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           values.size() == batch.size() &&
           std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
         T9AddLearnedCharacters(learned_context, learned_before, batch, &values);
+        T9HelpUnreadSentences(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), batch, [&](size_t j) -> const Sentence& {
+          return paths[j ? scored[j - 1].second : lead].sentence;
+        }, &values);
 #if defined(CYIME_T9_WORK_COUNTERS)
         // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
         T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
@@ -2014,6 +2021,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     vector<double> values;
     if (!T9ScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values)) { search_failed = true; return; }
     T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
+    T9HelpUnreadWords(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), texts, [&](size_t j, const auto& use) {
+      for (const T9Line* line = lines[j].get(); line; line = line->previous.get())
+        if (line->entry) use(line->entry->text);
+    }, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;

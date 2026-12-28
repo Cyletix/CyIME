@@ -1247,6 +1247,16 @@ std::vector<double> T9RerankModel::Score(const std::vector<int32_t>& context, co
   }
 }
 
+std::vector<double> T9RerankModel::ScoreEach(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                             std::vector<std::vector<float>>* each, const std::function<bool()>& stop) {
+  try {
+    return ReadAndWeigh(context, texts, stop, nullptr, each);
+  } catch (...) {
+    Forget();
+    throw;
+  }
+}
+
 std::vector<double> T9RerankModel::InPlaceOfLast(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                                                  const std::vector<std::pair<int32_t, float>>& characters,
                                                  const std::function<bool()>& stop) {
@@ -1260,8 +1270,10 @@ std::vector<double> T9RerankModel::InPlaceOfLast(const std::vector<int32_t>& con
 
 std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                                                 const std::function<bool()>& stop,
-                                                const std::vector<std::pair<int32_t, float>>* in_place_of_last) {
+                                                const std::vector<std::pair<int32_t, float>>* in_place_of_last,
+                                                std::vector<std::vector<float>>* each) {
   std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
+  if (each) each->assign(texts.size(), {});
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
   last_read_ = 0;
@@ -1338,7 +1350,11 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
       continue;
     }
     double total = 0;
-    for (size_t k = 0; k < way[i].size(); ++k) total += follows(way[i][k], texts[i][k]);
+    for (size_t k = 0; k < way[i].size(); ++k) {
+      const double one = follows(way[i][k], texts[i][k]);
+      total += one;
+      if (each) (*each)[i].push_back(static_cast<float>(one));
+    }
     result[i] = total;
   }
   if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
@@ -1355,6 +1371,11 @@ std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path&,
 std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts,
                                          const std::function<bool()>&) {
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
+}
+std::vector<double> T9RerankModel::ScoreEach(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                             std::vector<std::vector<float>>* each, const std::function<bool()>& stop) {
+  if (each) each->assign(texts.size(), {});
+  return Score(context, texts, stop);
 }
 void T9RerankModel::Forget() {}
 void T9RerankModel::Remember(size_t) {}
