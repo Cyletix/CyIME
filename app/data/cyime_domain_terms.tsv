@@ -241,7 +241,7 @@
 二零四八年初	er ling si ba nian chu	11
 二零四九年底	er ling si jiu nian di	11
 二零四九年初	er ling si jiu nian chu	11
-# 一个字一个字念的号码（房间号 四零二、公交 一零一路、打一二零），由 tools/dictionaries/spoken_numbers.py 生成（2026-12-29）。
+# 拼音打的号码（四零二、三零二路、坐三路、六栋一单元、打一二零）和 五折起、涨了百分之，由 tools/dictionaries/spoken_numbers.py 生成（2026-12-29）。
 一零一	yi ling yi	60
 一零二	yi ling er	60
 一零三	yi ling san	60
@@ -575,3 +575,71 @@
 一一九	yi yi jiu	100
 打一一九	da yi yi jiu	300
 拨打一一九	bo da yi yi jiu	100
+三折起	san zhe qi	1000
+四折起	si zhe qi	1000
+五折起	wu zhe qi	1000
+六折起	liu zhe qi	1000
+七折起	qi zhe qi	1000
+八折起	ba zhe qi	1000
+九折起	jiu zhe qi	1000
+坐一路	zuo yi lu	300
+坐二路	zuo er lu	300
+坐三路	zuo san lu	300
+坐四路	zuo si lu	300
+坐五路	zuo wu lu	300
+坐六路	zuo liu lu	300
+坐七路	zuo qi lu	300
+坐八路	zuo ba lu	300
+坐九路	zuo jiu lu	300
+坐十路	zuo shi lu	300
+坐十一路	zuo shi yi lu	100
+坐十二路	zuo shi er lu	100
+坐十三路	zuo shi san lu	100
+坐十四路	zuo shi si lu	100
+坐十五路	zuo shi wu lu	100
+坐十六路	zuo shi liu lu	100
+坐十七路	zuo shi qi lu	100
+坐十八路	zuo shi ba lu	100
+坐十九路	zuo shi jiu lu	100
+一栋一单元	yi dong yi dan yuan	100
+一栋二单元	yi dong er dan yuan	100
+一栋三单元	yi dong san dan yuan	100
+一栋四单元	yi dong si dan yuan	100
+二栋一单元	er dong yi dan yuan	100
+二栋二单元	er dong er dan yuan	100
+二栋三单元	er dong san dan yuan	100
+二栋四单元	er dong si dan yuan	100
+三栋一单元	san dong yi dan yuan	100
+三栋二单元	san dong er dan yuan	100
+三栋三单元	san dong san dan yuan	100
+三栋四单元	san dong si dan yuan	100
+四栋一单元	si dong yi dan yuan	100
+四栋二单元	si dong er dan yuan	100
+四栋三单元	si dong san dan yuan	100
+四栋四单元	si dong si dan yuan	100
+五栋一单元	wu dong yi dan yuan	100
+五栋二单元	wu dong er dan yuan	100
+五栋三单元	wu dong san dan yuan	100
+五栋四单元	wu dong si dan yuan	100
+六栋一单元	liu dong yi dan yuan	100
+六栋二单元	liu dong er dan yuan	100
+六栋三单元	liu dong san dan yuan	100
+六栋四单元	liu dong si dan yuan	100
+七栋一单元	qi dong yi dan yuan	100
+七栋二单元	qi dong er dan yuan	100
+七栋三单元	qi dong san dan yuan	100
+七栋四单元	qi dong si dan yuan	100
+八栋一单元	ba dong yi dan yuan	100
+八栋二单元	ba dong er dan yuan	100
+八栋三单元	ba dong san dan yuan	100
+八栋四单元	ba dong si dan yuan	100
+九栋一单元	jiu dong yi dan yuan	100
+九栋二单元	jiu dong er dan yuan	100
+九栋三单元	jiu dong san dan yuan	100
+九栋四单元	jiu dong si dan yuan	100
+十栋一单元	shi dong yi dan yuan	100
+十栋二单元	shi dong er dan yuan	100
+十栋三单元	shi dong san dan yuan	100
+十栋四单元	shi dong si dan yuan	100
+涨了百分之	zhang le bai fen zhi	1000
+降了百分之	jiang le bai fen zhi	1000
