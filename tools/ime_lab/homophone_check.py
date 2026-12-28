@@ -1,4 +1,4 @@
-"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐）的固定检查：九键、14 键、26 键，真引擎，约两分钟（2026-12-27）。
+"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐，这事写成这是）的固定检查：九键、14 键、26 键，真引擎，约两分钟（2026-12-27）。
 
 规则在 app/src/main/jni/librime_jni/homophone_slips.h。看三件事：
   改过来      写得太潦草了、不停地打电话 停一下以后不再是写错的那句
@@ -29,7 +29,9 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("lushangdudeyidongbudong", "路上堵得一动不动", "路上堵的一动不动"), ("paizhaobawopaidehaopang", "拍照把我拍得好胖", "拍照把我拍的好胖"),
            ("touyundelihaixiangtu", "头晕得厉害想吐", "头晕的厉害想吐"), ("nongdewohenfanzao", "弄得我很烦躁", "弄的我很烦躁"),
            ("tazhangdekepiaoliangle", "她长得可漂亮了", "她长的可漂亮了"), ("zhengdegenzhendeyiyang", "整得跟真的一样", "整的跟真的一样"),
-           ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理")]
+           ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理"),
+           ("nashijiusuanleba", "那事就算了吧", "那是就算了吧"), ("zheshizenmegentashuo", "这事怎么跟他说", "这是怎么跟他说"), ("wozaozhidaozheshi", "我早知道这事", "我早知道这是"),
+           ("doushiwodeshi", "都是我的事", "都是我的是")]
 KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdejiaobu", "匆匆的脚步", "匆匆地脚步"), ("jingjingdeyewan", "静静的夜晚", "静静地夜晚"),
         ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
         ("tashuodehenduohua", "他说的很多话", "他说得很多话"),
@@ -39,6 +41,10 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"),
         ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
+        ("zheshiwoyemeixiangdaode", "这是我也没想到的", "这事我也没想到的"), ("jiuyinweizheshizangwu", "就因为这是赃物", "就因为这事赃物"), ("danshizhongyaodeshi", "但是重要的是", "但是重要的事"),
+        ("nijuedezheshihaoshima", "你觉得这是好事吗", "你觉得这事好事吗"), ("nizheshiyoudianshangtoule", "你这是有点上头了", "你这事有点上头了"),
+        ("nizheshimeiwanmeiliaoa", "你这是没完没了啊", "你这事没完没了啊"), ("chaojialezheshi", "吵架了这是", "吵架了这事"), ("wojiushuozheshiba", "我就说这是吧", "我就说这事吧"),
+        ("zheshiyoudianlipule", "这是有点离谱了", "这事有点离谱了"), ("nengbangwoma", "能帮我吗", "能帮我妈"),
         ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 
 # 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。
@@ -48,6 +54,8 @@ LEARNED = [([("F", "xiede")], "xiedetailiaocaole", "写得太潦草了"), ([("T"
            ([("T", "xiedetailiaocaole", "写的太潦草了")], "xiedetailiaocaole", "写的太潦草了"),
            ([("T", "anpaidetaiwanle", "安排的太晚了")], "anpaidetaiwanle", "安排的太晚了"),
            ([("T", "paodezhenkuai", "跑的真快")], "paodezhenkuai", "跑的真快"),
+           ([("T", "zheshizenmejiejue", "这是怎么解决")], "zheshizenmejiejue", "这是怎么解决"),
+           ([("F", "zheshi")] * 3, "nashijiusuanleba", "那事就算了吧"),
            ([("T", "chongxindengluyixia", "重新登陆一下")], "chongxindengluyixia", "重新登陆一下")]
 
 
