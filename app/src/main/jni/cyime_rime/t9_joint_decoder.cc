@@ -39,6 +39,7 @@
 #include <t9_lookup_trace.h>
 #include <t9_ngram_model.h>
 #include <sentence_context.h>
+#include <called_names.h>
 #include <t9_sentence_scorer.h>
 #include <t9_suppression.h>
 #include <utf8.h>
@@ -1837,8 +1838,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // What the picks of a learned word add to the model's score of it (learned_evidence.h, 3.): the same for every
     // line the word extends, so it is worked out once for the word and not for each of them.
     double learned = 0;
-    // ln P(the word | a given name stands here) (person_names.h); -inf for a word that is none.
-    double given = cyime::PersonNames::Never();
+    // What the word can be of somebody's name (person_names.h).
+    cyime::PersonNames::Said said;
     // The surname of a name the user has picked before (杨志刚 learned whole); kUnseen for any other word.
     int32_t known_by = ::T9NgramModel::kUnseen;
   };
@@ -1858,7 +1859,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (size_t k = 1; k < lm.parts.size(); ++k)
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
-    if (names) lm.given = names->Given(entry->text);
+    if (names) lm.said = names->Of(entry->text);
+    if (names && entry->commit_count > 0) cyime::KnownCalled::Note(entry->text);
     if (names && entry->commit_count > 0 && lm.id == ::T9NgramModel::kUnseen) lm.known_by = names->PersonsSurname(entry->text);
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)
@@ -2146,8 +2148,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.id);
             }
             // Not where the last keys only begin its last syllable: a name comes when it is all there.
-            if (!tail && std::isfinite(lm.given))
-              lp = cyime::PersonNames::Either(lp, names->After(previous->lm_id) + lm.given);
+            if (!tail && lm.said.Any())
+              lp = cyime::PersonNames::Either(lp, names->Next(previous->lm_id, lm.said));
             if (lm.known_by != ::T9NgramModel::kUnseen) {
               const double unpicked = lp;
               lp = cyime::PersonNames::Either(
