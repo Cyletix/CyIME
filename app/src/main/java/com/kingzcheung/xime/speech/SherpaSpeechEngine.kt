@@ -32,9 +32,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     /** 整句定稿是 X-ASR 时，旁边再装一份 SenseVoice 一起听（[fuseFinalizer]）：在自己的线程里装，装好以前照旧只用 X-ASR。 */
     private val besideLock = Any()
     private var besideRound = 0
-    private var besideLoading = false
-    /** SenseVoice 听一秒录音要多少毫秒，上一次量的；0 = 还没量过。 */
-    private var senseVoiceMsPerSec = 0.0
+    private var besideLoading = -1 // 正在装的是第几轮；-1 = 没在装
+    private val besidePace = BesidePace()
     private var ctcWords: List<VoiceWords.Word>? = null
     private var ctcSearch: CtcHotwordSearch? = null
     private var online: OnlineRecognizer? = null
@@ -355,10 +354,11 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
      */
     private fun fuseFinalizer(dir: File, samples: FloatArray): String? {
         val sv = senseVoiceCtc ?: return null
-        if (!fusesFinalizer || !SpeechPlanner.affordsBeside(samples.size / 16000.0, senseVoiceMsPerSec)) return null
+        val seconds = samples.size / 16000.0
+        if (!fusesFinalizer || !besidePace.affords(seconds)) return null
         val heard = java.util.concurrent.FutureTask {
             val startedAt = System.nanoTime()
-            sv.run(samples).also { senseVoiceMsPerSec = (System.nanoTime() - startedAt) / 1e6 / (samples.size / 16000.0).coerceAtLeast(.5) }
+            sv.run(samples).also { besidePace.note(seconds, (System.nanoTime() - startedAt) / 1e6) }
         }
         Thread(heard, "CyIME-SenseVoice").apply { isDaemon = true }.start()
         val second = try { xasrText(dir, samples) } catch (error: Throwable) { runCatching { heard.get() }; throw error }
@@ -366,13 +366,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         if (r == null || r.frames.isEmpty() || second.isBlank()) return cleanSenseVoiceText(second, keepMarks = true)
         val words = VoiceWords.forFiles(filesDir)
         val first = sv.text(if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames))
-        // SenseVoice 觉得没人说话时不拿它的字，X-ASR 的照旧。
-        if (cleanSenseVoiceText(first, r.lang).isEmpty()) return cleanSenseVoiceText(second, keepMarks = true)
+        // SenseVoice 觉得没人说话、或者把中文听成了日文韩文时不拿它的字，X-ASR 的照旧（混进一个假名，整段定稿都会作废）。
+        if (cleanSenseVoiceText(first, r.lang).isEmpty() || hasForeignScript(first)) return cleanSenseVoiceText(second, keepMarks = true)
         val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
-        val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", samples.size / 16000.0) { text ->
+        val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds) { text ->
             sv.encodeText(text)?.let(scorer::logLikelihood) }
-        android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} " +
-            "sensevoice=${senseVoiceMsPerSec.toInt()} ms/s")
+        android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} frames=${r.frames.size}")
         return cleanSenseVoiceText(decision.text, keepMarks = true)
     }
 
@@ -382,18 +381,23 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
 
     /** 内存够才在旁边多装一份 SenseVoice（约 300 MB），不挡第一句定稿。 */
     private fun loadBeside() {
-        if (!ctcSenseVoice || online == null || senseVoiceCtc != null || !fusesFinalizer || !roomForBeside()) return
+        if (selection.finalizerDir == null || !ctcSenseVoice || online == null || senseVoiceCtc != null || !fusesFinalizer || !roomForBeside()) return
         val dir = selection.secondDir ?: return
-        val round = synchronized(besideLock) { if (besideLoading) return; besideLoading = true; besideRound }
+        val round = synchronized(besideLock) { if (besideLoading == besideRound) return; besideLoading = besideRound; besideRound }
+        // 普通优先级：onnxruntime 的计算线程在这里建，跟着建它的线程走，压低了以后每次听都慢。
         Thread({
-            val loaded = runCatching { SenseVoiceCtc(dir) }.getOrNull()
+            // 空跑一秒静音：头一次总是慢，别算到第一句话头上。
+            val loaded = runCatching { SenseVoiceCtc(dir).also { sv -> runCatching { sv.run(FloatArray(16000)) } } }.getOrNull()
             val unused = synchronized(besideLock) {
-                besideLoading = false
+                if (besideLoading == round) besideLoading = -1
                 if (round == besideRound && senseVoiceCtc == null) { senseVoiceCtc = loaded; null } else loaded
             }
             unused?.close()
-        }, "CyIME-SenseVoiceLoad").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+        }, "CyIME-SenseVoiceLoad").apply { isDaemon = true }.start()
     }
+    /** 上次内存紧没装上、或者为省内存放掉了的，开始说话时再看一眼。 */
+    override fun sessionStarted() { if (finalizer != null) loadBeside() }
+    override fun releaseBeside(): Boolean = selection.finalizerDir != null && dropBeside()
 
     /** 放掉 SenseVoice，正在装的装完也马上放。只在没有会话用引擎时调用。 */
     private fun dropBeside(): Boolean {

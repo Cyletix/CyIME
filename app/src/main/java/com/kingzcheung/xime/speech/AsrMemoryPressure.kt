@@ -24,7 +24,14 @@ internal object AsrMemoryPressure {
      * 而且装完（约 [BESIDE_BYTES]）还不缺。拿不到总内存时不装。
      */
     fun roomForBeside(availBytes: Long, thresholdBytes: Long, totalBytes: Long, lowMemory: Boolean): Boolean =
-        totalBytes >= 7L shl 30 && !isTight(availBytes - BESIDE_BYTES, thresholdBytes, totalBytes, lowMemory)
+        sizedForBeside(totalBytes) && !isTight(availBytes - BESIDE_BYTES, thresholdBytes, totalBytes, lowMemory)
+
+    /** 这台手机的总内存够不够两个整句模型一起装；不够的，调度表里 SenseVoice > X-ASR 那一步不排。 */
+    fun sizedForBeside(totalBytes: Long): Boolean = totalBytes >= 7L shl 30
+
+    /** 只差旁边那一份就不缺了：先放它，别的语音模型留着。 */
+    fun besideIsEnough(availBytes: Long, thresholdBytes: Long, totalBytes: Long, lowMemory: Boolean): Boolean =
+        !isTight(availBytes + BESIDE_BYTES, thresholdBytes, totalBytes, lowMemory)
 
     const val BESIDE_BYTES = 350L shl 20
 }
