@@ -87,6 +87,10 @@ double T9UnreadCount();
 double T9UncountedWeight();
 double T9UncountedToModel();
 double T9ModernToModel();
+// How much each of `characters`, one of them a word by itself, has to give back in a comparison of sentences, ln, 0 for one the sentence model
+// knows. It knows 8000; the other fifteen hundred of the dictionary (𪨊, 鳎, 婳, 覅) are all one <unk> to it, and each got what
+// they have together: 𪨊站长说的 went before 宋站长说的 (2026-12-29). Empty: the model is not there.
+std::vector<double> T9UnknownCharacterShares(const std::string& model, const std::vector<std::string>& characters);
 // The same as T9ScoreSentencesSync for the beginnings of sentences, of any length from one character on, in a search from the first key to the
 // last: T9BeginSentenceSearch, then a T9ScoreBeginnings at every place. What one call reads is there for the next, so a
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).

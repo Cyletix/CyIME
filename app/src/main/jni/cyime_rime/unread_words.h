@@ -8,9 +8,11 @@
 #define CYIME_UNREAD_WORDS_H_
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -27,13 +29,41 @@ inline double T9DictionaryWeight(const DictEntry& word) {
   return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
 }
 
+// A character that is a word by itself and that the sentence model does not know gives back what is not its own (T9UnknownCharacterShares).
+// Not one inside a word (囫囵, 趔趄): the word says how common it is. Sentences with letters in them are seen to by the scorer.
+template <class EachWord>
+void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::string>& texts, EachWord each_word,
+                             std::vector<double>* scores) {
+  thread_local std::unordered_set<std::string> known;  // nearly every one there is: asked about once
+  std::vector<std::string> characters;
+  std::vector<size_t> of;
+  for (size_t j = 0; j < texts.size(); ++j) {
+    if (!std::isfinite((*scores)[j]) ||
+        std::any_of(texts[j].begin(), texts[j].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
+    each_word(j, [&](const std::string& word, double) {
+      const auto lead = word.empty() ? 0 : static_cast<unsigned char>(word[0]);
+      if (word.size() != (lead >= 0xF0 ? 4u : 3u) || lead < 0xE0 || known.count(word)) return;
+      characters.push_back(word);
+      of.push_back(j);
+    });
+  }
+  if (characters.empty()) return;
+  const auto shares = T9UnknownCharacterShares(model, characters);
+  for (size_t i = 0; i < shares.size(); ++i) {
+    if (shares[i] > 0) (*scores)[of[i]] -= shares[i];
+    else known.insert(characters[i]);
+  }
+}
+
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
 // use(word, its T9DictionaryWeight) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                        const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
-  if (!ngram || scores->size() != texts.size()) return;
+  if (scores->size() != texts.size()) return;
+  T9TakeUnknownCharacters(model, texts, each_word, scores);
+  if (!ngram) return;
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word, double weight) {
     // Two to eight Han characters.

@@ -1122,6 +1122,25 @@ double T9UncountedToModel() { return kUncountedToModel; }
 double T9ModernToModel() { return kModernToModel; }
 #endif
 
+std::vector<double> T9UnknownCharacterShares(const std::string& model, const std::vector<std::string>& characters) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double share = Setting("CYIME_UNKNOWN_CHARACTER", 7.0);  // host comparisons, 0: off
+#else
+  constexpr double share = 7.0;
+#endif
+  try {
+    std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
+    const auto* s = SearchScorer(model);
+    if (!s) return {};
+    std::vector<double> shares;
+    for (const auto& character : characters) shares.push_back(s->vocabulary.count(character) ? 0.0 : share);
+    return shares;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 characters not looked up: " << error.what();
+    return {};
+  }
+}
+
 bool T9UnreadWords(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                    const std::vector<T9CountedWord>& words, std::vector<double>* help) {
   if (words.empty() || !help || !(UnreadShare() > 0)) return false;
