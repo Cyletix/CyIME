@@ -521,10 +521,11 @@ static bool ListedNames() {
 
 // Word i of `sentence`: five characters or more that the dictionary lists at kT9ListedCount or less, an address or a name
 // (苏州虎丘区, app/data/cyime_addresses.tsv), with two keys or more to a character on the whole, which an abbreviation has not.
+// Not 二〇二六年: the dictionary lists fourteen hundred years so, and what people write is 二零二六年 (2026-12-29).
 static bool ListedName(const Sentence& sentence, size_t i) {
   const auto& word = sentence.components()[i];
   const auto& lengths = sentence.word_lengths();
-  return word.code.size() >= 5 && word.commit_count <= 0 && word.evidence <= 0 &&
+  return word.code.size() >= 5 && word.text.find("〇") == string::npos && word.commit_count <= 0 && word.evidence <= 0 &&
          word.weight <= std::log(kT9ListedCount) - 18.420680743952367 + 1e-6 &&  // as DictEntryIterator has it, ln 1e8
          lengths.size() == sentence.components().size() && lengths[i] >= 2 * word.code.size() && ListedNames();
 }
