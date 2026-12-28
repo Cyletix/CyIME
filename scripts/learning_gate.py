@@ -65,6 +65,7 @@ FINGERPRINT_GLOBS = (
     "app/src/main/jni/cyime_rime/*.cc",
     "app/src/main/jni/cyime_rime/*.h",
     "app/src/main/jni/librime-t9/src/learned_*.h",
+    "app/src/main/jni/librime-t9/src/called_names.h",  # 挑过的同事在句子里排在生人前面
     "app/src/main/jni/librime-t9/src/menu_likelihood.h",
     "app/src/main/jni/librime_jni/candidate_policy.cc",
     "app/build-logic/tasks-chinese.gradle.kts",
