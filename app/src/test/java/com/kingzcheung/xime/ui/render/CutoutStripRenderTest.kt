@@ -102,11 +102,15 @@ class CutoutStripRenderTest {
             val nav = case.strip.value!!
             // 顶角可能是圆的，取中间高度；紧挨着接缝左右各一点。
             val y = keys.center.y
-            fun check(what: String, a: Int, b: Int) { diff(a, b).let { if (it > 3) failures += "$name：$what 差 $it" } }
+            // own：渐变主题在同样间距上自己就有的变化，不算接缝；纯色主题是 0。
+            fun check(what: String, a: Int, b: Int, own: Int = 0) {
+                diff(a, b).let { if (it > 3 + own) failures += "$name：$what 差 $it（底色自己变 $own）" }
+            }
             if (case.left > 0) check("挖孔那条和按键区", bitmap.px(keys.left - 2f, y), bitmap.px(keys.left + 1f, y))
             if (case.right > 0) check("挖孔那条和按键区", bitmap.px(keys.right + 1f, y), bitmap.px(keys.right - 2f, y))
             val x = keys.left + 1f
-            check("按键区底边和导航条", bitmap.px(x, nav.top - 2f), bitmap.px(x, nav.top + 1f))
+            check("按键区底边和导航条", bitmap.px(x, nav.top - 2f), bitmap.px(x, nav.top + 1f),
+                own = diff(bitmap.px(x, nav.top - 5f), bitmap.px(x, nav.top - 2f)))
             // 底色确实画了，不是三处都透出宿主。
             assertTrue("$name：按键区应有底色", diff(bitmap.px(x, y), HOST_ARGB) > 3)
         }
