@@ -78,4 +78,8 @@ jobs:
           for m in $(ls | cut -d. -f1 | sort -u); do cat $m.*.tsv > ../all/$m.tsv; done
       - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py $(ls all/*.tsv | grep -v frames)
       - run: |
+          pip install -q numpy
+          curl -fsSL -o sv.txt https://github.com/Cyletix/CyIME/releases/download/models/sensevoice-multilingual-int8-2365baeacb50-tokens.txt
+          time python3 tools/speech_lab/public_speech/fusion.py all sv.txt all/disputes.tsv; rm all/frames.tsv; ls -l all
+      - run: |
           for f in all/*.tsv; do xz -9e -c "$f" | base64 -w 4000 | sed "s/^/DUMP $(basename "$f") /"; done

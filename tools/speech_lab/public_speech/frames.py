@@ -1,5 +1,5 @@
 """SenseVoice 听每一小段（60 毫秒）时最像的几个字：frames.py 录音目录 结果.bin。和 App 里的 SenseVoiceCtc.kt 同一个算法、同一份模型，
-给「换个同音字，声音上差多少」用。一句一行：编号、帧数、去掉静音帧后每帧的 帧号、静音分、前 12 个 token 和分（ln P × 20，取整）。"""
+给「换个同音字，声音上差多少」用。一句一行：编号、帧数、去掉静音帧后每帧的 帧号、静音分、前 20 个 token 和分（ln P × −1000）。"""
 import csv, struct, sys
 from pathlib import Path
 
@@ -10,7 +10,7 @@ import soundfile as sf
 
 from hear import OURS, get
 
-KEEP = 12
+KEEP = 20  # 和 SenseVoiceCtc.kt 的 TOP_K 一样
 
 
 def main(folder, out, part=0, parts=1):
@@ -38,8 +38,8 @@ def main(folder, out, part=0, parts=1):
             g.write(struct.pack("<B", len(name)) + name + struct.pack("<HH", len(y), len(rows)))
             for i in rows:
                 top = np.argsort(-y[i])[:KEEP]
-                g.write(struct.pack("<HB", i, min(255, round(-20 * float(y[i, 0])))) + top.astype("<u2").tobytes()
-                        + bytes(min(255, max(0, round(-20 * float(v)))) for v in y[i, top]))
+                g.write(struct.pack("<HH", i, min(65535, round(-1000 * float(y[i, 0])))) + top.astype("<u2").tobytes()
+                        + np.clip(np.round(-1000 * y[i, top]), 0, 65535).astype("<u2").tobytes())
 
 
 if __name__ == "__main__":
