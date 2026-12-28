@@ -8,14 +8,14 @@
  "runs": [
   {
    "tag": "base",
-   "ref": "28f8c6a2bd457c45a6178a60f39e5601d7609b91",
+   "ref": "628e67aa7d0a22768cfb9812cf88c2a8529599e3",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
    "tag": "on",
-   "ref": "4997067178521cd0eba04a6669334866e6ee97b5",
+   "ref": "3580c8f367688d055dd573c5fc9c199caa4d2bf1",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
