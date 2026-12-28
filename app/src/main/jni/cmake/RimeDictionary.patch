@@ -6494,7 +6494,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..d140b87 100644
+index 99e4511..b6bd06e 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -9236,7 +9236,7 @@ index 99e4511..d140b87 100644
      DLOG(INFO) << "user phrase '" << entry->text
                 << "', code length: " << user_phrase_code_length;
      candidate_source_ = kUserPhrase;
-@@ -705,7 +2941,24 @@ iter_incremented:
+@@ -705,7 +2941,28 @@ iter_incremented:
        ++phrase_iter_;
        goto iter_incremented;
      }
@@ -9245,8 +9245,12 @@ index 99e4511..d140b87 100644
 +    // A merged key may belong to the following syllable. If the same prefix
 +    // text comes up with a longer reading (嗯 eng vs en in 嗯还有), use the
 +    // dictionary entry and boundary of the first word the sentence displayed.
++    // Not when the sentence reads that word through a shorter spelling the keys spell in full: 14 keys
++    // QABGBAZOUTUBU (往哪走一步) made 往哪走腿部 with 走 as the shorthand zo (ZO) and the U left to a
++    // swapped 腿, and 往哪走 picked took eight keys, leaving UTUBU with no 一步 on any page (2026-12-29).
 +    if (prefix_sentence_ && !unread_added_ && phrase_code_length < full_code_length &&
 +        phrase_code_length > prefix_sentence_->word_lengths().front() &&
++        prefix_sentence_->components().front().quality_len + 0.5 >= prefix_sentence_->word_lengths().front() &&
 +        entry->text == prefix_sentence_->components().front().text &&
 +        !entry->IsPredictiveMatch()) {
 +      entry = New<DictEntry>(prefix_sentence_->components().front());
@@ -9262,7 +9266,7 @@ index 99e4511..d140b87 100644
      DLOG(INFO) << "phrase '" << entry->text
                 << "', code length: " << phrase_code_length;
      candidate_source_ = kSysPhrase;
-@@ -725,7 +2978,7 @@ iter_incremented:
+@@ -725,7 +2982,7 @@ iter_incremented:
  }
  
  bool ScriptTranslation::CheckEmpty() {
@@ -9271,7 +9275,7 @@ index 99e4511..d140b87 100644
                  (!user_phrase_ || user_phrase_iter_ == user_phrase_->rend()));
    return exhausted();
  }
-@@ -733,15 +2986,201 @@ bool ScriptTranslation::CheckEmpty() {
+@@ -733,15 +2990,201 @@ bool ScriptTranslation::CheckEmpty() {
  template <class QueryResult>
  void ScriptTranslation::EnrollEntries(
      map<int, DictEntryList>& entries_by_end_pos,
@@ -9475,7 +9479,7 @@ index 99e4511..d140b87 100644
        }
      }
    }
-@@ -761,16 +3200,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
+@@ -761,16 +3204,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
  }
  
  // 九键输入特征：纯数字串（用于限定增量回退诊断日志的输出范围）
@@ -9544,7 +9548,7 @@ index 99e4511..d140b87 100644
  bool ScriptTranslator::TryBeginIncremental(const string& input,
                                             UserDictionary* user_dict,
                                             size_t* old_interpreted) {
-@@ -806,7 +3295,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
+@@ -806,7 +3299,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
    if (miss) {
      // 仅诊断九键场景的回退（字母输入每键都会 miss，不打扰）；
      // glog 不进 logcat，用 android log 直出（tag 与 [TIMING] 一致）
@@ -9553,7 +9557,7 @@ index 99e4511..d140b87 100644
        T9_INC_LOG("T9 incremental MISS (%s): '%s'", miss, input.c_str());
      return false;
    }
-@@ -841,8 +3330,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
+@@ -841,8 +3334,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
      inc->lattice.reset();
  }
  
@@ -9717,7 +9721,7 @@ index 99e4511..d140b87 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -851,10 +3495,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -851,10 +3499,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -9731,7 +9735,7 @@ index 99e4511..d140b87 100644
  
    if (use_incremental) {
      DLOG(INFO) << "T9 incremental MakeSentence: " << old_interpreted
-@@ -865,11 +3510,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -865,11 +3514,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
      an<Sentence> sentence;
      {
        T9IncTimer t("stage-inc-poet");
@@ -9745,7 +9749,7 @@ index 99e4511..d140b87 100644
                                         &inc->lattice);
        }
      }
-@@ -877,6 +3522,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -877,6 +3526,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
@@ -9760,7 +9764,7 @@ index 99e4511..d140b87 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentence;
-@@ -884,29 +3537,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -884,29 +3541,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
  
    WordGraph graph = PrepareForMakingSentence(dict, user_dict);
    an<Sentence> sentence;
@@ -9806,7 +9810,7 @@ index 99e4511..d140b87 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -915,10 +3579,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -915,10 +3583,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -9820,7 +9824,7 @@ index 99e4511..d140b87 100644
  
    if (use_incremental) {
      // 多句 Poet 算法的 states 列表没有增量接口，但它在缓存图上整体
-@@ -926,13 +3591,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -926,13 +3595,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
      // 的增量 + 窗口剪枝覆盖，与 MakeSentence 共享同一套缓存。
      EnrollIncrementalBuckets(dict, user_dict, old_interpreted);
      T9IncTimer t("stage-inc-poet-multi");
@@ -9843,7 +9847,7 @@ index 99e4511..d140b87 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentences;
-@@ -944,13 +3616,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -944,13 +3620,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    if (inc)
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
@@ -9869,7 +9873,7 @@ index 99e4511..d140b87 100644
    return sentences;
  }
  
-@@ -980,13 +3662,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -980,13 +3666,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
          max_span * kMaxSyllablesForUserPhraseQuery;
      const size_t min_start =
          old_interpreted > kReach ? old_interpreted - kReach : 0;
@@ -9887,7 +9891,7 @@ index 99e4511..d140b87 100644
      }
    }
    {
-@@ -999,8 +3684,202 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -999,8 +3688,202 @@ void ScriptTranslation::EnrollIncrementalBuckets(
                                         &translator_->blacklist(), false,
                                         old_interpreted + 1);
      for (auto& kv : sys_buckets)
@@ -10091,7 +10095,7 @@ index 99e4511..d140b87 100644
  }
  
  // 全量建图（上游 1.17.0 从 MakeSentence 抽出）；这里并入多源查询
-@@ -1011,24 +3890,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
+@@ -1011,24 +3894,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
      UserDictionary* user_dict) {
    const int kMaxSyllablesForUserPhraseQuery = 5;
    const auto& syllable_graph = syllabifier_->syllable_graph();
