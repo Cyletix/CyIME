@@ -1166,7 +1166,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     private suspend fun <T> withEditor(block: suspend CoroutineScope.() -> T): T =
-        withContext(Dispatchers.Main) {
+        com.kingzcheung.xime.rime.EngineTimeMeter.onMain {
             InputCommandOwner.requireOwner().requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
             block()
         }

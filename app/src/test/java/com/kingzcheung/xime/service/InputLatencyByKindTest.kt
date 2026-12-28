@@ -5,6 +5,8 @@ import com.kingzcheung.xime.rime.InputCommandQueue
 import com.kingzcheung.xime.rime.InputCommandSample
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -29,6 +31,33 @@ class InputLatencyByKindTest {
         assertEquals(90L, digit.engineMax)
         // 另一类别还没攒满。
         assertNull(stats.record(InputCommandSample("select", 0, 1, 0)))
+    }
+
+    /** 退格慢在哪：等主线程的、在主线程上（等应用回应）的分开给。 */
+    @Test fun waitingForTheMainThreadIsToldApartFromWorkOnIt() {
+        val stats = InputLatencyByKind(size = 2)
+        assertNull(stats.record(InputCommandSample("t9-delete", 0, 124, 0, mainWaitMillis = 100, mainMillis = 20)))
+        val summary = stats.record(InputCommandSample("t9-delete", 0, 30, 1, mainWaitMillis = 2, mainMillis = 25))!!
+        assertEquals(100L, summary.mainWaitP95)
+        assertEquals(20L, summary.mainP50)
+        assertEquals(25L, summary.mainP95)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.DelicateCoroutinesApi::class)
+    @Test fun aBusyMainThreadIsChargedToTheActionThatWaitsForIt() {
+        val main = kotlinx.coroutines.newSingleThreadContext("busy-main")
+        Dispatchers.setMain(main)
+        try { runBlocking {
+            val samples = Collections.synchronizedList(mutableListOf<InputCommandSample>())
+            val queue = InputCommandQueue(this, Dispatchers.Default, reportSample = { samples += it })
+            val occupied = java.util.concurrent.CountDownLatch(1)
+            main.executor.execute { occupied.countDown(); Thread.sleep(120) }
+            occupied.await()
+            queue.submit(kind = "t9-delete") { EngineTimeMeter.onMain { Thread.sleep(40) } }.join()
+            queue.close()
+            assertTrue(samples.toString(), samples.single().mainWaitMillis >= 60)
+            assertTrue(samples.toString(), samples.single().mainMillis >= 35)
+        } } finally { Dispatchers.resetMain(); main.close() }
     }
 
     @Test fun engineTimeIsChargedToTheRunningAction() = runBlocking {
