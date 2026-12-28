@@ -141,7 +141,8 @@ class Fuzz:
         """日志一直收进文件：每局现读一遍，机器忙时会超时读成空的，看着就像没崩。"""
         self.logfile = self.out / "logcat.txt"
         self.logfile.touch()
-        self.reader = subprocess.Popen([*self.d.adb, "logcat", "-v", "brief", "-b", "crash,main,system"], stdout=self.logfile.open("ab"))
+        self.reader = subprocess.Popen([*self.d.adb, "logcat", "-v", "brief", "-b", "crash,main,system"], stdout=self.logfile.open("ab"),
+                                       stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.read_to = getattr(self, "read_to", 0)
 
     def canary(self):
@@ -458,7 +459,13 @@ def main():
     parser.add_argument("--models")
     parser.add_argument("--mapping")
     parser.add_argument("--retrace")
-    sys.exit(Fuzz(parser.parse_args()).run())
+    fuzz = Fuzz(parser.parse_args())
+    try:
+        code = fuzz.run()
+    finally:
+        if getattr(fuzz, "reader", None):
+            fuzz.reader.kill()  # 不关掉它，任务到超时才结束
+    sys.exit(code)
 
 
 if __name__ == "__main__":
