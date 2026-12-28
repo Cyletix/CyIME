@@ -19,6 +19,7 @@
 #include <person_names.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
+#include <thing_sent.h>
 
 namespace rime {
 
@@ -33,7 +34,11 @@ inline double T9DictionaryWeight(const DictEntry& word) {
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                        const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
-  if (!ngram || scores->size() != texts.size()) return;
+  if (scores->size() != texts.size()) return;
+  // 收款码发我, not 收款码打我 (thing_sent.h).
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j]) && cyime::SaysThingSent(texts[j])) (*scores)[j] += cyime::ThingSentGain();
+  if (!ngram) return;
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word, double weight) {
     // Two to eight Han characters.
