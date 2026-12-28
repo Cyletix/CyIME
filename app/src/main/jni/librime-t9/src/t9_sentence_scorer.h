@@ -148,6 +148,14 @@ void T9RestSecondModel();
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
+// While one lives, a refinement under way reads as typing does (T9RefiningSentences is false): the word model alone, no search
+// by both models. For what is read by the way, in case it is wanted (2026-12-28).
+struct T9AsTyped {
+  T9AsTyped();
+  ~T9AsTyped();
+  T9AsTyped(const T9AsTyped&) = delete;
+  T9AsTyped& operator=(const T9AsTyped&) = delete;
+};
 // During a refinement (T9SetRefiningSentences) somebody's key waits, and this candidate list is gone in a moment: what has
 // not begun need not begin. False for a commit, which takes what the refinement makes.
 bool T9KeyWaitsForRefinement();
