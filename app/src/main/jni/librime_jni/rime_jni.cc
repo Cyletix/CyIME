@@ -1725,6 +1725,7 @@ public:
 
     // Developer tool: puts the current schema's user dictionary back to the snapshot at `file` (made by exportUserDict).
     int restoreUserDict(const std::string& file) {
+        cyime::KnownCalled::Forget();
         if (!rime || !session_id_) return -1;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->schema()) return -1;
@@ -2468,6 +2469,7 @@ public:
     }
 
     void destroy() {
+        cyime::KnownCalled::Forget();
         // 先说已经关了，再等正在读写设置的线程出来，然后才拆组件：以前先拆后说，界面线程读设置撞上恢复备份会用到拆掉的组件。
         initialized_ = false;
         { std::unique_lock<std::shared_mutex> wait_for_them(settings_users_); }

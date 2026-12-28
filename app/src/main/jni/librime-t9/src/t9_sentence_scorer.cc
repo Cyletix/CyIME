@@ -368,22 +368,27 @@ struct SentenceScorer {
           if (as.size() >= CalledMost()) continue;
           as.push_back(std::move(other));
         }
-        const bool known = cyime::KnownCalled::Has(texts[i].substr(name.from, name.length));
+        // Somebody picked before, or named in the text before.
+        const std::string whole = texts[i].substr(name.from, name.length);
+        const bool known = cyime::KnownCalled::Has(whole) || left_context.find(whole) != std::string::npos;
         called.push_back({i, at, std::log((known ? cyime::KnownShare() : name.share) / common), known});
       }
     }
     if (called.empty() || hurry()) return scores;
-    const auto read = ReadOn(left_context, as, min_characters, hurry, stop, after);
-    if (read.size() != as.size() || std::any_of(read.begin(), read.end(), [](double v) { return !std::isfinite(v); })) return scores;
+    // 王老师 for 欧阳老师 is shorter than the texts asked for. Out of time in between, the two readings of ReadOn are not both
+    // there, and the scores of the names would be on another scale than the rest.
+    const auto read = ReadOpened(left_context, as, 2, hurry, stop, after);
+    if (read.size() != as.size() || hurry()) return scores;
     const auto stands = scores;
     for (const auto& one : called)
-      scores[one.text] = std::max(scores[one.text], cyime::ReadBothWays(stands[one.text], read[one.as] + one.less + cyime::CalledGain()));
+      if (std::isfinite(read[one.as])) scores[one.text] = std::max(scores[one.text], cyime::ReadBothWays(stands[one.text], read[one.as] + one.less + cyime::CalledGain()));
     // The same sentence with a stranger of the same keys (徐老师) says no more than the one with somebody he knows (许老师).
     std::vector<double> strangers(as.size(), -std::numeric_limits<double>::infinity());
     for (const auto& one : called)
       if (!one.known) strangers[one.as] = std::max(strangers[one.as], scores[one.text]);
     for (const auto& one : called)
-      if (one.known) scores[one.text] = std::max(scores[one.text], strangers[one.as] + cyime::kKnownAhead);
+      if (one.known && strangers[one.as] - scores[one.text] < cyime::kKnownReach)
+        scores[one.text] = std::max(scores[one.text], strangers[one.as] + cyime::kKnownAhead);
     return scores;
   }
 
@@ -715,9 +720,10 @@ class AsyncScorer {
     const bool replaced = model_ != model || revision != revision_;
     if (!replaced && failed_) return false;
     const std::string after = T9TextAfter();
-    if (replaced || texts_ != texts || context_ != left_context || after_ != after) {
+    const unsigned people = cyime::KnownCalled::Revision();
+    if (replaced || texts_ != texts || context_ != left_context || after_ != after || people_ != people) {
       if (replaced) { revision_ = revision; loaded_ = failed_ = false; }
-      model_ = model; context_ = left_context; after_ = after; texts_ = texts; ++generation_; ready_ = false;
+      model_ = model; context_ = left_context; after_ = after; texts_ = texts; people_ = people; ++generation_; ready_ = false;
       changed_ = std::chrono::steady_clock::now();
       wake_.notify_one();
     }
@@ -828,6 +834,7 @@ class AsyncScorer {
   unsigned revision_ = 0;
   path model_, preload_;
   std::string context_, after_;
+  unsigned people_ = 0;  // KnownCalled::Revision() of the scores
   std::vector<std::string> texts_;
   std::vector<double> result_;
   std::chrono::steady_clock::time_point changed_;

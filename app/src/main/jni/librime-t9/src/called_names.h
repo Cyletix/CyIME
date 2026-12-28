@@ -32,6 +32,7 @@ constexpr char kCommonSurname[] = "王";
 // Percent, on the scale of the surnames' shares.
 constexpr double kKnownShare = 30.0;
 constexpr double kKnownAhead = 0.5;
+constexpr double kKnownReach = 4.0;  // ln: a stranger the text itself wants by more than this stays ahead
 // A character a name follows less often than this (和, 时, 全: PersonNames::Surnamelike) is not read as a surname here at all, and
 // one below PersonNames::kSurnameAtLeast is not taken for somebody known: 和老师, picked once, is a phrase.
 constexpr double kHardlyASurname = 0.01;
@@ -105,15 +106,18 @@ class KnownCalled {
     if (called.size() != 1 || called.front().from != 0 || called.front().length != text.size() ||
         names->Surnamelike(text.substr(called.front().at, called.front().bytes)) < PersonNames::kSurnameAtLeast) return;
     std::lock_guard<std::mutex> hold(State().lock);
-    if (State().people.size() < kPeople) State().people.insert(text);
+    if (State().people.size() < kPeople && State().people.insert(text).second) ++State().revision;
     State().count.store(State().people.size(), std::memory_order_relaxed);
   }
   // Something learned was taken back or deleted: whoever still has picks is met again by the next look-up.
   static void Forget() {
     std::lock_guard<std::mutex> hold(State().lock);
+    if (!State().people.empty()) ++State().revision;
     State().people.clear();
     State().count.store(0, std::memory_order_relaxed);
   }
+  // Changes with every change of who is known: scores asked for before are old then.
+  static unsigned Revision() { return State().revision.load(std::memory_order_relaxed); }
   static bool Has(const std::string& text) {
     if (!State().count.load(std::memory_order_relaxed)) return false;
     std::lock_guard<std::mutex> hold(State().lock);
@@ -125,6 +129,7 @@ class KnownCalled {
     std::mutex lock;
     std::set<std::string> people;
     std::atomic<size_t> count{0};
+    std::atomic<unsigned> revision{0};
   };
   static People& State() {
     static People people;

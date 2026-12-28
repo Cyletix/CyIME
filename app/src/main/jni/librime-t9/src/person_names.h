@@ -39,7 +39,8 @@ class PersonNames {
   // the same keys has a thousandth or less.)
   static constexpr double kKnown = 0.1;
   // The table gives a form of address its share of the full names; people are called 张姐 and 李总 far more often than
-  // by their full name: this many times (called_names.h has the sentence model's half of it).
+  // by their full name: this many times, on top of the table's weights, which were raised for 哥, 姐, 总 as well
+  // (called.tsv). called_names.h has the sentence model's half of it.
   static constexpr double kAddress = 3.0;
   // Of all the words typed, the share that are 小 or 老 with a surname behind them (小李, 老王).
   static constexpr double kPrefixed = 0.0005;
