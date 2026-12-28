@@ -1,0 +1,18 @@
+# 本机语音识别有多准：公开录音（许可清楚的）上比几个识别模型，做法见 tools/speech_lab/public_speech/README.md。
+name: Speech Eval
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: ['claude/autodev-speecheval*']
+    paths: ['tools/speech_lab/public_speech/**']
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/speech_lab/public_speech/probe.py
