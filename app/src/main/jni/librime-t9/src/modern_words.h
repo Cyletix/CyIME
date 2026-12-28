@@ -47,16 +47,16 @@ constexpr char kKnownWords[] =
 // Not new, but said to a landlord, a doctor or a colleague and hardly in the public replies the word model learnt from: 抄送 stands at
 // -14.8 there, 取餐 at -15.3, 还款日 at -18.4, and in a sentence they lost to 便送, 午餐 and 还乱七 (2026-12-29). How common they are is
 // a guess, as above. Those that share their keys with a common word are left out (税号 and 睡好, 理财 and 几百), but for a few that
-// the rest of the sentence tells apart (堂食 and 唐诗, 挂号 and 括号).
+// the rest of the sentence tells apart (堂食 and 唐诗, 挂号 and 括号). Taken out again after 4574 public sentences with the same keys:
+// 外勤 (外聘), 胃镜 (味精), 投屏 (有平时), 垫付 (点滴, 垫底), 违停 (喂鹦鹉), 隔断间 (和锻炼), 踢脚线 (提交小论文).
 constexpr char kErrandWords[] =
-    "黄焖鸡 中杯 中辣 代金券 拼桌 中介费 隔断间 朝北 水电费 物业费 取暖费 拎包入住 租房合同 二房东 学区房 燃气费 "
-    "专家号 抽血 化验单 报告单 心电图 消炎药 止痛药 抗生素 皮疹 颈椎 陪护 陪诊 病历本 血常规 查寝 错题本 助学金 "
-    "家委会 作业本 周报 会议纪要 抄送 报销单 病假 走流程 交接班 会议号 引体向上 平板支撑 椭圆机 瑜伽垫 蛋白粉 "
-    "体脂率 私教课 团课 开合跳 剐蹭 违停 贴条 保险杠 倒车入库 侧方停车 高速口 停车费 充电站 乳胶漆 踢脚线 花洒 "
-    "除甲醛 纱窗 射灯 收纳箱 净水器 燃气灶 暖气片 除霜 尿不湿 打疫苗 兴趣班 婴儿车 安抚奶嘴 吸奶器 育儿嫂 待产包 "
-    "猫抓板 牵引绳 还款日 账单日 退税 工资条 工资卡 手续费 借条 登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 "
-    "快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 小程序 堂食 取餐 挂号 主卧 投屏 驱虫 吊顶 垫付 "
-    "转租 朝南 早教 绘本 彩超 变道 骑手 长牙 ";
+    "黄焖鸡 中杯 中辣 代金券 拼桌 中介费 朝北 水电费 物业费 取暖费 拎包入住 租房合同 二房东 学区房 燃气费 专家号 抽血 "
+    "化验单 报告单 心电图 消炎药 止痛药 抗生素 皮疹 颈椎 陪护 陪诊 病历本 血常规 查寝 错题本 助学金 家委会 作业本 周报 "
+    "会议纪要 抄送 报销单 病假 走流程 交接班 会议号 引体向上 平板支撑 椭圆机 瑜伽垫 蛋白粉 体脂率 私教课 团课 开合跳 剐蹭 "
+    "贴条 保险杠 倒车入库 侧方停车 高速口 停车费 充电站 乳胶漆 花洒 除甲醛 纱窗 射灯 收纳箱 净水器 燃气灶 暖气片 除霜 "
+    "尿不湿 打疫苗 兴趣班 婴儿车 安抚奶嘴 吸奶器 育儿嫂 待产包 猫抓板 牵引绳 还款日 账单日 退税 工资条 工资卡 手续费 借条 "
+    "登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 "
+    "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 骑手 长牙 ";
 
 // ln P of `word` when it is one of these; -infinity for any other.
 inline double ModernWord(const std::string& word) {
