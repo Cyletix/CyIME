@@ -295,7 +295,10 @@ int main(int argc, char** argv) {
     // Few rounds: every error Lua jumps out of leaves something on the thread checker's own stack, which some hundred fill.
     for (int i = 0; i < 10 && after("请把酒店的", "地址", now).empty(); ++i) {
       clear(true);
-      for (const char c : std::string("5468426842674436426")) E(nativeProcessKey, c, 0);
+      // Several sentences: one the word model alone is sure of is not shown to the sentence model (t9/sentence_skip_margin),
+      // and the model is only read for the first that is.
+      static const std::string kTyped[] = {"5468426842674436426", "8262636349689474", "96942692478943946", "9437446433748748"};
+      for (const char c : kTyped[i % 4]) E(nativeProcessKey, c, 0);
       E(nativeT9FlushRimeInput);
       for (int w = 0; w < 5000 && E(nativeT9RefinementState) == 1; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(2));
       clear(true);
