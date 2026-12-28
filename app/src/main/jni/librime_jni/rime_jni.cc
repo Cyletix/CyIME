@@ -351,6 +351,7 @@ public:
         if (rime->get_commit(session_id_, &commit)) {
             result.committedText = commit.text ? commit.text : "";
             rime->free_commit(&commit);
+            if (!result.committedText.empty()) cyime::DropWeighedSentences();
         }
 
     RIME_STRUCT(RimeContext, context);
@@ -2033,6 +2034,7 @@ public:
             result = commit.text ? commit.text : "";
             LOGD("commit: '%s'", result.c_str());
             rime->free_commit(&commit);
+            if (!result.empty()) cyime::DropWeighedSentences();
         }
         return result;
     }
@@ -4620,6 +4622,7 @@ static jboolean T9DictUpdate(JNIEnv* env, jstring text, jstring pinyin, bool mem
     }
     bool result = memorize ? proc->MemorizeEntry(t, p)
                            : proc->ForgetEntry(t, p);
+    cyime::DropWeighedSentences();
     return result ? JNI_TRUE : JNI_FALSE;
 }
 
