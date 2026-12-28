@@ -732,4 +732,28 @@ class BackupManagerTest {
         val randomBytes = "plain text".toByteArray(Charsets.UTF_8)
         assertEquals("所选文件不是 CyIME 备份", BackupManager.unrecognizedBackupMessage(randomBytes))
     }
+
+    /** GitHub 1035：备份里类型不对的值写进去，之后一读就 ClassCastException；本机没有的、类型一样的照常恢复。 */
+    @Test
+    fun `restore keeps the local value when the backup has another type`() {
+        val written = mutableMapOf<String, Any>()
+        val editor = org.mockito.kotlin.mock<android.content.SharedPreferences.Editor>()
+        org.mockito.kotlin.whenever(editor.putInt(org.mockito.kotlin.any(), org.mockito.kotlin.any()))
+            .thenAnswer { written[it.getArgument(0)] = it.getArgument<Int>(1); editor }
+        org.mockito.kotlin.whenever(editor.putString(org.mockito.kotlin.any(), org.mockito.kotlin.any()))
+            .thenAnswer { written[it.getArgument(0)] = it.getArgument<String>(1); editor }
+        org.mockito.kotlin.whenever(editor.commit()).thenReturn(true)
+        val prefs = org.mockito.kotlin.mock<android.content.SharedPreferences>()
+        org.mockito.kotlin.whenever(prefs.edit()).thenReturn(editor)
+        org.mockito.kotlin.whenever(prefs.all).thenReturn(mapOf("vibration_press_duration" to 20, "theme" to "a"))
+        val json = """{"vibration_press_duration":{"t":"s","v":"x"},"theme":{"t":"s","v":"b"},"new_one":{"t":"i","v":3}}""".toByteArray()
+
+        BackupManager.restorePrefsJson(prefs, json)
+        assertEquals(mapOf<String, Any>("theme" to "b", "new_one" to 3), written)
+
+        // 恢复失败退回原样时，照快照原样写回。
+        written.clear()
+        BackupManager.restorePrefsJson(prefs, json, replace = true)
+        assertEquals("x", written["vibration_press_duration"])
+    }
 }

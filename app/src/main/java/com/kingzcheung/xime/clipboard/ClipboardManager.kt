@@ -235,8 +235,11 @@ class ClipboardManager private constructor(private val context: Context) {
                 // the next 30 s from a normal field once saved it to history.
                 if (privateNow) privateClips.remember(clipKey)
                 if (privacy == ClipPrivacy.SECRET) secretClips.remember(clipKey)
+                if (privacy != ClipPrivacy.NORMAL) PrivateCopies.remember(context, clipData.description.timestamp, item.text)
                 if (incognitoCopy) noticeIncognitoCopy()
-                val private = privateNow || clipKey in privateClips
+                // 键盘进程被系统收掉过，内存里的就没了：另看写在本机的复制时间。
+                val private = privateNow || clipKey in privateClips ||
+                    clipKey !in secretClips && PrivateCopies.contains(context, clipData.description.timestamp, item.text)
                 val secret = !private && clipKey in secretClips
                 val imageMime = (0 until clipData.description.mimeTypeCount).map { clipData.description.getMimeType(it) }
                     .firstOrNull { it.startsWith("image/") }
@@ -1307,6 +1310,31 @@ internal class PrivateClipMemory(private val capacity: Int = 16) {
     companion object {
         fun key(timestamp: Long, content: CharSequence?): String = "$timestamp:${content?.toString()?.hashCode() ?: 0}"
     }
+}
+
+/**
+ * 无痕、密码框里复制的那几条，同步和「允许其他设备连接本机」共用一份：关了无痕以后剪贴板里还是那一条，读到时已经看不出是无痕里复制的，
+ * 别的设备来取、同步重开、键盘收起再弹出都会把它当新内容发出去。另把最后一条的复制时间（不存内容）写在本机，键盘进程被系统收掉再起来也认得。
+ */
+internal object PrivateCopies {
+    private const val PREFS = "private_copies"
+    private const val LAST = "last_copied_at"
+    private val seen = PrivateClipMemory()
+    @Volatile private var last = 0L
+
+    fun remember(context: Context, timestamp: Long, text: CharSequence?) {
+        seen.remember(PrivateClipMemory.key(timestamp, text))
+        if (timestamp <= 0L || timestamp == last) return
+        last = timestamp
+        prefs(context)?.edit()?.putLong(LAST, timestamp)?.apply()
+    }
+
+    fun contains(context: Context, timestamp: Long, text: CharSequence?): Boolean =
+        PrivateClipMemory.key(timestamp, text) in seen ||
+            timestamp > 0L && (timestamp == last || timestamp == (prefs(context)?.getLong(LAST, 0L) ?: 0L))
+
+    /** 重启后没解锁时读不到，只靠内存里的。 */
+    private fun prefs(context: Context) = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }.getOrNull()
 }
 
 /** What one copy may do in clipboard history; see [ClipboardManager.clipPrivacy]. */

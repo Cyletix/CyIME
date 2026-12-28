@@ -70,5 +70,19 @@ class NumberHistorySwitchTest {
         assertEquals(0, NumberHistory.loaded()?.count("0312345678") ?: 0)
     }
 
+    /** 进程起来以后还没用过就关掉：删文件之前别处来读，也不能把旧号码读回来。 */
+    @Test
+    fun switchOffBeforeTheFileWasReadForgetsIt() {
+        val field = NumberHistory::class.java.getDeclaredField("memory").apply { isAccessible = true }
+        field.set(NumberHistory, null)
+        File(dir, NumberHistory.FILE_NAME).writeText("0312345678\t3\t${System.currentTimeMillis()}")
+        File(dir, NumberHistory.FILE_NAME + ".tmp").writeText("0312345678\t3\t1")
+        NumberHistory.setEnabled(context, false)
+        assertEquals(0, NumberHistory.load(context).count("0312345678"))
+        waitForSaver()
+        assertFalse(File(dir, NumberHistory.FILE_NAME).exists())
+        assertFalse(File(dir, NumberHistory.FILE_NAME + ".tmp").exists())
+    }
+
     private fun waitForSaver() = NumberHistory.awaitWrites()
 }

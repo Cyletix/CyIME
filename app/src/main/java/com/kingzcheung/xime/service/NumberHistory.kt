@@ -67,10 +67,11 @@ internal object NumberHistory {
     fun clear(context: Context) {
         synchronized(this) {
             generation++
-            memory?.clear()
+            // 还没读过文件时放一份空的：不然删文件之前别处一读，旧号码又回到内存里，以后再写回文件。
+            memory?.clear() ?: run { memory = NumberMemory() }
         }
         val target = file(context)
-        saver.execute { target.delete() }
+        saver.execute { target.delete(); File(target.path + ".tmp").delete() }
     }
 
     /** 测试用：等后台排着的写入、删除都做完。 */
