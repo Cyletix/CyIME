@@ -1,0 +1,50 @@
+# 数网页文本里常连着写的两个词（只出次数表，不留原文）：做法见 tools/ime_lab/web_pairs/README.md。旁支改到它时跑。
+name: Web Pairs
+on:
+  push:
+    branches: [ "claude/autodev-webpairs-count*" ]
+    paths: [ "tools/ime_lab/web_pairs/**", ".github/workflows/web-pairs.yml" ]
+permissions:
+  contents: read
+env:
+  MODEL: t9_ngram-model-v10d-p1e-08.c3.lm
+  J: app/src/main/jni/librime-t9/src
+jobs:
+  count:
+    strategy:
+      fail-fast: false
+      matrix: { share: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          pip3 install --break-system-packages -q pyarrow huggingface_hub
+          curl -fsSL --retry 5 -o "$MODEL" "https://github.com/Cyletix/CyIME/releases/download/models/$MODEL"
+          g++ -O2 -std=c++17 -I$J tools/ime_lab/web_pairs/count_pairs.cc $J/t9_ngram_model.cc -o count_pairs
+          for k in 0 1 2 3; do
+            (python3 -W ignore tools/ime_lab/web_pairs/read_web.py $((${{ matrix.share }} * 4 + k)) 40 2700 | ./count_pairs "$MODEL" p-${{ matrix.share }}-$k 27 3) &
+          done
+          wait
+          ls -l p-*
+          test "$(ls p-*.pairs | wc -l)" = 4
+      - uses: actions/upload-artifact@v7
+        with: { name: 'pairs-${{ matrix.share }}', path: 'p-*', retention-days: 14, compression-level: 3 }
+  merge:
+    needs: count
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'pairs-*', merge-multiple: true }
+      # 表打进日志：开发用的容器读得到日志，下不了附件。
+      - run: |
+          curl -fsSL --retry 5 -o "$MODEL" "https://github.com/Cyletix/CyIME/releases/download/models/$MODEL"
+          g++ -O2 -std=c++17 -I$J tools/ime_lab/web_pairs/merge_pairs.cc $J/t9_ngram_model.cc -o merge_pairs
+          ./merge_pairs "$MODEL" 20 800000 pairs.tsv $(ls p-*.pairs | sed 's/\.pairs$//')
+          wc pairs.tsv; head -300 pairs.tsv | cut -f1-3 | paste -sd' '
+          xz -9e -k pairs.tsv; ls -l pairs.tsv.xz
+          echo BEGIN; base64 -w 8000 pairs.tsv.xz; echo END
+      - uses: actions/upload-artifact@v7
+        with: { name: 'webpairs-table', path: 'pairs.tsv.xz', retention-days: 30 }
