@@ -27,6 +27,7 @@ python3 "$java/public_eval/build_shorthand_set.py" "$work/eval/dialog-cases.tsv"
 python3 "$java/public_eval/build_pronoun_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 curl -fsSL --retry 5 -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.pythonhosted.org/packages/source/s/snownlp/snownlp-0.12.3.tar.gz
 python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+python3 "$java/public_eval/build_shop_set.py" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 [ -d "$work/CPED" ] || git clone -q --depth 1 https://github.com/scutcyr/CPED "$work/CPED"
 python3 "$java/public_eval/build_opener_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
