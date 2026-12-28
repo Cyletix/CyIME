@@ -126,7 +126,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
           if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
-          add(at, number + unit.text, meant ? (measured ? 3 : 0) : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
+          add(at, number + unit.text, meant ? (measured && std::strcmp(unit.text, "分钟") ? 3 : 0) : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
         }
       }
     }

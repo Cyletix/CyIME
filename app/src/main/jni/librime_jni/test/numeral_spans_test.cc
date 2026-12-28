@@ -45,6 +45,7 @@ int main() {
   CHECK(Pull("考了就是八分", "kao le jiu shi ba fen", "考了九十八分") == 3 && Pull("他就是六斤", "ta jiu shi liu jin", "他九十六斤") == 0 && Pull("得了就是无分", "de le jiu shi wu fen", "得了九十五分") == 3);
   CHECK(Pull("体重就是斤", "ti zhong jiu shi jin", "体重九十斤") == 3 && Pull("高度就是厘米", "gao du jiu shi li mi", "高度九十厘米") == 3);
   CHECK(Pull("一杯酒十毫升", "yi bei jiu shi hao sheng", "一杯九十毫升") == 3 && Pull("奶奶就是碎了", "nai nai jiu shi sui le", "奶奶九十岁了") == 1);
+  CHECK(Pull("语文就是八分", "yu wen jiu shi ba fen", "语文九十八分") == 3 && Pull("语文就是八分钟的听力", "yu wen jiu shi ba fen zhong de ting li", "语文九十八分钟的听力") == 0);
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));
   CHECK(Quiet("就是块石头", "jiu shi kuai shi tou") && Quiet("一共就十块", "yi gong jiu shi kuai") && Quiet("说了就是说了", "shuo le jiu shi shuo le"));
   // A number already, readings that do not go with the characters, nothing at all.
