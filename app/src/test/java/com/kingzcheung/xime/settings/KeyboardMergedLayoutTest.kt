@@ -177,7 +177,7 @@ class KeyboardMergedLayoutTest {
         assertTrue(isHandwritingSchema("handwriting"))
         assertFalse(isT9Schema("wanxiang_t9"))
         // 键位文件读到了、里面没有声明：任何 id（含内置的）都不识别为九键/笔画/手写——识别只能来自 schemas 声明
-        KeysConfigHelper.hasLoadedLayoutBindings = true
+        KeysConfigHelper.clearSchemaBindingsForTest(loaded = true)
         try {
             assertFalse(isT9Schema("t9_pinyin"))
             assertFalse(isT9Schema("wanxiang_t9"))
