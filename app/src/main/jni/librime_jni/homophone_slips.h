@@ -218,6 +218,25 @@ inline bool EndsInBelt(const std::string& text, std::size_t at) {
                                   "松紧", "绿化", "隔离"});
 }
 
+// What follows 这事, 那事 and never 这是, 那是 (2026-12-29): 这事没那么简单, 这事听我的, 那事都过去了. The models had every one of them as 是.
+// Some only to the end of the sentence: 这是我知道的, 这是谁负责的, 这是要紧的事, 这是听你的建议 go on.
+inline bool NoIsBefore(const std::string& rest) {
+  if (OneOf(rest, 0, {"没那么简单", "没那么容易", "没那么严重", "没那么复杂", "没那么急", "没那么好办", "别告诉", "先别", "改天", "谁说了算",
+                      "过去很久", "过去这么久", "过去好久", "都过去了", "早过去了", "早就过去了", "急不急", "要不要紧", "我听说了", "我早听说了"})) return true;
+  // 那事你别放心上; 那是你别墅吗.
+  if (OneOf(rest, 0, {"你别"}) && !OneOf(rest, 0, {"你别墅", "你别人", "你别的"})) return true;
+  // 那事你跟他说了没; 那是你跟他的事, 这是你跟他说的.
+  if (OneOf(rest, 0, {"你跟"}) && (rest.find("说了没") != std::string::npos || rest.find("说了吗") != std::string::npos)) return true;
+  for (const std::string whole : {"听我的", "听你的", "我知道", "我不知道", "谁负责", "谁来负责", "要紧", "不要紧", "不急", "挺急", "很急", "比较急", "解决了", "黄了", "搞定了"}) {
+    if (rest.compare(0, whole.size(), whole) != 0) continue;
+    const std::string after = rest.substr(whole.size());
+    if (after.empty() || after == "吗" || after == "啊" || after == "了" || after == "呢" || after == "吧" ||
+        (after == "的" && (whole == "挺急" || whole == "很急" || whole == "比较急")))
+      return true;
+  }
+  return false;
+}
+
 // 这事, 那事, 我的事 written 这是, 那是, 我的是: the sentence models have read far more 这是 and rather leave a sentence that does not
 // go together. Asked about everywhere, 是 and 事 were as often spoilt as righted; behind 这 and 那 the two lie well apart. The
 // pulls were chosen on 370 sentences people said and 900 made up, half of them to break it: 你这是没完没了啊, 吵架了这是, 我就说这是吧
@@ -249,6 +268,10 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
     return at >= 6;
   }
   if (OneOf(rest, 0, {"吧", "了", "啊", "呢", "呀", "嘛"}) && rest.size() <= 6) return false;
+  if (NoIsBefore(rest)) {
+    *pull = 3;
+    return true;
+  }
   // 你这是没完没了啊, 他这是早就知道了: what somebody is doing.
   if (EndsWithOneOf(text, at - 3, {"我", "你", "您", "他", "她", "们"})) {
     *pull = -1.25;
@@ -258,8 +281,8 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
   // Nobody says 是 before these.
   if (OneOf(rest, 0, {"定下来", "怎么跟", "过去就过去", "让我来", "你自己决定"})) *pull = 3;
   if (OneOf(rest, 0, {"后来怎么样", "先这样吧"})) *pull = 5;
-  // 这是都怎么了, 这是没那么难, 这是有点离谱了, 这是交给老师看, 这是让人骗了吧: as good.
-  if (OneOf(rest, 0, {"都怎么", "都来", "没那么", "没完没了", "有点", "早就", "交给", "怎么处理", "让人", "让他", "让你"})) *pull = -1;
+  // 这是都怎么了, 这是没那么难, 这是有点离谱了, 这是交给老师看, 这是让人骗了吧, 这是说给谁听呢: as good.
+  if (OneOf(rest, 0, {"都怎么", "都来", "没那么", "没完没了", "有点", "早就", "交给", "怎么处理", "让人", "让他", "让你", "说给"})) *pull = -1;
   return true;
 }
 
