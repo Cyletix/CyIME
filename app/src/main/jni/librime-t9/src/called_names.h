@@ -84,10 +84,10 @@ inline std::vector<CalledName> CalledNames(const std::string& text, const Person
         if (at + bytes + n * kHan <= text.size() && names.IsAddress(text.substr(at + bytes, n * kHan))) found = {at, bytes, share, at, bytes + n * kHan};
     }
     const std::string first = text.substr(at, kHan);
-    if (!found.bytes && (first == "小" || first == "老"))
+    if (!found.bytes && (first == "小" || first == "老") && !names.IsAddress(text.substr(at, 2 * kHan)))  // 老师 is no 师
       if (const double share = CalledShare(names, text.substr(at + kHan, kHan)); share > 0) found = {at + kHan, kHan, share, at, 2 * kHan};
     if (found.bytes) out.push_back(found);
-    at = found.bytes ? found.at + found.bytes : at + kHan;
+    at = found.bytes ? found.from + found.length : at + kHan;
   }
   return out;
 }

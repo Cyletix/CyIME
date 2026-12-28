@@ -49,10 +49,10 @@ TEST(CalledNames, SurnamesPeopleAreCalledBy) {
 
 TEST(CalledNames, PeopleTheUserKnows) {
   const auto table = std::filesystem::temp_directory_path() / "called_names_known.txt";
-  std::ofstream(table, std::ios::binary) << "S\t许\t0.66\nS\t和\t0.03\nS\t邱\t0.25\nT\t老师\t2400\nG\t欣怡\t8\n";
+  std::ofstream(table, std::ios::binary) << "S\t许\t0.66\nS\t师\t0.03\nS\t和\t0.03\nS\t邱\t0.25\nT\t老师\t2400\nG\t欣怡\t8\n";
   auto names = std::make_shared<cyime::PersonNames>();
   // 许 and 邱 are hardly ever anything but surnames, 和 stands everywhere.
-  ASSERT_TRUE(names->Load(table.string(), [](const std::string& text) { return text == "许" ? 1 : text == "邱" ? 2 : text == "和" ? 3 : -1; },
+  ASSERT_TRUE(names->Load(table.string(), [](const std::string& text) { return text == "许" ? 1 : text == "邱" ? 2 : text == "和" ? 3 : text == "师" ? 4 : -1; },
                           [](int32_t word) { return word == 3 ? -4.0 : -13.0; }));
   std::filesystem::remove(table);
   cyime::KnownCalled::Forget();
@@ -63,6 +63,8 @@ TEST(CalledNames, PeopleTheUserKnows) {
   EXPECT_TRUE(cyime::KnownCalled::Has("许老师"));
   EXPECT_TRUE(cyime::KnownCalled::Has("小邱"));
   for (const char* none : {"和老师", "许欣怡", "谢谢许老师", "许", ""}) EXPECT_FALSE(cyime::KnownCalled::Has(none)) << none;
+  EXPECT_EQ("许@2 ", Found(*names, "谢谢许老师")) << "and not 师 after 老";
+  EXPECT_TRUE(cyime::CalledNames("老师好", *names).empty());
   EXPECT_TRUE(cyime::CalledNames("我和老师说", *names).empty()) << "和 is hardly a surname";
   cyime::KnownCalled::Forget();
   EXPECT_FALSE(cyime::KnownCalled::Has("许老师"));
