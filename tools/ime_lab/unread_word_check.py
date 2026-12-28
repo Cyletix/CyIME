@@ -36,6 +36,10 @@ CASES = [
     (None, "kaiwanhuizuodongwoguoqu", "开完会坐动卧过去", LETTERS), (None, "tashigelianainao", "他是个恋爱脑", ALL),
     (None, "wozaihemamailezhipangxie", "我在盒马买了只螃蟹", ("14键", "九键")),
     (None, "pinglunqudouzaichaojia", "评论区都在吵架", ALL), (None, "wotoulejifenjianlidouyaobeidiao", "我投了几份简历都要背调", LETTERS),
+    # 办事、家用的：互相天天打、很少发到网上的（modern_words.h 的第三档）。
+    (None, "niaobushikuaiyongwanle", "尿不湿快用完了", LETTERS), (None, "fahuodandayinliangfen", "发货单打印两份", ("14键", "九键")),
+    (None, "chaosonggeiwangjingliyifen", "抄送给王经理一份", ALL), (None, "youyanjigaixile", "油烟机该洗了", ALL),
+    (None, "babaoxiandangeiwokankan", "把保险单给我看看", ALL),
     # 照旧的：同音、同键的常用说法不让给它们。
     (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL),
     (None, "wodezhijiataichangle", "我的指甲太长了", ALL), (None, "zhongwuchijiaozihaishimiantiao", "中午吃饺子还是面条", ALL),
