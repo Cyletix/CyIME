@@ -150,9 +150,11 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
 }
 
 // 子弹带, 安全带, 热带: 带 is the end of a word there (2026-12-28: 他把子弹带挂在胸前 became 子弹戴).
+// Asked about all the same before what is put on: 注意安全戴好头盔, 默默地戴上, and 耳机一戴.
 inline bool EndsInBelt(const std::string& text, std::size_t at) {
+  if (OneOf(text, at + 3, {"上", "着", "好", "口罩", "头盔", "帽", "安全帽", "手套", "眼镜", "耳机"})) return false;
   return EndsWithOneOf(text, at, {"弹", "皮", "领", "磁", "胶", "鞋", "腰", "绷", "吊", "丝", "肩", "裤", "背", "彩", "飘", "绑", "纽", "脐", "声", "海",
-                                  "宽", "窄", "热", "寒", "温", "地", "一", "附", "携", "连", "夹", "顺", "捎", "录像", "录音", "安全", "传送",
+                                  "宽", "窄", "热", "寒", "温", "地", "这一", "那一", "附", "携", "连", "夹", "顺", "捎", "录像", "录音", "安全", "传送",
                                   "松紧", "绿化", "隔离"});
 }
 

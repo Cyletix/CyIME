@@ -219,14 +219,19 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   // for the same one with 你 and a character that n only begins. All of those together (呢, 能, 那, on 14 keys 吧 as well) had
   // outweighed it, and 您 closes a sentence three times as often as somebody stops there. No other character needs it, and
   // done for all it takes back most of what this is for: 有什么藏 for 有什么餐 and the g of 馆.
+  // Not on nine keys, where 你们 begins with the same three (646) and is said far more often; and only against 你: 对比 with one
+  // more b on 14 keys (没法对比吧) is not 对您.
   std::set<string> polite;
-  static const string kNin = "您";
+  const auto EndsIn = [](const string& text, const string& last) {
+    return text.size() >= last.size() && text.compare(text.size() - last.size(), last.size(), last) == 0;
+  };
+  bool asked = !input.empty() && !(input.back() >= '2' && input.back() <= '9');
 #if defined(CYIME_T9_WORK_COUNTERS)
-  if (rival > 0)
+  asked = asked && rival > 0;
 #endif
+  if (asked)
   for (size_t i = 0; i < texts.size(); ++i) {
-    if (endings[i].begun || !std::isfinite((*scores)[i]) || texts[i].size() < kNin.size() ||
-        texts[i].compare(texts[i].size() - kNin.size(), kNin.size(), kNin) != 0) continue;
+    if (endings[i].begun || !std::isfinite((*scores)[i]) || !EndsIn(texts[i], "您")) continue;
     // Typed so, not read for nim, which 你吗 begins with.
     const auto& words = sentence(i).components();
     if (words.empty() || words.back().code.empty()) continue;
@@ -236,7 +241,8 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     if (typed) polite.insert(T9WithoutLast(texts[i], 1));
   }
   for (size_t i = 0; i < texts.size(); ++i) {
-    if (endings[i].begun && polite.count(T9WithoutLast(texts[i], 2))) endings[i] = T9Ending();
+    if (endings[i].begun && !polite.empty() && EndsIn(T9WithoutLast(texts[i], 1), "你") && polite.count(T9WithoutLast(texts[i], 2)))
+      endings[i] = T9Ending();
     if (!endings[i].keys.empty() && (endings[i].begun || whole_share > 0)) by_keys[endings[i].keys].push_back(i);
   }
   for (const auto& group : by_keys) {

@@ -25,7 +25,11 @@ BEGUN = [("ran hou zai bang zhao ge can g", "然后再帮找个餐", "14键"), (
          ("neng bang wo zhao yi jia y", "能帮我找一家", "14键"), ("wo men ke yi huan g", "我们可以换", "14键"),
          ("ming tian wo men yi qi qu k", "明天我们一起去", ALL), ("ni xian zai fang bian j", "你现在方便", "26键 九键")]
 WHOLE = [("ni chi fan le ma", "你吃饭了吗", ALL), ("zhe shi wo men jia de cai", "这是我们家的菜", ALL), ("wo ming tian qu bei jing a", "我明天去北京啊", "26键 14键"),
-         ("ta men hai mei you lai", "他们还没有来", ALL), ("jin tian de tian qi zhen hao", "今天的天气真好", ALL), ("wo zhi dao le", "我知道了", ALL)]
+         ("ta men hai mei you lai", "他们还没有来", ALL), ("jin tian de tian qi zhen hao", "今天的天气真好", ALL), ("wo zhi dao le", "我知道了", ALL),
+         # 2026-12-28：您（nin）打全了，不是「你」后面又打了一个 n：以前成了「你呢」，14 键还有「你吧」。
+         ("hai xiang ma fan nin", "还想麻烦您", "26键 14键"), ("you wen ti zai wen nin", "有问题再问您", "26键"), ("dou hen shi he nin", "都很适合您", "26键 14键"),
+         ("wo jue de hen shi he nin", "我觉得很适合您", "26键 14键"), ("you xu yao zai zhao nin", "有需要再找您", "26键"),
+         ("wo men lai dui bi n", "我们来对比吧", "14键"), ("mei fa dui bi n", "没法对比吧", "14键")]
 
 
 def main() -> int:
