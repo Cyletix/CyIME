@@ -18,6 +18,7 @@
    }
   }
  ],
- "every": 2,
- "shards": 5
+ "every": 5,
+ "shards": 5,
+ "cases": "spoken-cases.tsv"
 }
