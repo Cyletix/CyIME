@@ -205,8 +205,51 @@ index a034da9..e1f9b04 100644
  };
  
  }  // namespace rime
+diff --git a/src/rime/algo/calculus.cc b/src/rime/algo/calculus.cc
+index 504f8da..c6f7064 100644
+--- a/src/rime/algo/calculus.cc
++++ b/src/rime/algo/calculus.cc
+@@ -14,6 +14,7 @@ namespace rime {
+ const double kAbbreviationPenalty = -0.6931471805599453;   // log(0.5)
+ const double kFuzzySpellingPenalty = -0.6931471805599453;  // log(0.5)
+ const double kCorrectionPenalty = -4.605170185988091;      // log(0.01)
++const double kSlipPenalty = -2.995732273553991;  // CyIME: log(0.05), "slip"
+ 
+ Calculus::Calculus() {
+   Register("xlit", &Transliteration::Parse);
+@@ -175,6 +176,13 @@ Calculation* Derivation::Parse(const vector<string>& args) {
+       x->replacement_.assign(right);
+       return x.release();
+     }
++    // CyIME: a known slip of the hand (hzi for zhi): still a normal spelling, at a price (SpellingProperties::SlipSpelling).
++    if (tag == "slip") {
++      the<Slip> x(new Slip);
++      x->pattern_.assign(left);
++      x->replacement_.assign(right);
++      return x.release();
++    }
+     // tag 無法識別, 作爲普通 derive 處理
+   }
+ 
+@@ -232,6 +240,16 @@ bool Abbreviation::Apply(Spelling* spelling) {
+   return result;
+ }
+ 
++// Slip
++
++bool Slip::Apply(Spelling* spelling) {
++  bool result = Transformation::Apply(spelling);
++  if (result) {
++    spelling->properties.credibility += kSlipPenalty;
++  }
++  return result;
++}
++
+ // Correction
+ 
+ bool Correction::Apply(Spelling* spelling) {
 diff --git a/src/rime/algo/calculus.h b/src/rime/algo/calculus.h
-index 9eece2c..1c47c80 100644
+index 9eece2c..0cb80e2 100644
 --- a/src/rime/algo/calculus.h
 +++ b/src/rime/algo/calculus.h
 @@ -25,6 +25,8 @@ class Calculation {
@@ -234,11 +277,24 @@ index 9eece2c..1c47c80 100644
  
   protected:
    boost::regex pattern_;
+@@ -96,6 +100,12 @@ class Correction : public Derivation {
+   bool Apply(Spelling* spelling) override;
+ };
+ 
++// CyIME: derive/zyx/zxy/slip
++class Slip : public Derivation {
++ public:
++  bool Apply(Spelling* spelling) override;
++};
++
+ }  // namespace rime
+ 
+ #endif  // RIME_CALCULUS_H_
 diff --git a/src/rime/algo/spelling.h b/src/rime/algo/spelling.h
-index 5242f6d..4a67da8 100644
+index 5242f6d..7f1d743 100644
 --- a/src/rime/algo/spelling.h
 +++ b/src/rime/algo/spelling.h
-@@ -27,6 +27,14 @@ struct SpellingProperties {
+@@ -27,6 +27,18 @@ struct SpellingProperties {
    double credibility = 0.0;
    string tips;
    bool is_correction = false;
@@ -250,11 +306,15 @@ index 5242f6d..4a67da8 100644
 +  bool cyime_extra = false;
 +  // CyIME: the initial reading of a final merged 14-key key, kept behind the full syllable.
 +  bool cyime_merged_tail = false;
++
++  // CyIME: spelled by a derive/…/…/slip rule (hzi for zhi, credibility log(0.05)): a reading of the letters like any other,
++  // but not one that leaves no room for the letters' own (h'zi 孩子). Fuzzy sounds cost log(0.5) each.
++  bool IsSlip() const { return type <= kFuzzySpelling && !is_correction && credibility < -2.5; }
  
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..aef4070 100644
+index a575178..4257eb1 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -483,7 +543,7 @@ index a575178..aef4070 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +336,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,21 +336,65 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -543,7 +603,18 @@ index a575178..aef4070 100644
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -208,9 +425,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+             // let end_vertex_type be the best (smaller) type of spelling
+             // that ends at the vertex
+-            if (end_vertex_type > props.type && !props.is_correction) {
+-              end_vertex_type = props.type;
++            // CyIME: a slip (IsSlip) ends it as an initial does, so it takes no initial reading away.
++            const SpellingType ends = props.IsSlip() ? kAbbreviation : props.type;
++            if (end_vertex_type > ends && !props.is_correction) {
++              end_vertex_type = ends;
+             }
+           }
+           accessor.Next();
+@@ -208,9 +427,82 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -601,7 +672,8 @@ index a575178..aef4070 100644
 +        if (!connected.count(end)) continue;
 +        connected.insert(at);
 +        if (std::any_of(to.second.begin(), to.second.end(), [](const auto& spelling) {
-+              return spelling.second.type < kAbbreviation && !spelling.second.is_correction; })) {
++              return spelling.second.type < kAbbreviation && !spelling.second.is_correction &&
++                  !spelling.second.IsSlip(); })) {
 +          const auto next = full_until.find(end);
 +          until = (std::max)(until, next == full_until.end() ? end : (std::max)(end, next->second));
 +        }
@@ -626,7 +698,7 @@ index a575178..aef4070 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +510,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +513,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -675,7 +747,7 @@ index a575178..aef4070 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +564,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +567,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -686,7 +758,7 @@ index a575178..aef4070 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +575,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +578,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
@@ -737,7 +809,7 @@ index a575178..aef4070 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +663,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +666,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -784,7 +856,7 @@ index a575178..aef4070 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +832,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +835,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -799,7 +871,7 @@ index a575178..aef4070 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +847,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +850,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -837,7 +909,7 @@ index a575178..aef4070 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +890,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +893,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -848,7 +920,7 @@ index a575178..aef4070 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -500,6 +934,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -500,6 +937,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
      }
    }
  
@@ -856,7 +928,7 @@ index a575178..aef4070 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    graph->indices.clear();
-@@ -541,6 +976,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +979,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
