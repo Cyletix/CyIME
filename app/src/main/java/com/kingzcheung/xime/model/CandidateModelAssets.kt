@@ -334,7 +334,7 @@ internal fun activeVariant(runtime: File, variants: List<Pair<ModelInfo, File>>)
     val name = variants.firstOrNull()?.first?.files?.firstOrNull()?.name ?: return null
     val installed = modelDownloadFile(runtime, name).takeIf { it.isFile } ?: return null
     return variants.firstOrNull { (model, dir) ->
-        val stored = File(dir, name)
+        val stored = modelDownloadFile(dir, name)
         stored.isFile && runCatching { Files.isSameFile(stored.toPath(), installed.toPath()) }.getOrDefault(false) &&
             (!isRuntimeLink(stored) || model.versions.any { hasDownloadedModelFiles(dir, it) })
     }?.first
@@ -349,23 +349,27 @@ internal fun hardLink(name: File, existing: File) { Files.createLink(name.toPath
 /**
  * 建不了硬链接时：把下载好的 [stored] 挪到 [destination]（同一个分区，只改名，不拷），models/ 里原来的位置换成指向它的软链接，
  * 同一个模型只占一份空间。真文件放在 rime/：引擎、备份、升级看到的都是普通文件。
- * [destination] 已有文件时不覆盖，抛 [FileAlreadyExistsException]。软链接也建不了时退回拷贝，两边各一份。
+ * [destination] 已有文件时不覆盖，抛 [FileAlreadyExistsException]；[replace] 时一步换掉，中途失败旧的还在。
+ * 软链接也建不了时退回拷贝，两边各一份。
  */
-internal fun moveIntoRuntime(stored: File, destination: File) {
-    if (destination.exists()) throw FileAlreadyExistsException(destination.path)
+internal fun moveIntoRuntime(stored: File, destination: File, replace: Boolean = false) {
+    if (!replace && destination.exists()) throw FileAlreadyExistsException(destination.path)
+    fun publish(file: File) {
+        if (replace) Files.move(file.toPath(), destination.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        else Files.move(file.toPath(), destination.toPath())
+    }
+    // 先把链接备好，两次改名紧挨着，被系统收掉进程时几乎不会停在中间。
     val link = File(stored.parentFile, ".${stored.name}.${UUID.randomUUID()}.link")
     try {
-        // 先把链接备好，两次改名紧挨着，被系统收掉进程时几乎不会停在中间。
-        val linked = runCatching { Files.createSymbolicLink(link.toPath(), destination.absoluteFile.toPath()) }.isSuccess
-        if (!linked) {
-            val copy = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.installing")
-            try { stored.copyTo(copy, overwrite = true); Files.move(copy.toPath(), destination.toPath()) } finally { copy.delete() }
+        if (runCatching { Files.createSymbolicLink(link.toPath(), destination.absoluteFile.toPath()) }.isSuccess) {
+            publish(stored)
+            Files.move(link.toPath(), stored.toPath())
             return
         }
-        Files.move(stored.toPath(), destination.toPath())
-        try { Files.move(link.toPath(), stored.toPath()) }
-        catch (error: Exception) { Files.move(destination.toPath(), stored.toPath()); throw error }
     } finally { Files.deleteIfExists(link.toPath()) }
+    val copy = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.installing")
+    try { stored.copyTo(copy, overwrite = true); publish(copy) } finally { copy.delete() }
 }
 
 /**
@@ -415,7 +419,7 @@ internal fun installCandidateModel(
         if (existing.exists()) {
             // 内容一样却是另一份拷贝（安装包带的那份、以前拷来的）：只留一份，
             // 不然同一个模型白占两份空间（九键词组模型约 200 MB），而且每次完整启动都要把两份各算一遍哈希。
-            try { verifyModelDigest(existing, info.sha256); relinkSameContent(storedFile(source, version, info.name), existing, link); false }
+            try { verifyModelDigest(existing, info.sha256); relinkSameContent(findModelFile(source, version, info.name), existing, link); false }
             catch (error: IOException) {
                 if (!canReplace(info.name, existing))
                     throw KeptUserModelException("保留已有不同版本的 ${info.name}，未覆盖；请先移走该文件后重试", error)
@@ -431,7 +435,7 @@ internal fun installCandidateModel(
     try {
         // Publish the vocabulary before ONNX so an active resolver never sees a model without it.
         for (info in missing.sortedBy { it.name.endsWith(".onnx") }) {
-            val input = storedFile(source, version, info.name)
+            val input = findModelFile(source, version, info.name)
             val destination = modelDownloadFile(runtime, info.name)
             val temporary = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.installing")
             val linked = try { link(temporary, input); true } catch (_: Exception) { temporary.delete(); false }
@@ -439,9 +443,9 @@ internal fun installCandidateModel(
         }
         for ((input, temporary, destination) in pending) {
             // 新文件已全部校验通过，才移走要替换的旧文件。
+            if (temporary == null) { moveIntoRuntime(input, destination, replace = destination.name in replaced); continue }
             if (destination.name in replaced && destination.exists() && !destination.delete())
                 throw IOException("无法替换旧的 ${destination.name}")
-            if (temporary == null) { moveIntoRuntime(input, destination); continue }
             // A link publishes atomically without replacing a destination created after preflight.
             try { link(destination, temporary) }
             catch (exists: FileAlreadyExistsException) { throw exists }
@@ -453,11 +457,4 @@ internal fun installCandidateModel(
         }
         return true
     } finally { pending.forEach { it.second?.delete() } }
-}
-
-/** 下载目录里这个文件自己的名字，不顺着软链接走到 rime/。 */
-private fun storedFile(source: File, version: ModelVersion, name: String): File {
-    modelDownloadFile(source, name) // 只借它检查名字没有跑出目录
-    val direct = File(source, name)
-    return if (direct.isFile) direct else findModelFile(source, version, name)
 }

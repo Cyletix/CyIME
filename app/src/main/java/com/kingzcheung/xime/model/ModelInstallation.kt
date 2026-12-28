@@ -59,9 +59,14 @@ internal class ModelInstallGuard {
     }
 }
 
+/**
+ * [directory] 里名叫 [name] 的文件；名字跑出目录的（../、中间夹着指到外面的链接）一律拒绝。
+ * 最后一级不顺着链接走：models/ 里装好的候选模型是指向 rime/ 的软链接（[moveIntoRuntime]），要的是链接自己。
+ */
 internal fun modelDownloadFile(directory: File, name: String): File {
     val root = directory.canonicalFile
-    val file = File(root, name).canonicalFile
+    val named = File(root, name).toPath().normalize().toFile()
+    val file = named.parentFile?.let { File(it.canonicalFile, named.name) } ?: named
     if (name.isBlank() || name.startsWith('/') || name.startsWith('\\') ||
         Regex("^[A-Za-z]:").containsMatchIn(name) || file == root || !file.toPath().startsWith(root.toPath())) {
         throw IOException("模型文件路径超出下载目录")
@@ -112,12 +117,13 @@ internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: Fi
     target.parentFile?.mkdirs()
     target.delete()
     return try {
-        link(target, existing)
+        link(target, existing.canonicalFile)
         true
     } catch (_: Exception) {
-        // existing 已经顺着链接走到底（modelDownloadFile），models/ 里的软链接在这里也是 rime/ 的那份。
-        if (runtime != null && existing.parentFile == runtime.canonicalFile && runCatching {
-                java.nio.file.Files.createSymbolicLink(target.toPath(), existing.toPath()) }.isSuccess) return true
+        // models/ 里的是链接时顺着走到底，就是 rime/ 的那份。
+        val real = existing.canonicalFile
+        if (runtime != null && real.parentFile == runtime.canonicalFile && runCatching {
+                java.nio.file.Files.createSymbolicLink(target.toPath(), real.toPath()) }.isSuccess) return true
         runCatching { existing.copyTo(target, overwrite = true) }.onFailure { target.delete() }.isSuccess
     }
 }
