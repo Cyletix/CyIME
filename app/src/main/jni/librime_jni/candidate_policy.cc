@@ -2866,7 +2866,7 @@ class CandidatePolicy : public Filter {
                                 : sentence->components().size() == 1 ? &sentence->components().front() : nullptr;
         if (word && model.LearnedName(p->text(), word->commit_count,
                                       cyime::DictionaryKnows(word->evidence, word->sentence_weight,
-                                                             word->evidence_bonus))) {
+                                                             word->evidence_bonus), false)) {
           choice->open = true;  // 他家的 is no name
           return {};
         }
