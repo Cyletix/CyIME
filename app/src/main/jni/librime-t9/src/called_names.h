@@ -10,6 +10,9 @@
 // everybody of that surname but kKnownShare, and comes before a stranger of the same keys in the same sentence (kKnownAhead):
 // 谢谢许老师 went back to 徐老师 after 许老师 had been picked twice.
 //
+// The same for somebody known by the full name (刘磊, 高子安: picked before, or standing in the text before), whom no model has
+// read of: the sentence is also read with kPersonAs in the name's place (KnownCalled::PeopleIn).
+//
 // Header only, no Rime types: tested in test/called_names_test.cc.
 #ifndef CYIME_CALLED_NAMES_H_
 #define CYIME_CALLED_NAMES_H_
@@ -48,6 +51,28 @@ inline double CalledGain() {
 #else
   return kCalledGain;
 #endif
+}
+
+// Who stands in for somebody known by the full name.
+constexpr char kPersonAs[] = "王哥";
+constexpr double kPersonGain = 2.0;
+
+inline double PersonGain() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double gain = [] { const char* v = std::getenv("CYIME_PERSON"); return !v ? kPersonGain : std::string(v) == "off" ? -HUGE_VAL : std::atof(v); }();
+  return gain;
+#else
+  return kPersonGain;
+#endif
+}
+
+inline const std::string& PersonAs() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const std::string as = [] { const char* v = std::getenv("CYIME_PERSON_AS"); return std::string(v ? v : kPersonAs); }();
+#else
+  static const std::string as = kPersonAs;
+#endif
+  return as;
 }
 
 inline double KnownShare() {
@@ -104,9 +129,10 @@ class KnownCalled {
     if (text.size() < kLeast || text.size() > kMost || Has(text)) return;
     const auto names = PersonNames::Shared();
     if (!names) return;
+    const bool person = std::isfinite(PersonGain()) && names->PersonsSurname(text) >= 0;
     const auto called = CalledNames(text, *names);
-    if (called.size() != 1 || called.front().from != 0 || called.front().length != text.size() ||
-        names->Surnamelike(text.substr(called.front().at, called.front().bytes)) < PersonNames::kSurnameAtLeast) return;
+    if (!person && (called.size() != 1 || called.front().from != 0 || called.front().length != text.size() ||
+        names->Surnamelike(text.substr(called.front().at, called.front().bytes)) < PersonNames::kSurnameAtLeast)) return;
     std::lock_guard<std::mutex> hold(State().lock);
     if (State().people.size() < kPeople && State().people.insert(text).second) ++State().revision;
     State().count.store(State().people.size(), std::memory_order_relaxed);
@@ -124,6 +150,25 @@ class KnownCalled {
     if (!State().count.load(std::memory_order_relaxed)) return false;
     std::lock_guard<std::mutex> hold(State().lock);
     return State().people.count(text) > 0;
+  }
+  // The full names in `text` of somebody picked before or named in `left_context`, from the left: `at` is that of the whole.
+  static std::vector<CalledName> PeopleIn(const std::string& text, const std::string& left_context, const PersonNames& names) {
+    constexpr size_t kHan = 3;
+    std::vector<CalledName> out;
+    if (!std::isfinite(PersonGain()) || (!State().count.load(std::memory_order_relaxed) && left_context.empty())) return out;
+    for (size_t at = 0; at + 2 * kHan <= text.size();) {
+      if ((static_cast<unsigned char>(text[at]) & 0xF0) != 0xE0) { ++at; continue; }
+      size_t length = 0;
+      if (names.Percent(text.substr(at, kHan)) > 0 || names.Percent(text.substr(at, 2 * kHan)) > 0)
+        for (size_t n = 4; !length && n >= 2; --n) {
+          if (at + n * kHan > text.size()) continue;
+          const std::string whole = text.substr(at, n * kHan);
+          if (names.PersonsSurname(whole) >= 0 && (Has(whole) || left_context.find(whole) != std::string::npos)) length = n * kHan;
+        }
+      if (length) out.push_back({at, length, 0, at, length});
+      at += length ? length : kHan;
+    }
+    return out;
   }
 
  private:
