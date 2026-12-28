@@ -252,13 +252,14 @@ data class CustomKeyboardLayout(
      * 雾凇「自动纠错」那段拼错的写法（hzi → zhi、shou 写成 hsou 再省成 hso）原来是 derive，和打对的同权。26 键上这些写法
      * 不是任何正确的拼音，合并键把组里的字母换成代表字母以后就撞上了：a、s 合并时 hso 成了 hao，haole 第二个是「瘦了」，
      * haolea 首选「瘦了啊」，纠错全关也一样（11-30 群友报的 18 键）。合并键布局上把这段改成 fuzz：拼错的照样打得出，
-     * 排在打对的后面，同 14 键容错拼写降权。找不到这段的开头（abbrev 大写转小写那条）时原样不动。
+     * 排在打对的后面，同 14 键容错拼写降权。26 键上这段带的 slip 记号（按手滑打折）一起去掉。找不到这段的开头（abbrev 大写转小写那条）时原样不动。
      */
     internal fun typoRulesAsFuzz(speller: String): String {
         val at = speller.indexOf(TYPO_RULES_AFTER)
         if (at < 0) return speller
         val end = speller.indexOf('\n', at).let { if (it < 0) speller.length else it }
-        return speller.substring(0, end) + speller.substring(end).replace(Regex("(?m)^(\\s*)- derive/"), "\$1- fuzz/")
+        return speller.substring(0, end) + speller.substring(end)
+            .replace(Regex("(?m)^(\\s*)- derive/"), "\$1- fuzz/").replace(Regex("(?m)^(\\s*- fuzz/[^/]+/[^/]*/)slip"), "\$1")
     }
 
     companion object {
