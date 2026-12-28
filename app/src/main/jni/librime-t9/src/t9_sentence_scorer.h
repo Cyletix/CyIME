@@ -67,6 +67,15 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
 // computed here alone; false, and nothing to go by, where ONNX Runtime does it, or a key waits.
 bool T9LastCharacterGains(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<std::pair<std::string, float>>& characters, std::vector<double>* gains);
+// How much too little the sentence model makes of each of `words` (with ln P by the word counts), ln, 0 for nearly all of
+// them. It reads characters and learnt from chat: 氯雷他定 standing alone is e^-36 to it where the counts say e^-16, and a
+// sentence with such a word lost to any other reading of its keys, however little sense that made (旅客划定快用完了). That is
+// its not knowing the word, not something about the sentence, so it is asked about the word alone, once, and the word
+// gets the same help wherever it stands. False, and nothing to go by, where ONNX Runtime does it, or a key waits.
+bool T9UnreadWords(const std::string& model, const std::vector<std::pair<std::string, double>>& words,
+                   std::vector<double>* help);
+// The most the counts may say of a word that is asked about: the model knows every common one.
+double T9UnreadCount();
 // The same as T9ScoreSentencesSync for the beginnings of sentences, of any length from one character on, in a search from the first key to the
 // last: T9BeginSentenceSearch, then a T9ScoreBeginnings at every place. What one call reads is there for the next, so a
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).

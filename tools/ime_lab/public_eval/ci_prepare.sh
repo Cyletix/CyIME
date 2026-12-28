@@ -41,6 +41,7 @@ python3 "$java/public_eval/build_middle_set.py" --sample "$work/eval/cases.tsv" 
 python3 "$java/public_eval/build_middle_set.py" "$work/eval/middle-sentences.tsv" "$work/eval/middle-cases.tsv" --all
 python3 "$java/public_eval/build_nova_set.py" "$work/nova" "$work/eval"; rm -rf "$work/nova"
 python3 "$java/public_eval/build_numeral_set.py" "$work/eval"
+python3 "$java/public_eval/build_thing_set.py" "$work/eval"
 python3 "$java/names/build_titles.py" "$work/eval/title-cases.tsv"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")

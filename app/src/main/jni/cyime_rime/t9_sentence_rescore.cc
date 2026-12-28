@@ -508,6 +508,40 @@ bool T9InitialsOnly(const string& input) {
   return true;
 }
 
+void T9UnreadHelp::Note(const string& word) {
+  // Two to eight Han characters.
+  if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || words_.count(word)) return;
+  const int32_t id = ngram_->Id(word);
+  if (id == ::T9NgramModel::kUnseen) return;
+  const double counts = ngram_->LogProb(::T9NgramModel::kUnseen, id);
+  if (counts < T9UnreadCount()) words_.emplace(word, counts);
+}
+
+void T9UnreadHelp::Add(const vector<string>& texts, vector<double>* scores) {
+  if (words_.empty()) return;
+  const vector<std::pair<string, double>> words(words_.begin(), words_.end());
+  vector<double> help;
+  if (!T9UnreadWords(model_, words, &help)) return;
+  vector<size_t> order;
+  for (size_t i = 0; i < words.size(); ++i)
+    if (help[i] > 0) order.push_back(i);
+  if (order.empty()) return;
+  // 枇杷膏 before 枇杷 in it: a character is helped once.
+  std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return words[a].first.size() > words[b].first.size(); });
+  for (size_t j = 0; j < texts.size(); ++j) {
+    if (!std::isfinite((*scores)[j])) continue;
+    vector<char> taken(texts[j].size(), 0);
+    for (const size_t i : order) {
+      const string& word = words[i].first;
+      for (size_t at = texts[j].find(word); at != string::npos; at = texts[j].find(word, at + word.size())) {
+        if (std::any_of(taken.begin() + at, taken.begin() + at + word.size(), [](char t) { return t != 0; })) continue;
+        std::fill(taken.begin() + at, taken.begin() + at + word.size(), 1);
+        (*scores)[j] += help[i];
+      }
+    }
+  }
+}
+
 // Host comparisons only: CYIME_LISTED_NAMES=0 is the engine before 2026-12-28.
 static bool ListedNames() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1143,6 +1177,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               neural.size() == cands.size() && std::isfinite(neural[0])) {
             // What the user typed after the same characters, for the sentence model too (learned_characters.h).
             T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+            T9HelpUnreadSentences(kv_opts->model, ngram, texts, [&](size_t j) -> const Sentence& { return *cands[j].sent; }, &neural);
             const auto last_key = T9WeighLastKey(kv_opts->model, kv_ctx, q.input, q.start, q.translator ? q.translator->dict() : nullptr, texts,
                                                  [&](size_t j) -> const Sentence& { return *cands[j].sent; }, kv_opts->last_key_begun, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1444,6 +1479,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == texts.size() && std::isfinite(neural[0])) {
           T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+          T9HelpUnreadSentences(kv_opts->model, ngram, texts,
+                                [&](size_t j) -> const Sentence& { return j ? *weighed[j - 1].sentence : *lead; }, &neural);
           an<Sentence> winner;
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {
@@ -1524,6 +1561,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == texts.size() && std::isfinite(neural[0])) {
           T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+          T9HelpUnreadSentences(kv_opts->model, ngram, texts,
+                                [&](size_t j) -> const Sentence& { return j ? *readings[j - 1].sentence : *lead; }, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
           T9DumpSentence(q.input, 200, lead_engine, 0.0, neural[0], *lead);
           for (size_t j = 0; j < readings.size(); ++j)
@@ -1687,6 +1726,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == slips.size() && std::isfinite(neural[0])) {
           T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+          T9HelpUnreadSentences(kv_opts->model, ngram, texts, [&](size_t j) -> const Sentence& { return *slips[j].second; }, &neural);
           size_t win = 0;
           double best_gain = kv_opts->margin;
           for (size_t j = 1; j < slips.size(); ++j) {

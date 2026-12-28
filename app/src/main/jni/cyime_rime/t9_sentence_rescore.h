@@ -58,6 +58,38 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
   }
 }
 
+// Adds to the sentence model's `scores` of `texts` what it lacks of the words it does not know (T9UnreadWords). `each_word(j,
+// use)` calls use(word) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two
+// sentences with 蒙脱石散 stay as far apart as they were.
+class T9UnreadHelp {
+ public:
+  T9UnreadHelp(const string& model, const T9NgramModel* ngram) : model_(model), ngram_(ngram) {}
+  void Note(const string& word);
+  void Add(const vector<string>& texts, vector<double>* scores);
+
+ private:
+  const string& model_;
+  const T9NgramModel* ngram_;
+  std::map<string, double> words_;  // what the counts say
+};
+template <class EachWord>
+void T9HelpUnreadWords(const string& model, const T9NgramModel* ngram, const vector<string>& texts, EachWord each_word,
+                       vector<double>* scores) {
+  if (!ngram || scores->size() != texts.size()) return;
+  T9UnreadHelp help(model, ngram);
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j])) each_word(j, [&](const string& word) { help.Note(word); });
+  help.Add(texts, scores);
+}
+// The same for sentences: `sentence(j)` is the one of `texts[j]`.
+template <class SentenceOf>
+void T9HelpUnreadSentences(const string& model, const T9NgramModel* ngram, const vector<string>& texts, SentenceOf sentence,
+                           vector<double>* scores) {
+  T9HelpUnreadWords(model, ngram, texts, [&](size_t j, const auto& use) {
+    for (const auto& word : sentence(j).components()) use(word.text);
+  }, scores);
+}
+
 // What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
 // whole sentences (nine keys: t9_joint_decoder.cc; the letter layouts: t9_sentence_rescore.cc). `gains`, `win`: as
 // T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` (that model is not asked) and

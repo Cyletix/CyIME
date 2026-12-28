@@ -209,6 +209,7 @@ struct SentenceScorer {
   Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   std::unordered_map<std::string, int64_t> vocabulary;
   std::unordered_map<std::string, double> scores;
+  std::unordered_map<std::string, float> alone;  // T9UnreadWords: ln P of a word with nothing around it
   bool kv = false;
   int64_t past_layers = 6, past_heads = 6, past_head_dim = 64;
 
@@ -1077,6 +1078,60 @@ bool T9LastCharacterGains(const std::string& model, const std::string& left_cont
     return !waits() && gains->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 last key not weighed: " << error.what();
+    return false;
+  }
+}
+
+namespace {
+constexpr double kUnreadShare = 1.0, kUnreadSlack = 3.5, kUnreadCount = -11.0;
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons: CYIME_UNREAD_SHARE (0: off), CYIME_UNREAD_SLACK, CYIME_UNREAD_COUNT.
+double UnreadShare() { static const double v = Setting("CYIME_UNREAD_SHARE", kUnreadShare); return v; }
+double UnreadSlack() { static const double v = Setting("CYIME_UNREAD_SLACK", kUnreadSlack); return v; }
+#else
+double UnreadShare() { return kUnreadShare; }
+double UnreadSlack() { return kUnreadSlack; }
+#endif
+}  // namespace
+#if defined(CYIME_T9_WORK_COUNTERS)
+double T9UnreadCount() { static const double v = Setting("CYIME_UNREAD_COUNT", kUnreadCount); return v; }
+#else
+double T9UnreadCount() { return kUnreadCount; }
+#endif
+
+bool T9UnreadWords(const std::string& model, const std::vector<std::pair<std::string, double>>& words,
+                   std::vector<double>* help) {
+  if (words.empty() || !help || !(UnreadShare() > 0)) return false;
+  const auto waits = [] { return refining && KeyWaits(); };
+  if (waits()) return false;
+  try {
+    std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    constexpr size_t kAloneMost = 4096;
+    if (s->alone.size() > kAloneMost) s->alone.clear();
+    std::vector<const std::string*> ask;
+    std::vector<std::vector<int32_t>> tokens;
+    for (const auto& word : words) {
+      if (s->alone.count(word.first)) continue;
+      auto read = s->Tokens(word.first);
+      if (std::find(read.begin(), read.end(), 3) != read.end()) read.clear();  // <unk>: its ln P says nothing of this character
+      ask.push_back(&word.first);
+      tokens.push_back(std::move(read));
+    }
+    if (!ask.empty()) {
+      const auto read = s->own->Score({}, tokens, waits);
+      if (waits() || read.size() != ask.size()) return false;
+      for (size_t i = 0; i < ask.size(); ++i) s->alone[*ask[i]] = static_cast<float>(read[i]);
+    }
+    help->assign(words.size(), 0.0);
+    for (size_t i = 0; i < words.size(); ++i) {
+      const double less = words[i].second - s->alone[words[i].first] - UnreadSlack();
+      if (less > 0) (*help)[i] = UnreadShare() * less;  // (not for NaN)
+    }
+    return true;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 words not looked up: " << error.what();
     return false;
   }
 }
