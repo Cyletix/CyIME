@@ -26,6 +26,9 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("toutongdelihai", "头痛得厉害", "头痛的厉害"), ("butingdedadianhua", "不停地打电话", "不停的打电话"),
            ("chongxindengluyixia", "重新登录一下", "重新登陆一下"), ("zhanghaodenglushibai", "账号登录失败", "账号登陆失败"),
            ("tadaizheyanjing", "他戴着眼镜", "他带着眼镜"),
+           ("lushangdudeyidongbudong", "路上堵得一动不动", "路上堵的一动不动"), ("paizhaobawopaidehaopang", "拍照把我拍得好胖", "拍照把我拍的好胖"),
+           ("touyundelihaixiangtu", "头晕得厉害想吐", "头晕的厉害想吐"), ("nongdewohenfanzao", "弄得我很烦躁", "弄的我很烦躁"),
+           ("tazhangdekepiaoliangle", "她长得可漂亮了", "她长的可漂亮了"), ("zhengdegenzhendeyiyang", "整得跟真的一样", "整的跟真的一样"),
            ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理")]
 KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdejiaobu", "匆匆的脚步", "匆匆地脚步"), ("jingjingdeyewan", "静静的夜晚", "静静地夜晚"),
         ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
@@ -35,7 +38,8 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("zhanneideduanxin", "站内的短信", "站内地短信"), ("youhenduodemingyanyuan", "有很多的名演员", "有很多地名演员"),
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"),
-        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("shuodeyoudaoli", "说得有道理", "说地有道理")]
+        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
+        ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 
 # 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。
 LEARNED = [([("F", "xiede")], "xiedetailiaocaole", "写得太潦草了"), ([("T", "xiede", "写的")] * 5, "xiedetailiaocaole", "写得太潦草了"),

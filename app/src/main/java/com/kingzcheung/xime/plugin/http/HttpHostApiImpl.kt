@@ -98,7 +98,7 @@ class HttpHostApiImpl(
             val requestBody = (body ?: ByteArray(0)).toRequestBody(contentType.toMediaType())
             when (method.uppercase()) {
                 "GET" -> requestBuilder.get()
-                "DELETE" -> requestBuilder.delete()
+                "DELETE" -> if (body == null || body.isEmpty()) requestBuilder.delete() else requestBuilder.delete(requestBody)
                 "HEAD" -> requestBuilder.head()
                 "PUT" -> requestBuilder.put(requestBody)
                 "POST" -> requestBuilder.post(requestBody)
