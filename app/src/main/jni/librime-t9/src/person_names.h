@@ -176,10 +176,12 @@ class PersonNames {
     return After(surname) >= std::log(kHardlyElse);
   }
   // The surname's word at the beginning of a text of a surname and two characters more, whether or not the table has the two as a
-  // given name (陈轶牧, 欧阳思珩); -1 for any other text. The caller has to know that the text is no phrase (陈年酒).
+  // given name (陈轶牧, 欧阳思珩); -1 for any other text, 武直-10 among them. The caller has to know that the text is no phrase (陈年酒).
   int32_t SurnameBeforeTwo(const std::string& text) const {
     constexpr size_t kTwo = 6, kHan = 3;
     if ((text.size() != kHan + kTwo && text.size() != 2 * kHan + kTwo) || IsAddress(text.substr(text.size() - kTwo))) return -1;
+    for (size_t at = 0; at < text.size(); at += kHan)
+      if ((static_cast<unsigned char>(text[at]) & 0xF0) != 0xE0) return -1;
     const auto found = surnames_.find(text.substr(0, text.size() - kTwo));
     return found != surnames_.end() && After(found->second) >= std::log(kSurnameAtLeast) ? found->second : -1;
   }

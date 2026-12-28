@@ -216,6 +216,10 @@ TEST_F(NgramModelTest, ADictionaryWordTheModelCanReadIsNoName) {
   // 你他: both characters outside the model, so the model has nothing to say about it wherever it stands.
   EXPECT_TRUE(model->LearnedName("你他", 1, true));
   EXPECT_TRUE(model->LearnedName("你他", 1, false));
+  // 企微: a word with a weight of its own (modern_words.h), no name in a sentence until picked three times.
+  EXPECT_FALSE(model->LearnedName("企微", 1, true));
+  EXPECT_TRUE(model->LearnedName("企微", 3, true));
+  EXPECT_TRUE(model->LearnedName("企微", 1, true, false)) << "typed by itself it keeps its place";
   // Unchanged: never picked, a model word, a single character.
   EXPECT_FALSE(model->LearnedName("我们", 0, false));
   EXPECT_FALSE(model->LearnedName("的", 5, false));

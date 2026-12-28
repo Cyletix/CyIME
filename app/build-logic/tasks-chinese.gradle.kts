@@ -970,7 +970,21 @@ val prepareChineseDictionaries by tasks.registering {
             .also { check(it.contains("  opencc_config: cyime_s2tw.json ")) { "Upstream traditionalize config changed" } }
         val vuRule = "    - derive/^([jqxy])v/\$1u/\n"
         val cnEnStable = "\ncn_en:\n  dictionary: \"\"\n  user_dict: en_dicts/cn_en\n  db_class: stabledb\n"
-        val baseSchema = taiwanForms(File(root, "rime_ice.schema.yaml").readText())
+        // rime-ice's 自动纠错 spellings (hzi for zhi, zuh for zhu) are derived like any correct spelling, so a word
+        // whose first or last character was typed by its initial could not be typed at all where the keys happen to
+        // spell one: hzi gave 只 知 之, 孩子 was on no page (#1319), likewise hzai 还在, hzuo 合作, sih 似乎, zuh 组合.
+        // As slips (librime patch, Calculus "slip") they cost ln 20 and leave the initials' reading in: 孩子 leads 只, three
+        // times as common, and hsi stays 是, not 会死.
+        fun autoCorrectAsSlips(schema: String): String {
+            val from = schema.indexOf("    ### 自动纠错\n")
+            val last = schema.indexOf("# lng → lang、leng、ling、long\n", from)
+            check(from > 0 && last > from) { "Upstream auto-correct spelling rules changed" }
+            val rule = Regex("(?m)^    - derive/[^/]+/[^/]*/")
+            val rules = schema.substring(from, last)
+            check(rule.findAll(rules).count() == 37) { "Upstream auto-correct spelling rules changed" }
+            return schema.substring(0, from) + rules.replace(rule) { it.value + "slip" } + schema.substring(last)
+        }
+        val baseSchema = autoCorrectAsSlips(taiwanForms(File(root, "rime_ice.schema.yaml").readText()))
             .also { check(it.split(cnEnStable).size == 2) { "Upstream cn_en translator changed" } }
             .replace(cnEnStable, "\ncn_en:\n  dictionary: cyime_cn_en\n  enable_user_dict: true\n")
             // Same footing as a fully typed pinyin word (script translator: initial_quality 1.2 + full coverage 1.0;

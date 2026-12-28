@@ -25,6 +25,7 @@
 #include <gram_encoding.h>
 #include <learned_context.h>
 #include <learned_evidence.h>
+#include <modern_words.h>
 #include <number_before.h>
 #include <rime/dict/dictionary.h>
 #include <rime/dict/prism.h>
@@ -1871,6 +1872,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     double learned = 0;
     // What the word can be of somebody's name (person_names.h).
     cyime::PersonNames::Said said;
+    // How common it is now (modern_words.h).
+    double modern = cyime::PersonNames::Never();
     // The surname of a name the user has picked before (杨志刚 learned whole); kUnseen for any other word.
     int32_t known_by = ::T9NgramModel::kUnseen;
   };
@@ -1891,6 +1894,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
     if (names) lm.said = names->Of(entry->text);
+    lm.modern = cyime::ModernWord(entry->text);
     if (names && entry->commit_count > 0) {
       const int32_t surname = o.t9_ngram_->KnownPerson(entry->text, lm.id);
       if (lm.id == ::T9NgramModel::kUnseen) lm.known_by = surname;  // a word of the model gets LearnedTextBonus below
@@ -1900,7 +1904,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)
       lm.learned = o.t9_learned_evidence_share_ * cyime::LearnedTextBonus(
           entry->evidence_bonus, entry->evidence / user_dict->evidence_prior(),
-          o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id));
+          std::max(lm.modern, o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id)));
     if (o.t9_readings_) {
       const auto readings = o.t9_readings_->find(entry->text);
       vector<string> spelling;
@@ -2023,7 +2027,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
     T9HelpUnreadWords(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), texts, [&](size_t j, const auto& use) {
       for (const T9Line* line = lines[j].get(); line; line = line->previous.get())
-        if (line->entry) use(line->entry->text);
+        if (line->entry) use(line->entry->text, T9DictionaryWeight(*line->entry));
     }, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
@@ -2151,6 +2155,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               lp = o.t9_ngram_->Chain(previous->lm_prev, previous->lm_id, first, o.t9_ngram_sentence_start_,
                                     lm.parts, &lm_prev, &lm_id,
                                     lm.typo || lm.typo_follow ? o.t9_ngram_typo_bigrams_.get() : nullptr);
+              if (!tail) lp = cyime::PersonNames::Either(lp, lm.modern);  // before what its picks add is measured
               // With t9/learned_evidence_prior a learned word's weight inside a sentence is the dictionary's with
               // its picks added (DictEntry::sentence_weight), read here like any dictionary weight.
               const double word_weight = evidence && entry->evidence > 0 ? entry->sentence_weight : entry->weight;
@@ -2185,6 +2190,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   ? o.t9_ngram_->LogProb(previous->lm_id, lm.id)
                   : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.id);
             }
+            if (!tail && lm.parts.empty()) lp = cyime::PersonNames::Either(lp, lm.modern);
             // Not where the last keys only begin its last syllable: a name comes when it is all there.
             if (!tail && lm.said.Any())
               lp = cyime::PersonNames::Either(lp, names->Next(previous->lm_id, lm.said));
