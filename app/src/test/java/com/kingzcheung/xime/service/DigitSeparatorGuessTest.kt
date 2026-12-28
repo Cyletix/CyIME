@@ -104,30 +104,32 @@ class DigitSeparatorGuessTest {
         val g = Field("5")
         g.punct("。"); g.punct("。")
         assertEquals("同一个键再点只改不加", "5。", g.text)
-        val h = Field("5")
+        val h = Field("价格是5")
         h.punct("。"); h.type(" ")
-        assertEquals("5。 ", h.text)
+        assertEquals("价格是5。 ", h.text)
     }
 
     @Test fun backspaceRightAfterTheChangeUndoesIt() {
-        val f = Field("5")
+        val f = Field("价格是5")
         f.punct("。"); f.type(" ")
         assertTrue(guess.undoOnDelete(f.ic, now))
-        assertEquals("5.", f.text)
+        assertEquals("价格是5.", f.text)
         // 撤销过就留着半角，后面打汉字不再改。
         f.type("版")
-        assertEquals("5.版", f.text)
+        assertEquals("价格是5.版", f.text)
         val g = Field("5")
         g.punct("。"); g.punct("。")
         assertTrue(guess.undoOnDelete(g.ic, now))
         assertEquals("5.", g.text)
         // 改成全角是被汉字带出来的：退格照常删汉字。
-        val h = Field("5")
+        val h = Field("价格是5")
         h.punct("。"); h.type("好")
+        assertEquals("价格是5。好", h.text)
         assertFalse(guess.undoOnDelete(h.ic, now))
         // 过了一会儿、或中间又打了别的：退格照常。
-        val k = Field("5")
+        val k = Field("价格是5")
         k.punct("。"); k.type(" ")
+        assertEquals("价格是5。 ", k.text)
         assertFalse(guess.undoOnDelete(k.ic, now + DigitSeparatorGuess.UNDO_WINDOW_MS + 1))
     }
 
@@ -141,6 +143,51 @@ class DigitSeparatorGuessTest {
         val g = Field("好")
         g.punct("。"); g.type("吗")
         assertEquals("好。吗", g.text)
+    }
+
+    @Test fun aListNumberAtTheStartOfALineKeepsItsDot() {
+        // #1318：行首「1」「。」空格，点以前被改成「1。 列表」。
+        for (next in listOf(" ", "列表", "apple", "「引号」", "“引号”", "　")) {
+            for (start in listOf("1", "12", "购物清单\n1", "1. 买菜\n2", "  3")) {
+                val f = Field(start)
+                f.punct("。"); f.type(next)
+                assertEquals("$start.$next", f.text)
+                assertFalse("没改过，退格照常", guess.undoOnDelete(f.ic, now))
+            }
+        }
+        // 空格后面接着打字也不再改。
+        val list = Field()
+        list.type("1"); list.punct("。"); list.type(" "); list.type("列表"); list.type("\n")
+        list.type("2"); list.punct("。"); list.type(" "); list.type("列表")
+        assertEquals("1. 列表\n2. 列表", list.text)
+    }
+
+    @Test fun aNumberInsideASentenceIsNotAListNumber() {
+        for (start in listOf("价格是5", "共3个，他要2", "100", "清单\n一共12", "很长很长很长很长很长的一句话里有5",
+            "3.14", "2026", "第1")) {
+            for (next in listOf(" ", "好")) {
+                val f = Field(start)
+                f.punct("。"); f.type(next)
+                assertEquals("$start。$next", f.text)
+            }
+        }
+        // 只管点：逗号、冒号照旧；同一个键再点、换行、发送还是句号。
+        val comma = Field("3")
+        comma.punct("，"); comma.type("你呢")
+        assertEquals("3，你呢", comma.text)
+        val colon = Field("8")
+        colon.punct("："); colon.type(" ")
+        assertEquals("8： ", colon.text)
+        val again = Field("3")
+        again.punct("。"); again.punct("。")
+        assertEquals("3。", again.text)
+        val sent = Field("3")
+        sent.punct("。")
+        guess.beforeEnter(sent.ic, newline = false, now = now)
+        assertEquals("3。", sent.text)
+        // 读到的开头不是输入框开头：不知道前面有没有字，不当编号。
+        assertFalse(DigitSeparatorGuess.isListNumber("1.", readsToStart = false))
+        assertTrue(DigitSeparatorGuess.isListNumber("字\n1.", readsToStart = false))
     }
 
     @Test fun enterSendsChinesePunctuation() {
