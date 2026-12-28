@@ -51,13 +51,16 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -185,6 +188,8 @@ internal fun FloatingKeyboardContainer(
     /** 单手带侧边按钮时外框整宽共用同一份背景修饰，避免卡片与空侧双层叠色或接缝割裂。 */
     unifiedSideBackdrop: Modifier? = null,
     fixedCutout: WindowInsets = WindowInsets.displayCutout,
+    /** [keyboardContent] 自己铺满底色（平常的键盘）；全屏手写书写区是透明的，不铺。 */
+    contentPaintsBackground: Boolean = true,
     /**
      * 分体显示中：固定卡片两边按屏幕对称留边。横屏挖孔、三键导航只在一边，系统把输入法窗口让开那一边（窗口里量不到挖孔），
      * 或卡片里让开挖孔，另一边贴到屏幕边：两半离屏幕边一远一近，左右手按键位置不对称（12-04 B 站评论截图）。
@@ -257,13 +262,22 @@ internal fun FloatingKeyboardContainer(
             val left = leftDp.dp
             val right = rightDp.dp
             // 让开的那条只铺键盘底色；分体挖着中缝时这层底色也挖掉中缝，不然中缝被它填上。
+            // 按键区自己铺底色时，这一层只画让开的那条：玻璃是半透明的，按键区底下再垫一层就比挖孔那条、
+            // 键盘底下的导航条都深，挖孔旁边和底下各露一条硬边（#1325）。外框已经整宽铺过（单手带侧边按钮）时不铺。
             val safeLoc = remember { IntArray(2) }
             var rootOrigin by remember { mutableStateOf(Offset.Zero) }
-            if (left > 0.dp || right > 0.dp) Box(Modifier.fillMaxSize()
+            if ((left > 0.dp || right > 0.dp) && !LocalUnifiedSideBackdropActive.current) Box(Modifier.fillMaxSize()
                 .onGloballyPositioned { rootOrigin = it.positionInRoot() }
                 .clipSplitGapColumn(splitGap?.takeIf { it.cutsKeyboard }?.gapX(), splitGap) {
                     hostView.liveWindowPosition(rootOrigin, safeLoc)
                 }
+                .then(if (!contentPaintsBackground) Modifier else Modifier.drawWithContent {
+                    // 和下面 absolutePadding 一样取整，接缝处不重叠、不露缝。
+                    val from = left.roundToPx().toFloat()
+                    clipRect(from, 0f, (size.width - right.roundToPx()).coerceAtLeast(from), size.height, ClipOp.Difference) {
+                        this@drawWithContent.drawContent()
+                    }
+                })
                 .keyboardPanelBackground(backgroundColor))
             Box(Modifier.fillMaxSize().absolutePadding(left = left, right = right)) { content() }
         }
