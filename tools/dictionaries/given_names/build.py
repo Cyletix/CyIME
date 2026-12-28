@@ -53,17 +53,18 @@ def read_given():
 
 
 def read_called():
-    after, before, one = {}, {}, {}
+    after, before, one, said = {}, {}, {}, {}
     for line in (HERE / "called.tsv").read_text(encoding="utf-8").splitlines():
         f = line.split("\t")
         if line[0] == "C":
             after[f[1]] = int(f[2])
+            said[f[1]] = int(f[3]) if len(f) > 3 else int(f[2])  # 引擎那张表用的
         elif line[0] == "P":
             before[f[1]] = int(f[2])
         elif line[0] in "123":
             for name in f[1].split():
                 one.setdefault(name, int(line[0]))
-    return after, before, one
+    return after, before, one, said
 
 
 def main():
@@ -75,12 +76,12 @@ def main():
     weights = dict(zip((1, 2, 3), map(int, a.weights.split(","))))
     names = read_given()
     surnames = [line.split("\t") for line in (HERE / "surnames.tsv").read_text(encoding="utf-8").splitlines() if line[0] != "#"]
-    after, before, one = read_called()
+    after, before, one, said_after = read_called()
     a.table.write_text("# 姓（占人口百分比）和名（相对分量），tools/dictionaries/given_names/build.py 生成，不手改。\n" +
                        "".join(f"S\t{x[0]}\t{x[1]}\n" for x in surnames) +
                        "".join(f"G\t{n}\t{SHARE[t]}\n" for n, t in names.items()) +
                        "".join(f"G\t{n}\t{SHARE_ONE[t]}\n" for n, t in one.items() if n not in after) +
-                       "".join(f"T\t{n}\t{w}\n" for n, w in after.items()), encoding="utf-8", newline="\n")
+                       "".join(f"T\t{n}\t{w}\n" for n, w in said_after.items()), encoding="utf-8", newline="\n")
     words, by_code, _ = new_words.load_dict()
     for line in (ROOT / "app/data/cyime_new_words.tsv").read_text(encoding="utf-8").splitlines():
         f = line.split("\t")
