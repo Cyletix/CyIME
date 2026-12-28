@@ -84,15 +84,17 @@ internal object SpeechPlanner {
     /** 融合要用 SenseVoice 的每帧概率当声音证据。 */
     const val ACOUSTIC_SCORER = "sensevoice"
 
-    /** 两个整句模型逐处融合的那一对（手机上要装得下两个，见 [AsrMemoryPressure.sizedForBeside]）。 */
-    const val TWO_FINALIZERS = "sensevoice>xasr"
-
     /**
      * 安卓这一场景接上了的模型。X-ASR 整句只有听写接了；字幕、录音转文字排上它就等于什么都不做
      * （12-28 审查查出：没装 SenseVoice、装了千问和 X-ASR 的，录音转文字会整篇空白）。
+     * 中文听写装了 X-ASR 整句、却不能两个一起听的（[roomForTwo]：内存装不下；或没有流式初稿，那条路没接），照旧只用 X-ASR。
      */
-    fun wired(scenario: SpeechScenario, installed: Set<String>): Set<String> =
-        if (scenario == SpeechScenario.DICTATION) installed else installed - "xasr"
+    fun wired(policy: SpeechPolicy, scenario: SpeechScenario, language: String, installed: Set<String>, roomForTwo: Boolean): Set<String> = when {
+        scenario != SpeechScenario.DICTATION -> installed - "xasr"
+        language == "zh" && "xasr" in installed && !(roomForTwo && installed.any { it in policy.draftOrder["zh"].orEmpty() }) ->
+            installed - ACOUSTIC_SCORER
+        else -> installed
+    }
 
     /** 模型目录里的 id → 调度表和判定模型里的名字；调度表不认识的模型返回 null。 */
     fun policyId(catalogId: String?): String? = when (catalogId) {
@@ -148,11 +150,10 @@ internal object SpeechPlanner {
 
     /**
      * [installed]：本机已下载完整的模型 id（调度表里的名字）；[rtf]：本机实测每秒音频的计算秒数，没测过返回 null 用先验。
-     * [without]：这台机器做不了的两步（「前>后」，如内存装不下两个整句模型），不排进去。
      * 调度表没有这种语言的组合时返回 null，调用方照旧用现有的语言默认模型。
      */
     fun plan(policy: SpeechPolicy, scenario: SpeechScenario, language: String, tier: DeviceTier, installed: Set<String>,
-        without: Set<String> = emptySet(), rtf: (String) -> Double? = { null }): SpeechPlan? {
+        rtf: (String) -> Double? = { null }): SpeechPlan? {
         val sc = policy.scenarios[scenario.id] ?: return null
         @Suppress("NAME_SHADOWING") val language = column(policy, scenario, language)
         fun usable(id: String) = id in installed && policy.models[id]?.supports(language) == true
@@ -182,7 +183,6 @@ internal object SpeechPlanner {
             // 两步：第一步直接用 r1 的结果（不与初稿融合），第二步的实测（r1>r2 这一对）才成立。
             for (r2 in refiners) {
                 // 同一个模型再听一遍（r2 == r1）只有表里量过这一对（如日语会议合窗再听）才算。
-                if ("$r1>$r2" in without) continue
                 val p = policy.pair(language, r1, r2) ?: continue
                 val (c2, f2) = if (p.fuse && canFuse) p.cer to true else p.secondAlone to false
                 options.add(SpeechPlan(draft, listOf(SpeechPlan.Step(r1, false), SpeechPlan.Step(r2, f2)), c2))
@@ -269,6 +269,6 @@ internal object SpeechPlanner {
     /** 自动（[choice] 为空或 [AUTO]）= [plan]；指定了 = 照指定的组合。 */
     fun choose(policy: SpeechPolicy, scenario: SpeechScenario, language: String, tier: DeviceTier, installed: Set<String>,
         choice: String?, rtf: (String) -> Double? = { null }): SpeechPlan? =
-        if (choice.isNullOrEmpty() || choice == AUTO) plan(policy, scenario, language, tier, installed, rtf = rtf)
+        if (choice.isNullOrEmpty() || choice == AUTO) plan(policy, scenario, language, tier, installed, rtf)
         else evaluate(policy, column(policy, scenario, language), choice, ACOUSTIC_SCORER in installed)
 }

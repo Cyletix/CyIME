@@ -386,8 +386,14 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val round = synchronized(besideLock) { if (besideLoading == besideRound) return; besideLoading = besideRound; besideRound }
         // 普通优先级：onnxruntime 的计算线程在这里建，跟着建它的线程走，压低了以后每次听都慢。
         Thread({
-            // 空跑一秒静音：头一次总是慢，别算到第一句话头上。
-            val loaded = runCatching { SenseVoiceCtc(dir).also { sv -> runCatching { sv.run(FloatArray(16000)) } } }.getOrNull()
+            // 先空跑一秒静音（头一次总是慢），再拿五秒静音定速：一直说长句的人也知道等不等得起。
+            val loaded = runCatching { SenseVoiceCtc(dir) }.getOrNull()
+            if (loaded != null) runCatching {
+                loaded.run(FloatArray(16000))
+                val startedAt = System.nanoTime()
+                loaded.run(FloatArray(5 * 16000))
+                besidePace.note(5.0, (System.nanoTime() - startedAt) / 1e6)
+            }
             val unused = synchronized(besideLock) {
                 if (besideLoading == round) besideLoading = -1
                 if (round == besideRound && senseVoiceCtc == null) { senseVoiceCtc = loaded; null } else loaded
@@ -399,11 +405,15 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     override fun sessionStarted() { if (finalizer != null) loadBeside() }
     override fun releaseBeside(): Boolean = selection.finalizerDir != null && dropBeside()
 
-    /** 放掉 SenseVoice，正在装的装完也马上放。只在没有会话用引擎时调用。 */
+    /** 放掉 SenseVoice，正在装的装完也马上放；两样都没有时返回 false。只在没有会话用引擎时调用。 */
     private fun dropBeside(): Boolean {
-        val old = synchronized(besideLock) { besideRound++; senseVoiceCtc.also { senseVoiceCtc = null } }
+        val (old, loading) = synchronized(besideLock) {
+            val loading = besideLoading == besideRound
+            besideRound++
+            senseVoiceCtc.also { senseVoiceCtc = null } to loading
+        }
         old?.close()
-        return old != null
+        return old != null || loading
     }
 
     private fun roomForBeside(): Boolean {

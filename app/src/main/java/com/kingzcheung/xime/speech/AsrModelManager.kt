@@ -317,8 +317,9 @@ class AsrModelManager(private val context: Context) {
     }
 
     private fun planned(scenario: SpeechScenario, language: String): SpeechPlan? = runCatching {
-        SpeechPlanner.plan(SpeechPolicy.load(context), scenario, language, DeviceTier.PHONE,
-            SpeechPlanner.wired(scenario, plannedInstalled()), if (roomForTwo) emptySet() else setOf(SpeechPlanner.TWO_FINALIZERS))
+        val policy = SpeechPolicy.load(context)
+        SpeechPlanner.plan(policy, scenario, language, DeviceTier.PHONE,
+            SpeechPlanner.wired(policy, scenario, language, plannedInstalled(), roomForTwo))
     }.getOrNull()
 
     /** 两个整句模型（SenseVoice、X-ASR）这台手机装不装得下。 */

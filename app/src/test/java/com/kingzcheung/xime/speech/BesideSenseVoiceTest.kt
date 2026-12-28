@@ -52,15 +52,16 @@ class BesideSenseVoiceTest {
     @Test fun plan_leavesOutWhatThisPhoneCannotDo() {
         val policy = SpeechPolicy.parse(listOf(java.io.File("src/main/assets/speech/speech-policy.json"),
             java.io.File("app/src/main/assets/speech/speech-policy.json")).first { it.isFile }.readText())
-        fun dictation(without: Set<String>, vararg installed: String) = SpeechPlanner.plan(policy, SpeechScenario.DICTATION, "zh",
-            DeviceTier.PHONE, installed.toSet(), without)!!
-        assertEquals("xasr", dictation(emptySet(), "xstream", "sensevoice", "xasr").finalModel)
-        // 装不下两个整句模型：流式 X-ASR > SenseVoice 4.67% 比只用 X-ASR 整句 4.74% 好。
-        assertEquals(listOf(SpeechPlan.Step("sensevoice", true)),
-            dictation(setOf(SpeechPlanner.TWO_FINALIZERS), "xstream", "sensevoice", "xasr").steps)
+        fun plan(s: SpeechScenario, room: Boolean, vararg installed: String) = SpeechPlanner.plan(policy, s, "zh", DeviceTier.PHONE,
+            SpeechPlanner.wired(policy, s, "zh", installed.toSet(), room))!!
+        assertEquals(listOf(SpeechPlan.Step("sensevoice", false), SpeechPlan.Step("xasr", true)),
+            plan(SpeechScenario.DICTATION, true, "xstream", "sensevoice", "xasr").steps)
+        val alone = listOf(SpeechPlan.Step("xasr", false))
+        assertEquals("装不下两个：和以前一样只用 X-ASR", alone, plan(SpeechScenario.DICTATION, false, "xstream", "sensevoice", "xasr").steps)
+        assertEquals("没有流式初稿：那条路没接", alone, plan(SpeechScenario.DICTATION, true, "sensevoice", "xasr").steps)
+        assertEquals("没装 X-ASR 的不受影响", listOf(SpeechPlan.Step("sensevoice", true)),
+            plan(SpeechScenario.DICTATION, false, "xstream", "sensevoice").steps)
         // 录音转文字没接 X-ASR 整句：装了它也还是千问。
-        val file = SpeechPlanner.plan(policy, SpeechScenario.FILE, "zh", DeviceTier.PHONE,
-            SpeechPlanner.wired(SpeechScenario.FILE, setOf("xasr", "qwen3")))!!
-        assertEquals("qwen3", file.finalModel)
+        assertEquals("qwen3", plan(SpeechScenario.FILE, true, "xasr", "qwen3").finalModel)
     }
 }
