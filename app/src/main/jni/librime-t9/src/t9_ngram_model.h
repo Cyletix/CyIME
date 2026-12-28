@@ -78,6 +78,30 @@ class T9NgramModel {
   // load of a pointer. Without the file, or before the call, there are none.
   void UseNames(const std::string& path) const;
   const cyime::PersonNames* Names() const { return names_.load(std::memory_order_acquire); }
+  // The surname of a full name the user has picked, kUnseen for a word or a phrase that only looks like one; `id` is its Id().
+  // PersonNames::KnownPerson for the whole. A name the model lacks may also be a phrase put together: 于 + 中国, 向 + 未来 (a
+  // given name everybody says, after a character that is not above all a surname). And a given name the table lacks (陈轶牧) is
+  // one where the model has nothing but rare single characters: 张 + 家的, 陈 + 年酒, 张华的 are phrases.
+  int32_t KnownPerson(const std::string& text, int32_t id) const {
+    const auto* names = Names();
+    if (!names) return kUnseen;
+    const int32_t surname = names->KnownPerson(text, id == kUnseen ? cyime::PersonNames::Never() : LnMl(id));
+    if (id != kUnseen) return surname;
+    if (surname >= 0) {
+      const std::string given = names->PersonIn(text);
+      const int32_t word = Id(given);
+      return word != kUnseen && names->EverydayGiven(given, LnMl(word)) && !names->HardlyElse(surname) ? kUnseen : surname;
+    }
+    const int32_t before = names->SurnameBeforeTwo(text);
+    if (before < 0) return kUnseen;
+    constexpr size_t kHan = 3;
+    constexpr double kCommon = -7.35;  // 的 -3.8 .. 很 -7.3; 天, 美, 子 are rarer
+    const std::string given = text.substr(text.size() - 2 * kHan);
+    if (Id(given) != kUnseen || Id(text.substr(0, text.size() - kHan)) != kUnseen) return kUnseen;
+    for (const auto& one : {given.substr(0, kHan), given.substr(kHan)})
+      if (const int32_t word = Id(one); word != kUnseen && LnMl(word) > kCommon) return kUnseen;
+    return before;
+  }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;
   static bool HasPair(const Pairs& pairs, int32_t first, int32_t second) {
