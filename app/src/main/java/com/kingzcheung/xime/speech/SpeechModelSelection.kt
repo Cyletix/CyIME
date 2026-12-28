@@ -59,6 +59,7 @@ internal object SpeechModelSelection {
     /**
      * 整句定稿用哪个模型由调度器定（[AsrModelManager.plannedFinalizer]，speech-arch-1214）：X-ASR 下载了就用它。
      * 依据：公开 600 段 X-ASR 整句 7.98% 对 SenseVoice 8.96%（区间不跨 0），他本人 26 段 7.59% 对 10.20%。
+     * 2026-12-28 起内存够的手机两个一起听、逐处融合（[SherpaSpeechEngine] 的 fuseFinalizer），比只用哪一个都准。
      * 2026-11-22 他在平板上真用觉得 X-ASR 不如 SenseVoice，与实测相反；以后用他真用后手改的记录重新定（调度表改一行）。
      * 这里只是读不到调度表时的退路。
      */

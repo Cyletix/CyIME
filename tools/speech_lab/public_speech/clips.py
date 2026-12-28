@@ -90,7 +90,7 @@ def main(out, groups, more):
         for file in ["test-00000-of-00001"] + (["validation-00000-of-00001", "train-00000-of-00003"] if more > 1 else []):
             for r in pq.read_table(fetch(f"CAiRE/ASCEND/resolve/main/main/{file}.parquet", "a.parquet")).to_pylist():
                 if r["language"] == "zh":
-                    keep("ascend", r["id"], r["transcription"], r["audio"]["bytes"])
+                    keep("ascend", f"{file[:4]}-{r['id']}", r["transcription"], r["audio"]["bytes"])
     table.close()
 
 

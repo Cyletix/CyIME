@@ -350,7 +350,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
 
     /**
      * 整句定稿：X-ASR 和 SenseVoice 各听一遍，每一处分歧交给判定模型（[EvidenceFusion]，SenseVoice > X-ASR）。两个同时听，
-     * 等的是慢的那个，不是两个相加。12-28 公开录音一万多句：错字比只用 X-ASR 少约一成（tools/speech_lab/public_speech）。
+     * 等的是慢的那个，不是两个相加。12-28 公开录音 15,573 段：字错率 4.74 → 4.39%（只用 X-ASR 还不如没装它、流式 X-ASR 和 SenseVoice 融合的 4.67%）。
      * SenseVoice 没装好、这台手机听得慢、调度表说这一对不融合时返回 null，调用方照旧只用 X-ASR。
      */
     private fun fuseFinalizer(dir: File, samples: FloatArray): String? {

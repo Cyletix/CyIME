@@ -13,10 +13,10 @@ import org.json.JSONObject
  *
  * 证据：分歧类型和长短、有没有英文字母/数字/语气词、声音证据（这一处换回前一个结果后整段在 SenseVoice CTC 上的
  * 对数概率变化 dA 及每字平均）、语速、位置、整段分歧数、两个结果各来自哪个模型。
- * 2026-12-14 公开 600 段 × 12 对模型交叉验证：X-ASR 整句>千问 7.39%（直接用千问 7.97%），流式 X-ASR>SenseVoice
- * 8.14%（整句替换 8.96%，旧规则 8.71%）。依据和数据：/mnt/project-files/speech-arch-1214/架构.md。
+ * 2026-12-28 用公开录音 15,573 段 × 15 对模型重新训练（原来是 600 段），没参与训练的那一份上：SenseVoice>X-ASR 整句 4.39%
+ * （直接用 X-ASR 4.74%），流式 X-ASR>SenseVoice 4.67%（直接用 SenseVoice 5.03%）。训练脚本：tools/speech_lab/public_speech。
  *
- * 对齐单位、拼接和特征与训练脚本（bench/fusion.py、voice-fusion-1213/lab/gate.py、decode.put_first）逐项相同，
+ * 对齐单位、拼接和特征与训练脚本（tools/speech_lab/public_speech/fusion.py）逐项相同，
  * 金标准样例 fusion-golden.json 两端都要过。
  */
 internal object EvidenceFusion {

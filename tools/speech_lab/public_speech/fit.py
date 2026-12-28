@@ -6,7 +6,7 @@
 量的数都是没参与训练的。给了新文件名就用全部句子训练一份写出去。
 """
 import hashlib, json, re, sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +31,10 @@ def load(folder):
     """每一对：[(录音, 组, 字数, 前一个错几处, 后一个错几处, [(特征, 换了多错几处)])]。"""
     folder, texts, refs, group = Path(folder), {}, {}, {}
     for m in F.MODELS:
-        for g, file, ref, t in F.rows(folder / f"{F.FILE[m]}.tsv"):
+        heard = F.rows(folder / f"{F.FILE[m]}.tsv")
+        times = Counter(r[1] for r in heard)
+        for g, file, ref, t in heard:
+            if times[file] > 1: continue  # 两段录音撞了名字，文字对不上
             texts.setdefault(file, {})[m] = F.raw(m, t); group[file] = file.split("-")[0]
             if file not in refs: refs[file] = reference(ref)
     dA = {}
@@ -117,12 +120,14 @@ def tell(data, where, d, p, threshold):
 def golden(folder, model, path):
     """给两端的测试：每一对取几句，写明每一处的特征、概率、换不换回和最后的文字。"""
     folder, cases = Path(folder), []
-    texts = {m: {file: F.raw(m, t) for _, file, _, t in F.rows(folder / f"{F.FILE[m]}.tsv")} for m in F.MODELS}
-    seconds = {f: float(s) for f, s in F.rows(folder / "seconds.tsv")}
+    texts, seconds = {}, {f: float(s) for f, s in F.rows(folder / "seconds.tsv")}
+    for m in F.MODELS:
+        heard = F.rows(folder / f"{F.FILE[m]}.tsv"); times = Counter(r[1] for r in heard)
+        texts[m] = {file: F.raw(m, t) for _, file, _, t in heard if times[file] == 1}
     taken = defaultdict(int)
     for pair, file, ds in sorted(F.rows(folder / "disputes.tsv"), key=lambda r: hashlib.sha1((r[0] + r[1]).encode()).hexdigest()):
         m1, m2 = pair.split(">")
-        if taken[pair] >= 22 or len(texts[m2][file]) > 60: continue
+        if taken[pair] >= 22 or file not in texts[m2] or len(texts[m2][file]) > 60: continue
         taken[pair] += 1
         a, b = texts[m1][file], texts[m2][file]
         f, s = F.units(a), F.units(b); rs = F.diff_regions(f[0], s[0]); keep, regions = [], []
@@ -151,6 +156,9 @@ def main():
     a, b = tell(data, where, d, old, now["threshold"]), tell(data, where, d, p, best)
     for pair in data:
         print(f"{pair[0]}>{pair[1]}: 单独 {a[pair][0]} / {a[pair][1]}，融合 现在 {a[pair][2]}（{a[pair][3]} 好 {a[pair][4]} 坏）→ 重新训练 {b[pair][2]}（{b[pair][3]} / {b[pair][4]}）")
+    print("POLICY", json.dumps({"models": {m: round(100 * sum(r[i] for r in rows) / sum(r[2] for r in rows), 2) for m, rows, i in
+                     [(q[0], rows, 3) for q, rows in data.items()] + [(q[1], rows, 4) for q, rows in data.items()]},
+                     "pairs": {f"{q[0]}>{q[1]}": (float(b[q][2]), float(b[q][1])) for q in data}}))
     for g in ("fleurs", "aishell", "cv", "ascend", "wild"):
         part = {q: [r if r[1].startswith(g) else (*r[:2], 0, 0, 0, r[5]) for r in rows] for q, rows in data.items() if q in (("xstream", "sensevoice"), ("sensevoice", "xasr"), ("paraformer", "sensevoice"))}
         keep = [i for i, w in enumerate(where) if w[0] in part and part[w[0]][w[1]][2]]
