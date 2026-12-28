@@ -38,9 +38,10 @@ const vector<string> kRules = {
     "derive/-/hyphen/", "xform/^ta$/de/", "derive/^de$/ta/correction", "abbrev/^(.).*$/$1/", "derive/o{1,2}/u/",
     "erase/^ng$/", "xform/^le$//", "derive/^A$/a/", "derive/(sh|zh)/$1$1/", "derive/n/ne/", "derive/\\d/N/",
     "xform/'//", "derive/^(ge|ta)$/te/", "derive/[.]//", "erase/^[^a-z].*$/", "xform/^(.*)i$/i$1/", "derive/[]x]/y/",
-    "derive/[[:upper:]]/z/", "derive/(?i)SH/x/", "derive/u?a/w/", "derive/\\bn/m/", "derive/^/v/"};
+    "derive/[[:upper:]]/z/", "derive/(?i)SH/x/", "derive/u?a/w/", "derive/\\bn/m/", "derive/^/v/", "derive/^a$/q\\nr/", "derive/^q$/w/",
+    "derive/^y[\\c]q]/x/"};
 const vector<string> kSyllables = {"de", "yi", "shi", "le", "wo", "bu", "ren", "zai", "ta", "you", "zhe", "ge", "shang",
-    "men", "lai", "dao", "A", "B1", "x-y", "e'r", "ang", "1", "2.0", "♯", "ng", "hm", "zhuang", "shuang", "nü", "x]"};
+    "men", "lai", "dao", "A", "B1", "x-y", "e'r", "ang", "1", "2.0", "♯", "ng", "hm", "zhuang", "shuang", "nü", "x]", "a", "a\rb", "yq"};
 
 an<ConfigList> SomeRules() {
   auto rules = New<ConfigList>();
@@ -109,7 +110,8 @@ void Algebra() {
 void Hints() {
   int ruled_out = 0;
   vector<string> patterns = {"^abc$", "a.c", "^a\\.b$", "ab*c", "ab+c", "a(b|c)d", "[ab]c", "a\\|b", "x{2}y", "(?:ab)c", "a\\db",
-                             "^a$|^b$", "[^]]a", "[a\\]]b", "^\\$a$", "a??b", "a$b", "^ab?$", "(a)", "a{0,1}b", "\\x41", "\\Qa.b\\E", "é"};
+                             "^a$|^b$", "[^]]a", "[a\\]]b", "^\\$a$", "a??b", "a$b", "^ab?$", "(a)", "a{0,1}b", "\\x41", "\\Qa.b\\E", "é",
+                             "a[\\c]b]", "(\\Q)a(\\E)*b"};
   for (const auto& rule : kRules)
     if (const size_t start = rule.find('/'); rule.compare(0, 4, "xlit")) patterns.push_back(rule.substr(start + 1, rule.find('/', start + 1) - start - 1));
   const string letters = "aabbccxxyzhnghAS.|]$1- ";
@@ -124,7 +126,7 @@ void Hints() {
       const bool matches = boost::regex_search(text, regex);
       ruled_out += hint.RulesOut(text);
       if (matches && hint.RulesOut(text)) return Check(false, "说不会配上，其实配得上：" + pattern + " " + text);
-      if (hint.is_literal() && matches != (text == hint.literal())) return Check(false, "不只配一个：" + pattern + " " + text);
+      if (hint.is_literal() && !cyime::PatternHint::HasLineBreak(text) && matches != (text == hint.literal())) return Check(false, "不只配一个：" + pattern + " " + text);
     }
   }
   Check(cyime::PatternHint("^bang$").literal() == "bang" && cyime::PatternHint("\\+").needed() == "+", "认得出只配一个的、要有某个字符的");
@@ -278,6 +280,24 @@ void Dictionaries(const std::filesystem::path& root) {
   }
   std::printf("词库：60 份、%zu 条，逐字节一样\n", words);
 }
+// 每个字读音都多、最后一个字没人认得：以前所有组合都试一遍，看着像卡死。
+void DeadEnds(const std::filesystem::path& root) {
+  const path source(root / "dead.dict.yaml");
+  {
+    std::ofstream out(source.c_str());
+    out << "---\nname: d\nversion: '1'\n...\n";
+    for (char c = 'a'; c < 'i'; ++c) out << "的\t" << c << "\t1\n";
+    for (int n = 0; n < 30; ++n) out << "的";
+    out << "龘\t\t1\n的的\t\t1\n";
+  }
+  DictSettings settings;
+  std::ifstream in(source.c_str());
+  settings.LoadDictHeader(in);
+  EntryCollector collector;
+  collector.Configure(&settings);
+  collector.Collect(vector<path>{source});
+  Check(collector.num_entries == 8 + 32, "拼不通的词条马上放弃，别的照常");
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -285,5 +305,6 @@ int main(int argc, char** argv) {
   Hints();
   Algebra();
   Dictionaries(argv[1]);
+  DeadEnds(argv[1]);
   return failures ? 2 : 0;
 }

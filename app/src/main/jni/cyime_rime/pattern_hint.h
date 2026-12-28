@@ -23,10 +23,12 @@ class PatternHint {
     }
     return false;
   }
-  // The expression is ^literal$: it matches `literal` alone (in a text without line breaks).
+  // The expression is ^literal$: it matches `literal` alone (in a text without line breaks, see HasLineBreak).
   bool is_literal() const { return is_literal_; }
   const std::string& literal() const { return literal_; }
   const std::string& needed() const { return needed_; }
+  // ^ and $ match beside these too.
+  static bool HasLineBreak(const std::string& text) { return text.find_first_of("\n\r\f") != std::string::npos; }
 
  private:
   // The end of the group or the set of characters that starts at `at`, or npos.
@@ -81,8 +83,11 @@ class PatternHint {
           return;
       }
     }
-    if (p.find("(*") != std::string::npos)
-      return;
+    // Verbs, and escapes that change how what follows is read, a set or a group included: [\c]b], (\Q)a(\E).
+    for (const char* unusual : {"(*", "\\c", "\\Q", "\\E"}) {
+      if (p.find(unusual) != std::string::npos)
+        return;
+    }
     for (size_t i = 0; i < p.size();) {
       if (closed)
         only_literals = false;

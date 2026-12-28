@@ -1,5 +1,5 @@
 diff --git a/src/rime/algo/algebra.cc b/src/rime/algo/algebra.cc
-index c3aedf4..5bf5d2f 100644
+index c3aedf4..ecbba99 100644
 --- a/src/rime/algo/algebra.cc
 +++ b/src/rime/algo/algebra.cc
 @@ -6,6 +6,7 @@
@@ -44,7 +44,7 @@ index c3aedf4..5bf5d2f 100644
      try {
        if (x->Apply(&s))
          modified = true;
-@@ -104,37 +113,100 @@ bool Projection::Apply(string* value) {
+@@ -104,37 +113,107 @@ bool Projection::Apply(string* value) {
    return modified;
  }
  
@@ -71,7 +71,8 @@ index c3aedf4..5bf5d2f 100644
 +// come from, itself included, as before.
 +bool Projection::ApplyRule(Calculation* rule,
 +                           const cyime::PatternHint& hint,
-+                           Script* value) {
++                           Script* value,
++                           bool* line_breaks) {
 +  struct Addition {
 +    string spelling;
 +    SpellingProperties properties;
@@ -95,7 +96,7 @@ index c3aedf4..5bf5d2f 100644
 +    if (rule->deletion())
 +      deleted.push_back(v);
 +  };
-+  if (hint.is_literal()) {
++  if (hint.is_literal() && !*line_breaks) {
 +    auto v = value->find(hint.literal());
 +    if (v != value->end())
 +      visit(v);
@@ -109,6 +110,8 @@ index c3aedf4..5bf5d2f 100644
 +  std::stable_sort(additions.begin(), additions.end(),
 +                   [](const Addition& a, const Addition& b) { return a.spelling < b.spelling; });
 +  for (size_t i = 0; i < additions.size();) {
++    *line_breaks = *line_breaks ||
++                   cyime::PatternHint::HasLineBreak(additions[i].spelling);
 +    vector<Spelling>& readings = (*value)[additions[i].spelling];
 +    vector<Spelling> own;
 +    own.swap(readings);
@@ -131,6 +134,9 @@ index c3aedf4..5bf5d2f 100644
    if (!value || value->empty())
      return false;
    bool modified = false;
++  bool line_breaks = std::any_of(value->begin(), value->end(), [](const auto& v) {
++    return cyime::PatternHint::HasLineBreak(v.first);
++  });
    int round = 0;
 -  for (an<Calculation>& x : calculation_) {
 +  for (size_t i = 0; i < calculation_.size(); ++i) {
@@ -148,7 +154,8 @@ index c3aedf4..5bf5d2f 100644
 -      }
 -      if (applied) {
 +    try {
-+      if (ApplyRule(calculation_[i].get(), *hints_[i], value))
++      if (ApplyRule(calculation_[i].get(), *hints_[i], value,
++                    &line_breaks))
          modified = true;
 -        if (!x->deletion()) {
 -          temp.Merge(v.first, SpellingProperties(), v.second);
@@ -168,7 +175,7 @@ index c3aedf4..5bf5d2f 100644
    return modified;
  }
 diff --git a/src/rime/algo/algebra.h b/src/rime/algo/algebra.h
-index a034da9..a1cbd4f 100644
+index a034da9..e1f9b04 100644
 --- a/src/rime/algo/algebra.h
 +++ b/src/rime/algo/algebra.h
 @@ -12,6 +12,10 @@
@@ -182,12 +189,16 @@ index a034da9..a1cbd4f 100644
  namespace rime {
  
  class Calculation;
-@@ -35,7 +39,11 @@ class Projection {
+@@ -35,7 +39,15 @@ class Projection {
    RIME_DLL bool Apply(Script* value);
  
   protected:
 +  // CyIME: one rule on every spelling, touching only the ones it changes.
-+  bool ApplyRule(Calculation* rule, const cyime::PatternHint& hint, Script* value);
++  // `line_breaks`: some spelling holds a line break.
++  bool ApplyRule(Calculation* rule,
++                 const cyime::PatternHint& hint,
++                 Script* value,
++                 bool* line_breaks);
 +
    vector<of<Calculation>> calculation_;
 +  vector<of<cyime::PatternHint>> hints_;  // of calculation_
@@ -2626,7 +2637,7 @@ index 8a85400..13bdf1c 100644
    // otherwise do an exact match.
    // return num of matching keys.
 diff --git a/src/rime/dict/entry_collector.cc b/src/rime/dict/entry_collector.cc
-index 48d9402..eae1b48 100644
+index 48d9402..35829cd 100644
 --- a/src/rime/dict/entry_collector.cc
 +++ b/src/rime/dict/entry_collector.cc
 @@ -7,7 +7,9 @@
@@ -2893,7 +2904,7 @@ index 48d9402..eae1b48 100644
        if (v.second < min_weight)
          continue;
        result->push_back(v.first);
-@@ -244,6 +292,85 @@ bool EntryCollector::TranslateWord(const string& word, vector<string>* result) {
+@@ -244,6 +292,90 @@ bool EntryCollector::TranslateWord(const string& word, vector<string>* result) {
    return false;
  }
  
@@ -2932,6 +2943,7 @@ index 48d9402..eae1b48 100644
 +  if (found.size() < phrase.size())
 +    found.resize(phrase.size());
 +  looked.assign(phrase.size(), false);
++  dead_end.assign(phrase.size(), false);
 +  spelling.clear();
 +  int limit = kEncoderDfsLimit;
 +  return SpellFrom(phrase, 0, ReadWeight(phrase, weight_str), &limit);
@@ -2950,6 +2962,9 @@ index 48d9402..eae1b48 100644
 +    }
 +    return true;
 +  }
++  // Tried once: a phrase of characters with many readings and an unknown one at its end was tried every way.
++  if (dead_end[start])
++    return false;
 +  if (!looked[start]) {
 +    looked[start] = true;
 +    found[start].clear();
@@ -2973,13 +2988,14 @@ index 48d9402..eae1b48 100644
 +        return ret;
 +    }
 +  }
++  dead_end[start] = !ret;
 +  return ret;
 +}
 +
  void EntryCollector::Dump(const path& file_path) const {
    std::ofstream out(file_path.c_str());
    out << "# syllabary:" << std::endl;
-@@ -251,9 +378,11 @@ void EntryCollector::Dump(const path& file_path) const {
+@@ -251,9 +383,11 @@ void EntryCollector::Dump(const path& file_path) const {
      out << "# - " << syllable << std::endl;
    }
    out << std::endl;
@@ -2995,7 +3011,7 @@ index 48d9402..eae1b48 100644
    out.close();
  }
 diff --git a/src/rime/dict/entry_collector.h b/src/rime/dict/entry_collector.h
-index dc39cb7..08fc614 100644
+index dc39cb7..1e10716 100644
 --- a/src/rime/dict/entry_collector.h
 +++ b/src/rime/dict/entry_collector.h
 @@ -7,7 +7,7 @@
@@ -3047,7 +3063,7 @@ index dc39cb7..08fc614 100644
    size_t num_entries = 0;
    ReverseLookupTable stems;
  
-@@ -63,14 +60,35 @@ class EntryCollector : public PhraseCollector {
+@@ -63,14 +60,36 @@ class EntryCollector : public PhraseCollector {
    void Collect(const path& dict_file);
    // encode all collected entries
    void Finish();
@@ -3080,6 +3096,7 @@ index dc39cb7..08fc614 100644
 +  };
 +  vector<vector<FoundWord>> found;
 +  vector<bool> looked;
++  vector<bool> dead_end;  // the phrase cannot be spelled from here
 +  vector<SyllableId> spelling;
 +  string scratch;
  
