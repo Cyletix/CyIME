@@ -2,7 +2,7 @@
  "half": "final",
  "every": 2,
  "shards": 6,
- "list": 40,
+ "list": 41,
  "cases": "cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
