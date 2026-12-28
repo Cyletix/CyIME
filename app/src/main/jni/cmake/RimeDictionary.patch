@@ -1867,19 +1867,20 @@ index f363419..16ab402 100644
  
  template <class... Cs>
 diff --git a/src/rime/dict/dict_compiler.cc b/src/rime/dict/dict_compiler.cc
-index 5996ee2..062bd0e 100644
+index 5996ee2..8942f6a 100644
 --- a/src/rime/dict/dict_compiler.cc
 +++ b/src/rime/dict/dict_compiler.cc
-@@ -8,6 +8,8 @@
+@@ -8,6 +8,9 @@
  #include <cfloat>
  #include <cmath>
  #include <fstream>
 +#include <mutex>
 +#include <algebra_by_part.h>
++#include <compact_entries.h>
  #include <rime/algo/algebra.h>
  #include <rime/algo/utilities.h>
  #include <rime/dict/corrector.h>
-@@ -61,20 +63,88 @@ static bool get_dict_files_from_settings(vector<path>* dict_files,
+@@ -61,20 +64,88 @@ static bool get_dict_files_from_settings(vector<path>* dict_files,
    return true;
  }
  
@@ -1939,8 +1940,7 @@ index 5996ee2..062bd0e 100644
 +    if (cache.size() > 256)
 +      cache.clear();
 +    cache[key] = checksum;
-   }
--  return cc.Checksum();
++  }
 +  return checksum;
 +}
 +
@@ -1967,12 +1967,13 @@ index 5996ee2..062bd0e 100644
 +    }
 +    line.push_back('\n');
 +    crc.process_bytes(line.data(), line.size());
-+  }
+   }
+-  return cc.Checksum();
 +  return crc.checksum();
  }
  
  bool DictCompiler::Compile(const path& schema_file) {
-@@ -97,7 +167,7 @@ bool DictCompiler::Compile(const path& schema_file) {
+@@ -97,7 +168,7 @@ bool DictCompiler::Compile(const path& schema_file) {
    uint32_t dict_file_checksum =
        compute_dict_file_checksum(0, dict_files, settings);
    uint32_t schema_file_checksum =
@@ -1981,7 +1982,73 @@ index 5996ee2..062bd0e 100644
    bool rebuild_table = false;
    bool rebuild_prism = false;
    const auto& primary_table = tables_[0];
-@@ -317,12 +387,18 @@ bool DictCompiler::BuildPrism(const path& schema_file,
+@@ -231,7 +302,7 @@ bool DictCompiler::BuildTable(int table_index,
+     dump_path.replace_extension(".txt");
+     collector.Dump(dump_path);
+   }
+-  Vocabulary vocabulary;
++  Vocabulary vocabulary;  // CyIME: of the words of one syllable, for the reverse db
+   // build .table.bin
+   {
+     map<string, SyllableId> syllable_to_id;
+@@ -239,31 +310,34 @@ bool DictCompiler::BuildTable(int table_index,
+     for (const auto& s : collector.syllabary) {
+       syllable_to_id[s] = syllable_id++;
+     }
+-    for (const auto& r : collector.entries) {
+-      Code code;
+-      for (const auto& s : r->raw_code) {
+-        code.push_back(syllable_to_id[s]);
+-      }
+-      // release memory in time to reduce memory usage
+-      RawCode().swap(r->raw_code);
+-      auto ls = vocabulary.LocateEntries(code);
+-      if (!ls) {
+-        LOG(ERROR) << "Error locating entries in vocabulary.";
+-        continue;
+-      }
+-      auto e = New<ShortDictEntry>();
+-      e->code.swap(code);
+-      e->text.swap(r->text);
+-      e->weight = log(r->weight > 0 ? r->weight : DBL_EPSILON);
+-      ls->push_back(e);
++    // CyIME: the entries number the syllables as they came; the table wants them in the order of the syllabary.
++    vector<SyllableId> ids;
++    ids.reserve(collector.syllable_names.size());
++    for (const auto& s : collector.syllable_names) {
++      ids.push_back(syllable_to_id[s]);
+     }
+-    // release memory in time to reduce memory usage
+-    vector<of<RawDictEntry>>().swap(collector.entries);
+-    if (settings->sort_order() != "original") {
+-      vocabulary.SortHomophones();
++    auto& entries = collector.entries;
++    entries.Renumber(ids);
++    for (size_t i = 0; i < entries.size(); ++i) {
++      const double weight = entries.weight(i);
++      entries.set_weight(i, log(weight > 0 ? weight : DBL_EPSILON));
++    }
++    cyime::SortedEntries sorted(std::move(entries),
++                                settings->sort_order() != "original");
++    entries = cyime::CompactEntries();
++    if (table_index == 0) {
++      for (size_t i = 0; i < sorted.size(); ++i) {
++        if (!sorted[i].ends_at(0))
++          continue;
++        const size_t word = sorted[i].index;
++        auto e = New<ShortDictEntry>();
++        e->text.assign(sorted.entries().text(word),
++                       sorted.entries().text_length(word));
++        vocabulary[static_cast<int>(sorted[i].first) - 1].entries.push_back(e);
++      }
+     }
+     table->Remove();
+-    if (!table->Build(collector.syllabary, vocabulary, collector.num_entries,
++    if (!table->Build(collector.syllabary, &sorted, collector.num_entries,
+                       dict_file_checksum) ||
+         !table->Save()) {
+       return false;
+@@ -317,12 +391,18 @@ bool DictCompiler::BuildPrism(const path& schema_file,
      }
      Projection p;
      auto algebra = config.GetList("speller/algebra");
@@ -2558,6 +2625,466 @@ index 8a85400..13bdf1c 100644
    // if predictive is true, do an expand search with limit,
    // otherwise do an exact match.
    // return num of matching keys.
+diff --git a/src/rime/dict/entry_collector.cc b/src/rime/dict/entry_collector.cc
+index 48d9402..eae1b48 100644
+--- a/src/rime/dict/entry_collector.cc
++++ b/src/rime/dict/entry_collector.cc
+@@ -7,7 +7,9 @@
+ #include <algorithm>
+ #include <fstream>
+ #include <utility>
++#include <string_view>
+ #include <boost/algorithm/string.hpp>
++#include <utf8.h>
+ #include <rime/algo/strings.h>
+ #include <rime/dict/dict_settings.h>
+ #include <rime/dict/entry_collector.h>
+@@ -31,6 +33,7 @@ void EntryCollector::Configure(DictSettings* settings) {
+     encoder.reset(new TableEncoder(this));
+   } else {
+     encoder.reset(new ScriptEncoder(this));
++    script_encoder = true;
+   }
+   encoder->LoadSettings(settings);
+ }
+@@ -76,7 +79,8 @@ void EntryCollector::Collect(const path& dict_file) {
+     return;
+   }
+   bool enable_comment = true;
+-  string line;
++  string line, word, code_str, weight_str, stem_str;
++  vector<std::string_view> row;
+   while (getline(fin, line)) {
+     boost::algorithm::trim_right(line);
+     line_number++;
+@@ -91,7 +95,13 @@ void EntryCollector::Collect(const path& dict_file) {
+       continue;
+     }
+     // read a dict entry
+-    auto row = strings::split(line, "\t");
++    row.clear();
++    for (size_t start = 0; start != string::npos;) {
++      const size_t tab = line.find('\t', start);
++      row.push_back(std::string_view(line).substr(
++          start, tab == string::npos ? tab : tab - start));
++      start = tab == string::npos ? tab : tab + 1;
++    }
+     int num_columns = static_cast<int>(row.size());
+     if (num_columns <= text_column || row[text_column].empty()) {
+       LOG(WARNING) << "Missing entry text at #" << num_entries
+@@ -99,25 +109,26 @@ void EntryCollector::Collect(const path& dict_file) {
+                    << " of file: " << current_dict_file << ".";
+       continue;
+     }
+-    const auto& word(row[text_column]);
+-    string code_str;
+-    string weight_str;
+-    string stem_str;
+-    if (code_column != -1 && num_columns > code_column &&
+-        !row[code_column].empty())
++    word = row[text_column];
++    code_str.clear();
++    weight_str.clear();
++    stem_str.clear();
++    if (code_column != -1 && num_columns > code_column)
+       code_str = row[code_column];
+-    if (weight_column != -1 && num_columns > weight_column &&
+-        !row[weight_column].empty())
++    if (weight_column != -1 && num_columns > weight_column)
+       weight_str = row[weight_column];
+-    if (stem_column != -1 && num_columns > stem_column &&
+-        !row[stem_column].empty())
++    if (stem_column != -1 && num_columns > stem_column)
+       stem_str = row[stem_column];
+     // collect entry
+-    collection.insert(word);
++    if (preset_vocabulary)  // read by Finish only then
++      collection.insert(word);
+     if (!code_str.empty()) {
+       CreateEntry(word, code_str, weight_str);
+     } else {
+-      encode_queue.push({word, weight_str});
++      queued += word;
++      queued_ends.push_back(queued.size());
++      queued += weight_str;
++      queued_ends.push_back(queued.size());
+     }
+     if (!stem_str.empty() && !code_str.empty()) {
+       DLOG(INFO) << "add stem '" << word << "': "
+@@ -128,18 +139,22 @@ void EntryCollector::Collect(const path& dict_file) {
+   fin.close();
+   LOG(INFO) << "Pass 1: total " << num_entries << " entries collected.";
+   LOG(INFO) << "num unique syllables: " << syllabary.size();
+-  LOG(INFO) << "num of entries to encode: " << encode_queue.size();
++  LOG(INFO) << "num of entries to encode: " << queued_ends.size() / 2;
+ }
+ 
+ void EntryCollector::Finish() {
+-  while (!encode_queue.empty()) {
+-    const auto& phrase(encode_queue.front().first);
+-    const auto& weight_str(encode_queue.front().second);
+-    if (!encoder->EncodePhrase(phrase, weight_str)) {
+-      LOG(ERROR) << "Encode failure: '" << phrase << "'.";
++  string queued_phrase, queued_weight;
++  size_t start = 0;
++  for (size_t i = 0; i + 1 < queued_ends.size(); i += 2) {
++    queued_phrase.assign(queued, start, queued_ends[i] - start);
++    queued_weight.assign(queued, queued_ends[i], queued_ends[i + 1] - queued_ends[i]);
++    start = queued_ends[i + 1];
++    if (!EncodePhrase(queued_phrase, queued_weight)) {
++      LOG(ERROR) << "Encode failure: '" << queued_phrase << "'.";
+     }
+-    encode_queue.pop();
+   }
++  string().swap(queued);
++  vector<size_t>().swap(queued_ends);
+   LOG(INFO) << "Pass 2: total " << num_entries << " entries collected.";
+   if (preset_vocabulary) {
+     preset_vocabulary->Reset();
+@@ -147,27 +162,31 @@ void EntryCollector::Finish() {
+     while (preset_vocabulary->GetNextEntry(&phrase, &weight_str)) {
+       if (collection.find(phrase) != collection.end())
+         continue;
+-      if (!encoder->EncodePhrase(phrase, weight_str)) {
++      if (!EncodePhrase(phrase, weight_str)) {
+         LOG(WARNING) << "Encode failure: '" << phrase << "'.";
+       }
+     }
+   }
+   decltype(collection)().swap(collection);
+   decltype(words)().swap(words);
+-  decltype(total_weight)().swap(total_weight);
++  decltype(syllable_numbers)().swap(syllable_numbers);
+   LOG(INFO) << "Pass 3: total " << num_entries << " entries collected.";
+ }
+ 
+-void EntryCollector::CreateEntry(const string& word,
+-                                 const string& code_str,
+-                                 const string& weight_str) {
+-  an<RawDictEntry> e = New<RawDictEntry>();
+-  e->raw_code.FromString(code_str);
+-  e->text = word;
+-  e->weight = 0.0;
++double EntryCollector::ReadWeight(const string& word,
++                                  const string& weight_str) {
++  // CyIME: nearly every weight is a plain whole number.
++  if (!weight_str.empty() && weight_str.size() <= 15 &&
++      weight_str.find_first_not_of("0123456789") == string::npos) {
++    int64_t number = 0;
++    for (char c : weight_str)
++      number = number * 10 + (c - '0');
++    return static_cast<double>(number);
++  }
++  double weight = 0.0;
+   bool scaled = boost::ends_with(weight_str, "%");
+   if ((weight_str.empty() || scaled) && preset_vocabulary) {
+-    preset_vocabulary->GetWeightForEntry(e->text, &e->weight);
++    preset_vocabulary->GetWeightForEntry(word, &weight);
+   }
+   if (scaled) {
+     double percentage = 100.0;
+@@ -179,44 +198,72 @@ void EntryCollector::CreateEntry(const string& word,
+                    << " of file: " << current_dict_file << ".";
+       percentage = 100.0;
+     }
+-    e->weight *= percentage / 100.0;
++    weight *= percentage / 100.0;
+   } else if (!weight_str.empty()) {  // absolute weight
+     try {
+-      e->weight = std::stod(weight_str);
++      weight = std::stod(weight_str);
+     } catch (...) {
+       LOG(WARNING) << "invalid entry definition at #" << num_entries
+                    << ", line: " << line_number
+                    << " of file: " << current_dict_file << ".";
+-      e->weight = 0.0;
++      weight = 0.0;
+     }
+   }
+-  // learn new syllables, or check if syllables are in the fixed syllabary.
+-  for (const string& s : e->raw_code) {
+-    if (syllabary.find(s) == syllabary.end()) {
+-      if (build_syllabary) {
+-        syllabary.insert(s);
+-      } else {
+-        LOG(ERROR) << "dropping entry '" << e->text
+-                   << "' with invalid syllable: " << s;
+-        return;
+-      }
++  return weight;
++}
++
++// learn new syllables, or check if syllables are in the fixed syllabary.
++SyllableId EntryCollector::NumberOf(const string& syllable) {
++  auto known = syllable_numbers.find(syllable);
++  if (known != syllable_numbers.end())
++    return known->second;
++  if (build_syllabary)
++    syllabary.insert(syllable);
++  else if (syllabary.find(syllable) == syllabary.end())
++    return -1;
++  const SyllableId number = static_cast<SyllableId>(syllable_names.size());
++  syllable_names.push_back(syllable);
++  syllable_numbers.emplace(syllable, number);
++  return number;
++}
++
++void EntryCollector::CreateEntry(const string& word,
++                                 const string& code_str,
++                                 const string& weight_str) {
++  const double weight = ReadWeight(word, weight_str);
++  vector<SyllableId> code;
++  for (size_t start = code_str.find_first_not_of(' '); start != string::npos;) {
++    const size_t end = code_str.find(' ', start);
++    scratch.assign(code_str, start, end == string::npos ? end : end - start);
++    const SyllableId number = NumberOf(scratch);
++    if (number < 0) {
++      LOG(ERROR) << "dropping entry '" << word
++                 << "' with invalid syllable: " << scratch;
++      return;
+     }
++    code.push_back(number);
++    start = end == string::npos ? end : code_str.find_first_not_of(' ', end);
+   }
+   // learn new word
+-  bool is_word = (e->raw_code.size() == 1);
++  bool is_word = (code.size() == 1);
+   if (is_word) {
+-    auto& weights = words[e->text];
+-    if (std::find_if(weights.begin(), weights.end(), [&](const auto& p) {
++    auto& readings = words[word];
++    auto& codes = readings.codes;
++    if (std::find_if(codes.begin(), codes.end(), [&](const auto& p) {
+           return p.first == code_str;
+-        }) != weights.end()) {
+-      LOG(WARNING) << "duplicate word definition '" << e->text << "': ["
++        }) != codes.end()) {
++      LOG(WARNING) << "duplicate word definition '" << word << "': ["
+                    << code_str << "].";
+       return;
+     }
+-    weights.push_back(std::make_pair(code_str, e->weight));
+-    total_weight[e->text] += e->weight;
++    codes.push_back(std::make_pair(code_str, weight));
++    readings.total_weight += weight;
++    readings.spelled_known = false;
++    if (word_lengths.size() <= word.size())
++      word_lengths.resize(word.size() + 1);
++    word_lengths[word.size()] = true;
+   }
+-  entries.emplace_back(std::move(e));
++  entries.Add(word.data(), word.size(), code.data(), code.size(), weight);
+   ++num_entries;
+ }
+ 
+@@ -230,11 +277,12 @@ bool EntryCollector::TranslateWord(const string& word, vector<string>* result) {
+   }
+   const auto& w = words.find(word);
+   if (w != words.end()) {
+-    std::sort(w->second.begin(), w->second.end(),
++    auto& codes = w->second.codes;
++    std::sort(codes.begin(), codes.end(),
+               [](const auto& a, const auto& b) { return a.first < b.first; });
+-    for (const auto& v : w->second) {
++    for (const auto& v : codes) {
+       const double kMinimalWeight = 0.05;  // 5%
+-      double min_weight = total_weight[word] * kMinimalWeight;
++      double min_weight = w->second.total_weight * kMinimalWeight;
+       if (v.second < min_weight)
+         continue;
+       result->push_back(v.first);
+@@ -244,6 +292,85 @@ bool EntryCollector::TranslateWord(const string& word, vector<string>* result) {
+   return false;
+ }
+ 
++// CyIME: what TranslateWord gives for a word, as numbers.
++const vector<SyllableId>& EntryCollector::SpelledBy(WordReadings* word) {
++  if (!word->spelled_known) {
++    word->spelled.clear();
++    std::sort(word->codes.begin(), word->codes.end(),
++              [](const auto& a, const auto& b) { return a.first < b.first; });
++    for (const auto& v : word->codes) {
++      const double kMinimalWeight = 0.05;  // 5%
++      if (v.second < word->total_weight * kMinimalWeight)
++        continue;
++      string syllable(v.first);
++      boost::algorithm::trim_if(syllable, [](char c) { return c == ' '; });
++      word->spelled.push_back(NumberOf(syllable));
++    }
++    word->spelled_known = true;
++  }
++  return word->spelled;
++}
++
++// CyIME: ScriptEncoder::EncodePhrase and DfsEncode, for the 1.2 million phrases the dictionary gives without a
++// reading: each word of a phrase is looked up once, only at lengths some word has, and nothing is spelled out as text.
++// A phrase that is one word itself is in the dictionary already (CreateEntry would call it a duplicate).
++bool EntryCollector::EncodePhrase(const string& phrase,
++                                  const string& weight_str) {
++  if (!script_encoder || !stems.empty())
++    return encoder->EncodePhrase(phrase, weight_str);
++  const int kMaxPhraseLength = 32;
++  const int kEncoderDfsLimit = 32;
++  if (utf8::unchecked::distance(phrase.c_str(),
++                                phrase.c_str() + phrase.length()) >
++      kMaxPhraseLength)
++    return false;
++  if (found.size() < phrase.size())
++    found.resize(phrase.size());
++  looked.assign(phrase.size(), false);
++  spelling.clear();
++  int limit = kEncoderDfsLimit;
++  return SpellFrom(phrase, 0, ReadWeight(phrase, weight_str), &limit);
++}
++
++bool EntryCollector::SpellFrom(const string& phrase,
++                               size_t start,
++                               double weight,
++                               int* limit) {
++  if (start == phrase.length()) {
++    --*limit;
++    if (spelling.size() > 1) {
++      entries.Add(phrase.data(), phrase.size(), spelling.data(),
++                  spelling.size(), weight);
++      ++num_entries;
++    }
++    return true;
++  }
++  if (!looked[start]) {
++    looked[start] = true;
++    found[start].clear();
++    for (size_t k = phrase.length() - start; k > 0; --k) {
++      if (k >= word_lengths.size() || !word_lengths[k])
++        continue;
++      scratch.assign(phrase, start, k);
++      auto word = words.find(scratch);
++      if (word != words.end())
++        found[start].push_back({k, &word->second});
++    }
++  }
++  bool ret = false;
++  for (const auto& word : found[start]) {
++    for (SyllableId syllable : SpelledBy(word.readings)) {
++      spelling.push_back(syllable);
++      bool ok = SpellFrom(phrase, start + word.length, weight, limit);
++      ret = ret || ok;
++      spelling.pop_back();
++      if (*limit <= 0)
++        return ret;
++    }
++  }
++  return ret;
++}
++
+ void EntryCollector::Dump(const path& file_path) const {
+   std::ofstream out(file_path.c_str());
+   out << "# syllabary:" << std::endl;
+@@ -251,9 +378,11 @@ void EntryCollector::Dump(const path& file_path) const {
+     out << "# - " << syllable << std::endl;
+   }
+   out << std::endl;
+-  for (const auto& e : entries) {
+-    out << e->text << '\t' << e->raw_code.ToString() << '\t' << e->weight
+-        << std::endl;
++  for (size_t i = 0; i < entries.size(); ++i) {
++    out << string(entries.text(i), entries.text_length(i)) << '\t';
++    for (size_t k = 0; k < entries.syllable_count(i); ++k)
++      out << (k ? " " : "") << syllable_names[entries.syllables(i)[k]];
++    out << '\t' << entries.weight(i) << std::endl;
+   }
+   out.close();
+ }
+diff --git a/src/rime/dict/entry_collector.h b/src/rime/dict/entry_collector.h
+index dc39cb7..08fc614 100644
+--- a/src/rime/dict/entry_collector.h
++++ b/src/rime/dict/entry_collector.h
+@@ -7,7 +7,7 @@
+ #ifndef RIME_ENTRY_COLLECTOR_H_
+ #define RIME_ENTRY_COLLECTOR_H_
+ 
+-#include <queue>
++#include <compact_entries.h>
+ #include <rime/common.h>
+ #include <rime/algo/encoder.h>
+ #include <rime/dict/dictionary.h>
+@@ -15,20 +15,15 @@
+ 
+ namespace rime {
+ 
+-struct RawDictEntry {
+-  RawCode raw_code;
+-  string text;
+-  double weight;
++// CyIME: a word of one syllable, its readings and their weights.
++struct WordReadings {
++  vector<pair<string, double>> codes;
++  double total_weight = 0.0;
++  // The readings used to spell phrases (TranslateWord), by number; found when first asked for.
++  vector<SyllableId> spelled;
++  bool spelled_known = false;
+ };
+-
+-// code -> weight
+-using WeightMap = map<string, double>;
+-// word -> [ { code, weight } ]
+-// For the sake of memory usage, don't use word -> { code -> weight } as there
+-// may be many words, but may not be many representations for a word
+-using WordMap = hash_map<string, vector<pair<string, double>>>;
+-// [ (word, weight), ... ]
+-using EncodeQueue = std::queue<pair<string, string>>;
++using WordMap = hash_map<string, WordReadings>;
+ 
+ class PresetVocabulary;
+ class DictSettings;
+@@ -37,7 +32,9 @@ class EntryCollector : public PhraseCollector {
+  public:
+   Syllabary syllabary;
+   bool build_syllabary = true;
+-  vector<of<RawDictEntry>> entries;
++  // CyIME: the syllables of the entries are numbers in syllable_names.
++  cyime::CompactEntries entries;
++  vector<string> syllable_names;
+   size_t num_entries = 0;
+   ReverseLookupTable stems;
+ 
+@@ -63,14 +60,35 @@ class EntryCollector : public PhraseCollector {
+   void Collect(const path& dict_file);
+   // encode all collected entries
+   void Finish();
++  bool EncodePhrase(const string& phrase, const string& weight_str);
++
++  // CyIME
++  double ReadWeight(const string& word, const string& weight_str);
++  // -1 if the syllabary is fixed and does not have it
++  SyllableId NumberOf(const string& syllable);
++  const vector<SyllableId>& SpelledBy(WordReadings* word);
++  bool SpellFrom(const string& phrase, size_t start, double weight, int* limit);
+ 
+  protected:
+   the<PresetVocabulary> preset_vocabulary;
+   the<Encoder> encoder;
+-  EncodeQueue encode_queue;
++  // CyIME: phrases to encode and their weights, one after another, and where each ends
++  string queued;
++  vector<size_t> queued_ends;
+   set<string /* word */> collection;
+   WordMap words;
+-  WeightMap total_weight;
++  hash_map<string, SyllableId> syllable_numbers;
++  bool script_encoder = false;
++  // CyIME, for SpellFrom: the lengths of the words, the words found at each place of the phrase, the path so far
++  vector<bool> word_lengths;
++  struct FoundWord {
++    size_t length;
++    WordReadings* readings;
++  };
++  vector<vector<FoundWord>> found;
++  vector<bool> looked;
++  vector<SyllableId> spelling;
++  string scratch;
+ 
+  private:
+   string current_dict_file;
 diff --git a/src/rime/dict/level_db.cc b/src/rime/dict/level_db.cc
 index 9a2eb3d..01e3de3 100644
 --- a/src/rime/dict/level_db.cc
@@ -2654,7 +3181,7 @@ index b0fbfb2..efb59fb 100644
    RIME_DLL size_t array_size() const;
  
 diff --git a/src/rime/dict/string_table.cc b/src/rime/dict/string_table.cc
-index e8a03dd..b8ffdd1 100644
+index e8a03dd..2750986 100644
 --- a/src/rime/dict/string_table.cc
 +++ b/src/rime/dict/string_table.cc
 @@ -51,6 +51,12 @@ void StringTable::Predict(const string& query, vector<StringId>* result) {
@@ -2692,7 +3219,20 @@ index e8a03dd..b8ffdd1 100644
  }
  
  size_t StringTable::NumKeys() const {
-@@ -78,12 +97,14 @@ void StringTableBuilder::Add(const string& key,
+@@ -73,17 +92,26 @@ size_t StringTable::BinarySize() const {
+ void StringTableBuilder::Add(const string& key,
+                              double weight,
+                              StringId* reference) {
+-  keys_.push_back(key.c_str(), key.length(), (float)weight);
++  Add(key.c_str(), key.length(), weight, reference);
++}
++
++void StringTableBuilder::Add(const char* key,
++                             size_t length,
++                             double weight,
++                             StringId* reference) {
++  keys_.push_back(key, length, (float)weight);
+   references_.push_back(reference);
  }
  
  void StringTableBuilder::Clear() {
@@ -2708,7 +3248,7 @@ index e8a03dd..b8ffdd1 100644
    UpdateReferences();
  }
 diff --git a/src/rime/dict/string_table.h b/src/rime/dict/string_table.h
-index 204878d..87386db 100644
+index 204878d..a7668ad 100644
 --- a/src/rime/dict/string_table.h
 +++ b/src/rime/dict/string_table.h
 @@ -9,6 +9,7 @@
@@ -2733,22 +3273,31 @@ index 204878d..87386db 100644
  };
  
  class RIME_DLL StringTableBuilder : public StringTable {
+@@ -44,6 +52,7 @@ class RIME_DLL StringTableBuilder : public StringTable {
+   void Add(const string& key,
+            double weight = 1.0,
+            StringId* reference = nullptr);
++  void Add(const char* key, size_t length, double weight, StringId* reference);
+   void Clear();
+   void Build();
+   void Dump(char* ptr, size_t size);
 diff --git a/src/rime/dict/table.cc b/src/rime/dict/table.cc
-index 1b38958..f06b85b 100644
+index 1b38958..a62a97c 100644
 --- a/src/rime/dict/table.cc
 +++ b/src/rime/dict/table.cc
-@@ -8,8 +8,10 @@
+@@ -8,8 +8,11 @@
  #include <cstring>
  #include <algorithm>
  #include <queue>
 +#include <tuple>
  #include <utility>
  #include <rime/common.h>
++#include <compact_entries.h>
 +#include <t9_lookup_trace.h>
  #include <rime/algo/syllabifier.h>
  #include <rime/dict/table.h>
  
-@@ -106,11 +108,11 @@ bool TableQuery::Advance(SyllableId syllable_id,
+@@ -106,11 +109,11 @@ bool TableQuery::Advance(SyllableId syllable_id,
    if (!Walk(syllable_id)) {
      return false;
    }
@@ -2764,7 +3313,7 @@ index 1b38958..f06b85b 100644
    return true;
  }
  
-@@ -118,21 +120,11 @@ bool TableQuery::Backdate() {
+@@ -118,21 +121,11 @@ bool TableQuery::Backdate() {
    if (level_ == 0)
      return false;
    --level_;
@@ -2786,7 +3335,7 @@ index 1b38958..f06b85b 100644
  }
  
  inline static bool node_less(const table::TrunkIndexNode& a,
-@@ -182,9 +174,99 @@ bool TableQuery::Walk(SyllableId syllable_id) {
+@@ -182,9 +175,99 @@ bool TableQuery::Walk(SyllableId syllable_id) {
    return true;
  }
  
@@ -2889,7 +3438,7 @@ index 1b38958..f06b85b 100644
  }
  
  TableAccessor TableQuery::Access(SyllableId syllable_id,
-@@ -197,8 +279,10 @@ TableAccessor TableQuery::Access(SyllableId syllable_id,
+@@ -197,8 +280,10 @@ TableAccessor TableQuery::Access(SyllableId syllable_id,
          syllable_id >= static_cast<SyllableId>(lv1_index_->size))
        return TableAccessor();
      auto node = &lv1_index_->at[syllable_id];
@@ -2902,7 +3451,7 @@ index 1b38958..f06b85b 100644
    } else if (level_ == 1 || level_ == 2) {
      auto index = (level_ == 1) ? lv2_index_ : lv3_index_;
      if (!index)
-@@ -206,16 +290,35 @@ TableAccessor TableQuery::Access(SyllableId syllable_id,
+@@ -206,16 +291,35 @@ TableAccessor TableQuery::Access(SyllableId syllable_id,
      auto node = find_node(index->begin(), index->end(), syllable_id);
      if (node == index->end())
        return TableAccessor();
@@ -2941,7 +3490,7 @@ index 1b38958..f06b85b 100644
  // string Table::GetString_v1(const table::StringType& x) {
  //  return x.str().c_str();
  // }
-@@ -250,6 +353,11 @@ bool Table::OnBuildFinish() {
+@@ -250,6 +354,11 @@ bool Table::OnBuildFinish() {
      LOG(ERROR) << "Error creating string table image.";
      return false;
    }
@@ -2953,7 +3502,7 @@ index 1b38958..f06b85b 100644
    string_table_builder_->Dump(image, image_size);
    metadata_->string_table = image;
    metadata_->string_table_size = image_size;
-@@ -327,6 +435,27 @@ uint32_t Table::dict_file_checksum() const {
+@@ -327,14 +436,82 @@ uint32_t Table::dict_file_checksum() const {
    return metadata_ ? metadata_->dict_file_checksum : 0;
  }
  
@@ -2978,20 +3527,198 @@ index 1b38958..f06b85b 100644
 +  return size;
 +}
 +
++// CyIME: the same for the packed words. Every node may have a next level.
++static size_t IndexSizeLimit(const cyime::SortedEntries& entries) {
++  const size_t kArrayOverhead = 16;  // array size and alignment
++  const size_t kNode = sizeof(table::TrunkIndexNode) + 2 * kArrayOverhead;
++  size_t size = kArrayOverhead;
++  for (size_t i = 0; i < entries.size(); ++i) {
++    const auto& place = entries[i];
++    const int depth = place.ends_at(0) ? 1 : place.ends_at(1) ? 2 : 3;
++    int shared = 0;  // nodes shared with the word before
++    if (i > 0) {
++      while (shared < depth && place.at(shared) == entries[i - 1].at(shared))
++        ++shared;
++    }
++    size += static_cast<size_t>(depth - shared) * kNode + sizeof(table::LongEntry) +
++            kArrayOverhead +
++            sizeof(SyllableId) * entries.entries().syllable_count(place.index);
++  }
++  return size;
++}
++
  bool Table::Build(const Syllabary& syllabary,
                    const Vocabulary& vocabulary,
                    size_t num_entries,
-@@ -334,7 +463,8 @@ bool Table::Build(const Syllabary& syllabary,
+                   uint32_t dict_file_checksum) {
++  return Build(
++      syllabary, IndexSizeLimit(vocabulary),
++      [&] { return BuildIndex(vocabulary, syllabary.size()); }, num_entries,
++      dict_file_checksum);
++}
++
++bool Table::Build(const Syllabary& syllabary,
++                  cyime::SortedEntries* entries,
++                  size_t num_entries,
++                  uint32_t dict_file_checksum) {
++  return Build(
++      syllabary, IndexSizeLimit(*entries),
++      [&] {
++        auto index = reinterpret_cast<table::Index*>(
++            BuildHeadIndex(*entries, syllabary.size()));
++        entries->Release();
++        return index;
++      },
++      num_entries, dict_file_checksum);
++}
++
++bool Table::Build(const Syllabary& syllabary,
++                  size_t index_size_limit,
++                  const function<table::Index*()>& build_index,
++                  size_t num_entries,
++                  uint32_t dict_file_checksum) {
    const size_t kReservedSize = 4096;
    size_t num_syllables = syllabary.size();
    size_t estimated_file_size =
 -      kReservedSize + 32 * num_syllables + 64 * num_entries;
 +      kReservedSize + 32 * num_syllables +
-+      (std::max)(64 * num_entries, IndexSizeLimit(vocabulary));
++      (std::max)(64 * num_entries, index_size_limit);
    LOG(INFO) << "building table.";
    LOG(INFO) << "num syllables: " << num_syllables;
    LOG(INFO) << "num entries: " << num_entries;
-@@ -571,12 +701,13 @@ const double kPenaltyForAmbiguousSyllable = -2.995732274;
+@@ -372,7 +549,7 @@ bool Table::Build(const Syllabary& syllabary,
+   metadata_->syllabary = syllabary_;
+ 
+   LOG(INFO) << "creating table index.";
+-  index_ = BuildIndex(vocabulary, num_syllables);
++  index_ = build_index();
+   if (!index_) {
+     LOG(ERROR) << "Error creating table index.";
+     return false;
+@@ -532,6 +709,122 @@ bool Table::BuildEntry(const ShortDictEntry& dict_entry, table::Entry* entry) {
+   return true;
+ }
+ 
++// CyIME: as above, from the packed words, whose order is that of the tree of maps.
++table::HeadIndex* Table::BuildHeadIndex(const cyime::SortedEntries& entries,
++                                        size_t num_syllables) {
++  auto index = CreateArray<table::HeadIndexNode>(num_syllables);
++  if (!index) {
++    return NULL;
++  }
++  for (size_t begin = 0; begin < entries.size();) {
++    const size_t end = entries.GroupEnd(begin, entries.size(), 0);
++    const size_t own = entries.OwnEnd(begin, end, 0);
++    auto& node(index->at[entries[begin].at(0) - 1]);
++    if (!BuildEntryList(entries, begin, own, &node.entries)) {
++      return NULL;
++    }
++    if (own < end) {
++      auto next_level_index = BuildTrunkIndex(entries, own, end, 1);
++      if (!next_level_index) {
++        return NULL;
++      }
++      node.next_level = reinterpret_cast<table::PhraseIndex*>(next_level_index);
++    }
++    begin = end;
++  }
++  return index;
++}
++
++table::TrunkIndex* Table::BuildTrunkIndex(const cyime::SortedEntries& entries,
++                                          size_t begin,
++                                          size_t end,
++                                          int level) {
++  size_t count = 0;
++  for (size_t i = begin; i < end; i = entries.GroupEnd(i, end, level))
++    ++count;
++  auto index = CreateArray<table::TrunkIndexNode>(count);
++  if (!index) {
++    return NULL;
++  }
++  for (count = 0; begin < end; ++count) {
++    const size_t next = entries.GroupEnd(begin, end, level);
++    const size_t own = entries.OwnEnd(begin, next, level);
++    auto& node(index->at[count]);
++    node.key = static_cast<SyllableId>(entries[begin].at(level)) - 1;
++    if (!BuildEntryList(entries, begin, own, &node.entries)) {
++      return NULL;
++    }
++    if (own < next) {
++      table::PhraseIndex* next_level = nullptr;
++      if (level == 1) {
++        next_level = reinterpret_cast<table::PhraseIndex*>(
++            BuildTrunkIndex(entries, own, next, 2));
++      } else {
++        next_level = reinterpret_cast<table::PhraseIndex*>(
++            BuildTailIndex(entries, own, next));
++      }
++      if (!next_level) {
++        return NULL;
++      }
++      node.next_level = next_level;
++    }
++    begin = next;
++  }
++  return index;
++}
++
++table::TailIndex* Table::BuildTailIndex(const cyime::SortedEntries& entries,
++                                        size_t begin,
++                                        size_t end) {
++  auto index = CreateArray<table::LongEntry>(end - begin);
++  if (!index) {
++    return NULL;
++  }
++  for (size_t i = begin; i < end; ++i) {
++    auto& dest(index->at[i - begin]);
++    const size_t word = entries[i].index;
++    const SyllableId* code = entries.entries().syllables(word);
++    const size_t length = entries.entries().syllable_count(word);
++    dest.extra_code.size = length - Code::kIndexCodeMaxLength;
++    dest.extra_code.at =
++        Allocate<SyllableId>(length - Code::kIndexCodeMaxLength);
++    if (!dest.extra_code.at) {
++      LOG(ERROR) << "Error creating code sequence; file size: " << file_size();
++      return NULL;
++    }
++    std::copy(code + Code::kIndexCodeMaxLength, code + length,
++              dest.extra_code.begin());
++    BuildEntry(entries, i, &dest.entry);
++  }
++  return index;
++}
++
++bool Table::BuildEntryList(const cyime::SortedEntries& entries,
++                           size_t begin,
++                           size_t end,
++                           List<table::Entry>* dest) {
++  dest->size = end - begin;
++  dest->at = Allocate<table::Entry>(end - begin);
++  if (!dest->at) {
++    LOG(ERROR) << "Error creating table entries; file size: " << file_size();
++    return false;
++  }
++  for (size_t i = begin; i < end; ++i)
++    BuildEntry(entries, i, &dest->at[i - begin]);
++  return true;
++}
++
++void Table::BuildEntry(const cyime::SortedEntries& entries,
++                       size_t i,
++                       table::Entry* entry) {
++  const size_t word = entries[i].index;
++  const double weight = entries.entries().weight(word);
++  string_table_builder_->Add(entries.entries().text(word),
++                             entries.entries().text_length(word), weight,
++                             &entry->text.str_id());
++  entry->weight = static_cast<table::Weight>(weight);
++}
++
+ bool Table::GetSyllabary(Syllabary* result) {
+   if (!result || !syllabary_)
+     return false;
+@@ -571,12 +864,13 @@ const double kPenaltyForAmbiguousSyllable = -2.995732274;
  bool Table::Query(const SyllableGraph& syll_graph,
                    size_t start_pos,
                    TableQueryResult* result,
@@ -3007,7 +3734,7 @@ index 1b38958..f06b85b 100644
      return false;
    *result = std::move(per_start[start_pos]);
    return !result->empty();
-@@ -586,7 +717,10 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -586,7 +880,10 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
                         const vector<size_t>& start_positions,
                         map<int, TableQueryResult>* result,
                         size_t min_end_pos,
@@ -3019,7 +3746,7 @@ index 1b38958..f06b85b 100644
    if (!result || !index_ || start_positions.empty())
      return false;
    // 多起点 BFS：队列元素携带来源 start（结果分组键）与当前遍历位置。
-@@ -598,8 +732,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -598,8 +895,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
      size_t origin;       // 结果分组的来源 start
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
@@ -3059,7 +3786,7 @@ index 1b38958..f06b85b 100644
    for (size_t start_pos : start_positions) {
      if (start_pos >= syll_graph.interpreted_length)
        continue;
-@@ -609,11 +774,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -609,11 +937,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
    }
    if (q.empty())
      return false;
@@ -3087,7 +3814,7 @@ index 1b38958..f06b85b 100644
      auto index = syll_graph.indices.find(current_pos);
      if (index == syll_graph.indices.end()) {
        continue;
-@@ -625,16 +802,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -625,16 +965,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
        if (collect_here) {
          TableAccessor accessor(query.Access(-1));
          if (!accessor.exhausted()) {
@@ -3133,7 +3860,7 @@ index 1b38958..f06b85b 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -648,22 +850,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -648,22 +1013,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
          double next_credibility = props->credibility + penalty;
  
          // 全碼匹配長度積分
@@ -3154,16 +3881,16 @@ index 1b38958..f06b85b 100644
 -                .push_back(accessor);
 +            accessor.set_corrections(corrections);
 +            keep(end_pos, std::move(accessor));
-+          }
-+        }
+           }
+         }
 +        if (complete_short_prefix && props->type == kCompletion &&
 +            end_pos == syll_graph.interpreted_length &&
 +            query.Advance(child_at, syll_id, next_credibility, delta_quality_len, current_pos)) {
 +          for (auto& predicted : query.PredictNextSyllable(128)) {
 +            keep(end_pos, std::move(predicted));
-           }
++          }
 +          query.Backdate();
-         }
++        }
          if (end_pos < syll_graph.interpreted_length &&
              (min_start_pos == 0 || end_pos >= min_start_pos) &&
 -            query.Advance(syll_id, next_credibility, delta_quality_len,
@@ -3181,7 +3908,7 @@ index 1b38958..f06b85b 100644
          }
        }
 diff --git a/src/rime/dict/table.h b/src/rime/dict/table.h
-index 56d4eef..4fa8559 100644
+index 56d4eef..51df9bb 100644
 --- a/src/rime/dict/table.h
 +++ b/src/rime/dict/table.h
 @@ -9,6 +9,7 @@
@@ -3192,7 +3919,18 @@ index 56d4eef..4fa8559 100644
  #include <rime/common.h>
  #include <rime/dict/mapped_file.h>
  #include <rime/dict/vocabulary.h>
-@@ -124,18 +125,31 @@ class TableAccessor {
+@@ -31,6 +32,10 @@
+     }                                           \
+   }
+ 
++namespace cyime {
++class SortedEntries;
++}
++
+ namespace rime {
+ 
+ namespace table {
+@@ -124,18 +129,31 @@ class TableAccessor {
    RIME_DLL const table::Entry* entry() const;
    RIME_DLL const table::Code* extra_code() const;
    const Code& index_code() const { return index_code_; }
@@ -3224,7 +3962,7 @@ index 56d4eef..4fa8559 100644
  };
  
  using TableQueryResult = map<int, vector<TableAccessor>>;
-@@ -150,6 +164,31 @@ class TableQuery {
+@@ -150,6 +168,31 @@ class TableQuery {
                         double credibility = 0.0,
                         double quality_len = 0.0) const;
  
@@ -3256,7 +3994,7 @@ index 56d4eef..4fa8559 100644
    // down to next level
    bool Advance(SyllableId syllable_id,
                 double credibility = 0.0,
-@@ -165,19 +204,21 @@ class TableQuery {
+@@ -165,19 +208,21 @@ class TableQuery {
    size_t level() const { return level_; }
  
    double credibility_sum() const {
@@ -3285,7 +4023,19 @@ index 56d4eef..4fa8559 100644
  
   private:
    bool Walk(SyllableId syllable_id);
-@@ -207,7 +248,8 @@ class Table : public MappedFile {
+@@ -195,6 +240,11 @@ class Table : public MappedFile {
+ 
+   RIME_DLL bool Load();
+   RIME_DLL bool Save();
++  // CyIME: from the packed words of a dictionary being compiled; frees them once they are in the file.
++  bool Build(const Syllabary& syllabary,
++             cyime::SortedEntries* entries,
++             size_t num_entries,
++             uint32_t dict_file_checksum);
+   RIME_DLL bool Build(const Syllabary& syllabary,
+                       const Vocabulary& vocabulary,
+                       size_t num_entries,
+@@ -207,7 +257,8 @@ class Table : public MappedFile {
    RIME_DLL bool Query(const SyllableGraph& syll_graph,
                        size_t start_pos,
                        TableQueryResult* result,
@@ -3295,7 +4045,7 @@ index 56d4eef..4fa8559 100644
    // 多起点查询：一次 BFS 覆盖多个 start（共享音节树遍历），
    // 结果按 start 分组。T9 增量 compose 用它把每键 O(N²) 的
    // 逐 start 查询降为 O(N)。min_start_pos > 0 时（T9 增量）：
-@@ -218,7 +260,13 @@ class Table : public MappedFile {
+@@ -218,7 +269,13 @@ class Table : public MappedFile {
                             const vector<size_t>& start_positions,
                             map<int, TableQueryResult>* result,
                             size_t min_end_pos = 0,
@@ -3310,6 +4060,35 @@ index 56d4eef..4fa8559 100644
    RIME_DLL string GetEntryText(const table::Entry& entry);
  
    uint32_t dict_file_checksum() const;
+@@ -226,6 +283,28 @@ class Table : public MappedFile {
+ 
+  private:
+   table::Index* BuildIndex(const Vocabulary& vocabulary, size_t num_syllables);
++  // CyIME: the same for either form of the words
++  bool Build(const Syllabary& syllabary,
++             size_t index_size_limit,
++             const function<table::Index*()>& build_index,
++             size_t num_entries,
++             uint32_t dict_file_checksum);
++  table::HeadIndex* BuildHeadIndex(const cyime::SortedEntries& entries,
++                                   size_t num_syllables);
++  table::TrunkIndex* BuildTrunkIndex(const cyime::SortedEntries& entries,
++                                     size_t begin,
++                                     size_t end,
++                                     int level);
++  table::TailIndex* BuildTailIndex(const cyime::SortedEntries& entries,
++                                   size_t begin,
++                                   size_t end);
++  bool BuildEntryList(const cyime::SortedEntries& entries,
++                      size_t begin,
++                      size_t end,
++                      List<table::Entry>* dest);
++  void BuildEntry(const cyime::SortedEntries& entries,
++                  size_t i,
++                  table::Entry* entry);
+   table::HeadIndex* BuildHeadIndex(const Vocabulary& vocabulary,
+                                    size_t num_syllables);
+   table::TrunkIndex* BuildTrunkIndex(const Code& prefix,
 diff --git a/src/rime/dict/user_db.cc b/src/rime/dict/user_db.cc
 index e8f6788..5617e24 100644
 --- a/src/rime/dict/user_db.cc
