@@ -2622,6 +2622,7 @@ class CandidatePolicy : public Filter {
     vector<double> scores, seconds;
     const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
+    if (tails.size() == 1) tails.push_back(was);  // two at least are asked about
     if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0]) ||
         (!tails.empty() && !T9ScoreSentencesSync(word_model_, string(), tails, &seconds, 1))) return nullptr;
     const auto value = [&](const string& words) {
@@ -2635,7 +2636,8 @@ class CandidatePolicy : public Filter {
     for (size_t i = 0, two = 0; i < asked.size(); ++i) {
       if (asked[i].one) {
         const size_t j = two++;
-        if (!cyime::homophone::IsOne(scores[i + 1], scores[whole_ones + j], seconds[j])) continue;
+        const bool begins = asked[i].at == 3 && string(asked[i].pair->to) == "妈" && !cyime::GoesOnAfterHan(before);
+        if (!cyime::homophone::IsOne(scores[i + 1], scores[whole_ones + j], seconds[j], begins)) continue;
       }
       if (!std::isfinite(scores[i + 1])) continue;
       const double words = value(texts[i + 1]) - own, characters = scores[i + 1] - scores[0];

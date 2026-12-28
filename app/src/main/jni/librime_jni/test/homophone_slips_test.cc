@@ -75,9 +75,16 @@ int main() {
   };
   CHECK(One("我吗对你说了") && One("就说是你吗不让去") && One("他吧就是太老实") && One("找我吗什么事") && !One("他带着眼镜"));
   CHECK(Find("还记得我吗").empty() && Find("你爱我吗亲").empty() && Find("睡了吗睡不着").empty() && Find("去酒吧等你").empty() && Find("我妈说了").empty());
-  CHECK(cyime::homophone::IsOne(-20, -9, -14) && !cyime::homophone::IsOne(-20, -9, -12));
-  // A question ends in 吗.
-  CHECK(Pull("这件衣服好看嘛", "这件衣服好看吗") == 1.75 && Find("你在干嘛").empty() && Find("好嘛").empty() && Find("你嘛就是懒").empty());
+  CHECK(cyime::homophone::IsOne(-20, -9, -14, false) && !cyime::homophone::IsOne(-20, -9, -12, false) && cyime::homophone::IsOne(-20, -9, -12, true));
+  // 事 behind 这, 那: the models decide, helped more where no 是 is said.
+  CHECK(Pull("这是你怎么能忘了他", "这事你怎么能忘了他") == 0.75 && Pull("那是就算了吧", "那事就算了吧") == 0.75);
+  CHECK(Pull("那是后来怎么样了", "那事后来怎么样了") == 5 && Pull("这是怎么跟他说", "这事怎么跟他说") == 3);
+  CHECK(Pull("你问他这是了吗", "你问他这事了吗") == 1 && Pull("我早知道这是", "我早知道这事") == 1.5 && Pull("我不知道这是", "我不知道这事") == 0);
+  CHECK(Pull("都是我的是", "都是我的事") == 0.5 && Pull("还有一件重要的是", "还有一件重要的事") == 0.5);
+  CHECK(Pull("你这是急不可耐啊", "你这事急不可耐啊") == -1.25 && Pull("这是有点离谱了", "这事有点离谱了") == -1);
+  for (const char* text : {"这是", "那是", "更重要的是", "没想到的是", "但是重要的是", "价格是很亲民的是", "有的是", "可是不行", "是不是", "吵架了这是",
+                           "我就说这是吧", "谁说那是了", "都怪你嘛讨厌", "陪陪我嘛", "都怪他嘛非要去"})
+    CHECK(Find(text).empty());
   // Every place is asked about.
   size_t places = 0;
   for (const auto& slip : Find("我们认真的听了然后开心的回家了")) places += std::string(slip.pair->to) == "地";
