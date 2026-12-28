@@ -2155,6 +2155,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               lp = o.t9_ngram_->Chain(previous->lm_prev, previous->lm_id, first, o.t9_ngram_sentence_start_,
                                     lm.parts, &lm_prev, &lm_id,
                                     lm.typo || lm.typo_follow ? o.t9_ngram_typo_bigrams_.get() : nullptr);
+              if (!tail) lp = cyime::PersonNames::Either(lp, lm.modern);  // before what its picks add is measured
               // With t9/learned_evidence_prior a learned word's weight inside a sentence is the dictionary's with
               // its picks added (DictEntry::sentence_weight), read here like any dictionary weight.
               const double word_weight = evidence && entry->evidence > 0 ? entry->sentence_weight : entry->weight;
@@ -2189,7 +2190,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   ? o.t9_ngram_->LogProb(previous->lm_id, lm.id)
                   : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.id);
             }
-            if (!tail) lp = cyime::PersonNames::Either(lp, lm.modern);
+            if (!tail && lm.parts.empty()) lp = cyime::PersonNames::Either(lp, lm.modern);
             // Not where the last keys only begin its last syllable: a name comes when it is all there.
             if (!tail && lm.said.Any())
               lp = cyime::PersonNames::Either(lp, names->Next(previous->lm_id, lm.said));

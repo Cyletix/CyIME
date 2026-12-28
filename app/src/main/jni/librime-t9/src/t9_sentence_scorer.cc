@@ -1615,13 +1615,16 @@ bool T9SentenceModelLoaded(const std::string& model) {
 namespace {
 bool wanted = false, only_wanted = false;  // the refinement under way was asked for by T9WantRefinement alone
 int whole_pause = 0;
+thread_local int as_typed = 0;
 }
+T9AsTyped::T9AsTyped() { ++as_typed; }
+T9AsTyped::~T9AsTyped() { --as_typed; }
 void T9WantRefinement() { wanted = true; }
 void T9ForgetWanted() { wanted = false; }
 int T9SentenceRefinementState() { return wanted ? 2 : !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = wanted = false; if (scorer) scorer->Cancel(); }
 static void T9CancelWanted() { wanted = false; }
-bool T9RefiningSentences() { return refining && (!only_wanted || whole_pause); }
+bool T9RefiningSentences() { return refining && !as_typed && (!only_wanted || whole_pause); }
 bool T9InPause() { return refining; }
 bool T9KeyCame() {
   return refining && (KeyWaits() || (!awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before));

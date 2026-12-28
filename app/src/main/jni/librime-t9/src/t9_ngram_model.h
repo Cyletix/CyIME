@@ -64,10 +64,11 @@ class T9NgramModel {
   // model word, its parts two single characters: learned, it stood for a noun of the same nine keys at the end of a
   // sentence and for a verb at the start of another, and the sentence model, which had both sentences right, was not
   // asked. A word the dictionary lacks stays a name whatever its characters (阿楠: two common ones).
-  bool LearnedName(const std::string& text, int commits, bool in_dictionary) const {
+  // `in_sentence`: a sentence is weighed. There 企微, 盒马 (modern_words.h) are words with a weight of their own and names only once
+  // picked three times: after one pick they stood for 思维, 河马 anywhere. Typed by itself a word picked keeps its place.
+  bool LearnedName(const std::string& text, int commits, bool in_dictionary, bool in_sentence = true) const {
     if (commits <= 0 || Id(text) != kUnseen) return false;
-    // 千问, 盒马: no name but a word with a weight of its own (modern_words.h). Picked once it stood for 前文, 河马 anywhere.
-    if (std::isfinite(cyime::ModernWord(text))) return false;
+    if (in_sentence && commits < 3 && std::isfinite(cyime::ModernWord(text))) return false;
     // 杨志刚: 志刚 is a word of the model, so by its parts alone the name would be a phrase until picked three times.
     if (const auto* names = Names(); names && names->PersonsSurname(text) >= 0) return true;
     std::vector<int32_t> parts;
