@@ -57,6 +57,16 @@ int main() {
   // 带 that ends a word.
   CHECK(Find("他把子弹带挂在胸前").empty() && Find("系好安全带再走").empty() && Find("这一带都是海鲜店").empty());
   CHECK(Find("出门别忘了带口罩").size() == 1 && Find("耳机一带谁也不理").size() == 1 && Find("注意安全带好头盔").size() == 1);
+  // 事 behind 这, 那: the models decide, helped more where no 是 is said. Nothing is asked when it may well go on.
+  CHECK(Pull("这是你怎么能忘了他", "这事你怎么能忘了他") == 0.75 && Pull("那是就算了吧", "那事就算了吧") == 0.75);
+  CHECK(Pull("那是后来怎么样了", "那事后来怎么样了") == 5 && Pull("这是怎么跟他说", "这事怎么跟他说") == 3);
+  CHECK(Pull("你问他这是了吗", "你问他这事了吗") == 2 && Pull("我早知道这是", "我早知道这事") == 1);
+  CHECK(Pull("都是我的是", "都是我的事") == 0.5 && Pull("还有一件重要的是", "还有一件重要的事") == 0.5);
+  for (const char* text : {"这是", "那是", "更重要的是", "没想到的是", "但是重要的是", "价格是很亲民的是", "有的是", "这是都怎么了", "我是说你", "可是不行", "是不是"})
+    CHECK(Find(text).empty());
+  // 妈 only with something behind it.
+  CHECK(Pull("你吗身体怎么样", "你妈身体怎么样") == 0.5 && Pull("你就说是你嘛不让去", "你就说是你妈不让去") == 0.5);
+  for (const char* text : {"都怪你嘛", "陪陪我嘛", "能告诉我吗", "你爱我吗我爱你", "可以吗明天", "是你吗"}) CHECK(Find(text).empty());
   // Every place is asked about.
   size_t places = 0;
   for (const auto& slip : Find("我们认真的听了然后开心的回家了")) places += std::string(slip.pair->to) == "地";

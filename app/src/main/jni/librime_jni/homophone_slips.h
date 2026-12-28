@@ -34,6 +34,9 @@ inline const std::vector<Pair>& Pairs() {
       {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
       {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
       {"帐", "账", "zhang", 1.0},
+      {"是", "事", "shi", 0.75},  // 那是就算了吧, 我早知道这是: only behind 这, 那, see MatterPull
+      {"吗", "妈", "ma", 0},      // 你吗身体怎么样: see MotherPull
+      {"嘛", "妈", "ma", 0},
   };
   return pairs;
 }
@@ -158,6 +161,58 @@ inline bool EndsInBelt(const std::string& text, std::size_t at) {
                                   "松紧", "绿化", "隔离"});
 }
 
+// 这事, 那事, 我的事 written 这是, 那是, 我的是: the sentence models have read far more 这是 and rather leave a sentence that does not
+// go together. Asked about everywhere, 是 and 事 were as often spoilt as righted; behind 这 and 那 the two lie well apart. What
+// the 事 lacks, of 370 sentences people said and 200 made up: 0.7 at most in most (那是就算了吧, 这是你怎么能忘了他), where no 是 that
+// was right lacked less than 2.8 (就因为这是赃物).
+inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
+  const std::size_t next = at + 3;
+  if (next == text.size() && EndsWithOneOf(text, at, {"的"})) {
+    // 都是我的事, 还有一件很重要的事. Not 更重要的是, 没想到的是, 但是重要的是, which go on.
+    const std::string before = text.substr(0, at - 3);
+    *pull = 0.5;
+    if (before.find("件") != std::string::npos) return true;
+    // Not 价格是很亲民的是: the matter is somebody's.
+    if (!EndsWithOneOf(before, before.size(), {"我", "你", "您", "他", "她", "们", "己", "家", "谁", "间"})) return false;
+    for (std::size_t is = before.find("是"); is != std::string::npos; is = before.find("是", is + 3))
+      if (!EndsWithOneOf(before, is, {"但", "可", "还", "而", "只", "于", "要", "若", "倒", "总", "老", "更"})) return true;
+    return false;
+  }
+  if (!EndsWithOneOf(text, at, {"这", "那"})) return false;
+  // 我早知道这事, 都怪这事. 我觉得这是 may go on, and 这是 by itself does.
+  if (next == text.size()) {
+    *pull = 1;
+    return at >= 9;
+  }
+  // 你问他这事了吗, 有这事吗: nothing goes on there.
+  if ((next + 3 == text.size() && OneOf(text, next, {"了", "吗", "吧", "啊", "呢", "呀", "嘛"})) ||
+      (next + 6 == text.size() && OneOf(text, next, {"了吗", "了吧", "了啊", "了呢"}))) {
+    *pull = 2;
+    return at >= 6;
+  }
+  *pull = 0.75;
+  // 这是我也没想到的, 这是不能说的秘密: with a 的 behind, that is what the 是 is about.
+  if (text.find("的", next) != std::string::npos) return true;
+  // Nobody says 是 before these.
+  if (OneOf(text, next, {"后来怎么", "后来呢", "后来咋", "先这样"})) *pull = 5;
+  if (OneOf(text, next, {"算了", "别提", "别说", "别问", "别管", "别跟", "别往", "别想", "过去了", "过去就", "早就", "早晚", "迟早", "都怪", "都怨", "都赖", "交给", "包在", "由我",
+                         "怪我", "怪你", "怪他", "赖我", "赖你", "赖他", "怨我", "怨你", "怨他", "不怪", "不怨", "不赖", "不急", "不难", "不归", "不好办", "不好说",
+                         "好办", "难办", "没完", "没商量", "没关系", "没那么", "先别", "先放", "先不", "以后再", "以后别", "回头再", "有点", "让我来",
+                         "成了", "成不了", "办好", "办完", "办妥", "办成", "办得", "定了", "定下来", "闹大", "闹得", "传出", "瞒不", "急不", "轮不到",
+                         "怎么办", "怎么跟", "怎么解决", "怎么处理", "你自己决定", "你自己定", "你自己看", "你看着办", "你别"})) *pull = 3;
+  // 这是都怎么了, 这是都来了吗.
+  else if (OneOf(text, next, {"都"})) return false;
+  return true;
+}
+
+// 妈 written 吗 or 嘛 with the sentence going on behind it: 你吗身体怎么样, 是你吗不让去. After who she is the mother of only. Not at the end:
+// 都怪你嘛 and 陪陪我嘛 became 你妈 and 我妈.
+inline bool MotherPull(const std::string& text, std::size_t at, double* pull) {
+  *pull = 0.5;
+  return EndsWithOneOf(text, at, {"我", "你", "他", "她", "咱"}) && at + 9 <= text.size() &&
+         !OneOf(text, at + 3, {"我", "你", "他", "她", "吗", "嘛", "啊", "呢", "吧", "呀", "妈"});
+}
+
 // Every place of `text` where the other one of a pair may be meant.
 inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
@@ -168,6 +223,8 @@ inline std::vector<Slip> Find(const std::string& text) {
       double pull = pair.pull;
       bool after_long = false;
       if (from == "带" && EndsInBelt(text, at)) continue;
+      if (from == "是" && !MatterPull(text, at, &pull)) continue;
+      if ((from == "吗" || from == "嘛") && !MotherPull(text, at, &pull)) continue;
       if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
     }
   }
