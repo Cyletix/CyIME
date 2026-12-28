@@ -2831,8 +2831,17 @@ class RimeEngine {
     /** 上一次 [refineQueuedT9Result] 把夹简拼的那一遍留下了，还没做。在按键线程上紧接着问。 */
     internal fun t9FurtherLookLeft(): Boolean = locked(keepSpeculation = true) { isInitialized && nativeFurtherLookLeft() }
 
-    /** 补做留下的那一遍。编码变了、没留下、候选没有变时返回 null。 */
+    /** 补做留下的那一遍。编码变了、没留下、来了按键（候选还是原来的）、候选没有变时返回 null。 */
     internal fun takeT9FurtherLook(revision: Long): RimeProcessResult? = refineT9(revision) { nativeTakeFurtherLook() }
+
+    /**
+     * 留下的那一遍不做了（或者已经做完，那就什么也不发生）：还掉为它留着的内存。每次 leaveLook 以后都要叫到。
+     * 换了输入框、这次整理已经被取消时也照样执行，所以不走会抛取消的 [locked]。
+     */
+    internal fun dropT9FurtherLook() {
+        rimeLock.lock()
+        try { if (isInitialized) nativeDropFurtherLook() } finally { rimeLock.unlock() }
+    }
 
     private inline fun refineT9(revision: Long, crossinline native: () -> Boolean): RimeProcessResult? = locked(keepSpeculation = true) {
         if (speculationPending()) return@locked null
@@ -2852,6 +2861,7 @@ class RimeEngine {
     private external fun nativeLeaveFurtherLook()
     private external fun nativeFurtherLookLeft(): Boolean
     private external fun nativeTakeFurtherLook(): Boolean
+    private external fun nativeDropFurtherLook()
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)

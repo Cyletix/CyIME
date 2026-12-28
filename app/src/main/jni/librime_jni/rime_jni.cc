@@ -1961,12 +1961,15 @@ public:
     // What refineT9Sentences left out (T9LeaveFurtherLook) for the same keys; the sentences found then are kept, only the look is made.
     bool takeFurtherLook() {
         const std::string input = std::exchange(look_left_for_, std::string());
-        if (!rime || !session_id_ || input.empty() || !rime::T9FurtherLookLeft()) return false;
+        struct Drop { ~Drop() { rime::T9DropFurtherLook(); } } drop;  // however this ends, what was read is given back
+        if (!rime || !session_id_ || input.empty()) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        if (!session || session->context()->input() != input) return false;
-        const RefinementScope scope;
-        session->context()->RefreshNonConfirmedComposition();
-        return true;
+        return session && session->context()->input() == input && cyime::TakeFurtherLook(session->context());
+    }
+
+    void dropFurtherLook() {
+        look_left_for_.clear();
+        rime::T9DropFurtherLook();
     }
 
     bool furtherLookLeft() const { return !look_left_for_.empty(); }
@@ -4428,6 +4431,10 @@ JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeTakeFurtherLook(JNIEnv*, jobject) {
     return Rime::Instance().takeFurtherLook() ? JNI_TRUE : JNI_FALSE;
 }
+
+// Nothing is left out any more, made or not (the input changed hands in between).
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeDropFurtherLook(JNIEnv*, jobject) { Rime::Instance().dropFurtherLook(); }
 
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeFurtherLookLeft(JNIEnv*, jobject) {

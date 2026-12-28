@@ -987,6 +987,7 @@ double ms_per_key = 0;  // of recent searches; 0: none yet
 // T9LeaveFurtherLook: asked for the next refinement, in force for this one, and whether it left one out; how long its search
 // took, for the one that makes up for it, and that what it read is still kept.
 bool leave_next = false, leaves_look = false, look_left = false, still_read = false;
+bool sentences_kept = false, goes_on_next = false;
 double search_took = 0, search_resumes = 0;
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
@@ -1570,12 +1571,27 @@ void T9SentenceSearchDone() {
 bool T9SearchMayAdd() {
   if (!refining || awaited || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
   if (kTimed && search_open && 4 * MsSince(search_began) >= 3 * kIdleMs) return false;
-  if (!leaves_look) return true;
+  if (!leaves_look || !sentences_kept) return true;
   look_left = true;
   return false;
 }
 void T9LeaveFurtherLook(bool leave) { leave_next = leave; }
+void T9SentencesKept() { sentences_kept = true; }
 bool T9FurtherLookLeft() { return look_left; }
+bool T9GoOnToLook() {
+  goes_on_next = look_left && keys_waiting.load(std::memory_order_relaxed) == keys_before &&
+                 commits_waiting.load(std::memory_order_relaxed) == commits_before &&
+                 lists_waiting.load(std::memory_order_relaxed) == lists_before;
+  return goes_on_next;
+}
+static void ForgetRead() {
+  std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+  if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+}
+void T9DropFurtherLook() {
+  leave_next = look_left = goes_on_next = false;
+  if (std::exchange(still_read, false)) ForgetRead();
+}
 
 bool T9SearchHasTime() { return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp(); }
 
@@ -1648,25 +1664,27 @@ void T9SetRefiningSentences(bool active) {
     gave_way = false;
     only_wanted = wanted;
     wanted = false;
-    keys_before = keys_waiting.load(std::memory_order_relaxed);
-    commits_before = commits_waiting.load(std::memory_order_relaxed);
-    lists_before = lists_waiting.load(std::memory_order_relaxed);
+    // One pause in two steps (T9GoOnToLook): what was queued between them counts as queued since the first.
+    const bool goes_on = std::exchange(goes_on_next, false);
+    if (!goes_on) {
+      keys_before = keys_waiting.load(std::memory_order_relaxed);
+      commits_before = commits_waiting.load(std::memory_order_relaxed);
+      lists_before = lists_waiting.load(std::memory_order_relaxed);
+    }
     awaited = awaited_next;
     commit_waits = false;
     leaves_look = leave_next && !awaited && !only_wanted;
-    search_resumes = look_left && !leaves_look ? search_took : 0;
-    leave_next = look_left = false;
+    search_resumes = goes_on ? search_took : 0;
+    leave_next = look_left = sentences_kept = false;
     return;
   }
   awaited = leaves_look = false;
-  if (!search_open && !still_read) return;
   search_took = search_open ? MsSince(search_began) : 0;
-  search_open = false;
   search_resumes = 0;
+  if (!search_open && !still_read) return;
+  search_open = false;
   still_read = look_left;
-  if (still_read) return;  // the look that follows reads on from there
-  std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
-  if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+  if (!still_read) ForgetRead();  // the look that follows reads on from there
 }
 void T9RestSecondModel() {
   if (!Second().Release(std::chrono::minutes(3))) return;
@@ -1685,7 +1703,7 @@ void T9ReleaseSentenceScorer() {
   ModelPathCache().Reset();
   grammar_loaded = false;
   refining = false;
-  look_left = still_read = false;
+  look_left = still_read = goes_on_next = false;
   requested = false;
 }
 void T9SetGrammarStatus(bool loaded) { grammar_loaded = loaded; }
