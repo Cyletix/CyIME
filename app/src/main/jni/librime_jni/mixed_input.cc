@@ -14,6 +14,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <regex>
 #include <set>
 #include <string_view>
@@ -1384,6 +1385,11 @@ class MixedTranslator : public Translator {
     const T9PieceOnly piece_only;
     const std::string& query_piece = (!auto_aux_.empty() && keys_.merged) ? raw_piece : piece;
     const QuietScriptTranslator::Reading learned(pinyin_.get());
+    // Most sentences looked at after a pause with the option off are Chinese that holds the letters of a word (dejingdian: jing)
+    // and none of their pieces is shown. Read as while typing they cost a tenth of the pause instead of nearly half; the one
+    // sentence that may come first is read again by both models (Settle).
+    std::optional<T9AsTyped> as_typed;
+    if (common_only_) as_typed.emplace();
     auto translation = pinyin_->Query(query_piece, seg);
     for (int seen = 0; translation && !translation->exhausted() && seen < 12 && readings.size() < kPieceReadings;
          ++seen, translation->Next()) {
