@@ -1,0 +1,75 @@
+// The words the sentence model does not know (2026-12-28). It reads character by character and learnt from chat, so 蒙脱石散, 板蓝根 or
+// 碘伏 are far less likely to it than the word counts say, and what a pause made of 蒙脱石散一天吃几次 was 能拖十三一天吃几次 although the
+// word model found the right sentence e^12 times as likely. That a word is new to it says nothing about the sentence: the word
+// is looked at by itself (T9UnreadWords), and what is missing is given back wherever the sentence model compares sentences.
+#ifndef CYIME_UNREAD_WORDS_H_
+#define CYIME_UNREAD_WORDS_H_
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <t9_ngram_model.h>
+#include <t9_sentence_scorer.h>
+
+namespace rime {
+
+// Adds to the sentence model's `scores` of `texts` what it lacks of the words it does not know. `each_word(j, use)` calls
+// use(word) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
+// 蒙脱石散 stay as far apart as they were.
+template <class EachWord>
+void T9HelpUnreadWords(const std::string& model, const T9NgramModel* ngram, const std::vector<std::string>& texts,
+                       EachWord each_word, std::vector<double>* scores) {
+  if (!ngram || scores->size() != texts.size()) return;
+  std::map<std::string, double> counted;
+  const auto note = [&](const std::string& word) {
+    // Two to eight Han characters.
+    if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
+    const int32_t id = ngram->Id(word);
+    if (id == T9NgramModel::kUnseen) return;
+    const double counts = ngram->LogProb(T9NgramModel::kUnseen, id);
+    if (counts < T9UnreadCount()) counted.emplace(word, counts);
+  };
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j])) each_word(j, note);
+  if (counted.empty()) return;
+  const std::vector<std::pair<std::string, double>> words(counted.begin(), counted.end());
+  std::vector<double> help;
+  if (!T9UnreadWords(model, words, &help)) return;
+  std::vector<size_t> order;
+  for (size_t i = 0; i < words.size(); ++i)
+    if (help[i] > 0) order.push_back(i);
+  if (order.empty()) return;
+  // 枇杷膏 before 枇杷 in it: a character is helped once.
+  std::stable_sort(order.begin(), order.end(),
+                   [&](size_t a, size_t b) { return words[a].first.size() > words[b].first.size(); });
+  for (size_t j = 0; j < texts.size(); ++j) {
+    if (!std::isfinite((*scores)[j])) continue;
+    std::vector<char> taken(texts[j].size(), 0);
+    for (const size_t i : order) {
+      const std::string& word = words[i].first;
+      for (size_t at = texts[j].find(word); at != std::string::npos; at = texts[j].find(word, at + word.size())) {
+        const auto from = taken.begin() + static_cast<std::ptrdiff_t>(at), to = from + static_cast<std::ptrdiff_t>(word.size());
+        if (std::find(from, to, 1) != to) continue;
+        std::fill(from, to, 1);
+        (*scores)[j] += help[i];
+      }
+    }
+  }
+}
+
+// The same for sentences: `sentence(j)` is the one of `texts[j]`.
+template <class SentenceOf>
+void T9HelpUnreadSentences(const std::string& model, const T9NgramModel* ngram, const std::vector<std::string>& texts,
+                           SentenceOf sentence, std::vector<double>* scores) {
+  T9HelpUnreadWords(model, ngram, texts, [&](size_t j, const auto& use) {
+    for (const auto& word : sentence(j).components()) use(word.text);
+  }, scores);
+}
+
+}  // namespace rime
+
+#endif  // CYIME_UNREAD_WORDS_H_

@@ -508,40 +508,6 @@ bool T9InitialsOnly(const string& input) {
   return true;
 }
 
-void T9UnreadHelp::Note(const string& word) {
-  // Two to eight Han characters.
-  if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || words_.count(word)) return;
-  const int32_t id = ngram_->Id(word);
-  if (id == ::T9NgramModel::kUnseen) return;
-  const double counts = ngram_->LogProb(::T9NgramModel::kUnseen, id);
-  if (counts < T9UnreadCount()) words_.emplace(word, counts);
-}
-
-void T9UnreadHelp::Add(const vector<string>& texts, vector<double>* scores) {
-  if (words_.empty()) return;
-  const vector<std::pair<string, double>> words(words_.begin(), words_.end());
-  vector<double> help;
-  if (!T9UnreadWords(model_, words, &help)) return;
-  vector<size_t> order;
-  for (size_t i = 0; i < words.size(); ++i)
-    if (help[i] > 0) order.push_back(i);
-  if (order.empty()) return;
-  // 枇杷膏 before 枇杷 in it: a character is helped once.
-  std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return words[a].first.size() > words[b].first.size(); });
-  for (size_t j = 0; j < texts.size(); ++j) {
-    if (!std::isfinite((*scores)[j])) continue;
-    vector<char> taken(texts[j].size(), 0);
-    for (const size_t i : order) {
-      const string& word = words[i].first;
-      for (size_t at = texts[j].find(word); at != string::npos; at = texts[j].find(word, at + word.size())) {
-        if (std::any_of(taken.begin() + at, taken.begin() + at + word.size(), [](char t) { return t != 0; })) continue;
-        std::fill(taken.begin() + at, taken.begin() + at + word.size(), 1);
-        (*scores)[j] += help[i];
-      }
-    }
-  }
-}
-
 // Host comparisons only: CYIME_LISTED_NAMES=0 is the engine before 2026-12-28.
 static bool ListedNames() {
 #if defined(CYIME_T9_WORK_COUNTERS)

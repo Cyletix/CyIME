@@ -5,7 +5,8 @@ into three frames of its kind; words go to the two halves by a hash of the word,
 
     python3 build_thing_set.py OUT_DIR
 
-Writes OUT_DIR/thing-cases.tsv: id, half, group, text, pinyin, context. The group is kind/word.
+Writes OUT_DIR/thing-cases.tsv: id, half, group, text, pinyin, context. The group is kind/word. OUT_DIR/thing-word-cases.tsv has the
+words alone, typed after what stands before them in the sentence.
 """
 import hashlib
 import random
@@ -62,6 +63,13 @@ def main():
         f.write("id\thalf\tgroup\ttext\tpinyin\tcontext\n")
         for n, (half, group, text, pinyin) in enumerate(rows):
             f.write(f"th{n:04d}\t{half}\t{group}\t{text}\t{pinyin}\t\n")
+    with open(out_dir / "thing-word-cases.tsv", "w", encoding="utf-8", newline="\n") as f:
+        f.write("id\thalf\tgroup\ttext\tpinyin\tcontext\n")
+        for n, (half, group, text, pinyin) in enumerate(rows):
+            word = group.split("/")[1]
+            at = text.index(word)
+            if at:
+                f.write(f"tw{n:04d}\t{half}\t{group}\t{word}\t{chr(39).join(pinyin.split(chr(39))[at:at + len(word)])}\t{text[:at]}\n")
     print(len(rows), "cases,", sum(r[0] == "tune" for r in rows), "tune")
 
 
