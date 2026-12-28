@@ -1,86 +1,106 @@
 {
- "half": "final",
- "shards": 13,
- "list": 13,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
- "touch": [
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "drop",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "drop",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "swap",
-   "every": 12
-  }
+ "half": "all",
+ "shards": 4,
+ "list": 120,
+ "cases": "everyday-cases.tsv",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "near": [
+  "yi ling yi",
+  "yi ling er",
+  "yi ling san",
+  "yi ling si",
+  "yi ling wu",
+  "yi ling liu",
+  "yi ling qi",
+  "yi ling ba",
+  "yi ling jiu",
+  "er ling yi",
+  "er ling er",
+  "er ling san",
+  "er ling si",
+  "er ling wu",
+  "er ling liu",
+  "er ling qi",
+  "er ling ba",
+  "er ling jiu",
+  "san ling yi",
+  "san ling er",
+  "san ling san",
+  "san ling si",
+  "san ling wu",
+  "san ling liu",
+  "san ling qi",
+  "san ling ba",
+  "san ling jiu",
+  "si ling yi",
+  "si ling er",
+  "si ling san",
+  "si ling si",
+  "si ling wu",
+  "si ling liu",
+  "si ling qi",
+  "si ling ba",
+  "si ling jiu",
+  "wu ling yi",
+  "wu ling er",
+  "wu ling san",
+  "wu ling si",
+  "wu ling wu",
+  "wu ling liu",
+  "wu ling qi",
+  "wu ling ba",
+  "wu ling jiu",
+  "liu ling yi",
+  "liu ling er",
+  "liu ling san",
+  "liu ling si",
+  "liu ling wu",
+  "liu ling liu",
+  "liu ling qi",
+  "liu ling ba",
+  "liu ling jiu",
+  "qi ling yi",
+  "qi ling er",
+  "qi ling san",
+  "qi ling si",
+  "qi ling wu",
+  "qi ling liu",
+  "qi ling qi",
+  "qi ling ba",
+  "qi ling jiu",
+  "ba ling yi",
+  "ba ling er",
+  "ba ling san",
+  "ba ling si",
+  "ba ling wu",
+  "ba ling liu",
+  "ba ling qi",
+  "ba ling ba",
+  "ba ling jiu",
+  "jiu ling yi",
+  "jiu ling er",
+  "jiu ling san",
+  "jiu ling si",
+  "jiu ling wu",
+  "jiu ling liu",
+  "jiu ling qi",
+  "jiu ling ba",
+  "jiu ling jiu",
+  "yi yi ling",
+  "yi er ling",
+  "yi yi jiu"
  ],
  "runs": [
   {
    "tag": "base",
-   "ref": "d15250c285fb560af0250795286f52221a99be39",
+   "ref": "3ea8256a996cc7494f016442e2769e316d88f72d",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "on",
-   "ref": "HEAD",
+   "tag": "rooms",
+   "ref": "11f7af03b5a66345178c562586b295a19bb623d4",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
