@@ -15,6 +15,7 @@
 
 #include "person_names.h"
 #include "t9_ngram_format.h"
+#include "word_pairs.h"
 
 class T9NgramModel {
  public:
@@ -47,6 +48,11 @@ class T9NgramModel {
   double Start(int32_t word, bool sentence_start) const;
   // ln P(word | history). An unseen history backs off to the lower order.
   double LogProb(int32_t history, int32_t word) const;
+  // Whether the model has the pair itself, rather than falling back to the word alone.
+  bool HasBigram(int32_t history, int32_t word) const {
+    return history != kUnseen && word != kUnseen &&
+           FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word)) >= 0;
+  }
   // ln P(word | history2, history); without a trigram it backs off to the bigram.
   double LogProb3(int32_t history2, int32_t history, int32_t word) const;
   // A text that is not one model word (an entry never seen in the corpus, or a learned
@@ -78,6 +84,10 @@ class T9NgramModel {
   // load of a pointer. Without the file, or before the call, there are none.
   void UseNames(const std::string& path) const;
   const cyime::PersonNames* Names() const { return names_.load(std::memory_order_acquire); }
+  // Pairs of words the web has and the model lacks (word_pairs.h), read once per model like the names. LogProb and
+  // LogProb3 (where no trigram answers) give such a pair the table's weight when it is the larger one.
+  void UsePairs(const std::string& path) const;
+  const cyime::WordPairs* WebPairs() const { return pairs_.load(std::memory_order_acquire); }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;
   static bool HasPair(const Pairs& pairs, int32_t first, int32_t second) {
@@ -124,6 +134,9 @@ class T9NgramModel {
   mutable std::atomic<const cyime::PersonNames*> names_{nullptr};
   mutable std::shared_ptr<const cyime::PersonNames> names_kept_;
   mutable std::atomic<bool> names_read_{false};
+  mutable std::atomic<const cyime::WordPairs*> pairs_{nullptr};
+  mutable std::unique_ptr<const cyime::WordPairs> pairs_kept_;
+  mutable std::atomic<bool> pairs_read_{false};
   bool compact_ = false;
   uint32_t version_ = 0;
   uint32_t words_count_ = 0;

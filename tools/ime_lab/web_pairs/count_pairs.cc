@@ -1,7 +1,7 @@
 // 数网页文本里挨着的两个词：按词组模型自己的词表和词频切词，记下每一对词出现在多少篇里。只留次数，不留原文。
 //   g++ -O2 -std=c++17 -I$JNI/librime-t9/src count_pairs.cc $JNI/librime-t9/src/t9_ngram_model.cc -o count_pairs
 //   读入（标准输入）一行一篇：网站编号（十六进制）、制表符、正文；  count_pairs MODEL.lm 输出前缀 [log2 表大小] [最少篇数]
-// 输出 前缀.pairs（每条 uint32 前词、uint32 后词、uint32 篇数）、前缀.hist（每词 uint64：后面接过词的篇数）、前缀.words（编号、字）。
+// 输出 前缀.pairs（每条 uint32 前词、uint32 后词、uint32 篇数）、前缀.hist（每词两个 uint64：后面接过词的篇数、接在别的词后面的篇数）、前缀.words（编号、字）。
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
   const std::string prefix = argv[2];
   Table table(argc > 3 ? std::atoi(argv[3]) : 27);
   const uint32_t least = argc > 4 ? std::atoi(argv[4]) : 3;
-  std::vector<uint64_t> hist(model->Words());
+  std::vector<uint64_t> hist(2 * static_cast<size_t>(model->Words()));
   std::vector<std::string> texts(model->Words());
   std::string line;
   uint64_t docs = 0, skipped = 0, chars = 0, prunes = 0;
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     ++docs; chars += han;
     std::sort(doc.begin(), doc.end());
     doc.erase(std::unique(doc.begin(), doc.end()), doc.end());
-    for (const uint64_t pair : doc) if (table.Add(pair, site)) ++hist[pair >> 24];
+    for (const uint64_t pair : doc) if (table.Add(pair, site)) { ++hist[2 * (pair >> 24)]; ++hist[2 * (pair & 0xFFFFFF) + 1]; }
     if (table.used * 10 > table.mask * 7) { table.Prune(prunes++ < 3 ? 1 : 2); }
   }
   FILE* out = std::fopen((prefix + ".pairs").c_str(), "wb");

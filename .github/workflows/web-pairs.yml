@@ -42,9 +42,9 @@ jobs:
       - run: |
           curl -fsSL --retry 5 -o "$MODEL" "https://github.com/Cyletix/CyIME/releases/download/models/$MODEL"
           g++ -O2 -std=c++17 -I$J tools/ime_lab/web_pairs/merge_pairs.cc $J/t9_ngram_model.cc -o merge_pairs
-          ./merge_pairs "$MODEL" 20 800000 pairs.tsv $(ls p-*.pairs | sed 's/\.pairs$//')
+          ./merge_pairs "$MODEL" 20 700000 pairs.tsv $(ls p-*.pairs | sed 's/\.pairs$//')
           wc pairs.tsv; head -300 pairs.tsv | cut -f1-3 | paste -sd' '
-          xz -9e -k pairs.tsv; ls -l pairs.tsv.xz
-          echo BEGIN; base64 -w 8000 pairs.tsv.xz; echo END
+          tar -cJf pairs.tar.xz pairs.tsv pairs.tsv.words; ls -l pairs.tar.xz; wc pairs.tsv.words
+          echo BEGIN; base64 -w 8000 pairs.tar.xz; echo END
       - uses: actions/upload-artifact@v7
-        with: { name: 'webpairs-table', path: 'pairs.tsv.xz', retention-days: 30 }
+        with: { name: 'webpairs-table', path: 'pairs.tar.xz', retention-days: 30 }

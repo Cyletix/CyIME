@@ -267,6 +267,47 @@ TEST_F(NgramModelTest, AGivenNameAfterASurnameIsReadAsAName) {
   EXPECT_EQ(names, model->Names()) << "read once";
 }
 
+// word_pairs.h: 的 我 is a pair the model lacks; 我 们 and 我 的 it knows better; 火星 is no word of the model.
+TEST_F(NgramModelTest, APairOfTheWebRaisesWhatTheModelFindsRare) {
+  const std::string path = (directory / "pairs.lm").string(), table = (directory / "pairs.bin").string();
+  cyime_t9_ngram::WriteStats stats;
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, TinyModel(), &stats));
+  auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  const std::string words = "我\n们\n火星\n的\n";
+  std::string data = "CYWP1\n";
+  const uint32_t bytes = static_cast<uint32_t>(words.size());
+  data.append(reinterpret_cast<const char*>(&bytes), 4).append(words);
+  data += std::string("\0\2\1\1\2\xF0", 6);  // 我: 们 at -1/16, 的 at -15
+  data += std::string("\0\1\2\1", 4);          // 们: 火星
+  data += std::string("\1\1\0\1", 4);          // 火星 has none; 的: 我 at -1/16
+  std::ofstream(table, std::ios::binary) << data;
+  const int32_t wo = model->Id("我"), men = model->Id("们"), de = model->Id("的");
+  ASSERT_GE(wo, 0); ASSERT_GE(men, 0); ASSERT_GE(de, 0);
+  const double lacked = model->LogProb(de, wo), known = model->LogProb(wo, men), other = model->LogProb(wo, de), back = model->LogProb(men, wo);
+  const double alone = model->LogProb(T9NgramModel::kUnseen, men), unseen = model->LogProb(wo, T9NgramModel::kUnseen);
+  EXPECT_EQ(nullptr, model->WebPairs());
+  model->UsePairs(table);
+  ASSERT_NE(nullptr, model->WebPairs());
+  EXPECT_EQ(3u, model->WebPairs()->Size());
+  const double raised = -1 / 16.0 + cyime::WordPairs::kShare;
+  EXPECT_LT(lacked, raised);
+  EXPECT_NEAR(raised, model->LogProb(de, wo), 1e-6);
+  EXPECT_NEAR(raised, model->LogProb3(wo, de, wo), 1e-2) << "behind a pair that has no trigram";
+  EXPECT_EQ(known, model->LogProb(wo, men)) << "a pair the model knows better keeps its weight";
+  EXPECT_EQ(other, model->LogProb(wo, de));
+  EXPECT_EQ(back, model->LogProb(men, wo));
+  EXPECT_EQ(alone, model->LogProb(T9NgramModel::kUnseen, men));
+  EXPECT_EQ(unseen, model->LogProb(wo, T9NgramModel::kUnseen));
+  // A damaged table is no table, whatever is missing from it.
+  for (size_t cut = 0; cut < data.size(); ++cut) {
+    std::ofstream(table, std::ios::binary) << data.substr(0, cut);
+    cyime::WordPairs pairs;
+    pairs.Load(table, model->Words(), 0, [&](const std::string& text) { return model->Id(text); });
+    EXPECT_LE(pairs.Size(), 3u);
+  }
+}
+
 TEST_F(NgramModelTest, WithoutATableThereAreNoNames) {
   const std::string path = (directory / "nameless.lm").string();
   cyime_t9_ngram::WriteStats stats;

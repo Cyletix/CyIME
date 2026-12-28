@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <map>
@@ -94,6 +95,23 @@ void T9NgramModel::UseNames(const std::string& path) const {
     cyime::PersonNames::Share(names);
   }
   names_read_.store(true, std::memory_order_release);
+}
+
+void T9NgramModel::UsePairs(const std::string& path) const {
+  if (pairs_read_.load(std::memory_order_acquire)) return;
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+  if (pairs_read_.load(std::memory_order_relaxed)) return;
+  double share = cyime::WordPairs::kShare;
+#if defined(CYIME_T9_WORK_COUNTERS)
+  if (const char* v = std::getenv("CYIME_WEB_PAIRS_SHARE")) share = std::atof(v);
+#endif
+  auto pairs = std::make_unique<cyime::WordPairs>();
+  if (pairs->Load(path, words_count_, share, [&](const std::string& text) { return Id(text); })) {
+    pairs_kept_ = std::move(pairs);
+    pairs_.store(pairs_kept_.get(), std::memory_order_release);
+  }
+  pairs_read_.store(true, std::memory_order_release);
 }
 
 T9NgramModel::~T9NgramModel() {
@@ -265,7 +283,9 @@ double T9NgramModel::LogProb(int32_t history, int32_t word) const {
   if (history == kUnseen) return lower;
   if (word != kUnseen) {
     const int64_t found = FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word));
-    if (found >= 0) return BigramLogp(static_cast<uint64_t>(found));
+    const double own = found >= 0 ? BigramLogp(static_cast<uint64_t>(found)) : LnBackoff(history) + lower;
+    const auto* pairs = WebPairs();
+    return pairs ? pairs->Raise(history, word, own) : own;
   }
   return LnBackoff(history) + lower;
 }

@@ -58,6 +58,8 @@ void T9UseNames(Config* config, const T9NgramModel* ngram) {
   string names;
   if (ngram && config->GetString("t9/person_names", &names) && !names.empty())
     ngram->UseNames(T9ScriptOptions::T9DeployedPath(names + ".txt"));
+  // Pairs of words the web has and the model lacks (word_pairs.h): of the model, not of a layout. Without the file nothing changes.
+  if (ngram) ngram->UsePairs(T9ScriptOptions::T9DeployedPath("cyime_web_pairs.bin"));
 }
 
 // A key tapped (or a letter flicked) by itself before a ' is the initial of a character (9'6'5' 在哪里), in at most `most`
