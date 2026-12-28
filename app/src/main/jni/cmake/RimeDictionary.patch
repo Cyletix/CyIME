@@ -1,3 +1,228 @@
+diff --git a/src/rime/algo/algebra.cc b/src/rime/algo/algebra.cc
+index c3aedf4..5bf5d2f 100644
+--- a/src/rime/algo/algebra.cc
++++ b/src/rime/algo/algebra.cc
+@@ -6,6 +6,7 @@
+ //
+ #include <algorithm>
+ #include <fstream>
++#include <pattern_hint.h>
+ #include <rime/algo/algebra.h>
+ #include <rime/algo/calculus.h>
+ 
+@@ -55,6 +56,7 @@ bool Projection::Load(an<ConfigList> settings) {
+   if (!settings)
+     return false;
+   calculation_.clear();
++  hints_.clear();
+   Calculus calc;
+   bool success = true;
+   for (size_t i = 0; i < settings->size(); ++i) {
+@@ -78,9 +80,13 @@ bool Projection::Load(an<ConfigList> settings) {
+       break;
+     }
+     calculation_.push_back(x);
++    hints_.push_back(x->pattern()
++                         ? New<cyime::PatternHint>(x->pattern()->str())
++                         : New<cyime::PatternHint>());
+   }
+   if (!success) {
+     calculation_.clear();
++    hints_.clear();
+   }
+   return success;
+ }
+@@ -90,7 +96,10 @@ bool Projection::Apply(string* value) {
+     return false;
+   bool modified = false;
+   Spelling s(*value);
+-  for (an<Calculation>& x : calculation_) {
++  for (size_t i = 0; i < calculation_.size(); ++i) {
++    an<Calculation>& x = calculation_[i];
++    if (hints_[i]->RulesOut(s.str))
++      continue;
+     try {
+       if (x->Apply(&s))
+         modified = true;
+@@ -104,37 +113,100 @@ bool Projection::Apply(string* value) {
+   return modified;
+ }
+ 
++// CyIME: what Script::Merge does to the readings already there, `m`.
++static void MergeReadings(vector<Spelling>* m,
++                          const SpellingProperties& sp,
++                          vector<Spelling>&& v) {
++  const bool was_empty = m->empty();
++  for (Spelling& x : v) {
++    x.properties.Compose(sp);
++    auto e = was_empty ? m->end() : std::find(m->begin(), m->end(), x);
++    if (e == m->end()) {
++      m->push_back(std::move(x));
++    } else {
++      e->properties.Update(x.properties);
++    }
++  }
++}
++
++// CyIME: the same result as building the whole script again for each rule, which is what this did: a nine-key script
++// has 2867 rules and most change one spelling or none, and the English one copied up to 400 thousand spellings 74
++// times. Deploying every dictionary took about 21 s on a server and most of a minute on a phone, each time a new
++// version changed the dictionary, half of it here. A spelling gets its readings in the order of the spellings they
++// come from, itself included, as before.
++bool Projection::ApplyRule(Calculation* rule,
++                           const cyime::PatternHint& hint,
++                           Script* value) {
++  struct Addition {
++    string spelling;
++    SpellingProperties properties;
++    string source;
++    vector<Spelling> readings;
++  };
++  vector<Addition> additions;
++  vector<Script::iterator> deleted;
++  Spelling s;
++  bool modified = false;
++  auto visit = [&](Script::iterator v) {
++    if (hint.RulesOut(v->first))
++      return;
++    s.str = v->first;
++    s.properties = SpellingProperties();
++    if (!rule->Apply(&s))
++      return;
++    modified = true;
++    if (rule->addition() && !s.str.empty())
++      additions.push_back({s.str, s.properties, v->first, v->second});
++    if (rule->deletion())
++      deleted.push_back(v);
++  };
++  if (hint.is_literal()) {
++    auto v = value->find(hint.literal());
++    if (v != value->end())
++      visit(v);
++  } else {
++    for (auto v = value->begin(); v != value->end(); ++v)
++      visit(v);
++  }
++  for (const auto& v : deleted)
++    value->erase(v);
++  // `additions` is in the order of the sources.
++  std::stable_sort(additions.begin(), additions.end(),
++                   [](const Addition& a, const Addition& b) { return a.spelling < b.spelling; });
++  for (size_t i = 0; i < additions.size();) {
++    vector<Spelling>& readings = (*value)[additions[i].spelling];
++    vector<Spelling> own;
++    own.swap(readings);
++    bool own_merged = own.empty();
++    const size_t first = i;
++    for (; i < additions.size() && additions[i].spelling == additions[first].spelling; ++i) {
++      if (!own_merged && !(additions[i].source < additions[first].spelling)) {
++        MergeReadings(&readings, SpellingProperties(), std::move(own));
++        own_merged = true;
++      }
++      MergeReadings(&readings, additions[i].properties, std::move(additions[i].readings));
++    }
++    if (!own_merged)
++      MergeReadings(&readings, SpellingProperties(), std::move(own));
++  }
++  return modified;
++}
++
+ bool Projection::Apply(Script* value) {
+   if (!value || value->empty())
+     return false;
+   bool modified = false;
+   int round = 0;
+-  for (an<Calculation>& x : calculation_) {
++  for (size_t i = 0; i < calculation_.size(); ++i) {
+     ++round;
+     DLOG(INFO) << "round #" << round;
+-    Script temp;
+-    for (const Script::value_type& v : *value) {
+-      Spelling s(v.first);
+-      bool applied = false;
+-      try {
+-        applied = x->Apply(&s);
+-      } catch (std::runtime_error& e) {
+-        LOG(ERROR) << "Error applying calculation: " << e.what();
+-        return false;
+-      }
+-      if (applied) {
++    try {
++      if (ApplyRule(calculation_[i].get(), *hints_[i], value))
+         modified = true;
+-        if (!x->deletion()) {
+-          temp.Merge(v.first, SpellingProperties(), v.second);
+-        }
+-        if (x->addition() && !s.str.empty()) {
+-          temp.Merge(s.str, s.properties, v.second);
+-        }
+-      } else {
+-        temp.Merge(v.first, SpellingProperties(), v.second);
+-      }
++    } catch (std::runtime_error& e) {
++      LOG(ERROR) << "Error applying calculation: " << e.what();
++      return false;
+     }
+-    value->swap(temp);
+   }
+   return modified;
+ }
+diff --git a/src/rime/algo/algebra.h b/src/rime/algo/algebra.h
+index a034da9..a1cbd4f 100644
+--- a/src/rime/algo/algebra.h
++++ b/src/rime/algo/algebra.h
+@@ -12,6 +12,10 @@
+ #include <rime/config.h>
+ #include "spelling.h"
+ 
++namespace cyime {
++class PatternHint;
++}
++
+ namespace rime {
+ 
+ class Calculation;
+@@ -35,7 +39,11 @@ class Projection {
+   RIME_DLL bool Apply(Script* value);
+ 
+  protected:
++  // CyIME: one rule on every spelling, touching only the ones it changes.
++  bool ApplyRule(Calculation* rule, const cyime::PatternHint& hint, Script* value);
++
+   vector<of<Calculation>> calculation_;
++  vector<of<cyime::PatternHint>> hints_;  // of calculation_
+ };
+ 
+ }  // namespace rime
+diff --git a/src/rime/algo/calculus.h b/src/rime/algo/calculus.h
+index 9eece2c..1c47c80 100644
+--- a/src/rime/algo/calculus.h
++++ b/src/rime/algo/calculus.h
+@@ -25,6 +25,8 @@ class Calculation {
+   virtual bool Apply(Spelling* spelling) = 0;
+   virtual bool addition() { return true; }
+   virtual bool deletion() { return true; }
++  // CyIME: the expression that decides whether the rule applies, if it is one.
++  virtual const boost::regex* pattern() const { return nullptr; }
+ };
+ 
+ class Calculus {
+@@ -52,6 +54,7 @@ class Transformation : public Calculation {
+  public:
+   static Factory Parse;
+   bool Apply(Spelling* spelling) override;
++  const boost::regex* pattern() const override { return &pattern_; }
+ 
+  protected:
+   boost::regex pattern_;
+@@ -64,6 +67,7 @@ class Erasion : public Calculation {
+   static Factory Parse;
+   bool Apply(Spelling* spelling) override;
+   bool addition() override { return false; }
++  const boost::regex* pattern() const override { return &pattern_; }
+ 
+  protected:
+   boost::regex pattern_;
 diff --git a/src/rime/algo/spelling.h b/src/rime/algo/spelling.h
 index 5242f6d..4a67da8 100644
 --- a/src/rime/algo/spelling.h
