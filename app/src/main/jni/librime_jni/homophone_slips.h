@@ -212,6 +212,21 @@ inline bool EndsInBelt(const std::string& text, std::size_t at) {
                                   "松紧", "绿化", "隔离"});
 }
 
+// 带上你的外套, 多带件毛衣 (2026-12-29): clothes are worn with 穿, so what is said of them here is 带.
+inline bool TakesClothes(const std::string& text, std::size_t at) {
+  constexpr std::size_t kNear = 15;  // bytes behind it: 上你的, 着一件厚
+  for (const std::string word : {"外套", "大衣", "衣服", "雨衣", "毛衣", "羽绒服", "裤子", "袜子", "鞋子", "被子"}) {
+    const std::size_t found = text.find(word, at + 3);
+    if (found == std::string::npos || found - at - 3 > kNear) continue;
+    // 带上帽子换衣服: something that is put on comes first.
+    const std::string between = text.substr(at + 3, found - at - 3);
+    bool worn = false;
+    for (const char* thing : {"帽", "镜", "罩", "手套", "耳机", "链", "盔", "表", "围巾"}) worn = worn || between.find(thing) != std::string::npos;
+    if (!worn) return true;
+  }
+  return false;
+}
+
 // Every place of `text` where the other one of a pair may be meant.
 inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
@@ -221,7 +236,7 @@ inline std::vector<Slip> Find(const std::string& text) {
     for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + from.size())) {
       double pull = pair.pull;
       bool after_long = false;
-      if (from == "带" && EndsInBelt(text, at)) continue;
+      if (from == "带" && (EndsInBelt(text, at) || TakesClothes(text, at))) continue;
       if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
     }
   }

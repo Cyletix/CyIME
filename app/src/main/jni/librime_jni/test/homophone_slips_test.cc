@@ -64,6 +64,8 @@ int main() {
   CHECK(Pull("他带着眼镜", "他戴着眼镜") == 0 && Pull("把帐号给我", "把账号给我") == 1.0);
   // 带 that ends a word.
   CHECK(Find("他把子弹带挂在胸前").empty() && Find("系好安全带再走").empty() && Find("这一带都是海鲜店").empty());
+  CHECK(Pull("带上你的外套以防下雨", "戴上你的外套以防下雨") == -1 && Pull("多带一件厚毛衣", "多戴一件厚毛衣") == -1);
+  CHECK(Pull("带上你的帽子", "戴上你的帽子") == 0 && Pull("带上帽子换衣服", "戴上帽子换衣服") == 0);
   CHECK(Find("出门别忘了带口罩").size() == 1 && Find("耳机一带谁也不理").size() == 1 && Find("注意安全带好头盔").size() == 1);
   // Every place is asked about.
   size_t places = 0;

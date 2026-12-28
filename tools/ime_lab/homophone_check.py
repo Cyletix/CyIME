@@ -38,7 +38,7 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("zhanneideduanxin", "站内的短信", "站内地短信"), ("youhenduodemingyanyuan", "有很多的名演员", "有很多地名演员"),
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"),
-        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
+        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("daishangnidewaitaoyifangxiayu", "带上你的外套以防下雨", "戴上你的外套以防下雨"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
         ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 
 # 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。
