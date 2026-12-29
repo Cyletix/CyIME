@@ -3331,6 +3331,32 @@ bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false
 // limit decides. ImeSessionController.MAX_PAUSE_KEYS is the same.
 constexpr size_t kMostPauseKeys = 240;
 
+bool TakeFurtherLook(rime::Context* context) {
+  if (context->composition().empty() || !rime::T9GoOnToLook()) return false;
+  const auto original = context->composition().back();
+  const auto registered = spelling_policies.find(context);
+  const bool known = registered != spelling_policies.end();
+  const auto listed = known ? registered->second->PiecesInMenu() : std::set<string>();
+  const auto beginnings = known ? registered->second->BeginningsInMenu() : std::set<string>();
+  bool stopped = false;
+  {
+    struct Scope {
+      Scope() { rime::T9SetRefiningSentences(true); }
+      ~Scope() { rime::T9SetRefiningSentences(false); }
+    } scope;
+    context->RefreshNonConfirmedComposition();
+    stopped = rime::T9KeyCame();
+  }
+  if (!stopped) return true;
+  // Half done: the sentences found before are shown already, not weighed again they would be back to what typing made.
+  if (!context->composition().empty()) context->composition().back() = original;
+  if (known) {
+    registered->second->SetPiecesInMenu(listed);
+    registered->second->SetBeginningsInMenu(beginnings);
+  }
+  return false;
+}
+
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
