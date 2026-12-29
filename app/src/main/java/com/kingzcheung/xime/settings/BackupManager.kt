@@ -308,6 +308,25 @@ object BackupManager {
         return root.toString()
     }
 
+    /**
+     * 备份里的振动时长、振幅（#1035）：不是整数的去掉（保留本机原值，不然读的时候 getInt 抛 ClassCastException，
+     * 按键反馈和设置页一起崩），超出范围的钳回 [VibrationStrength] 的合法范围。
+     */
+    internal fun sanitizeHapticPrefs(json: String): String {
+        val root = org.json.JSONObject(json)
+        for ((key, max) in SettingsPreferences.VIBRATION_PREF_LIMITS) {
+            if (!root.has(key)) continue
+            val entry = root.optJSONObject(key)
+            val value = entry?.opt("v")
+            if (entry == null || entry.optString("t") != "i" || value !is Number || value is Double || value is Float) {
+                root.remove(key)
+                continue
+            }
+            entry.put("v", value.toLong().coerceIn(0L, max.toLong()).toInt())
+        }
+        return root.toString()
+    }
+
     /** 关闭「包含词库和学习记录」导出时，一并剔除存在主设置里的外语/直上屏选词学习键。 */
     internal fun stripPersonalLearningPrefs(json: String): String {
         val root = org.json.JSONObject(json)
@@ -571,7 +590,8 @@ object BackupManager {
             // 回滚快照（replace）原样写回；备份内容不覆盖本机部署状态
             val data = when {
                 replace -> json
-                name == PREFS_NAME_SETTINGS -> stripDeviceState(json.toString(Charsets.UTF_8)).toByteArray(Charsets.UTF_8)
+                name == PREFS_NAME_SETTINGS ->
+                    sanitizeHapticPrefs(stripDeviceState(json.toString(Charsets.UTF_8))).toByteArray(Charsets.UTF_8)
                 // 只认允许的键，备份包写不进固定条目
                 name in PARTIAL_PREFS -> keepKeys(json.toString(Charsets.UTF_8), PARTIAL_PREFS.getValue(name)).toByteArray(Charsets.UTF_8)
                 else -> json

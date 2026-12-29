@@ -67,10 +67,17 @@ internal object NumberHistory {
     fun clear(context: Context) {
         synchronized(this) {
             generation++
-            memory?.clear()
+            // 还没读过文件时放一份空的（GitHub 1034）：不然删文件的任务排到之前，关掉前就开始的那次记录
+            // 会经 [load] 把旧文件整份读回内存，下次打开开关时又写回去。
+            val m = memory
+            if (m != null) m.clear() else memory = NumberMemory()
         }
         val target = file(context)
-        saver.execute { target.delete() }
+        saver.execute {
+            target.delete()
+            // 写到一半退出时留下的临时文件里也是号码。
+            File(target.path + ".tmp").delete()
+        }
     }
 
     /** 测试用：等后台排着的写入、删除都做完。 */
