@@ -946,8 +946,10 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     val density = LocalDensity.current
     var placed by remember { mutableStateOf(false) }
     DisposableEffect(key, placed) {
-        if (placed) SettingsSearchFocus.register(key)
-        onDispose { if (placed) SettingsSearchFocus.unregister(key) }
+        // 收拾时照登记那一刻的算：从没位置变成有位置时，前一次本来就没登记过。
+        val counted = placed
+        if (counted) SettingsSearchFocus.register(key)
+        onDispose { if (counted) SettingsSearchFocus.unregister(key) }
     }
     val request = SettingsSearchFocus.request
     LaunchedEffect(request, key, placed) {
