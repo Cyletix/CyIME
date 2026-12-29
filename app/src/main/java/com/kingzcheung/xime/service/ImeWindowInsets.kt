@@ -478,6 +478,37 @@ internal fun clipboardPreExpandedTopPx(
 }
 
 /**
+ * 固定键盘报给系统的避让顶线（contentTopInsets / visibleTopInsets，窗口坐标 px）。
+ * 优先级：输入框在窄卡片旁边 > 表情/剪贴板搜索打开 > 剪贴板拖动中 > 正常上报。
+ */
+internal fun fixedKeyboardReportedTopPx(
+    editorBeside: Boolean,
+    clipboardSearchVisible: Boolean,
+    clipboardPanelMoving: Boolean,
+    decorHeight: Int,
+    actualTopPx: Int,
+    searchFreeze: ResizeInsetsFreeze,
+    clipboardFreeze: ResizeInsetsFreeze,
+): Pair<Int, Int> = when {
+    editorBeside -> decorHeight to decorHeight
+    clipboardSearchVisible -> searchFreeze.duringResize(actualTopPx)
+    clipboardPanelMoving -> clipboardFreeze.duringResize(actualTopPx)
+    else -> actualTopPx to actualTopPx
+}
+
+/**
+ * 固定键盘是否需要自定义触摸区域：卡片窄于容器、有分体中缝，或避让顶线已冻结导致
+ * reportedVisibleTop 与实际可见顶边不一致时，都必须用 TOUCHABLE_INSETS_REGION 覆盖实际范围。
+ */
+internal fun fixedKeyboardNeedsCustomTouchRegion(
+    cardWidth: Int?,
+    hostWidth: Int,
+    hasSplitHole: Boolean,
+    reportedVisibleTop: Int,
+    actualTopPx: Int,
+): Boolean = reportedVisibleTop != actualTopPx || (cardWidth != null && (cardWidth < hostWidth || hasSplitHole))
+
+/**
  * 固定键盘底部安全下限（px）：统一按当帧真实窗口几何 [computeFixedSafeBottomPx] 计算。
  * 旧的「贴到最底 / 留出导航按钮」枚举仅保留迁移兼容，默认与主路径全走统一自动算法。
  */
