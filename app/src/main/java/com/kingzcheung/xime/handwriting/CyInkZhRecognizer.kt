@@ -130,7 +130,14 @@ object CyInkZhRecognizer {
     fun isAvailable(context: Context): Boolean = hasMinimumFiles(dir(context))
 
     /** 加载、识别都在这里面；放掉从不等它（见 [ReleaseGate]）。 */
-    internal val gate = ReleaseGate(::closeAll)
+    internal val gate = ReleaseGate {
+        closeAll()
+        if (clientToo) {
+            clientToo = false
+            HandwritingEngine.dropClient()
+        }
+    }
+    @Volatile private var clientToo = false
 
     fun ensureLoaded(context: Context): Boolean = gate.use { load(context) }
 
@@ -188,7 +195,10 @@ object CyInkZhRecognizer {
     }
 
     /** 放掉模型；正在识别时由识别的线程用完再放，这里不等（主线程会调）。 */
-    fun release() = gate.release()
+    fun release(alsoClient: Boolean = false) {
+        if (alsoClient) clientToo = true
+        gate.release()
+    }
 
     /** 只在 [gate] 里调用。 */
     private fun closeAll() {
@@ -242,29 +252,22 @@ object CyInkZhRecognizer {
             runCatching {
                 val packCopies = HandwritingRarePack.copies(context)
                 if (packCopies.isEmpty()) return@runCatching
-                rareTried = true
+                fun load(read: (String) -> ByteArray, sha: String?): HanziRareTemplates? {
+                    val meta = String(read(HandwritingRarePack.META), Charsets.UTF_8)
+                    val bin = read(HandwritingRarePack.BIN)
+                    rareTried = true // 读得出才算试过；一时读不出的下次再读
+                    return HanziRareTemplates.decode(meta, bin, sha)
+                }
                 val personal = HandwritingEngine.personalModelFile(context).isFile
                 val ochFile = File(ModelStorage.getModelDir(context, "ochwpro"), "ochwpro.onnx")
                 val modelSha = if (personal || !ochFile.isFile) null else runCatching { sha256File(ochFile) }.getOrNull()
                 val exact = packCopies.firstNotNullOfOrNull { read ->
-                    runCatching {
-                        HanziRareTemplates.decode(
-                            String(read(HandwritingRarePack.META), Charsets.UTF_8),
-                            read(HandwritingRarePack.BIN),
-                            modelSha,
-                        )
-                    }.getOrNull()
+                    runCatching { load(read, modelSha) }.getOrNull()
                 }
                 rareTemplates = exact ?: if (modelSha != null && modelSha.equals(OCHWPRO_V1_3_SHA, ignoreCase = true)) {
                     // 只用已有的模板：每次加载都去补下，删掉了的也会被下回来（主进程启动、手写模型换新时会按规矩补）。
                     packCopies.firstNotNullOfOrNull { read ->
-                        runCatching {
-                            HanziRareTemplates.decode(
-                                String(read(HandwritingRarePack.META), Charsets.UTF_8),
-                                read(HandwritingRarePack.BIN),
-                                null,
-                            )
-                        }.getOrNull()
+                        runCatching { load(read, null) }.getOrNull()
                     }
                 } else null
             }
@@ -426,6 +429,7 @@ object CyInkZhRecognizer {
             }
             if (missSlices.isNotEmpty()) {
                 val t0 = System.nanoTime()
+                val expectV13 = HandwritingEngine.isInitialized()
                 val (lps, v13s) = runDualBatch(e, s2, missSlices, m, wantRare, checkActive)
                 dualMs += (System.nanoTime() - t0) / 1_000_000L
                 onnxItems += missSlices.size
@@ -435,6 +439,8 @@ object CyInkZhRecognizer {
                     val v13 = v13s[mi]
                     resLp[orig] = lp
                     resV13[orig] = v13
+                    // :inference 中途没了，这一笔少了一路结果：不留着，下次重认
+                    if (expectV13 && v13.isEmpty()) continue
                     segCache[missKeys[mi]] = SegCacheValue(lp, v13)
                     if (wantRare) {
                         segCache[SegCacheKey(missKeys[mi].hash, missKeys[mi].strokeCount, false)] =

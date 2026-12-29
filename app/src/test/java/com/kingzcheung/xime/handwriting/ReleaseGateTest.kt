@@ -32,12 +32,14 @@ class ReleaseGateTest {
 
     @Test fun `识别里等的后台线程要放掉模型：不会互相等死`() {
         val worker = Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }
+        val during = AtomicInteger(-1)
         finishes("识别") {
             gate.use {
                 worker.submit { gate.release() }.get()
-                assertEquals("正在用，先不放", 0, released.get())
+                during.set(released.get())
             }
         }
+        assertEquals("正在用，先不放", 0, during.get())
         assertEquals("用完放", 1, released.get())
     }
 
