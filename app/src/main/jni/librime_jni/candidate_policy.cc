@@ -2208,7 +2208,7 @@ class CandidatePolicy : public Filter {
     const auto exact_prop = engine_->context()->get_property(cyime::exact_letter::kProperty);
     const std::string exact_lookup(cyime::exact_letter::Lookup(exact_prop, input));
     context.boundary_swap = edits && boundary_swap_ && whole && !auto_aux && !context.reading_chosen &&
-        context.chosen.empty() && exact_lookup.empty() && !engine_->context()->get_option("ascii_mode") &&
+        context.chosen.empty() && exact_prop.empty() && !engine_->context()->get_option("ascii_mode") &&
         !engine_->context()->get_option("_cyime_pause_swap_off");
     return New<PolicyTranslation>(source, input, numeric, omission,
                                   edits, idle && numeric ? pending_digit_edit : nullptr,
