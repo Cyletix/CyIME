@@ -187,6 +187,14 @@ def main() -> int:
             return note
         return f"大小不对 {total}" if f["size"] and total and total != f["size"] else ""
 
+    # 清单说没有的，再真的请求几个，别只信清单。
+    missing = [u for u in dict.fromkeys(u for files in versions.values() for f in files for u in f["urls"])
+               if u.startswith(SPACE) and u[len(SPACE):] not in space]
+    for url in missing[:4] + missing[-4:]:
+        print("清单里没有，实际请求：", url[len(SPACE):], probe(url)[2])
+    for url in [SPACE + p for p in space if p.endswith("t9_rerank-v1.vocab")]:
+        print("清单里有，实际请求：", url[len(SPACE):], probe(url)[2])
+
     gone = 0
     for ref, files in versions.items():
         seen, dead, fewer, no_domestic, blank = set(), [], [], [], []
@@ -206,7 +214,9 @@ def main() -> int:
                 had = [u for u in f["urls"] if u.startswith(DOMESTIC)]
                 (no_domestic if had and all(u in bad for u in had) else fewer).append(line)
         print(f"\n## {ref}：{len(seen)} 个文件，下不到 {len(dead)}，国内线路断了 {len(no_domestic)}，少一条别的线路 {len(fewer)}")
-        for title, lines in (("下不到", dead), ("国内线路断了", no_domestic), ("少一条线路", fewer), ("没读出地址", blank)):
+        if blank:
+            print(f"  （另有 {len(blank)} 个文件在整包里，跟着整包查）")
+        for title, lines in (("下不到", dead), ("国内线路断了", no_domestic), ("少一条线路", fewer)):
             for line in lines:
                 print(f"  [{title}] {line}")
         gone += len(dead)
