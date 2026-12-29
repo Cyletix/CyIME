@@ -32,8 +32,8 @@ KEEP = {"bottom_punctuation_swipe_up_v3", "candidate_emoji_v2", "glide_typing_v2
         "even_merged_keys"}
 TARGETS = [
     ["-a", "android.intent.action.INSERT", "-t", "vnd.android.cursor.dir/contact"],
-    ["-a", "android.intent.action.SENDTO", "-d", "sms:10086"],
-    ["-a", "android.intent.action.SENDTO", "-d", "sms:10086"],
+    ["-a", "android.intent.action.SENDTO", "-d", "sms:5550100"],
+    ["-a", "android.intent.action.SENDTO", "-d", "sms:5550100"],
     ["-n", f"{PACKAGE}/com.kingzcheung.xime.MainActivity"],
 ]
 
@@ -216,7 +216,7 @@ class Fuzz:
         for _ in range(6):
             dump = d.sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
             # 「给旧版安卓做的」「不是正式安装包」这类弹窗挡着输入框
-            button = re.search(r'text="(?:OK|Got it|知道了|确定|Skip|跳过|Allow|While using the app)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
+            button = re.search(r'text="(?:OK|Got it|知道了|确定|Skip|跳过|Allow|While using the app|CANCEL|Cancel|DISCARD|Discard)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
             if button:
                 x0, y0, x1, y1 = map(int, button.groups())
                 d.sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1)
@@ -413,6 +413,7 @@ class Fuzz:
                 self.log("第", self.episodes, "局 设置页 种子", seed)
                 self.episodes += 1
                 continue
+            print("和默认不一样的开关", " ".join(f"{n}={'开' if v else '关'}" for n, v in self.config.items() if v != self.switches[n]), flush=True)
             shown = self.open_field()
             if not shown:
                 self.no_keyboard += 1
