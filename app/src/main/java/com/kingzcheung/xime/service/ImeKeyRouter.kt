@@ -1696,8 +1696,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      */
     internal fun speculateKeyDown(key: String) {
         if (android.util.Log.isLoggable("CyIMENoSpec", android.util.Log.DEBUG)) return
-        // 别的手指还按着没抬（交叠连打）：抬手先后按按下顺序结算，先算的那一键多半被前一键冲掉，不算。
-        if (!com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle) return
+        // 前一个键还没出字（两只拇指交叠连打）：现在算会被前一键冲掉，等它出了字、这一键还按着时再算（#1341）。
+        // 以前交叠的键一律不先算，打得越快、等引擎的键越多。
+        if (com.kingzcheung.xime.ui.keyboard.KeyPressOrder.whenOlderSettled { speculatePressedKey(key) }) return
+        speculatePressedKey(key)
+    }
+
+    private fun speculatePressedKey(key: String) {
         val state = service.uiState.value
         val profile = state.inputProfile
         if (state.isAsciiMode || state.toolPanelInputFocused || state.showQuickSendForm || usesDirectFieldInput ||

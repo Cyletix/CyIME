@@ -20,6 +20,7 @@ internal object KeyPressOrder {
     /** 一次还没结算的按下。[settleNow] 让它现在就按点按生效；已经不是点按、或者已经生效过时什么都不做。 */
     class Press internal constructor(private val settleNow: () -> Unit) {
         internal var ended = false
+        internal var whenOldest: (() -> Unit)? = null
         internal var swipeScope: CoroutineScope? = null
         internal var invalidated = false
             private set
@@ -65,11 +66,33 @@ internal object KeyPressOrder {
     /** 开始了还没结束的按下有几个（出没出过字都算），只给按键落点统计用。 */
     private var held = 0
 
+    /** 按下回调里登记、等紧跟着的 [begin] 领走的那件事。 */
+    private var whenNextOldest: (() -> Unit)? = null
+
+    /**
+     * 按下回调里调（在这一下的 [begin] 之前）：比这一下早按的键都结算完、只剩这一下还按着时，叫一次 [action]。
+     * 前面没有还没结算的键时返回 false、什么都不登记，调用方当场做就行。
+     */
+    fun whenOlderSettled(action: () -> Unit): Boolean {
+        whenNextOldest = null
+        if (pending.isEmpty()) return false
+        whenNextOldest = action
+        return true
+    }
+
+    /** 前一个键的动作做完了：轮到最前面的按下。几根手指都还没结算时先不叫，免得算了又被冲掉。 */
+    private fun tellOldest() {
+        val press = pending.singleOrNull() ?: return
+        val action = press.whenOldest ?: return
+        press.whenOldest = null
+        action()
+    }
+
     /** 手指按下：排到最后。这次按下结束时（生效没生效都算）必须调 [end]。 */
     fun begin(settleNow: () -> Unit): Press {
         com.kingzcheung.xime.stats.TouchStats.pressBegan(held)
         held++
-        return Press(settleNow).also { pending.add(it) }
+        return Press(settleNow).also { it.whenOldest = whenNextOldest; whenNextOldest = null; pending.add(it) }
     }
 
     /** 这次按下结束了：出队，之后不会再被结算。 */
@@ -77,7 +100,9 @@ internal object KeyPressOrder {
         press.releaseFollowing(discard = true)
         if (!press.ended) held--
         press.ended = true
+        press.whenOldest = null
         pending.remove(press)
+        tellOldest()
     }
 
     /** 两指交叠，先按的字母刚锁定方向、还可能是点按。只让后按且已抬起的字母等它判定。 */
