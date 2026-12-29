@@ -12,18 +12,25 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.CandidateCommentMode
 
 @Composable
-internal fun rememberCandidateTextSize(): Int {
+internal fun rememberCandidateTextSize(): Int = rememberIntPref("candidate_text_size", SettingsPreferences::getCandidateTextSize)
+
+@Composable
+internal fun rememberT9RailPinyinPercent(): Int =
+    rememberIntPref(SettingsPreferences.T9_RAIL_PINYIN_PERCENT_KEY, SettingsPreferences::getT9RailPinyinPercent)
+
+@Composable
+private fun rememberIntPref(key: String, read: (android.content.Context) -> Int): Int {
     val context = LocalContext.current
     val preferences = remember(context) { SettingsPreferences.getPrefsPublic(context) }
-    var size by remember(preferences) { mutableStateOf(SettingsPreferences.getCandidateTextSize(context)) }
+    var value by remember(preferences) { mutableStateOf(read(context)) }
     DisposableEffect(preferences) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == "candidate_text_size") size = SettingsPreferences.getCandidateTextSize(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == key) value = read(context)
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    return size
+    return value
 }
 
 /** Use the candidate viewport, not the device width: a tablet can host a narrow floating keyboard. */
