@@ -1133,6 +1133,42 @@ double T9UncountedToModel() { return kUncountedToModel; }
 double T9ModernToModel() { return kModernToModel; }
 #endif
 
+std::vector<double> T9UnknownWordShares(const std::string& model, const std::vector<std::string>& words,
+                                        std::unordered_set<std::string>* known) {
+  // The word counts have all of <unk> at e^-9 and most of its characters at e^-14 to e^-18. 27307 sentences people say (CPED, tune half), t9_rerank-r6-pt1,
+  // first choice righted / lost by 7 for the characters that are words: nine keys 95 / 0, 14 keys 35 / 0, 26 keys 44 / 1; by 4 80 / 0,
+  // 30 / 0, 32 / 1; by 10 as by 7. How much a model leans to them is its own: with r6-pro, r7-pro it is one sentence in some thousands. For words of two of them (蒟蒻, 姽婳) another 11 / 0 on nine keys. Not for longer ones: 皮肤皲裂, 耄耋高龄 say
+  // themselves what is meant, and typed alone 51 of 160 such lost their place on nine keys.
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double alone = Setting("CYIME_UNKNOWN_CHARACTER", 7.0), within = Setting("CYIME_UNKNOWN_WITHIN", 7.0);  // host comparisons, 0: off
+#else
+  constexpr double alone = 7.0, within = 7.0;
+#endif
+  try {
+    std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
+    const auto* s = SearchScorer(model);
+    if (!s) return {};
+    std::vector<double> shares;
+    for (const auto& word : words) {
+      size_t characters = 0;
+      bool unknown = false;
+      for (auto p = word.begin(); p != word.end(); ++characters) {
+        const auto begin = p;
+        cyime::SafeNext(p, word.end());
+        std::string character(begin, p);
+        if (static_cast<unsigned char>(character[0]) < 0xE0) continue;
+        if (s->vocabulary.count(character)) known->insert(std::move(character));
+        else unknown = true;
+      }
+      shares.push_back(!unknown || characters > 2 ? 0.0 : characters == 1 ? alone : within);
+    }
+    return shares;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 characters not looked up: " << error.what();
+    return {};
+  }
+}
+
 bool T9UnreadWords(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                    const std::vector<T9CountedWord>& words, std::vector<double>* help) {
   if (words.empty() || !help || !(UnreadShare() > 0)) return false;
