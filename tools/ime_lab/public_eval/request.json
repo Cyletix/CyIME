@@ -1,12 +1,12 @@
 {
  "half": "tune",
- "every": 2,
- "shards": 3,
+ "every": 1,
+ "shards": 1,
  "list": 5,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "dump": true,
  "runs": [
   {"tag": "base", "ref": "b905a626230ccbd312c39bc1a42de106482190ba", "files": {"t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm", "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"}}
  ],
- "cases": "cases.tsv"
+ "cases": "wechat-cases.tsv"
 }
