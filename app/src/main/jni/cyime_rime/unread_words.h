@@ -17,6 +17,7 @@
 #include <vector>
 
 #include <asks_with_ma.h>
+#include <everyday_words.h>
 #include <modern_words.h>
 #include <rime/dict/vocabulary.h>
 #include <person_names.h>
@@ -62,6 +63,21 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
   for (size_t i = 0; i < shares.size(); ++i) (*scores)[of[i]] -= shares[i];
 }
 
+// The sentence model learnt from the same comments as the word model and is as short of what people write to each other every day
+// (everyday_words.h): 明天去山西 stood e^6 before 明天去签字. Each such word in a sentence gets EverydayToModel of what the word model lacks
+// of it. `each_word` has to give the words from left to right; a sentence they do not spell gets nothing.
+template <class EachWord>
+void T9HelpEverydayWords(const T9NgramModel& ngram, const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
+  const auto gain = [&](const char* text, size_t bytes) { return ngram.Gain(ngram.Id(text, bytes)); };
+  std::vector<std::string> words;
+  for (size_t j = 0; j < texts.size(); ++j) {
+    if (!std::isfinite((*scores)[j])) continue;
+    words.clear();
+    each_word(j, [&](const std::string& word, auto&&...) { words.push_back(word); });
+    (*scores)[j] += cyime::EverydayInSentence(texts[j], words, gain);
+  }
+}
+
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
 // use(word, its T9DictionaryWeight, whether the user has picked it) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
@@ -80,6 +96,7 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::AsksWithTheOtherMa(texts[j])) (*scores)[j] -= cyime::MaAskedLoss();
   if (!ngram) return;
+  T9HelpEverydayWords(*ngram, texts, each_word, scores);
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word, double weight, bool = false) {
     // Two to eight Han characters.
@@ -89,7 +106,7 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
     const int32_t id = ngram->Id(word);
     const double modern = cyime::ModernWord(word);
     double counts = std::isfinite(modern) ? modern + T9ModernToModel() : modern;
-    if (id != T9NgramModel::kUnseen) counts = std::max(counts, ngram->LogProb(T9NgramModel::kUnseen, id));
+    if (id != T9NgramModel::kUnseen) counts = std::max(counts, ngram->LogProb(T9NgramModel::kUnseen, id) - ngram->Gain(id));
     else if (weight >= T9UncountedWeight()) counts = std::max(counts, weight + T9UncountedToModel());  // (not for NaN)
     if (std::isfinite(counts) && (id == T9NgramModel::kUnseen || counts < T9UnreadCount() || std::isfinite(modern))) counted.emplace(word, counts);
   };

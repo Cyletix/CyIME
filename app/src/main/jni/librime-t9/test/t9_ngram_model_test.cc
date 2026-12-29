@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "everyday_words.h"
 #include "t9_ngram_model.h"
 // The writer lives with the model tools, outside the plugin sources.
 #include "../../../../../../tools/ime_lab/ngram/ngram_write.h"
@@ -64,11 +65,15 @@ class NgramModelTest : public ::testing::Test {
     EXPECT_EQ(0, wo); EXPECT_EQ(1, men); EXPECT_EQ(2, de);
     EXPECT_EQ(T9NgramModel::kUnseen, model->Id("你"));
     const double tol = 1.5 / cyime_t9_ngram::kLogScale;
+    const double more = model->Gain(men);  // everyday_words.h has something to say of 们, wherever it stands
+    EXPECT_NE(0, more);
+    EXPECT_EQ(0, model->Gain(wo));
+    EXPECT_EQ(0, model->Gain(T9NgramModel::kUnseen));
     EXPECT_NEAR(-2.5, model->Start(wo, false), tol);          // ln_ml
     EXPECT_NEAR(-1.0, model->Start(wo, true), tol);           // <s>→我 stored
-    EXPECT_NEAR(-0.1 + -3.0, model->Start(men, true), tol);   // <s> backoff + lower(们)
+    EXPECT_NEAR(-0.1 + -3.0 + more, model->Start(men, true), tol);   // <s> backoff + lower(们)
     EXPECT_NEAR(-13.0, model->Start(T9NgramModel::kUnseen, false), tol);
-    EXPECT_NEAR(-0.5, model->LogProb(wo, men), tol);          // stored bigram
+    EXPECT_NEAR(-0.5 + more, model->LogProb(wo, men), tol);          // stored bigram
     EXPECT_NEAR(-0.3 + -1.5, model->LogProb(wo, wo), tol);    // backoff(我) + lower(我)
     EXPECT_NEAR(-0.3 + -12.0, model->LogProb(wo, T9NgramModel::kUnseen), tol);
     EXPECT_NEAR(-1.0, model->LogProb(T9NgramModel::kUnseen, de), tol);  // no history: lower
@@ -81,14 +86,14 @@ class NgramModelTest : public ::testing::Test {
     EXPECT_EQ(wo, parts[0]); EXPECT_EQ(men, parts[1]); EXPECT_EQ(de, parts[2]);
     int32_t last2 = 0, last = 0;
     const double chain = model->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, &last2, &last);
-    EXPECT_NEAR(-2.5 + -0.5 + -0.125, chain, 3 * tol);
+    EXPECT_NEAR(-2.5 + -0.5 + more + -0.125, chain, 3 * tol);
     EXPECT_EQ(men, last2); EXPECT_EQ(de, last);
     // A listed misspelling pair (们 的) is scored from lower(的) instead of the stored trigram -0.125;
     // the other transitions and the returned histories are unchanged.
     const T9NgramModel::Pairs typo{{men, de}};
     const double typo_chain = model->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts,
                                            &last2, &last, &typo);
-    EXPECT_NEAR(-2.5 + -0.5 + -1.0, typo_chain, 3 * tol);
+    EXPECT_NEAR(-2.5 + -0.5 + more + -1.0, typo_chain, 3 * tol);
     EXPECT_EQ(men, last2); EXPECT_EQ(de, last);
   }
 };
@@ -105,6 +110,45 @@ TEST_F(NgramModelTest, OriginalAndCompactLayoutsGiveTheSameProbabilities) {
   EXPECT_LT(v3.bytes, v2.bytes);
   CheckModel(p2, cyime_t9_ngram::kVersion);
   CheckModel(p3, cyime_t9_ngram::kVersion3);
+}
+
+// everyday_words.h: 发货, which the model has too seldom, gets what it is short of by every way it can be asked for, once.
+TEST_F(NgramModelTest, EverydayWordsCountMore) {
+  ModelTables m;
+  m.eos = 3; m.bos = 4; m.unseen_lower = -14; m.unseen_ml = -15;
+  for (const std::string text : {"发货", "老板", "法国"}) m.keys.push_back(cyime_t9_ngram::Hash(text.data(), text.size()));
+  m.keys.push_back(0); m.keys.push_back(0);
+  // 老板 is as common as it should be.
+  m.entries = {WordEntry{-11.7f, -11.8f, -0.5f, 0}, WordEntry{-9.0f, -9.1f, -0.5f, 0}, WordEntry{-9.7f, -9.8f, -0.5f, 0},
+               WordEntry{-5.0f, -6.0f, 0.0f, 0}, WordEntry{-7.0f, -8.0f, -0.1f, 0}};
+  // 老板 发货, 法国 老板; after 法国 老板: 发货.
+  m.begin = {0, 0, 1, 2, 2, 2};
+  m.next = {0, 1};
+  m.logp = {-3.0f, -4.0f};
+  m.bigram_backoff = {-0.2f, -0.2f};
+  m.tri_begin = {0, 0, 1};
+  m.tri_next = {0};
+  m.tri_logp = {-1.0f};
+  cyime_t9_ngram::WriteStats v2, v3;
+  const std::string p2 = (directory / "g2.lm").string(), p3 = (directory / "g3.lm").string();
+  ASSERT_TRUE(cyime_t9_ngram::WriteV2(p2, m, &v2));
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(p3, m, &v3));
+  for (const auto& path : {p2, p3}) {
+    const auto model = T9NgramModel::Open(path);
+    ASSERT_TRUE(model);
+    const double tol = 3.0 / cyime_t9_ngram::kLogScale;
+    const int32_t ship = model->Id("发货"), boss = model->Id("老板"), france = model->Id("法国");
+    const double gain = cyime::EverydayGain(cyime::kNowAndThenSaid, -11.7);
+    EXPECT_NEAR(gain, model->Gain(ship), tol);
+    EXPECT_EQ(0, model->Gain(boss));
+    EXPECT_EQ(0, model->Gain(france));
+    EXPECT_NEAR(-11.8 + gain, model->Start(ship, false), tol);
+    EXPECT_NEAR(-11.7 + gain, model->LogProb(T9NgramModel::kUnseen, ship), tol);
+    EXPECT_NEAR(-3.0 + gain, model->LogProb(boss, ship), tol) << "a pair of the model";
+    EXPECT_NEAR(-0.5 + -11.7 + gain, model->LogProb(france, ship), tol) << "no pair of the model";
+    EXPECT_NEAR(-1.0 + gain, model->LogProb3(france, boss, ship), tol) << "three words of the model";
+    EXPECT_NEAR(-0.2 + -0.5 + -9.7, model->LogProb3(france, boss, france), tol);
+  }
 }
 
 TEST_F(NgramModelTest, CompactTrigramIndexSurvivesBlockBoundaries) {

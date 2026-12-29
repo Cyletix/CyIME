@@ -2034,9 +2034,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     vector<double> values;
     if (!T9ScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values)) { search_failed = true; return; }
     T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
+    vector<const DictEntry*> from_left;  // a line knows the word before it only: its words from the last to the first
     T9HelpUnreadWords(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), texts, [&](size_t j, const auto& use) {
+      from_left.clear();
       for (const T9Line* line = lines[j].get(); line; line = line->previous.get())
-        if (line->entry) use(line->entry->text, T9DictionaryWeight(*line->entry), line->entry->evidence > 0);
+        if (line->entry) from_left.push_back(line->entry.get());
+      for (auto word = from_left.rbegin(); word != from_left.rend(); ++word)
+        use((*word)->text, T9DictionaryWeight(**word), (*word)->evidence > 0);
     }, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {

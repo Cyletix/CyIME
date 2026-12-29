@@ -208,8 +208,8 @@ class Fuzz:
     def open_field(self):
         d = self.d
         self.target = self.rng.choice(TARGETS)
-        # 通知栏拉下来了、开着相机：收起、回桌面，再从头开
-        started = d.sh("cmd statusbar collapse; input keyevent KEYCODE_HOME; am start -W -f 0x10008000 " + " ".join(self.target) + " 2>&1", timeout=40)
+        # 通知栏拉下来了、开着相机：收起、回桌面，再从头开。桌面没停稳就开，安卓 13 上常又退回桌面（52526998147）
+        started = d.sh("cmd statusbar collapse; input keyevent KEYCODE_HOME; sleep 2; am start -W -f 0x10008000 " + " ".join(self.target) + " 2>&1", timeout=40)
         if "Error" in started:
             self.log("打不开", " ".join(self.target), started.strip()[-200:])
         time.sleep(1.5)
