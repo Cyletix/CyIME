@@ -1,10 +1,9 @@
 {
- "cases": "number-talk-cases.tsv",
- "half": "all",
- "shards": 2,
- "list": 400,
- "dump": true,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "cases": "spoken-cases.tsv",
+ "half": "tune",
+ "shards": 6,
+ "list": 60,
+ "schemas": "t9_pinyin,rime_ice",
  "runs": [
   {
    "tag": "base",
@@ -20,5 +19,6 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
- ]
+ ],
+ "every": 2
 }
