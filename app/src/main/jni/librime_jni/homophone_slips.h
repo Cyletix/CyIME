@@ -319,7 +319,10 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
 // Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
 inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
   const std::size_t next = at + 3;
-  if (std::string(pair.from) == "马") return true;
+  if (std::string(pair.from) == "马") {
+    if (EndsWithOneOf(text, at, {"跟", "陪", "问", "听", "告诉", "孝敬"})) *pull = 1.5;  // not 给马喂草, 等马, 骑马
+    return true;
+  }
   if (next >= text.size()) return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});  // 然后他把 goes on
   if (OneOf(text, next, {"高兴"}) && (next + 6 == text.size() || OneOf(text, next + 6, {"就", "了"}))) {
     *pull = 5;  // 只要爸高兴就好; 把高兴的事说出来

@@ -87,7 +87,7 @@ int main() {
   CHECK(Pull("然后把也没说什么", "然后爸也没说什么") == 2.5 && Pull("先把把的事搞定", "先把爸的事搞定") == 2.5 && Pull("你把贵姓", "你爸贵姓") == 2.5);
   for (const char* text : {"然后他把", "把结婚告诉他", "你把这路线说一遍", "我把爸爸送的表丢了", "把我爸我妈接过来", "先给我把奶喝了", "给把椅子坐", "把高兴的事说出来", "把"})
     for (const auto& slip : Find(text)) CHECK(std::string(slip.pair->to) != "爸");
-  CHECK(Pull("跟马回家", "跟妈回家") == 0.6 && Pull("我去送你吧", "我去送你爸") == -1 && cyime::homophone::WhoseWord("你马") && !cyime::homophone::WhoseWord("老马"));
+  CHECK(Pull("跟马回家", "跟妈回家") == 1.5 && Pull("马先走", "妈先走") == 0.6 && Pull("我去送你吧", "我去送你爸") == -1 && cyime::homophone::WhoseWord("你马") && !cyime::homophone::WhoseWord("老马"));
   // Never 是 before these.
   for (const char* rest : {"没那么简单", "没那么严重啊", "别告诉别人", "谁说了算", "听我的", "听我的吧", "我知道", "我听说了", "谁负责", "要紧吗", "挺急的", "解决了吗", "你别放心上",
                            "你跟他说了没", "过去很久了", "都过去了", "先别提", "改天再聊"})
