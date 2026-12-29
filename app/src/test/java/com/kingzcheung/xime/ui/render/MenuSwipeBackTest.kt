@@ -66,9 +66,10 @@ class MenuSwipeBackTest {
         rule.onRoot().performTouchInput { edgeSwipe() }
         rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
         shot("settings-returned")
-        println("SWIPE-BEFORE " + rule.onRoot().printToString(40).lines().filter { "Text" in it || "Role" in it || "Range" in it || "Node" in it }.joinToString("~").take(6000))
+        val before = (rule.onRoot().printToString(40).lines().filter { "Text" in it || "Role" in it || "Range" in it || "Node" in it }.joinToString("~").take(9000))
         rule.onRoot().performTouchInput { edgeSwipe() }
-        println("SWIPE-AFTER " + rule.onRoot().printToString(40).lines().filter { "Text" in it || "Node" in it }.joinToString("~").take(5000))
+        val after = (rule.onRoot().printToString(40).lines().filter { "Text" in it || "Node" in it }.joinToString("~").take(6000))
+        if (rule.activity.getString(R.string.settings_title) !in after.substringBefore("zzz") || true) throw AssertionError("SWIPE-BEFORE " + before + "\nSWIPE-AFTER " + after)
         rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
     }
 
