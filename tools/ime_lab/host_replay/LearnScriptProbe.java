@@ -14,13 +14,9 @@ import java.nio.file.Files;
  * through the app's own JNI path (nine keys: T9 processor, flush, nativeT9SelectCandidate, nativeT9Memorize; other
  * layouts: select by global index, commit; every reading after the pause step). SCRIPT lines, tab separated:
  *   M label keys text   type the keys, read the candidates, commit nothing  -> place of `text` (0: not listed)
- *                       (nine keys: 7545@q; types 7545 and chooses the reading q; of its first keys on the left rail)
  *   T keys text         type the keys and commit `text`: whole when listed, else the longest pieces left to right
  *                       (what a user does who corrects the sentence by hand)
  *   R n keys text       T, n times
- *   B keys a b c        type the keys and commit the pieces a, b, c one after the other, in this order and no longer ones
- *   D keys text         长按删除: type the keys and forget the candidate `text` -> what the app gets back (1 forgotten and
- *                       still offered, 2 nothing was learned, 3 gone, 0 could not; -1: not listed)
  *   F keys              type the keys and commit the first candidate (accepting what is offered)
  *   K keys mark         type the keys, then `mark` through Rime (a mark of the scheme commits the first candidate)
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
@@ -30,8 +26,6 @@ import java.nio.file.Files;
  *   N 1|0               the keyboard went to another text field (1: of another app), as the app tells the engine:
  *                       what was typed last (他/她/它, recent_pronoun.h) counts half, or no longer
  *   U text              the word just committed was deleted: nativeUnlearn, as 「删掉刚打的词不学习」 calls it
- *   H                   the keyboard is put away: nativeSaveLearning, as the app calls it
- *   X                   the system ends the process here, without closing anything (the lines after it are not run)
  *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
  * OUT has one row per line: M label keys text place first-five | T keys text whole/pieces/"" rank_before first-four
@@ -71,18 +65,12 @@ public final class LearnScriptProbe {
     clear(e);
     e.nativeSetT9LeftContext(left);
     before = left;
-    String reading = keys.contains("@") ? keys.substring(keys.indexOf('@') + 1) : "";
-    if (!reading.isEmpty()) keys = keys.substring(0, keys.indexOf('@'));
     for (char c : keys.toCharArray()) {
       long t = System.nanoTime();
       if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + keys);
       if (t9) e.nativeT9FlushRimeInput();
       e.nativeInspectCandidates(5);
       RimeEngine.waitForKeyInterval(t, 15);
-    }
-    if (!reading.isEmpty()) {
-      if (!e.nativeT9SelectPinyinDirect(reading, reading.length())) throw new Exception("no reading " + reading + " for " + keys);
-      e.nativeT9FlushRimeInput();
     }
     // The pause after the last key, as on the phone: nine keys finish their refinement, the others take the pause step.
     if (t9) {
@@ -190,7 +178,7 @@ public final class LearnScriptProbe {
     System.load(new File(args[0], "librime_jni.so").getAbsolutePath());
     new File(args[1], "logs").mkdirs();
     schema = args[2];
-    t9 = schema.equals("t9_pinyin") || schema.endsWith("_t9");
+    t9 = schema.equals("t9_pinyin");
     RimeEngine e = new RimeEngine();
     e.nativeInitialize(args[1], args[1]);
     try (PrintStream out = new PrintStream(new File(args[4]), "UTF-8")) {
@@ -214,23 +202,6 @@ public final class LearnScriptProbe {
           String[][] r = rows(e);
           int at = rank(r, c[2]);
           out.println("T\t" + c[1] + "\t" + c[2] + "\t" + commitTarget(e, c[2]) + "\trank_before=" + at + "\t" + head(r, 4));
-        } else if (c[0].equals("B")) {
-          type(e, c[1]);
-          boolean[] full = {false};
-          String done = "";
-          for (String part : c[2].split(" ")) {
-            String[][] r = rows(e);
-            int at = rank(r, part);
-            if (at == 0 || full[0] || select(e, r, at - 1, full) == null) { done = ""; break; }
-            done += part;
-          }
-          if (full[0] && !done.isEmpty()) finish(e, done); else { done = ""; clear(e); }
-          out.println("B\t" + c[1] + "\t" + c[2] + "\t" + done);
-        } else if (c[0].equals("D")) {
-          type(e, c[1]);
-          int at = rank(rows(e), c[2]);
-          out.println("D\t" + c[1] + "\t" + c[2] + "\t" + (at == 0 ? -1 : e.nativeForgetCandidate(at - 1, true)));
-          clear(e);
         } else if (c[0].equals("P")) {
           // What was typed before places were kept (the association's record: before, word, times), counted as
           // RimeEngine.learnContext counts it. Prints the rows counted.
@@ -241,13 +212,6 @@ public final class LearnScriptProbe {
           out.println("R\t" + n + "\t" + c[2] + "\t" + c[3] + "\tok=" + ok);
         } else if (c[0].equals("U")) {
           out.println("U\t" + c[1] + "\t" + e.nativeUnlearn(c[1] + "\t1"));
-        } else if (c[0].equals("H")) {
-          e.nativeSaveLearning();
-        } else if (c[0].equals("X")) {
-          out.flush();
-          // Not Runtime.halt: that runs the destructors of the engine, which write what is left to write.
-          new ProcessBuilder("kill", "-9", String.valueOf(ProcessHandle.current().pid())).start().waitFor();
-          Thread.sleep(10_000);
         } else if (c[0].equals("S")) {
           out.println("S\t" + c[1] + "\t" + e.nativeExportUserDictForUndo(new File(c[1]).getAbsolutePath()));
         } else if (c[0].equals("F")) {
