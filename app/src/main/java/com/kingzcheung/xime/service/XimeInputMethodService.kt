@@ -4146,11 +4146,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         ) {
                         val captureCandidatePress = remember(this@XimeInputMethodService) {
                             { index: Int, global: Boolean ->
-                                CandidatePressSnapshot.capture(
-                                    index,
-                                    global,
-                                    sessionController.candidateSnapshotAtPress(global, candidateState.value),
-                                )
+                                CandidatePressSnapshot.capture(index, global, candidateState.value)
                             }
                         }
                         CompositionLocalProvider(
