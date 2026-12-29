@@ -40,7 +40,7 @@ OUT = ROOT / "app/build/reports/upgrade-check"
 # 同音、第二个候选也常用的编码；连选八次之后它应当排到第一。
 LEARN = ("shishi", "jiaoyi", "yishi", "gongshi")
 LEARN_TIMES = 8
-# 直接写进选词记录的几个：1.16.13 上照上面那样按数字键选八次，首选也不变（没查清），升级前后两边都是默认的词，等于没查。
+# 直接写进选词记录的几个：照上面那样教，每选一次第二个又直接上屏一次第一个，1.16.13 上首选一直不变，升级前后两边都是默认的词，等于没查。
 LEARNED = {"shishi": ("shi shi", "事实"), "jiaoyi": ("jiao yi", "教义"), "yishi": ("yi shi", "一时"), "gongshi": ("gong shi", "公示")}
 PHRASE = ("cysjcs", "升级测试短语")
 # 换版本本来就要变、不是用户设的。
