@@ -1,5 +1,6 @@
 // 中英混输: see mixed_input.h.
 #include "mixed_input.h"
+#include "after_capital.h"
 #include "exact_letter_mask.h"
 #include "recent_pronoun.h"
 
@@ -1671,11 +1672,11 @@ class MixedOrder : public Filter {
     }
     Remember(head, composition.back());
     const auto produced = Produced().find(engine_);
-    if (produced == Produced().end()) return Rejoin(KeepSeen(head), translation);
+    if (produced == Produced().end()) return Rejoin(AfterCapital(KeepSeen(head)), translation);
     const an<MixedCandidate> completion = produced->second.completion;
     const an<MixedCandidate> mixed = produced->second.sentence ? produced->second.sentence : completion;
     if (composition.back().start != mixed->start() || composition.back().end != mixed->end())
-      return Rejoin(KeepSeen(head), translation);
+      return Rejoin(AfterCapital(KeepSeen(head)), translation);
     an<Candidate> first = head.empty() ? nullptr : head.front();
     const bool covers = first && first->start() == mixed->start() && first->end() == mixed->end();
     // Whether the first candidate is what was typed, if pinyin was meant: the letters read as whole syllables (the
@@ -1798,7 +1799,7 @@ class MixedOrder : public Filter {
     if (place >= 0) head.insert(head.begin() + std::min<size_t>(place, head.size()), mixed);
     if (completion && completion != mixed && completion->text() != mixed->text())
       head.insert(head.begin() + std::min<size_t>(place == 1 ? 2 : 1, head.size()), completion);
-    return Rejoin(KeepSeen(head), translation);
+    return Rejoin(AfterCapital(KeepSeen(head)), translation);
   }
 
  private:
@@ -1828,6 +1829,93 @@ class MixedOrder : public Filter {
     head.insert(head.begin() + std::min<size_t>(2, head.size()), seen);
     return head;
   }
+
+  // The rest of a word whose capital is in the text already (after_capital.h). All the letters typed must spell it.
+  //   K歌, U盘 (the schema's table of mixed words): the characters after the letter, first when the word is in use.
+  //   Apple: pple is no pinyin, or only as initials or a slip, so it leads; behind the first candidate where one word is
+  //   spelt so in full and the letters are few (Han after H: 按, 安; We after W: 饿), or the word is a common one (他们 for
+  //   tamen after S, not Stamen; Shanghai goes before 航海).
+  std::vector<an<Candidate>>& AfterCapital(std::vector<an<Candidate>>& head) {
+    if (keys_merged_) return head;
+    const auto* context = engine_->context();
+    const auto& composition = context->composition();
+    const std::string& keys = context->input();
+    if (composition.size() != 1 || composition.back().start != 0 || composition.back().end != keys.size() ||
+        context->caret_pos() != keys.size() || keys.size() > kMaxWord || !after_capital::Letters(keys))
+      return head;
+    const char capital = after_capital::Before(TextBefore(context));
+    if (!capital || !context->get_property("cyime_aux").empty()) return head;
+    const auto put = [&](size_t at, const std::string& text) {
+      const auto same = std::find_if(head.begin(), head.end(), [&](const an<Candidate>& c) {
+        return c->end() == keys.size() && c->text() == text;
+      });
+      an<Candidate> word;
+      if (same != head.end()) {
+        if (static_cast<size_t>(same - head.begin()) <= at) return;
+        word = *same;  // as it is, so choosing it is learned
+        head.erase(same);
+      } else {
+        word = New<SimpleCandidate>("cyime_after_capital", 0, keys.size(), text, string(), keys);
+      }
+      head.insert(head.begin() + std::min(at, head.size()), word);
+    };
+    std::string code(1, capital);
+    code += keys;
+    bool led = false;
+    if (auto* words = Words("cn_en", &mixed_words_)) {
+      DictEntryIterator found;
+      words->LookupWords(&found, code, false);
+      for (int n = 0; n < 8 && !found.exhausted(); ++n, found.Next()) {
+        const auto entry = found.Peek();
+        if (!entry || entry->text.size() < 4 || entry->text[0] != capital) continue;
+        const auto rest = entry->text.substr(1);
+        if (std::any_of(rest.begin(), rest.end(), [](char c) { return static_cast<unsigned char>(c) < 0x80; })) continue;
+        led = entry->weight >= std::log(kMixedInUse / 1e8);  // DictEntry weights: ln(weight / 1e8)
+        put(led ? 0 : 1, rest);
+        break;
+      }
+    }
+    auto* words = Words("melt_eng", &english_words_);
+    if (!words) return head;
+    DictEntryIterator found;
+    words->LookupWords(&found, code, false);
+    std::string english, acronym;
+    for (int n = 0; n < 16 && english.empty() && !found.exhausted(); ++n, found.Next()) {
+      const auto entry = found.Peek();
+      if (!entry) continue;
+      const auto rest = after_capital::Rest(capital, keys, entry->text);
+      if (rest.empty()) continue;
+      const bool shouted = rest.size() > 1 && rest != keys && std::all_of(rest.begin(), rest.end(), after_capital::Capital);
+      (shouted ? acronym : english) = rest;
+    }
+    if (english.empty()) english = acronym;
+    if (english.empty()) return head;
+    size_t at = 0;
+    if (!head.empty()) {
+      const auto genuine = Candidate::GetGenuineCandidate(head.front());
+      const auto phrase = As<Phrase>(genuine);
+      // One letter is no word yet: 是 for s after A, not As.
+      const bool spelt = phrase && !As<Sentence>(genuine) && head.front()->end() == keys.size() && phrase->spelt_in_full() &&
+                         !Altered(phrase) && !phrase->fuzzy_spelling();
+      if (keys.size() == 1 || led ||
+          (spelt && (keys.size() <= kFewLetters || Learned(phrase->entry()) || phrase->weight() >= std::log(kCommonWord / 1e8)))) at = 1;
+    }
+    put(at, english);
+    return head;
+  }
+  // The word list a translator of the schema looks up; its tables are shared with that translator. Null: none.
+  Dictionary* Words(const char* translator, std::unique_ptr<Dictionary>* words) {
+    if (!*words) {
+      std::string name;
+      if (!engine_->schema()->config()->GetString(std::string(translator) + "/dictionary", &name) || name.empty()) return nullptr;
+      if (auto* component = Dictionary::Require("dictionary")) words->reset(component->Create(Ticket(engine_, translator)));
+      if (*words) (*words)->Load();
+    }
+    return *words && (*words)->loaded() ? words->get() : nullptr;
+  }
+  static constexpr size_t kFewLetters = 4;      // hang, hange: Chang and Change after C
+  static constexpr double kCommonWord = 100000;  // dictionary weight: 他们 1656958, 热门 334207; 航海 25508, 爱玩 22433
+  static constexpr double kMixedInUse = 10000;  // cyime_cn_en.dict.yaml: K歌 71293, U盘 60891; F座 525
 
   // Read with a key put right (我的B口看 for wodeBook): not what was typed, and likelier for that than it is.
   static bool Altered(const an<Phrase>& phrase) { return phrase && !phrase->correction_marks().empty(); }
@@ -1862,6 +1950,7 @@ class MixedOrder : public Filter {
   }
 
   bool keys_merged_ = false;
+  std::unique_ptr<Dictionary> mixed_words_, english_words_;  // AfterCapital
   an<const T9NgramModel> model_;
   bool model_checked_ = false;
   unsigned model_generation_ = 0;
