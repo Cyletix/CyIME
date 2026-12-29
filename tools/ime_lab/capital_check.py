@@ -9,6 +9,10 @@
 小写打的常用英文（okmeiwenti：以前「欧卡没问题」）也认。
 一个大写字母后面接拼音的（U盘、K歌、A型、D美术馆）照旧是字母。规则在 librime_jni/mixed_input.cc 的 shifted_only_。pHs 以前首选「怕H是」，现在照样子打的 pH 就是 pH，「怕H是」第二。
 
+2026-12-29 #1340（AFTER）：1.16.14 起没在打拼音时按一下 Shift 打的大写字母直接上屏，Apple 接着打的只剩 pple，首选是「破了」。
+现在光标前刚好是单独一个大写字母时，候选里给出这个词剩下的部分（pple、isa，K 后面的「歌」）。规则在 librime_jni/after_capital.h。
+前面不是单独一个大写字母的（PPT、小写、汉字）一处不变；常用的中文词读得通时，英文只排第二（S 后面的「他们」）。
+
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/capital_check.py 工作目录
 退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
@@ -53,6 +57,16 @@ FULL += SENTENCES
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
 
 
+# 光标前的字、编码、词、最多排第几。
+AFTER = [("A", "pple", "pple", 1), ("我用A", "pple", "pple", 1), ("L", "isa", "isa", 1), ("告诉T", "om", "om", 1), ("P", "ayPal", "ayPal", 1),
+         ("P", "aypal", "ayPal", 1), ("N", "intendo", "intendo", 1), ("W", "indows", "indows", 1), ("H", "ello", "ello", 1), ("M", "ike", "ike", 1),
+         ("G", "ame", "ame", 1), ("N", "ew", "ew", 1), ("S", "hanghai", "hanghai", 1), ("C", "han", "han", 2), ("C", "han", "喊", 1), ("O", "k", "看", 1),
+         ("S", "tamen", "他们", 1), ("S", "tamen", "tamen", 2), ("B", "remen", "热门", 1), ("K", "ge", "歌", 1), ("T", "xu", "恤", 1),
+         ("U", "pan", "盘", 1), ("B", "zhan", "站", 1), ("A", "zuo", "座", 2), ("选C", "wei", "为", 1), ("选C", "wei", "位", 2),
+         ("PPT", "pple", "pple", 0), ("a", "pple", "pple", 0), ("A ", "pple", "pple", 0), ("我用", "pple", "pple", 0), ("5G", "pple", "pple", 0),
+         ("PK", "ge", "个", 1), ("A", "women", "我们", 1), ("A", "ppl", "ppl", 0)]
+AFTER_DOUBLE = [("A", "pple", "pple", 2), ("N", "intendo", "intendo", 1), ("K", "ge", "歌", 1), ("U", "pj", "盘", 1), ("我用", "pple", "pple", 0)]
+
 # 选过几次的名字，跟在英文词后面照样认得（2026-12-27：Lisagaosuzhangshan 出「张山」）。
 LEARNED = ["R\t3\tzhangshan\t张珊", "M\t1\tLisagaosuzhangshan\tLisa告诉张珊", "M\t1\tgaosuzhangshanTomlaile\t告诉张珊Tom来了"]
 
@@ -67,8 +81,9 @@ def main() -> int:
         subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
                         str(ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
-        for name, schema, cases in (("26键", "rime_ice", FULL), ("小鹤双拼", FLYPY, DOUBLE)):
+        for name, schema, cases, after in (("26键", "rime_ice", FULL, AFTER), ("小鹤双拼", FLYPY, DOUBLE, AFTER_DOUBLE)):
             text = "".join(f"M\t{most}\t{keys}\t{word}\n" for keys, word, most in cases)
+            text += "".join(f"C\t{before}\nM\t{most}\t{keys}\t{word}\n" for before, keys, word, most in after) + "C\n"
             if name == "26键":
                 text += "\n".join(LEARNED) + "\n"
             for _, most, keys, word, place, first in run(work, run_dir, schema, text):
@@ -78,7 +93,7 @@ def main() -> int:
                     bad += 1
                     print(f"{name} {keys} 的「{word}」排第 {place}，应{'不在前五' if most == '0' else '在前 ' + most}：{first}")
     print(f"{count - bad} / {count} 条对")
-    return 1 if bad or count != len(FULL) + len(DOUBLE) + 2 else 0
+    return 1 if bad or count != len(FULL) + len(DOUBLE) + len(AFTER) + len(AFTER_DOUBLE) + 2 else 0
 
 
 if __name__ == "__main__":
