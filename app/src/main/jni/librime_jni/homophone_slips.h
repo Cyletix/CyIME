@@ -273,6 +273,7 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
     return at >= 6;
   }
   if (OneOf(rest, 0, {"吧", "了", "啊", "呢", "呀", "嘛"}) && rest.size() <= 6) return false;
+  if (OneOf(rest, 0, {"说给"})) return false;  // 这是说给谁听呢
   if (NoIsBefore(rest)) {
     *pull = 5;  // 3 left 这是谁说了算, 那是过去很久了, 那是先别提
     return true;
@@ -286,8 +287,8 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
   // Nobody says 是 before these.
   if (OneOf(rest, 0, {"定下来", "怎么跟", "过去就过去", "让我来", "你自己决定"})) *pull = 3;
   if (OneOf(rest, 0, {"后来怎么样", "先这样吧"})) *pull = 5;
-  // 这是都怎么了, 这是没那么难, 这是有点离谱了, 这是交给老师看, 这是让人骗了吧, 这是说给谁听呢: as good.
-  if (OneOf(rest, 0, {"都怎么", "都来", "没那么", "没完没了", "有点", "早就", "交给", "怎么处理", "让人", "让他", "让你", "说给"})) *pull = -1;
+  // 这是都怎么了, 这是没那么难, 这是有点离谱了, 这是交给老师看, 这是让人骗了吧: as good.
+  if (OneOf(rest, 0, {"都怎么", "都来", "没那么", "没完没了", "有点", "早就", "交给", "怎么处理", "让人", "让他", "让你"})) *pull = -1;
   return true;
 }
 
