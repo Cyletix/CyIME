@@ -349,7 +349,7 @@ internal fun ThemeKeyboardPreview(
     val vPad = (2f * (look?.visualGapScaleY ?: 1f)).coerceIn(1.5f, 3.4f).dp
 
     CompositionLocalProvider(
-        LocalThemeLook provides look,
+        LocalThemeLook provides (look ?: com.kingzcheung.xime.ui.theme.PlainThemeLook),
         LocalKeyCornerRadius provides cornerRadius,
         LocalPreviewKeyShadow provides previewShadow,
     ) {

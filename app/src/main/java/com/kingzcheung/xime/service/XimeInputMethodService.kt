@@ -7237,6 +7237,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             packageName = info?.packageName,
             ownPackage = packageName,
             secret = EditorInfoClassifier.isSecretEditor(info),
+            // 没有类型的框：应用刚回到前台时常先报一次，真的输入框随后才来；终端则一直是它，等到时限就复制。
+            editorReady = info != null && info.inputType != android.text.InputType.TYPE_NULL,
         ) ?: return
         val result = commitTextAndPredict(pending, isPaste = true)
         if (result != TextCommitResult.ACCEPTED_HOST) {

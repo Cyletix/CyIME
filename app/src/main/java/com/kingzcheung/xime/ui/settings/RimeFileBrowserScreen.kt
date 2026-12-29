@@ -589,7 +589,8 @@ private fun YamlEditor(
             com.kingzcheung.xime.settings.RimeYamlCheck.problem(content)?.let { yamlProblem = it; return }
         }
         isSaving = true
-        scope.launch {
+        // 点了保存就要做完：写到一半退出这一页或转屏，写好的配置照样交给键盘，没存上也照样提示。
+        scope.launch { withContext(kotlinx.coroutines.NonCancellable) {
             val result = withContext(Dispatchers.IO) {
                 com.kingzcheung.xime.settings.RimeFileEditorStorage.save(
                     file = file,
@@ -618,8 +619,10 @@ private fun YamlEditor(
                     com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, result.reason, Toast.LENGTH_LONG).show()
                 }
             }
-        }
+        } }
     }
+    // 存完再走：存不上、或文件被别处改过时，还在这一页上才看得到、才来得及处理。
+    androidx.activity.compose.BackHandler(enabled = isSaving) {}
 
     externalConflictInfo?.let { conflict ->
         AlertDialog(
@@ -731,7 +734,7 @@ private fun YamlEditor(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, enabled = !isSaving) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 },

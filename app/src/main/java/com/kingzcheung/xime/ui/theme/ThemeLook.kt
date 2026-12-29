@@ -215,7 +215,10 @@ data class ThemeLook(
 internal val LocalThemeLook = staticCompositionLocalOf<ThemeLook?> { null }
 
 @Composable
-internal fun currentThemeLook(): ThemeLook? = LocalThemeLook.current ?: ThemeLooks.current
+internal fun currentThemeLook(): ThemeLook? = LocalThemeLook.current.let { if (it === PlainThemeLook) null else it ?: ThemeLooks.current }
+
+/** 预览普通主题时提供它：说明「这套没有自己的造型」，不是「没提供」，不去借当前选中那套的。 */
+internal val PlainThemeLook = ThemeLook()
 
 /**
  * 统一的键帽阴影修饰符：

@@ -93,5 +93,12 @@ class SPenAndHiddenToolbarPanelTest {
         assertTrue(
             filterConservativeKeyboardSegments(multiStroke, noiseMultiSeg, minSingleStrokeSpanPx = 72f).isEmpty(),
         )
+        // 生僻字（犇）：模板认出来排第一，分数是模型的低分；十二笔不会是误触，不能丢。
+        val rare = listOf(Segment(0, 12, listOf(HandwritingCandidate("犇", 0.05f))))
+        assertEquals(rare, filterConservativeKeyboardSegments(List(12) { multiStroke[0] }, rare, minSingleStrokeSpanPx = 72f))
+        // 连着写三个字，中间那个认得不准：照样留着，不悄悄少一个字。
+        val sentence = listOf(Segment(0, 1, listOf(HandwritingCandidate("一", 0.7f))), Segment(1, 2, listOf(HandwritingCandidate("了", 0.08f))),
+            Segment(2, 3, listOf(HandwritingCandidate("乙", 0.4f))))
+        assertEquals(sentence, filterConservativeKeyboardSegments(List(3) { multiStroke[0] }, sentence, minSingleStrokeSpanPx = 72f))
     }
 }
