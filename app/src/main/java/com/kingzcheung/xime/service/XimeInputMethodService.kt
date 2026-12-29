@@ -420,8 +420,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         bottomInsetPxState.value = normal
         // 当帧真实窗口几何统一算一次：固定键盘、悬浮键盘和诊断行共用这一份，不再按品牌猜谜。
         val reading = if (win != null && insets != null) readBottomNav(insets, this, win) else null
+        // 设置里已经没有这三档；1.16.13 及更早选过的人照旧（#1354），没选过的是自动。
+        val bottomPosition = SettingsPreferences.keyboardBottomPosition(this)
         val minimum = if (win != null && insets != null && reading != null)
-            fixedKeyboardMinimumInsetPx(insets, win, normal, SettingsPreferences.KeyboardBottomPosition.AUTO, reading) else normal
+            fixedKeyboardMinimumInsetPx(insets, win, normal, bottomPosition, reading) else normal
         val gap = if (::keyboardContainer.isInitialized) keyboardContainer.bottomGapInWindowPx(win) else 0
         val windowGap = win?.let(::checkImeWindowReachesScreenBottom) ?: 0
         val reported = maxOf(normal, minimum, reading?.imeButtonsPx ?: 0)
@@ -445,7 +447,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (reading != null) SettingsPreferences.setKeyboardBottomDiagnostic(this, bottomNavDiagnostic(
             context = this,
             r = reading,
-            position = SettingsPreferences.KeyboardBottomPosition.AUTO,
+            position = bottomPosition,
             adjustmentDp = SettingsPreferences.getKeyboardBottomPaddingDp(this),
             keptPx = fixedBottomInsetPxState.value,
             reservedPx = hostBottomGapPx,
