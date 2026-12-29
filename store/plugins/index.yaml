@@ -10,7 +10,7 @@ plugins:
   - version: 0.10.0
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/ai-reply-0.10.0.xipk
-      sha256: 873e4a3ef33d20ed071f975611583951941d3997242e700e9f699a5ec4cf124f
+      sha256: 1c78464eeca92092985e3d084623b365aef4f43dd2d34edd8e91a55ca30a8700
   - version: 0.9.1
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/ai-reply-0.9.1.xipk
@@ -49,7 +49,7 @@ plugins:
   - version: 0.7.0
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/ai-rewrite-0.7.0.xipk
-      sha256: f2d7010ce52c5872382c7d4a7c25f50fb42691ad94fc9e6622a489d27fd670d8
+      sha256: 68925d192929c3aa05453ac3419476b9a5c7b84457c220290ec431a21eab9c1d
   - version: 0.6.2
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/ai-rewrite-0.6.2.xipk
@@ -100,7 +100,7 @@ plugins:
   - version: 0.6.0
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/translate-0.6.0.xipk
-      sha256: 1b1d3b9a253105c1441d181d99c02a3dd631c8726ab5686a2bb702571cff8fbe
+      sha256: 6f67d01845f82f5700a1dea558afd5f468ed6694c28dcf6111f30d678bbfab82
   - version: 0.5.3
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/translate-0.5.3.xipk
