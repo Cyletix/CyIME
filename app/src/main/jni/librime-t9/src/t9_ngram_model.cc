@@ -1,5 +1,7 @@
 #include "t9_ngram_model.h"
 
+#include "everyday_words.h"
+
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -141,7 +143,32 @@ bool T9NgramModel::Map(const std::string& path) {
   else if (std::memcmp(bytes, cyime_t9_ngram::kMagic3, sizeof(cyime_t9_ngram::kMagic3)) == 0 &&
            size_ >= sizeof(Header3)) valid = MapV3(bytes);
   if (!valid) { munmap(data_, size_); data_ = nullptr; return false; }
+  MakeGains();
   return true;
+}
+
+void T9NgramModel::MakeGains() {
+  double share = 1.0, small_share = 1.0;
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons only: CYIME_EVERYDAY=0 is the model as it is, CYIME_EVERYDAY_SMALL for the small words alone.
+  if (const char* v = std::getenv("CYIME_EVERYDAY"); v && *v) share = small_share = std::atof(v);
+  if (const char* v = std::getenv("CYIME_EVERYDAY_SMALL"); v && *v) small_share = std::atof(v);
+#endif
+  std::map<int32_t, double> gains;
+  cyime::ForEverydayWords(
+      [&](const std::string& word, double said) {
+        const int32_t id = Id(word);
+        const double gain = id == kUnseen ? 0.0 : share * cyime::EverydayGain(said, LnLower(id));
+        if (gain != 0.0) gains[id] = std::max(gains[id], gain);
+      },
+      [&](const std::string& word, double gain) {
+        const int32_t id = Id(word);
+        if (id != kUnseen && gain * small_share != 0.0) gains[id] = gain * small_share;
+      });
+  if (gains.empty()) return;
+  gained_.assign(words_count_ / 64 + 1, 0);
+  gains_.assign(gains.begin(), gains.end());
+  for (const auto& gain : gains_) gained_[static_cast<size_t>(gain.first) >> 6] |= uint64_t{1} << (gain.first & 63);
 }
 
 bool T9NgramModel::MapV2(const char* bytes) {
@@ -282,15 +309,15 @@ int64_t T9NgramModel::FindTrigram(uint64_t first, uint64_t last, uint32_t word) 
 
 double T9NgramModel::Start(int32_t word, bool sentence_start) const {
   if (sentence_start) return LogProb(Bos(), word);
-  return word == kUnseen ? unseen_ml_ : LnMl(word);
+  return word == kUnseen ? unseen_ml_ : LnMl(word) + Gain(word);
 }
 
 double T9NgramModel::LogProb(int32_t history, int32_t word) const {
-  const double lower = word == kUnseen ? unseen_lower_ : LnLower(word);
+  const double gain = Gain(word), lower = word == kUnseen ? unseen_lower_ : LnLower(word) + gain;
   if (history == kUnseen) return lower;
   if (word != kUnseen) {
     const int64_t found = FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word));
-    if (found >= 0) return BigramLogp(static_cast<uint64_t>(found));
+    if (found >= 0) return BigramLogp(static_cast<uint64_t>(found)) + gain;
   }
   return LnBackoff(history) + lower;
 }
@@ -317,7 +344,7 @@ double T9NgramModel::LogProb3(int32_t history2, int32_t history, int32_t word) c
   const uint64_t b = static_cast<uint64_t>(pair);
   if (word != kUnseen) {
     const int64_t found = FindTrigram(TriBegin(b), TriBegin(b + 1), static_cast<uint32_t>(word));
-    if (found >= 0) return TriLogp(static_cast<uint64_t>(found));
+    if (found >= 0) return TriLogp(static_cast<uint64_t>(found)) + Gain(word);
   }
   return BigramBackoff(b) + bigram;
 }

@@ -52,6 +52,12 @@ class T9NgramModel {
   double LogProb(int32_t history, int32_t word) const;
   // ln P(word | history2, history); without a trigram it backs off to the bigram.
   double LogProb3(int32_t history2, int32_t history, int32_t word) const;
+  // What everyday_words.h adds to every one of the above for `word` (it is in them already).
+  double Gain(int32_t word) const {
+    if (word < 0 || gained_.empty() || !(gained_[static_cast<size_t>(word) >> 6] >> (word & 63) & 1)) return 0.0;
+    const auto found = std::lower_bound(gains_.begin(), gains_.end(), word, [](const auto& gain, int32_t id) { return gain.first < id; });
+    return found != gains_.end() && found->first == word ? found->second : 0.0;
+  }
   // A text that is not one model word (an entry never seen in the corpus, or a learned
   // phrase) is estimated from its parts: split into model words by frequency (characters
   // outside the model stay kUnseen), then scored as a chain after the two histories.
@@ -125,6 +131,7 @@ class T9NgramModel {
   bool Map(const std::string& path);
   bool MapV2(const char* bytes);
   bool MapV3(const char* bytes);
+  void MakeGains();
 
   double LnLower(int32_t word) const {
     return compact_ ? cyime_t9_ngram::DequantizeLog(words3_[word * 3]) : words_[word].ln_lower;
@@ -189,6 +196,8 @@ class T9NgramModel {
   const uint32_t* begin_ = nullptr;
   void* data_ = nullptr;
   size_t size_ = 0;
+  std::vector<uint64_t> gained_;                 // a bit for each word: whether it is in gains_
+  std::vector<std::pair<int32_t, double>> gains_;  // by word
 };
 
 #endif  // CYIME_T9_NGRAM_MODEL_H_
