@@ -1,6 +1,6 @@
 {
  "half": "tune",
- "every": 2,
+ "every": 1,
  "shards": 2,
  "list": 5,
  "dump": true,
@@ -14,6 +14,5 @@
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   }
- ],
- "cases": "everyday-cases.tsv"
+ ]
 }
