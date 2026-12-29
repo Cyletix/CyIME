@@ -12,7 +12,8 @@
   py -3 -B scripts\\store\\sync_modelscope.py app [版本]        # 已公开的 GitHub Release 安装包 → 魔搭 app/<版本>/，再写 app/releases.json
       版本默认取 app/build.gradle.kts；优先用本机 app/build/outputs 里哈希相同的包，没有再从 GitHub 下载。打包器发布后自动运行。
   py -3 -B scripts\\store\\sync_modelscope.py legacy [版本]...  # 文件挪过位置以后，把老版本写死的老位置补回来（默认 1.16.8 到 1.16.13）。
-      只在魔搭仓库里多加几个指向同一份内容的文件名，不重传、不动新位置；要装 git。先加 --dry-run 看清单
+      只在魔搭仓库里多加几个指向同一份内容的文件名，不重传、不动新位置；要装 git。
+      先看清单：sync_modelscope.py --dry-run legacy。电脑版旧版写死的也要补，就写 legacy --all
   py -3 -B scripts\\store\\sync_modelscope.py check            # 逐个下载魔搭上的副本，核对 sha256
   加 --dry-run 只列出要传的文件，不上传。
 
@@ -375,7 +376,13 @@ def cmd_legacy(args) -> None:
     """用 git 加文件名：大文件在仓库里只是一小段指针，照抄指针就指向同一份内容，几百 MB 不用下、不用传。"""
     sys.path.insert(0, str(Path(__file__).parent))
     import check_downloads
-    copies, lost = check_downloads.legacy_copies(args.versions, check_downloads.hosted())
+    space = check_downloads.hosted()
+    copies, lost = check_downloads.legacy_copies(args.versions, space)
+    if args.all:
+        for source in sorted(space):
+            kind = source.split("/", 2)
+            if kind[0] == "models" and len(kind) == 3 and kind[2] not in space:
+                copies.setdefault(kind[2], source)
     for path in lost:
         print("魔搭上已经没有这份内容，要从 Release 重新传：", path)
     if not copies:
@@ -494,6 +501,7 @@ def main() -> None:
     a.set_defaults(fn=cmd_app)
     old = sub.add_parser("legacy")
     old.add_argument("versions", nargs="*", default=["1.16.8", "1.16.9", "1.16.11", "1.16.12", "1.16.13"])
+    old.add_argument("--all", action="store_true", help="models/<分类>/ 下的每个文件都在根目录补一份（电脑版写死的也在里面）")
     old.add_argument("--remote", default=f"https://www.modelscope.cn/{REPO_ID}.git", help=argparse.SUPPRESS)
     old.set_defaults(fn=cmd_legacy)
     sub.add_parser("check").set_defaults(fn=cmd_check)

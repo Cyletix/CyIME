@@ -21,7 +21,7 @@ jobs:
         with: { fetch-depth: 0 }
       - run: pip install --break-system-packages pyyaml
       # 老位置能不能补回来：只试到提交为止，不推。
-      - run: python3 -B scripts/store/sync_modelscope.py --dry-run legacy
+      - run: python3 -B scripts/store/sync_modelscope.py --dry-run legacy --all
         if: always()
       - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.11 1.16.13 1.16.14} HEAD --list
         env:
