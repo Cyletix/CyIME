@@ -39,6 +39,7 @@ class OverlapTypingImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var editor: EditText
     private lateinit var service: XimeInputMethodService
+    private val results = mutableListOf<String>()
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
     private fun waitFor(what: String, millis: Long, met: () -> Boolean) {
@@ -75,6 +76,7 @@ class OverlapTypingImeTest {
                 service = checkNotNull(found)
                 val slow = mutableListOf<String>()
                 for ((schema, groups) in layouts) typeOn(schema, groups)?.let(slow::add)
+                results.forEach { Log.i(TAG, it) }  // 每种键盘开打前清过日志，最后一起写
                 // 模拟器慢，先算的偶尔还没轮到就抬手了；以前交叠的键一个都不先算。
                 assertTrue("抬手时算好的键太少：$slow", slow.isEmpty())
             }
@@ -109,7 +111,7 @@ class OverlapTypingImeTest {
         val specs = lines.groupingBy { it.substringAfter(" spec=").substringBefore(' ').substringBefore(':') }.eachCount()
         fun middle(name: String) = lines.mapNotNull { it.substringAfter(" $name=", "").substringBefore(' ').toLongOrNull() }
             .filter { it >= 0 }.sorted().let { if (it.isEmpty()) "-" else "p50=${it[it.size / 2]} p95=${it[it.size * 95 / 100]}" }
-        Log.i(TAG, "RESULT $schema keys=$keys lines=${lines.size} specs=$specs bg(us) ${middle("bg")} engine(us) ${middle("engine")} total(us) ${middle("total")}")
+        results.add("RESULT $schema keys=$keys lines=${lines.size} specs=$specs bg(us) ${middle("bg")} engine(us) ${middle("engine")} total(us) ${middle("total")}")
         return if ((specs["hit"] ?: 0) * 2 > lines.size) null else "$schema $specs"
     }
 
