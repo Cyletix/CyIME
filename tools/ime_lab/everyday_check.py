@@ -30,7 +30,7 @@ zhouyidaohuo 周一到货
 kefushuosantianzhineifahuo 客服说三天之内发货
 nidefujiandabukai 你的附件打不开
 xiageyuelizhi 下个月离职
-ruzhixuyaoshenmezhengjian 入职需要什么证件
+kuaididanhaofawokankan 快递单号发我看看
 daozhangeiwodadianhua 到站给我打电话
 yaoshifangzaichoutili 钥匙放在抽屉里
 zhuanzhanggeiniba 转账给你吧
@@ -51,7 +51,15 @@ fangzizhendehenda 房子真的很大
 woheniyiqiqu 我和你一起去
 tamendoujiaowoge 他们都叫我哥
 zhebenshuxiedezhenhao 这本书写得真好
-dajiazhangdale 大家长大了"""
+dajiazhangdale 大家长大了
+wanfanzuohaole 晚饭做好了
+wogangtijiaole 我刚提交了
+houcheyizhianlaba 后车一直按喇叭
+womenyijingruzhule 我们已经入住了
+tourutaidale 投入太大了
+womenwancanchishenme 我们晚餐吃什么
+tajiejipaole 他借机跑了
+mashangfachele 马上发车了"""
 
 
 def rows(text: str) -> list[tuple[str, str]]:

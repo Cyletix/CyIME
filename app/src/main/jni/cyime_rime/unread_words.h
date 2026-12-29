@@ -65,39 +65,16 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
 
 // The sentence model learnt from the same comments as the word model and is as short of what people write to each other every day
 // (everyday_words.h): 明天去山西 stood e^6 before 明天去签字. Each such word in a sentence gets EverydayToModel of what the word model lacks
-// of it, wherever the sentence is cut: 挂号 in 去医院挂号 too, but not 家长 in 大家 长大了.
+// of it. `each_word` has to give the words from left to right; a sentence they do not spell gets nothing.
 template <class EachWord>
 void T9HelpEverydayWords(const T9NgramModel& ngram, const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
-  const double share = cyime::EverydayToModel(), small_share = cyime::SmallToModel();
-  if (share == 0 && small_share == 0) return;
-  std::vector<size_t> cuts;     // where the words of the sentence begin, and its end
-  std::vector<size_t> letters;  // where its characters begin, and its end
+  const auto gain = [&](const char* text, size_t bytes) { return ngram.Gain(ngram.Id(text, bytes)); };
+  std::vector<std::string> words;
   for (size_t j = 0; j < texts.size(); ++j) {
-    const std::string& text = texts[j];
     if (!std::isfinite((*scores)[j])) continue;
-    cuts.assign(1, 0);
-    each_word(j, [&](const std::string& word, auto&&...) { cuts.push_back(cuts.back() + word.size()); });
-    if (cuts.back() != text.size()) continue;
-    letters.clear();
-    for (size_t at = 0; at < text.size(); ++at)
-      if ((static_cast<unsigned char>(text[at]) & 0xC0) != 0x80) letters.push_back(at);
-    letters.push_back(text.size());
-    constexpr size_t kLongest = 4;
-    for (size_t i = 0; i + 1 < letters.size();) {
-      size_t next = i + 1;
-      for (size_t n = std::min(kLongest, letters.size() - 1 - i); n > 0; --n) {
-        const size_t from = letters[i], to = letters[i + n];
-        const auto word = std::upper_bound(cuts.begin(), cuts.end(), from);  // the end of the word `from` stands in
-        const bool whole = std::binary_search(cuts.begin(), cuts.end(), from) && std::binary_search(cuts.begin(), cuts.end(), to);
-        if (!whole && (n == 1 || word == cuts.end() || to > *word)) continue;
-        const double gain = ngram.Gain(ngram.Id(text.data() + from, to - from));
-        if (gain == 0) continue;
-        (*scores)[j] += (n > 1 ? share : small_share) * gain;
-        next = i + n;
-        break;
-      }
-      i = next;
-    }
+    words.clear();
+    each_word(j, [&](const std::string& word, auto&&...) { words.push_back(word); });
+    (*scores)[j] += cyime::EverydayInSentence(texts[j], words, gain);
   }
 }
 
