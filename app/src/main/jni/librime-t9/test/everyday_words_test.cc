@@ -21,10 +21,10 @@ Lists Read() {
 }  // namespace
 
 TEST(EverydayWords, WhatIsShort) {
-  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-10.1, -11.7), -10.1 + 11.7) << "发货";
+  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-9.7, -11.7), -9.7 + 11.7) << "发货";
   EXPECT_DOUBLE_EQ(cyime::EverydayGain(-10.1, -14.0), cyime::kMostGain);
-  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-9.3, -9.4), 0) << "too little to look up";
-  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-9.3, -8.0), 0) << "never less than the model has";
+  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-9.0, -9.1), 0) << "too little to look up";
+  EXPECT_DOUBLE_EQ(cyime::EverydayGain(-9.0, -8.0), 0) << "never less than the model has";
 }
 
 TEST(EverydayWords, TheLists) {
