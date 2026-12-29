@@ -73,6 +73,21 @@ class SettingsSearchJumpRenderTest {
         assertNull("定位后请求要清掉，只亮一次", SettingsSearchFocus.request)
     }
 
+    /** #1343 报告里的那一条：智能联想页的「按键与手势 › 删除键」，要停在「删除键」那一组，不是它上面。 */
+    @Test fun deleteKeyLinkStopsAtTheDeleteKeyGroup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        KeyboardThemes.initFromConfig(context)
+        rule.mainClock.autoAdvance = false
+        SettingsSearchFocus.open(com.kingzcheung.xime.ui.settings.settingsJumpEntry("按键与手势 › 删除键")!!)
+        rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") { Page("gestures") } }
+        rule.mainClock.advanceTimeBy(2_500)
+        rule.waitForIdle()
+        val node = rule.onNodeWithTag("settings-search-anchor:删除键")
+        node.assertIsDisplayed()
+        val top = node.fetchSemanticsNode().positionInRoot.y
+        org.junit.Assert.assertTrue("那一组的开头要在屏幕上半截，现在在 $top", top in 0f..400f)
+    }
+
     @Test fun renderHighlight() {
         val out = System.getenv("CYIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
