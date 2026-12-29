@@ -4054,6 +4054,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         t9SelectedCandidatePinyin = candidatePinyin ?: ""
                     )
                 } else {
+                    // 这一段已经选定、组合继续：辅助码条件必须清掉，否则会接着筛下一段（#1272）。
+                    auxCode.reset()
                     service.updateUI()
                 }
             }
@@ -4655,7 +4657,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     withEditor { requestWordsSchemeNextWords() }
                 }
             } else {
-                // 引擎未产生 commit（选中后继续组句的多段场景）：刷新组合态
+                // 引擎未产生 commit（选中后继续组句的多段场景）：这一段已选定，辅助码条件要清掉，
+                // 否则会继续筛下一段（#1272，展开页不走 selectCandidateAsync，得在这里清）。
+                auxCode.reset()
                 withEditor {
                     service.updateUI()
                 }
