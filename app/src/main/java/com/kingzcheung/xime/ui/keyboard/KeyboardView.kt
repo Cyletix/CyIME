@@ -1647,8 +1647,8 @@ fun KeyboardView(
             }
             val keyboardInkPending = keyboardInk != null && handwritingCandidates.isNotEmpty()
             SideEffect {
-                // 手写板上没有笔迹、没有候选时删的是输入框里的字，照样要能下滑撤回；有笔迹时手写板自己先删笔迹。
-                handwritingBlocksHostDelete[0] = keyboardInk?.session?.hasInk == true || handwritingPending.size > 0
+                // 手写板上按住删除，删完笔迹、候选接着删输入框里的字，照样要能下滑撤回；撤回只放回输入框实际少掉的。
+                handwritingBlocksHostDelete[0] = !isHandwritingPage && (keyboardInk?.session?.hasInk == true || handwritingPending.size > 0)
             }
             // 九键、笔画键盘的数字/笔画键不走 onKeyPress（直接进九键控制器）：有手写候选时开始打拼音，先把手写首选上屏，
             // 和字母键「先上屏首选再按」同一个结果，不让候选栏的手写字挡住拼音候选。
