@@ -51,7 +51,7 @@ class OverlapTypingImeTest {
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         val enabled = SchemaManager.getEnabledSchemas(context)
         SchemaManager.setEnabledSchemas(context, enabled + "rime_ice")
-        assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context))
+        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
         shell("setprop log.tag.${KeyLatencyProbe.TAG} DEBUG")

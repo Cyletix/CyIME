@@ -100,7 +100,10 @@ class SettingsSearchJumpRenderTest {
         }
         val target = SettingsSearchIndex.first { it.title == "按键字号" }
         Thread.sleep(5)
-        rule.runOnIdle { SettingsSearchFocus.open(target, leavesPage = true) }
+        rule.runOnIdle {
+            SettingsSearchFocus.open(target, leavesPage = true)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
         rule.mainClock.advanceTimeBy(1_000)
         rule.runOnIdle { org.junit.Assert.assertEquals(3 to 5, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
     }
@@ -125,6 +128,7 @@ class SettingsSearchJumpRenderTest {
             org.junit.Assert.assertFalse(SettingsSearchFocus.anyShown(request))
             org.junit.Assert.assertSame(request, SettingsSearchFocus.request)
             placed.value = true
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         }
         rule.mainClock.advanceTimeBy(1_500)
         rule.runOnIdle { assertNull(SettingsSearchFocus.request) }
