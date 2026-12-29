@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -999,15 +1000,28 @@ internal fun rememberSettingsSearchListState(): LazyListState = rememberLazyList
 @Composable
 internal fun SettingsSearchAutoScroll(state: LazyListState) {
     TypingTrialKeepsPosition(state)
-    val shownAt = remember { nowMs() }
+    // 跟着页面存：去别的页还没找到就返回时，页面重新出来也还是原来那一页，照样不翻。
+    val shownAt = rememberSaveable { nowMs() }
     val request = SettingsSearchFocus.request
     LaunchedEffect(request) {
         val r = request ?: return@LaunchedEffect
         withFrameNanos { }
-        while (SettingsSearchFocus.mayScroll(r, shownAt) && !SettingsSearchFocus.anyShown(r) && state.canScrollForward) {
-            state.scrollBy(state.layoutInfo.viewportSize.height * 0.8f)
-            withFrameNanos { }
+        fun looking() = SettingsSearchFocus.mayScroll(r, shownAt) && !SettingsSearchFocus.anyShown(r)
+        suspend fun look() {
+            while (looking() && state.canScrollForward) {
+                state.scrollBy(state.layoutInfo.viewportSize.height * 0.8f)
+                withFrameNanos { }
+            }
         }
+        val index = state.firstVisibleItemIndex
+        val offset = state.firstVisibleItemScrollOffset
+        look()
+        // 在同一页里往上跳：翻到底没有，从头再找一遍，只回头一次；这一页真没有就放回原处。
+        if (!looking() || index == 0 && offset == 0) return@LaunchedEffect
+        state.scrollToItem(0)
+        withFrameNanos { }
+        look()
+        if (looking()) state.scrollToItem(index, offset)
     }
 }
 
