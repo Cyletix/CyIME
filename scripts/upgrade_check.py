@@ -332,7 +332,8 @@ class Check(p0_gate.EmulatorGate):
             code = " ".join(("ce", "shi", "ku")[: len(word)])
             db.put(f"{code} \t{word}".encode(), f"c={i % 9 + 1} d={1 + i % 5} t={i + 1}".encode())
         for code, word in LEARNED.values():
-            db.put(f"{code} \t{word}".encode(), b"c=12 d=9 t=1")
+            # 教的时候第一个词也上屏了二十来次，要比它多得多。
+            db.put(f"{code} \t{word}".encode(), b"c=80 d=60 t=1")
         db.close()
         self.push(snap / "files/rime/rime_ice.userdb", "files/rime/rime_ice.userdb")
         clip = sqlite3.connect(snap / "databases/clipboard_history.db")
