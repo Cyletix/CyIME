@@ -107,6 +107,7 @@ fun SpaceKeyButton(
     val voiceLock = LocalSpaceVoiceLock.current
     DisposableEffect(Unit) { onDispose {
         onCursorMode?.invoke(false)
+        voiceLock?.cursorActive = false
         voiceLock?.holding = false
         voiceLock?.armed = false
         voiceLock?.side = 0
@@ -521,7 +522,7 @@ fun SpaceKeyButton(
                     keyW, keyH, cornerSize, size,
                     cornerInsetEnd = cornerEndPadding, cornerInsetTop = cornerTopPadding)
             }
-        } else if (cursorActive) {
+        } else if (cursorActive && (!settings.spaceCursorOverlay || voiceLock == null)) {
             SpaceCursorHint(textColor, maxWidth.value, maxHeight.value, density.fontScale, !settings.hideFunctionKeyHints)
         } else if (verticalLabel && SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
             SpaceLanguageFlash.isLanguageName(displayName)) {

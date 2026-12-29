@@ -422,6 +422,9 @@ data class KeyboardInputPreferences(
     val cornerHintScale: Float get() = cornerSettings.hintScale
     fun withCornerHintScale(scale: Float): KeyboardInputPreferences =
         copy(cornerSettings = cornerSettings.copy(hintScale = normalizeCornerHintScale(scale)))
+    val spaceCursorOverlay: Boolean get() = cornerSettings.spaceCursorOverlay
+    fun withSpaceCursorOverlay(enabled: Boolean): KeyboardInputPreferences =
+        copy(cornerSettings = cornerSettings.copy(spaceCursorOverlay = enabled))
     val longOnlyBubble: Boolean get() = cornerSettings.longOnlyBubble
     val otherPagesCorners: Boolean get() = cornerSettings.otherPagesCorners
     val cornersOnLongPress: Boolean get() = cornerSettings.cornersOnLongPress
@@ -614,6 +617,8 @@ data class KeyboardInputPreferences(
         const val CORNER_HINT_OPACITY_KEY = "corner_hint_opacity"
         /** 角标大小；新键，读不到就是 1（原样，75%–150%）。 */
         const val CORNER_HINT_SCALE_KEY = "corner_hint_scale"
+        /** 长按/拖动空格移光标时显示「光标调整」遮罩与图标（默认开）。 */
+        const val SPACE_CURSOR_OVERLAY_KEY = "space_cursor_overlay"
         const val HIDE_FUNCTION_KEY_HINTS_KEY = "hide_function_key_hints"
         /** 空格上的布局名换布局后淡出，见 [spaceNameFade]。新键（12-13），读不到就是开。 */
         const val SPACE_NAME_FADE_KEY = "space_name_fade"
@@ -627,7 +632,7 @@ data class KeyboardInputPreferences(
                 com.kingzcheung.xime.settings.LetterSwipeBindings.T9,
                 SettingsPreferences.KEY_SPLIT_KEYBOARD, SettingsPreferences.KEY_SPLIT_RIGHT_G, SettingsPreferences.KEY_FILL_KEYBOARD_BLANK, SettingsPreferences.KEY_WIDE_KEYS, SettingsPreferences.KEY_EVEN_MERGED_KEYS, com.kingzcheung.xime.service.ZhuyinKeys.ALIGNED_LAYOUT_KEY, SettingsPreferences.KEY_NUMBER_ROW, SettingsPreferences.KEY_NUMBER_ROW_FULL_HEIGHT, SettingsPreferences.KEY_NUMBER_PAD_TOP_789, SettingsPreferences.KEY_SPLIT_GAP_PORTRAIT, SettingsPreferences.KEY_SPLIT_GAP_LANDSCAPE, SettingsPreferences.KEY_SPLIT_OUTER_PORTRAIT, SettingsPreferences.KEY_SPLIT_OUTER_LANDSCAPE, CHINESE_GLIDE_KEY, KEYBOARD_HANDWRITING_KEY, KEY_SLIDE_MODE_KEY, STROKE_ASSIST_SLIDE_KEY, *SlideKeyboard.entries.map { it.prefKey }.toTypedArray(), KeySlides.SETS_KEY,
                 *SlideKeyboard.entries.map { CornerModes.prefKey(it) }.toTypedArray(), CornerModes.MIGRATED_KEY, OTHER_PAGES_CORNERS_KEY, LONG_ONLY_BUBBLE_KEY, LayoutGestures.KEY, DELETE_CHINESE_GLIDE_CHARACTER_KEY, com.kingzcheung.xime.glide.ExternalGlideEncodings.KEY, GLIDE_PREVIEW_KEY, ENGLISH_AUTO_SPACE_KEY, ENGLISH_PUNCTUATION_SPACE_KEY, ENGLISH_TYPO_CORRECTION_KEY, ENGLISH_CAPITAL_I_KEY, EMAIL_SUFFIXES_KEY, ADDRESS_FIELDS_ENGLISH_KEY, SYMBOL_NAMES_KEY, CHEMICAL_FORMULAS_KEY, GREEK_LETTERS_KEY, CYLM_LONG_ALTERNATIVE_KEY,
-                "space_hold_action", "cursor_gesture_mode", "cursor_hold_seconds", "neighbor_correction", T9_TYPING_CORRECTION_KEY, com.kingzcheung.xime.settings.SpellingPatches.DOUBLE_PINYIN_CORRECTION_KEY, MIXED_INPUT_KEY, RARE_CHARACTERS_KEY, TRADITIONAL_OUTPUT_KEY, CANDIDATE_EMOJI_KEY, DATETIME_CANDIDATES_KEY, "symbol_input_mode", "symbol_long_press_seconds", "symbol_long_press_seconds_v2", LONG_PRESS_SCALES_ALL_KEY, "cursor_step_dp", "cursor_swipe_lines", "cursor_step_haptic", "cursor_step_sound", "key_text_scale", CORNER_HINT_OPACITY_KEY, CORNER_HINT_SCALE_KEY, HIDE_FUNCTION_KEY_HINTS_KEY, SPACE_NAME_FADE_KEY, BLIND_TYPING_KEY, UPPERCASE_KEY_LABELS_KEY, CHINESE_UPPERCASE_KEY_LABELS_KEY, "fixed_symbols",
+                "space_hold_action", "cursor_gesture_mode", "cursor_hold_seconds", SPACE_CURSOR_OVERLAY_KEY, "neighbor_correction", T9_TYPING_CORRECTION_KEY, com.kingzcheung.xime.settings.SpellingPatches.DOUBLE_PINYIN_CORRECTION_KEY, MIXED_INPUT_KEY, RARE_CHARACTERS_KEY, TRADITIONAL_OUTPUT_KEY, CANDIDATE_EMOJI_KEY, DATETIME_CANDIDATES_KEY, "symbol_input_mode", "symbol_long_press_seconds", "symbol_long_press_seconds_v2", LONG_PRESS_SCALES_ALL_KEY, "cursor_step_dp", "cursor_swipe_lines", "cursor_step_haptic", "cursor_step_sound", "key_text_scale", CORNER_HINT_OPACITY_KEY, CORNER_HINT_SCALE_KEY, HIDE_FUNCTION_KEY_HINTS_KEY, SPACE_NAME_FADE_KEY, BLIND_TYPING_KEY, UPPERCASE_KEY_LABELS_KEY, CHINESE_UPPERCASE_KEY_LABELS_KEY, "fixed_symbols",
                 JAPANESE_KANJI_KEY, KOREAN_HANJA_KEY, CANTONESE_CHARACTERS_KEY,
                 "fourteen_letter_swipe", "fourteen_letter_swipe_dp", SYMBOL_SWIPE_DP_KEY, "reverse_symbol_swipe", CLEAR_ALL_WHILE_COMPOSING_KEY, CLEAR_BEFORE_CURSOR_ONLY_KEY, SWIPE_DISTANCE_DELETE_KEY, com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.KEY, REVERSE_DELETE_SWIPE_KEY, CLEAR_SWIPE_PERCENT_KEY, JAPANESE_LONG_VOWEL_KEY, "syllable_split_key", "shift_syllable_split", SHIFT_TAP_LOCKS_KEY, "kana_direction_hints", "flick_direction_disc", "flick_direction_disc_v2",
                 "glide_typing", "glide_typing_v2", "letter_long_press_menu", "t9_flick_letters", "t9_glide_typing", "language_key_hold_seconds", "language_key_hold_seconds_v2", LANGUAGE_KEY_IME_PICKER_KEY, "symbol_key_hold_seconds", "t9_candidate_drag_percent", T9_MERGE_ZERO_ENTER_KEY, STROKE_MERGE_ZERO_ENTER_KEY, T9_SPACE_UP_ZERO_KEY,
@@ -672,6 +677,7 @@ data class KeyboardInputPreferences(
                     cornerSettings = it.cornerSettings.copy(
                         layouts = LayoutGestures.decode(prefs.getString(LayoutGestures.KEY, null)),
                         hintScale = normalizeCornerHintScale(prefs.getFloat(CORNER_HINT_SCALE_KEY, 1f)),
+                        spaceCursorOverlay = prefs.getBoolean(SPACE_CURSOR_OVERLAY_KEY, true),
                     )) }
         }
 
@@ -946,6 +952,7 @@ data class KeyboardInputPreferences(
             .putString("cursor_gesture_mode", (if (cursorGesture == CursorGestureMode.KEYBOARD)
                 (if (spaceHold == SpaceHoldAction.CURSOR) CursorGestureMode.SPACE else CursorGestureMode.NONE) else cursorGesture).name)
             .putFloat("cursor_hold_seconds", normalizeCursorHoldSeconds(cursorHoldSeconds))
+            .putBoolean(SPACE_CURSOR_OVERLAY_KEY, spaceCursorOverlay)
             .putFloat("language_key_hold_seconds_v2", normalizeLanguageMenuHoldSeconds(languageMenuHoldSeconds))
             .putFloat("language_key_hold_seconds", normalizeLanguageMenuHoldSeconds(languageMenuHoldSeconds))
             .putBoolean(LANGUAGE_KEY_IME_PICKER_KEY, languageKeyImePicker)

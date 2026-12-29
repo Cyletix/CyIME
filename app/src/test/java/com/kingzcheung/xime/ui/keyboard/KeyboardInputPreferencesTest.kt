@@ -169,6 +169,16 @@ class KeyboardInputPreferencesTest {
         assertTrue(KeyboardInputPreferences.CORNER_HINT_SCALE_KEY in KeyboardInputPreferences.watchedKeys)
     }
 
+    @Test fun `space cursor overlay is on by default and persists when toggled`() {
+        assertTrue(KeyboardInputPreferences().spaceCursorOverlay)
+        assertTrue(KeyboardInputPreferences.read(context).spaceCursorOverlay)
+        KeyboardInputPreferences.read(context).withSpaceCursorOverlay(false).save(context)
+        assertEquals(false, KeyboardInputPreferences.read(context).spaceCursorOverlay)
+        KeyboardInputPreferences.read(context).withSpaceCursorOverlay(true).save(context)
+        assertTrue(KeyboardInputPreferences.read(context).spaceCursorOverlay)
+        assertTrue(KeyboardInputPreferences.SPACE_CURSOR_OVERLAY_KEY in KeyboardInputPreferences.watchedKeys)
+    }
+
     @Test fun `space layout name fades by default and can be turned back to always shown`() {
         // 他 12-13：群友嫌空格上「中文26键」多余，默认换布局时写一下再淡掉；关掉回到一直显示。
         assertTrue(KeyboardInputPreferences().spaceNameFade)

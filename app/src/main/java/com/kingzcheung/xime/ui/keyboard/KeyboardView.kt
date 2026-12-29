@@ -634,8 +634,11 @@ fun KeyboardView(
             },
             onCursorMove = callbacks.onCursorMove,
             onCursorMoveVertical = callbacks.onCursorMoveVertical,
-            // 进入移光标时键盘不压淡、不盖字（用户 11-15：遮罩把键缝动效挡住了）；提示写在空格自己上面（SpaceKeyButton）。
-            onCursorModeChange = { if (it) callbacks.onPreeditCursorMove?.invoke("preedit_cursor:0") },
+            // 开启「光标调整遮罩」（默认开）时压淡按键并居中显示「光标调整」图标；关闭时仅在空格键上提示。
+            onCursorModeChange = {
+                spaceVoiceLock.cursorActive = it
+                if (it) callbacks.onPreeditCursorMove?.invoke("preedit_cursor:0")
+            },
             onVoiceModeChange = callbacks.onVoiceModeChange,
             onVoiceToggle = callbacks.onVoiceStickyToggle,
             onVoiceHoldEnd = callbacks.onVoiceHoldEnd,
@@ -1531,6 +1534,7 @@ fun KeyboardView(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (onPreviewArrangePositioned != null) Modifier.clearAndSetSemantics {} else Modifier)
+                .hiddenDuringCursorControl(spaceVoiceLock, inputPreferences, candidateState, state.inputProfile, underlayOnly = false)
         ) {
             var handwritingCandidates by remember(state.inputSessionId, state.inputProfile.language) { mutableStateOf<List<String>>(emptyList()) }
             var handwritingClearSignal by remember(state.inputSessionId, state.inputProfile.language) { mutableIntStateOf(0) }
@@ -2979,7 +2983,9 @@ fun KeyboardView(
                     modifier = panelMaterial.fillMaxSize()
                 )
             }
-            Box(Modifier.weight(1f).fillMaxWidth().testTag("keyboard-underlay")) {
+            Box(Modifier.weight(1f).fillMaxWidth()
+                .hiddenDuringCursorControl(spaceVoiceLock, inputPreferences, candidateState, state.inputProfile, underlayOnly = true)
+                .testTag("keyboard-underlay")) {
             val clipboardPanel = LocalClipboardPanelExpansion.current
             val stableUnderlayState = if (clipboardPanel != null) {
                 val normal = state.copy(keyboardHeightDp = clipboardPanel.collapsedHeight)
@@ -3504,6 +3510,9 @@ fun KeyboardView(
             val configuration = LocalConfiguration.current
             val isLandscapeBottom = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         }
+
+        KeyboardCursorOverlayLayer(spaceVoiceLock, inputPreferences.spaceCursorOverlay, keyboardBgColor, keyTextColor,
+            Modifier.matchParentSize())
 
         // 下面三块盖在键盘上的提示（语音没起来、方案还在加载、正在加载词库）各自是单独的函数：写在这个大 lambda 里
         // 它在正式包里会超过 256 个寄存器，R8 会写错指令（见 proguard-rules.pro）。

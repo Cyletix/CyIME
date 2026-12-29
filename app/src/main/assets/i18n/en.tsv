@@ -5880,3 +5880,6 @@ X-ASR 整句	X-ASR full-sentence
 选「不使用」时只运行一次识别模型，省去停顿后的二次计算。	Choosing "None" runs only the first-pass model without extra post-pause compute.
 复听方式	Replay mode
 整段复听	Full-pass replay
+光标调整	Cursor control
+光标调整遮罩	Cursor control overlay
+移动光标时压淡按键并显示光标调整图标，关闭后仅在空格键上提示	Dim keys and show the cursor control icon while moving the cursor; when off, show a hint on the Space key only

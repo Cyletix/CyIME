@@ -571,6 +571,8 @@ data class CornerSettings(
     val layouts: Map<String, LayoutGestures> = emptyMap(),
     /** 角标大小倍率（75%–150%，5% 一档，默认 100% = 1f）；收进 CornerSettings，不占 KeyboardInputPreferences 构造寄存器。 */
     val hintScale: Float = 1f,
+    /** 长按或拖动空格移动光标时压淡按键并居中显示「光标调整」遮罩与图标（默认开）；收进 CornerSettings，不占构造寄存器。 */
+    val spaceCursorOverlay: Boolean = true,
 )
 
 /**
