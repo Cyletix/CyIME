@@ -189,7 +189,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
       if (size == 1 && was == "吧" && !before.empty() &&
           ((unit == "瓶" && AnyOf(between(place + 1, count), {"水", "酒", "啤", "白", "红", "奶", "牛", "可", "饮", "矿", "果", "油", "药"})) ||
            (unit == "毛" && (place + 1 == count || AnyOf(characters[place + 1], {"钱", "了"})))))
-        add(at, number + unit, 1);
+        add(at, number + unit, unit == "毛" ? 4 : 1);  // 抢了吧毛 is nothing at all
     }
   }
   return found;

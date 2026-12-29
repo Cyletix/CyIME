@@ -29,7 +29,7 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("lushangdudeyidongbudong", "路上堵得一动不动", "路上堵的一动不动"), ("paizhaobawopaidehaopang", "拍照把我拍得好胖", "拍照把我拍的好胖"),
            ("touyundelihaixiangtu", "头晕得厉害想吐", "头晕的厉害想吐"), ("nongdewohenfanzao", "弄得我很烦躁", "弄的我很烦躁"),
            ("tazhangdekepiaoliangle", "她长得可漂亮了", "她长的可漂亮了"), ("zhengdegenzhendeyiyang", "整得跟真的一样", "整的跟真的一样"),
-           ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理"),
+           ("shuodegenzhendeyiyang", "说得跟真的一样", "说的跟真的一样"), ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理"),
            ("womaduinibuhaoma", "我妈对你不好吗", "我吗对你不好吗"), ("nimashengrikuaidaole", "你妈生日快到了", "你吗生日快到了"), ("nimashentizenmeyang", "你妈身体怎么样", "你吗身体怎么样"),
            ("zuijindiaotoufadiaodelihai", "最近掉头发掉得厉害", "最近掉头发掉的厉害"),
            ("nashijiusuanleba", "那事就算了吧", "那是就算了吧"), ("zheshizenmegentashuo", "这事怎么跟他说", "这是怎么跟他说"), ("wozaozhidaozheshi", "我早知道这事", "我早知道这是"),

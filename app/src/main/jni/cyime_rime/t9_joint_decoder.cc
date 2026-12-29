@@ -2162,9 +2162,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (!standing->corrected && used++ >= tail_lines) { if (correction_quota) continue; break; }
           if (standing->corrected && used_corrected++ >= std::min(tail_lines, kCorrectedLines)) continue;
         }
-        // The places a word after this line stands at, the same for every word tried after it.
-        const auto learned_at = learned_context ? learned_context->At(learned_before + standing->text)
-                                                : cyime::LearnedContext::Where();
         if (standing->other_cut && search) {  // the sentence model reads the text, not the cut
           standing->other_cut->neural = standing->neural;
           standing->other_cut->ahead = standing->ahead;
@@ -2173,6 +2170,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (const auto* way : ways) {
         const auto& previous = *way;
         if (!previous) break;
+        // The places a word after this line stands at, the same for every word tried after it.
+        const auto learned_at = learned_context ? learned_context->At(learned_before + previous->text)
+                                                : cyime::LearnedContext::Where();
         for (const auto& entry : end.second) {
           if (entry->IsPredictiveMatch()) continue;
           if (!corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())] == 2) continue;
