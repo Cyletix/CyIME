@@ -1108,6 +1108,7 @@ namespace {
 // be helped. Asked from 2 or 0.5 on, 4500 + 7802 sentences of the `tune` halves came out the same within 5, for a longer pause.
 constexpr double kUnreadShare = 1.0, kUnreadSlack = 3.5, kUnreadCount = -11.0;
 // ln P of a word by the word model less its weight in the dictionary: -3.75 the median of the 305,851 both have (t9_sentence_rescore.cc).
+constexpr double kEverydayToModel = 0.5, kSmallToModel = 0.0;
 constexpr double kUncountedWeight = -13.5, kUncountedToModel = -3.75;
 // Words people do say now (modern_words.h): all that is missing is given back, nothing held for kUnreadSlack. With 0, 2.5, 3.5 here
 // 274 sentences with such words came out right 194, 204, 208 times (nine keys), 206, 212, 215 (14), 216, 227, 229 (26).
@@ -1123,11 +1124,15 @@ double UnreadSlack() { return kUnreadSlack; }
 }  // namespace
 #if defined(CYIME_T9_WORK_COUNTERS)
 double T9UnreadCount() { static const double v = Setting("CYIME_UNREAD_COUNT", kUnreadCount); return v; }
+double T9EverydayToModel() { static const double v = Setting("CYIME_EVERYDAY_TO_MODEL", kEverydayToModel); return v; }
+double T9SmallToModel() { static const double v = Setting("CYIME_SMALL_TO_MODEL", kSmallToModel); return v; }
 double T9UncountedWeight() { static const double v = Setting("CYIME_UNCOUNTED_WEIGHT", kUncountedWeight); return v; }
 double T9UncountedToModel() { static const double v = Setting("CYIME_UNCOUNTED_TO_MODEL", kUncountedToModel); return v; }
 double T9ModernToModel() { static const double v = Setting("CYIME_MODERN_TO_MODEL", kModernToModel); return v; }
 #else
 double T9UnreadCount() { return kUnreadCount; }
+double T9EverydayToModel() { return kEverydayToModel; }
+double T9SmallToModel() { return kSmallToModel; }
 double T9UncountedWeight() { return kUncountedWeight; }
 double T9UncountedToModel() { return kUncountedToModel; }
 double T9ModernToModel() { return kModernToModel; }
