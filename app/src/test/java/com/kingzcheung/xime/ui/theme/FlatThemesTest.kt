@@ -70,6 +70,14 @@ class FlatThemesTest {
         assertEquals(false, amberLook.glass)
     }
 
+    /** #1342：九键上 PQRS、WXYZ 比 ABC 小一号。 */
+    @Test fun `four letter nine key labels scale like three letter ones`() {
+        for (look in FlatThemes.create().map { it.look!! }) {
+            for (label in listOf("PQRS", "WXYZ", "pqrs", "wxyz")) assertEquals(look.scaleForLabel("ABC"), look.scaleForLabel(label), 0f)
+            assertEquals(1f, look.scaleForLabel("Ctrl"), 0f)
+        }
+    }
+
     @Test fun `design themes stay legible across light and dark`() {
         for (t in FlatThemes.create()) for (dark in listOf(false, true)) {
             val look = t.look!!
