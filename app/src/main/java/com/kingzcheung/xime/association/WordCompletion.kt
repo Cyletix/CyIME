@@ -65,6 +65,26 @@ internal class WordLexicon(private val words: List<String>) {
     fun wordCost(word: String): Double? = rankOf(fold(word))?.let { TypoCorrection.rankCost(it.second) }
 
     /**
+     * 去重音小写正好是 [typed] 的最常用词，跟着打的大小写；不是词（或空串）时为 null。
+     * 打出的重音也要对得上（dé 不会给 de）。
+     */
+    fun exactWord(typed: String): String? {
+        if (typed.isEmpty()) return null
+        val key = fold(typed)
+        val lower = typed.lowercase()
+        var position = lowerBound(key)
+        var accented: String? = null
+        while (position < keys.size && keys[position] == key) {
+            val word = words[byKey[position]]
+            // 原样（不分大小写）就是这个拼写时先用它：utilise 不能因为 utilisé 更常用就补成 utilisé。
+            if (word.lowercase() == lower) return cased(word, typed)
+            if (accented == null && keepsTypedAccents(lower, word.lowercase())) accented = word
+            position++
+        }
+        return accented?.let { cased(it, typed) }
+    }
+
+    /**
      * 选过的词排前面（[DirectWordLearning]，同英文）：先按词频多取一些补全，连同学过的、去重音后以打的字母开头的词，
      * 按「词频代价 − 学到的加成」重排。没学过任何相关的词时同 [complete]。
      */
@@ -239,8 +259,12 @@ internal object WordCompletion {
         com.kingzcheung.xime.model.ModelManager.downloadModelInBackground(context.applicationContext, model)
     }
 
-    /** [correct] 开着时（「拼错时给正确的词」），打的不是词就把改对的词和补全词一起排（[WordLexicon.completeAndCorrect]）。 */
-    suspend fun complete(context: Context, language: LetterLanguage, typed: String, limit: Int, correct: Boolean = false): List<String> {
+    /**
+     * [correct] 开着时（「拼错时给正确的词」），打的不是词就把改对的词和补全词一起排（[WordLexicon.completeAndCorrect]）。
+     * [includeTyped] 开着时连与 [typed] 去重音相同的整词也放第一个（省音后半段要用：cest 的 est → c'est）。
+     */
+    suspend fun complete(context: Context, language: LetterLanguage, typed: String, limit: Int, correct: Boolean = false,
+        includeTyped: Boolean = false): List<String> {
         val source = file(context, language) ?: return emptyList()
         if (!source.isFile) {
             if (downloadRequested.add(language)) download(context, language)
@@ -256,9 +280,12 @@ internal object WordCompletion {
                 }.onFailure { Log.e(TAG, "${language.name} word list could not load", it) }.getOrNull()
             }?.also { lexicons[language] = signature to it }
         } ?: return emptyList()
-        return withContext(Dispatchers.Default) {
+        val completed = withContext(Dispatchers.Default) {
             loaded.completeLearned(typed, limit, DirectWordLearning.counts(context, language.language.id),
                 if (correct) AssociationService.keyDistance() else null)
         }
+        if (!includeTyped || limit <= 0) return completed
+        val exact = loaded.exactWord(typed) ?: return completed
+        return (listOf(exact) + completed.filter { it != exact }).take(limit)
     }
 }
