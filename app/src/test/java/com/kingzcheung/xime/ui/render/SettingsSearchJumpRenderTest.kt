@@ -130,7 +130,8 @@ class SettingsSearchJumpRenderTest {
             placed.value = true
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         }
-        rule.mainClock.advanceTimeBy(1_500)
+        // 位置是排版时才知道的：每走一小段停一下，让它通知出去、重组。
+        repeat(10) { rule.mainClock.advanceTimeBy(150); rule.waitForIdle() }
         rule.runOnIdle { assertNull(SettingsSearchFocus.request) }
     }
 

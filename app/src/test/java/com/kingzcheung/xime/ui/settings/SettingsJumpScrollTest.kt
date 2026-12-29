@@ -112,7 +112,10 @@ class SettingsJumpScrollTest {
         rule.waitForIdle()
         rule.onNodeWithTag("settings-search-anchor:本页的一项").assertIsDisplayed()
         // 这一页没有的：翻完放回原处。
+        change { from.dispatchRawDelta(1_000f) }
+        rule.mainClock.advanceTimeBy(500)
         val before = rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset }
+        assertTrue(before.first > 5)
         change { jumpTo("哪里都没有的一项") }
         rule.mainClock.advanceTimeBy(4_000)
         assertEquals(before, rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset })
