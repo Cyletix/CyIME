@@ -2,7 +2,7 @@
 
 2026-12-27，做法见 sentence_beginnings.h。看三件事：
   点得到      停一下，前半句排在前几个；动手改过的整句记一条，前半句不单独成词，下次整句排第一
-  不挤别人    和关掉（CYIME_BEGINNINGS=0）比，前两个候选一样，停一下补查的漏键、打反还在（第一次停、多打一个键再退掉以后再停）
+  不挤别人    和关掉（CYIME_BEGINNINGS=0）比，前三个候选一样（2026-12-29 起；以前是前两个，第三个常被它换掉，#1341），停一下补查的漏键、打反还在（第一次停、多打一个键再退掉以后再停）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/beginning_check.py 工作目录
@@ -81,7 +81,7 @@ def main() -> int:
             without, with_ = (run(work, directory, "PauseTwiceProbe", schema, script, n) for n in "03")
             for before, after in zip(without, with_):
                 old, new = ([c.split("|") for c in row[1:]] for row in (before, after))
-                check([c[0] for c in old[:2]] == [c[0] for c in new[:2]], f"{layout} {before[0]} 前两个变了：{old[:2]} → {new[:2]}")
+                check([c[0] for c in old[:3]] == [c[0] for c in new[:3]], f"{layout} {before[0]} 前三个变了：{old[:3]} → {new[:3]}")
                 found = [c[0] for c in old[:8] if c[1] in ("cyime_omission", "cyime_spelling_edit")]
                 looked_up += bool(found)
                 check(not found or all(any(c[0] == text for c in new[:14]) for text in found),
