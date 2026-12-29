@@ -67,6 +67,12 @@ class T9GlideInputTest {
     private fun centerOf(text: String) = rule.onNodeWithText(text, ignoreCase = true, useUnmergedTree = true)
         .fetchSemanticsNode().boundsInRoot.center - board.fetchSemanticsNode().boundsInRoot.topLeft
 
+    /** 一笔的几个数字在主线程上一个接一个写进去：看到第一个就比，会撞上只写了一半（52452981643）。等主线程把这一笔写完。 */
+    private fun awaitStroke() {
+        rule.waitUntil(5000) { input.isNotEmpty() }
+        rule.waitForIdle()
+    }
+
     @Test fun mouseDragRespectsSlowStartAndCommitsOnceOnRelease() {
         show(true)
         val five = centerOf("JKL"); val two = centerOf("ABC"); val four = centerOf("GHI")
@@ -77,7 +83,7 @@ class T9GlideInputTest {
         }
         assertEquals("", input)
         board.performMouseInput { release() }
-        rule.waitUntil(5000) { input.isNotEmpty() }
+        awaitStroke()
         assertEquals("524", input)
     }
 
@@ -92,7 +98,7 @@ class T9GlideInputTest {
         assertEquals("", input)
         capture("mouse-grid-edge.png")
         board.performMouseInput { release() }
-        rule.waitUntil(5000) { input.isNotEmpty() }
+        awaitStroke()
         assertEquals("524", input)
     }
 
@@ -117,7 +123,7 @@ class T9GlideInputTest {
         capture("nine-glide.png")
         board.performTouchInput { up() }
         // 抬手后在后台按词表比对整条线（来 lai = 524），再按点按同一路径送进去。
-        rule.waitUntil(5000) { input.isNotEmpty() }
+        awaitStroke()
         assertEquals("524", input)
         board.performTouchInput { click(four) }
         assertEquals("5244", input)
@@ -152,7 +158,7 @@ class T9GlideInputTest {
             board.fetchSemanticsNode().boundsInRoot.topLeft
         // 他 11-23：稍微出界一点点就被直接中断。划到左栏抬手照样出字（出界的点按数字区的边算）。
         board.performTouchInput { down(five); moveTo(six); moveTo(rail); up() }
-        rule.waitUntil(5000) { input.isNotEmpty() }
+        awaitStroke()
         org.junit.Assert.assertTrue("left digit grid still glides: $input", input.startsWith("5"))
         input = ""
         board.performTouchInput { down(five); moveTo(six); cancel() }
