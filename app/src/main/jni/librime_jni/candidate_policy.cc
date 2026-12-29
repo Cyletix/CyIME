@@ -2610,7 +2610,8 @@ class CandidatePolicy : public Filter {
         if (to == slip.at) after_long = word.code.size() >= 4;
         if (slip.at >= from && end <= to)
           whole = word.text.size() == end - slip.at ||
-                  ((!particle || end == to) && !ChosenHere(first, i, before, particle));
+                  ((slip.alone ? end == to && cyime::homophone::WhoseWord(word.text) : !particle || end == to) &&
+                   !ChosenHere(first, i, before, particle));
         from = to;
       }
       string text = cyime::homophone::Written(was, slip);
