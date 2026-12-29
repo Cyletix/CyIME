@@ -7014,6 +7014,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         gamepadInput.reset()
         resizeInsetsFreeze.forget()
         clipboardInsetsFreeze.forget()
+        searchInsetsFreeze.forget()
         clipboardPanelMoving = false
         clipboardHostPreExpanded = false
         gameShowExplicit = false
@@ -8325,6 +8326,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private val resizeInsetsFreeze = ResizeInsetsFreeze()
     /** 剪贴板上下拖动及归位期间报给应用的顶线停在拖动前，避免宿主页每帧重排。 */
     private val clipboardInsetsFreeze = ResizeInsetsFreeze()
+    /** 表情/剪贴板搜索覆盖层打开期间报给应用的顶线停在打开前，避免把宿主压扁触发全屏编辑并重启输入。 */
+    private val searchInsetsFreeze = ResizeInsetsFreeze()
     private var clipboardPanelMoving = false
     private var clipboardHostPreExpanded = false
 
@@ -8356,6 +8359,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             resizeInsetsFreeze.noteReported(outInsets.contentTopInsets, outInsets.visibleTopInsets)
         if (!clipboardPanelMoving)
             clipboardInsetsFreeze.noteReported(outInsets.contentTopInsets, outInsets.visibleTopInsets)
+        if (!uiState.value.clipboardSearchVisible)
+            searchInsetsFreeze.noteReported(outInsets.contentTopInsets, outInsets.visibleTopInsets)
     }
 
     private fun computeImeInsets(outInsets: Insets) {
@@ -8512,13 +8517,15 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 }
                 // 小标签、方块不再把应用的顶线往上报（11-28 他：让出来那条是应用自己的黑底/白底，两边要看得到应用），
                 // 和气泡一样浮在应用上；不想挡输入框的用「整行」，那一行是键盘自己的。
-                val (reportedContentTop, reportedVisibleTop) = if (editorBeside) {
-                    decorHeight to decorHeight
-                } else if (clipboardPanelMoving) {
-                    clipboardInsetsFreeze.duringResize(topPx)
-                } else {
-                    topPx to topPx
-                }
+                val (reportedContentTop, reportedVisibleTop) = fixedKeyboardReportedTopPx(
+                    editorBeside = editorBeside,
+                    clipboardSearchVisible = state.clipboardSearchVisible,
+                    clipboardPanelMoving = clipboardPanelMoving,
+                    decorHeight = decorHeight,
+                    actualTopPx = topPx,
+                    searchFreeze = searchInsetsFreeze,
+                    clipboardFreeze = clipboardInsetsFreeze,
+                )
                 outInsets.contentTopInsets = reportedContentTop
                 outInsets.visibleTopInsets = reportedVisibleTop
                 // Transparent side gutters must not swallow touches to the host app.
@@ -8544,6 +8551,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         outInsets.touchableRegion.op(it.left.roundToInt(), it.top.roundToInt(),
                             it.right.roundToInt(), it.bottom.roundToInt(), android.graphics.Region.Op.DIFFERENCE)
                     }
+                } else if (fixedKeyboardNeedsCustomTouchRegion(
+                        card?.width(), keyboardContainer.width, splitHole != null, reportedVisibleTop, topPx)
+                ) {
+                    // 避让顶线冻结在正常键盘高时，触摸区仍需覆盖实际 topPx（搜索结果 + 搜索栏 + 键盘），
+                    // 否则 TOUCHABLE_INSETS_VISIBLE 会按冻结后的 visibleTopInsets 放穿透触摸。
+                    outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                    val bottomPx = maxOf(card?.bottom ?: 0, loc[1] + keyboardContainer.height)
+                    outInsets.touchableRegion.set(loc[0], topPx, loc[0] + keyboardContainer.width, bottomPx)
                 } else {
                     outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
                 }
