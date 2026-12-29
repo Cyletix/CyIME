@@ -1,0 +1,29 @@
+# 已发版本里写死的下载地址现在还下得到吗（scripts/store/check_downloads.py）。挪动、删掉魔搭或 Release `models` 上的文件以后跑一次。
+name: Download Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions: { description: '查哪些版本（标签，空格隔开）', default: '1.16.13 1.16.14', type: string }
+  push:
+    branches: [ "claude/autodev-*" ]
+    paths: [ "scripts/store/*.py", ".github/workflows/download-check.yml" ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: pip install --break-system-packages pyyaml
+      # 老位置能不能补回来：只试到提交为止，不推。
+      - run: python3 -B scripts/store/sync_modelscope.py --dry-run legacy --all
+        if: always()
+      - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.11 1.16.13 1.16.14} HEAD --list
+        env:
+          VERSIONS: ${{ github.event.inputs.versions }}
+          GITHUB_TOKEN: ${{ github.token }}
