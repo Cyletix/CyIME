@@ -5787,6 +5787,9 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 自动选择	Automatic selection
 当前使用 {0}	Currently using {0}
 下载下方语音包后自动选用最优方案	Download a voice pack below to select the best scheme automatically
+下载下方语音包后自动选用合适模型	Download a voice pack below to select a suitable model automatically
+现在装着的模型只能自动选用，先下载下方语音包	The installed model only works with automatic selection. Download a voice pack below first.
+文件已被外部修改	The file was changed by another app
 已手动指定 · {0}	Manual · {0}
 识别方案	Scheme
 错字率	CER

@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -614,6 +615,8 @@ private fun YamlEditor(
                 }
                 is com.kingzcheung.xime.settings.RimeFileEditorStorage.SaveResult.ExternalConflict -> {
                     externalConflictInfo = result
+                    // 转屏把这一页换掉了，框弹不出来：至少说一声没存。
+                    if (!scope.isActive) com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "文件已被外部修改", Toast.LENGTH_LONG).show()
                 }
                 is com.kingzcheung.xime.settings.RimeFileEditorStorage.SaveResult.Failure -> {
                     com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, result.reason, Toast.LENGTH_LONG).show()

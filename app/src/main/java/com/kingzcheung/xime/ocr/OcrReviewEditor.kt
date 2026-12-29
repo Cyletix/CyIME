@@ -151,8 +151,9 @@ internal object OcrPendingCommit {
         nowMs: Long = SystemClock.elapsedRealtime(),
     ): String? {
         val entry = current ?: return null
+        // 过了时限（点完上屏马上锁屏，醒来时定时器还没轮到）：不再上屏，字留给调用方复制。
         if (nowMs - entry.armedAtMs > TTL_MS || nowMs < entry.armedAtMs) {
-            current = null
+            current = entry.copy(blocked = true)
             return null
         }
         if (packageName == ownPackage || packageName.isNullOrBlank() || !editorReady || entry.blocked) return null

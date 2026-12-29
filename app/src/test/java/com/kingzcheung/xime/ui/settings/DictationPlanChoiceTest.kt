@@ -27,8 +27,9 @@ class DictationPlanChoiceTest {
 
     @Test fun autoStaysOnWhenNothingInstalledCanBePicked() = assertNull(off(":xasr", "xasr"))
 
-    @Test fun theLastManualChoiceComesBackAndNothingInstalledIsAsBefore() {
-        assertEquals("zipformer:", off("paraformer:sensevoice", "paraformer", "sensevoice", last = "zipformer:"))
+    @Test fun theLastManualChoiceComesBackIfItIsStillInstalled() {
+        assertEquals("zipformer:", off("paraformer:sensevoice", "paraformer", "sensevoice", "zipformer", last = "zipformer:"))
+        assertEquals("paraformer:sensevoice", off("paraformer:sensevoice", "paraformer", "sensevoice", last = "zipformer:"))
         assertEquals("xstream:sensevoice", off("xstream:sensevoice"))
     }
 

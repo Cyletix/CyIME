@@ -182,10 +182,9 @@ internal fun planWhenAutoIsTurnedOff(
     autoWorks: Boolean,
     downloaded: (String) -> Boolean,
 ): String? {
-    last?.takeIf { it in allowedChoices }?.let { return it }
     val sameFirst = allowedChoices.filter { it.substringBefore(':') == nearest.substringBefore(':') }
-    return (listOf(current, nearest) + sameFirst + allowedChoices).firstOrNull { it in allowedChoices && downloaded(it) }
-        ?: if (autoWorks) null else current.takeIf { it in allowedChoices } ?: allowedChoices.firstOrNull()
+    return (listOfNotNull(last, current, nearest) + sameFirst + allowedChoices).firstOrNull { it in allowedChoices && downloaded(it) }
+        ?: if (autoWorks) null else listOfNotNull(last, current).firstOrNull { it in allowedChoices } ?: allowedChoices.firstOrNull()
 }
 
 private fun primaryStageLabel(primaryId: String): String = when (primaryId) {
@@ -488,6 +487,9 @@ internal fun SpeechDictationModelSubPage(
                                     previousManual[currentLanguage] = fallback
                                     manager.setManualDictation(currentLanguage, fallback)
                                     manual = manual + (currentLanguage to fallback)
+                                } else {
+                                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "现在装着的模型只能自动选用，先下载下方语音包",
+                                        android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             }
                             choiceVersion++
