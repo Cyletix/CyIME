@@ -1548,7 +1548,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         engine.applyPinyinEdit(before.input, choice.input, choice.caret, expectedSchema = before.schema)
                 }
             },
-            selectCandidate = { actual, revision -> engine.selectCandidateAtRevision(actual, revision) },
+            selectCandidate = { actual, revision -> engine.selectCandidateAtRevision(actual, revision, explicitChoice = false) },
             refresh = { engine.readQueuedResult()?.let { sendTransformedResult(it) } },
         )
     }
@@ -2365,7 +2365,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 service.lastClearedDocument = ic.clearDocument(document, limit,
                                     stillCurrent = { service.editorConnection() === ic }, beforeOnly = beforeOnly)
                             }
-                            if (service.lastClearedDocument == null) service.lastClearedText = composedText
+                            if (service.lastClearedDocument == null) {
+                                service.lastClearedText = composedText
+                                rejected = null
+                                service.rimeEngine.rejectedCommit.clear()
+                            }
                         }
                         rejected?.let(::unlearnRejectedCommit)
                     }
@@ -2546,7 +2550,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         } else {
                             val held = pick?.state ?: spaceSnapshot
                             val index = pick?.index ?: spaceSnapshot.highlightedCandidateIndex
-                            if (!withEditor { commitHeldCandidateEnglish(held, index) }) selectCandidateAsync(index, snapshot = held)
+                            if (!withEditor { commitHeldCandidateEnglish(held, index) }) selectCandidateAsync(index, snapshot = held, explicitChoice = index > 0)
                         }
                         return@command
                     }
@@ -2571,7 +2575,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         if (candState.candidates.isNotEmpty()) {
                             val index = pick?.index ?: candState.spaceCandidateIndex(state.inputProfile)
                             if (hardwareEvent != null || !withEditor { commitHeldCandidateEnglish(candState, index) }) {
-                                selectCandidateAsync(index, snapshot = candState)
+                                selectCandidateAsync(index, snapshot = candState,
+                                    explicitChoice = index > 0 && index == candState.highlightedCandidateIndex)
                             }
                         } else {
                             val input = candState.inputText
@@ -2762,7 +2767,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         val actions = service.candidateState.value.candidateActions
                         val digitIndex = key[0] - '1'
                         if (actions.isNotEmpty() && digitIndex < service.candidateState.value.candidates.size) {
-                            selectCandidateAsync(digitIndex)
+                            selectCandidateAsync(digitIndex, explicitChoice = true)
                             return@command
                         }
                     }
@@ -3174,7 +3179,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     selectCandidateGlobalAsync(snapshot.expandedGlobalIndices[decision.index], snapshot.state)
                     withEditor { publishHardwareCandidateSelection() }
                 } else {
-                    selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state)
+                    selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state, explicitChoice = true)
                     withEditor { publishHardwareCandidateSelection() }
                 }
             }
@@ -3535,6 +3540,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 typesEnglishWords(it.inputProfile, it.isAsciiMode)) && !it.inputTarget.isInternal } &&
             SettingsPreferences.getPrefsPublic(service).getBoolean(EnglishAutoSpace.PREF_KEY, false)
         val picked = associationWordAt(state, index)
+        val associationContext = service.predictionManager.lastCommittedText
         val prefix = state.pendingEnglishText
         val spellingSuggestions = !autoSpace && !nextWordPick && picked != null && prefix.isNotEmpty() &&
             !picked.startsWith(prefix, ignoreCase = true) &&
@@ -3554,6 +3560,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             },
             suffix = if (autoSpace) " " else "")
         if (!accepted) return false
+        if (!state.isDeletionRecovery && !state.isShowingRecentClipboard && !emailSuffix && !nextWordPick &&
+            state.pendingEnglishText.isEmpty() && service.isChineseMode && !service.isSecretEditor() &&
+            !service.uiState.value.inputTarget.isInternal && picked != null &&
+            (service.currentInputEditorInfo?.imeOptions ?: 0) and
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0) {
+            val previous = service.predictionManager.recordAssociationSelection(associationContext, picked)
+            if (previous != null && service.uiState.value.currentSchemaId == "rime_ice") {
+                postRimeJob("learn_association") {
+                    if (!com.kingzcheung.xime.settings.IncognitoState.active)
+                        service.rimeEngine.learnAssociation(previous, picked)
+                }
+            }
+        }
         if (!state.isDeletionRecovery) associationWordAt(state, index)?.let(com.kingzcheung.xime.stats.TypingStats::onAssociationPicked)
         // 直接上屏的语言记住从候选里选的词（不是打的原样字母，也不学拆开的两个词），下次排前面（DirectWordLearning）。
         // 无痕模式、密码框不学。
@@ -3663,16 +3682,18 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
-     * 「删掉刚上屏的词不学习」（默认关）和「自动记下打错的句子」（默认关）：这一下退格（或上滑清空）
+     * 「删掉刚上屏的词不学习」（默认开）和「自动记下打错的句子」（默认关）：这一下退格（或上滑清空）
      * 把 Rime 刚上屏的那段整个删掉时，返回那段。两个开关都关着、没有在跟踪时不读输入框。主线程调用。
      */
     private fun rejectedCommitBefore(clearing: Boolean): String? {
         val tracker = service.rimeEngine.rejectedCommit
-        val needed = tracker.neededLength()
+        val needed = tracker.editorLength()
         if (needed == 0) return null
         val ic = service.currentInputConnection
         val wanted = SettingsPreferences.isUnlearnRejectedCommit(service) || com.kingzcheung.xime.report.TypoReports.tracking()
-        if (!wanted || service.uiState.value.inputTarget.isInternal || ic == null) {
+        if (!wanted || service.uiState.value.inputTarget.isInternal || ic == null || service.isSecretEditor() ||
+            com.kingzcheung.xime.settings.IncognitoState.active ||
+            (service.currentInputEditorInfo?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) {
             tracker.clear()
             return null
         }
@@ -3685,10 +3706,14 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     /** 刚上屏的一段被整段删掉：记进「打错的句子」；开着「删掉刚打的词不学习」时在引擎线程上减去这一次学习。 */
     private fun unlearnRejectedCommit(word: String) {
         com.kingzcheung.xime.report.TypoReports.onWholeDeleted(word)
-        if (!SettingsPreferences.isUnlearnRejectedCommit(service)) return
+        if (!SettingsPreferences.isUnlearnRejectedCommit(service)) {
+            service.rimeEngine.rejectedCommit.clear()
+            return
+        }
         // 繁体输出时词库里记的是简体（#698），减学习按简体对；输入框里比对仍用显示的 word。
+        service.predictionManager.undoRejectedInput(service.rimeEngine.learnedText(word))
         val taken = service.rimeEngine.unlearn("${service.rimeEngine.learnedText(word)}\t1" +
-            service.rimeEngine.rejectedCommit.takePairUndo(word))
+            service.rimeEngine.rejectedCommit.takePairUndo(word), latestOnly = true)
         Log.d(XimeInputMethodService.TAG, "rejected commit unlearned: $taken")
     }
 
@@ -3938,7 +3963,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         dismissClipboardStrip()
                         return@withEditor null
                     }
-                    val word = rejectedCommitBefore(clearing = false)
+                    val tracked = service.currentInputConnection as? TrackedInputConnection
+                    val acceptedBefore = tracked?.acceptedBackspaces
+                    var word = rejectedCommitBefore(clearing = false)
                     val digitsBefore = if (candState.isDigitPhraseList) digitPhraseContext() else null
                     val offer = SettingsPreferences.isDeleteRecovery(service) &&
                         deletionRecovery.shouldOffer(owner, android.os.SystemClock.uptimeMillis(), hold != null,
@@ -3946,7 +3973,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     val before = if (offer && !candState.isDigitPhraseList) characterAboutToBeDeleted() else null
                     finishNumberRunBeforeDelete()
                     service.sendDeleteKey()
-                    if (owner != service.uiState.value.inputSessionId) return@withEditor word
+                    if (tracked == null || tracked !== service.currentInputConnection ||
+                        tracked.acceptedBackspaces == acceptedBefore || owner != service.uiState.value.inputSessionId) {
+                        service.rimeEngine.rejectedCommit.clear()
+                        word = null
+                    }
+                    if (owner != service.uiState.value.inputSessionId) return@withEditor null
                     val current = service.candidateState.value
                     if (current !== candState && (current.isComposing || current.inputText.isNotEmpty() ||
                             current.associationCandidates.isNotEmpty() || current.isShowingRecentClipboard)) return@withEditor word
@@ -4021,7 +4053,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
 
     suspend fun selectCandidateAsync(index: Int, expandedCandidate: RimeCandidate? = null,
-        snapshot: CandidateState = service.candidateState.value, fromTap: Boolean = false) {
+        snapshot: CandidateState = service.candidateState.value, fromTap: Boolean = false, explicitChoice: Boolean = fromTap) {
         InputCommandOwner.requireOwner().requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
         if (usesDirectFieldInput) return
         if (hasPendingCandidateCommit) return
@@ -4032,8 +4064,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val row = if (expandedCandidate != null) displayed.expandedCandidates[moved] else null
             return selectCandidateAsync(moved, row, displayed, fromTap = true)
         }
+        val relocated = if (refined != null && snapshot.inputText == displayed.inputText)
+            refinedTapIndex(snapshot, index, expandedCandidate != null, refined) else null
         if (!snapshot.hasSameSelectionSource(displayed) && !snapshot.stillOffers(displayed, index, expandedCandidate) &&
-            (refined == null || snapshot.updatedTapIndex(displayed, index, expandedCandidate != null, refined) == null)) {
+            relocated == null) {
             // 只记发生次数，用来统计点击因候选已变化而作废的频率；不记候选内容。
             FileLogger.w("InputLatency", "candidate tap dropped: source changed")
             return
@@ -4044,8 +4078,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             FileLogger.w("InputLatency", "candidate tap dropped: revision changed")
             return
         }
-        val relocated = if (refined != null)
-            refinedTapIndex(snapshot, index, expandedCandidate != null, refined) ?: return else null
+        if (refined != null && relocated == null) return
         // 展开页点选（expandedCandidate 非空）：取词/注释以展开页显示的同一份
         // 全量列表为准（所见即所得）。index 是全量索引，不得用于索引引擎当前页的
         // candidates/candidateComments——部分选拼音（SELECTION 态）或候选超页时
@@ -4133,7 +4166,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val selection = if (isT9) {
             null
         } else if (relocated != null) {
-            service.rimeEngine.selectCandidateAtRevision(relocated, revision, global = true) ?: return
+            service.rimeEngine.selectCandidateAtRevision(relocated, revision, global = true, explicitChoice = explicitChoice,
+                typedTail = service.predictionManager.typedSelectionTail) ?: return
         } else if (glideInput != null) {
             selectGlideAlternative(snapshot, index) ?: return
         } else {
@@ -4145,7 +4179,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             } else {
                 index
             }
-            service.rimeEngine.selectCandidateAtRevision(rimeIndex, snapshot.engineRevision) ?: return
+            service.rimeEngine.selectCandidateAtRevision(rimeIndex, snapshot.engineRevision, global = false, explicitChoice = explicitChoice,
+                typedTail = service.predictionManager.typedSelectionTail) ?: return
         }
         val glideEntry = service.candidateTransform.glideAlternatives.entry
         service.candidateTransform.glideAlternatives.clear()
@@ -4190,7 +4225,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // 英文单词方案开着「选词后自动加空格」：点候选或按空格上屏的词后面跟一个空格，接着的键按 [EnglishAutoSpace] 处理（#311）。
             val autoSpace = !isT9 && wordsAutoSpaceAfter(fullCommitText)
             val delivered = deliverCandidateCommit(PendingCandidateCommit(
-                InputCommandOwner.requireOwner(), if (autoSpace) "$fullCommitText " else fullCommitText, isT9
+                InputCommandOwner.requireOwner(), if (autoSpace) "$fullCommitText " else fullCommitText, isT9,
+                t9Input = if (isT9) snapshot.engineInput.ifEmpty { snapshot.inputText } else "",
+                rememberContinuation = explicitChoice && glideInput == null && snapshot.inputText.isNotEmpty()
             ))
             if (delivered.accepted && !isT9) learnGlide(glideEntry, snapshot, glideInput ?: snapshot.inputText)
             if (delivered.accepted && pairs != null && edit != null && fullCommitText == pairs.sentence &&
@@ -4289,7 +4326,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 if (pending.isPrivate) return@withEditor service.submitPrivateText(text, pending.caret)
                 // 选中的联想词和前文怎么接，submitText 学这次上屏时已经连着上文一起记了（PredictionManager.recordInput），
                 // 不再另记一遍「上文最后一个字＋联想词」（以前这样记，同一次上屏里的字被算两次）。
-                service.submitText(text, pending.caret)
+                service.submitText(text, pending.caret).also { result ->
+                    if (result == TextCommitResult.ACCEPTED_HOST && pending.rememberContinuation && pending.learnSelection &&
+                        service.isChineseMode && !service.isSecretEditor() && !service.uiState.value.inputTarget.isInternal &&
+                        (service.currentInputEditorInfo?.imeOptions ?: 0) and
+                            android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0)
+                        service.predictionManager.recordPinyinSelection(text)
+                }
             } },
             rejected = { withEditor {
                 pendingCandidateCommit = it
@@ -4298,7 +4341,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             } },
             accepted = {
                 // Learning failure is diagnostic; it must never undo accepted text.
-                if (it.t9 && it.learnSelection && !service.rimeEngine.t9MemorizeSelection(it.text)) {
+                if (it.t9 && it.learnSelection && !service.rimeEngine.t9MemorizeSelection(it.text, it.t9Input)) {
                     FileLogger.w("ImeKeyRouter", "Selected T9 phrase was committed but learning failed (missing captured code or dictionary write failure)")
                 }
                 if (it.t9) service.rimeEngine.clearQueuedT9Composition() else service.rimeEngine.clearQueuedComposition()
@@ -4494,6 +4537,22 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         service.sessionController.refreshInputBoxComposition()
     }
 
+    internal fun selectCandidateSnapshot(snapshot: CandidateState, index: Int, global: Boolean) {
+        forgetUndo.dismiss()
+        if (usesDirectFieldInput || hasPendingCandidateCommit) return
+        service.composeViewRef?.let { service.feedbackManager.performKeyPressEffect(view = it) }
+        // Keep the upstream 250 ms protection when its capture and the drawn row
+        // belong to the same input. A queued key may have moved to another frame.
+        val pressed = CandidatePressSnapshot.consume(index, global, snapshot)
+        val source = if (pressed.sameKeysAs(snapshot) &&
+            service.rimeEngine.refinedRevision(pressed.engineRevision) == snapshot.engineRevision) pressed else snapshot
+        if (commitHeldCandidateEnglish(source, index, global)) return
+        postRimeJob("select_snapshot") {
+            if (global) selectCandidateGlobalAsync(index, source)
+            else selectCandidateAsync(index, snapshot = source, fromTap = true)
+        }
+    }
+
     internal fun selectCandidate(index: Int) {
         forgetUndo.dismiss()
         if (usesDirectFieldInput && !service.candidateState.value.isShowingRecentClipboard) return
@@ -4585,7 +4644,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val word = state.candidates.getOrNull(index) ?: return@postRimeJob
             val english = shiftSelectionEnglish(word, com.kingzcheung.xime.gloss.CandidateGlossary::englishFor)
             if (english != null) commitPreparedText(english, isT9Schema(service.uiState.value.currentSchemaId))
-            else selectCandidateAsync(index, snapshot = state)
+            else selectCandidateAsync(index, snapshot = state, explicitChoice = true)
         }
         return true
     }
@@ -4751,7 +4810,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             forgetTypedEnglish = ui.typesEnglishCapitals(), demoteDictionaryEnglish = ui.composesEnglishInChinese(),
         ), null)
         val result = outcome.result
-        if (result in setOf(1, 3)) service.predictionManager.forgetWord(target.text)
+        if (result == 1 || result == 3 || result == com.kingzcheung.xime.rime.FORGET_DEMOTED ||
+            (result == 2 && target.text.codePointCount(0, target.text.length) == 1)) {
+            service.predictionManager.forgetWord(target.text)
+        }
         FileLogger.i(XimeInputMethodService.TAG,
             "ForgetCandidate: len=${target.text.length} global=$global index=${target.index} result=$result undo=${outcome.undo != null}")
         // 原生删除失败也可能已经换了候选版本。九键须连同左栏、插件和滑行备选一起重读。
@@ -4848,15 +4910,18 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val refined = service.rimeEngine.refinedRevision(snapshot.engineRevision)
             // 同 selectCandidateAsync：点的时候又打进了字母，词还在就按新位置选。
             snapshot.typedAheadTapIndex(displayed, globalIndex, true)?.let { return selectCandidateGlobalAsync(it, displayed) }
+            val relocated = if (refined != null && snapshot.inputText == displayed.inputText)
+                refinedTapIndex(snapshot, globalIndex, true, refined) else null
             if (!snapshot.stillOffers(displayed, globalIndex, expandedCandidate) &&
-                (refined == null || snapshot.updatedTapIndex(displayed, globalIndex, true, refined) == null)) {
+                relocated == null) {
                 FileLogger.w("InputLatency", "candidate tap dropped: expanded source changed")
                 return
             }
             if (service.japaneseInputController.commit(globalIndex)) return
             val resolved = if (refined == null) globalIndex
-                else refinedTapIndex(snapshot, globalIndex, true, refined) ?: return
-            val selection = service.rimeEngine.selectCandidateAtRevision(resolved, refined ?: snapshot.engineRevision, global = true) ?: return
+                else relocated ?: return
+            val selection = service.rimeEngine.selectCandidateAtRevision(resolved, refined ?: snapshot.engineRevision,
+                global = true, explicitChoice = true, typedTail = service.predictionManager.typedSelectionTail) ?: return
             val glideEntry = service.candidateTransform.glideAlternatives.entry
             service.candidateTransform.glideAlternatives.clear()
             com.kingzcheung.xime.stats.TypingStats.onCandidatePicked(globalIndex,
@@ -4865,7 +4930,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             if (committedText.isNotEmpty()) {
                 val autoSpace = wordsAutoSpaceAfter(committedText)
                 val delivered = deliverCandidateCommit(PendingCandidateCommit(
-                    InputCommandOwner.requireOwner(), if (autoSpace) "$committedText " else committedText, false
+                    InputCommandOwner.requireOwner(), if (autoSpace) "$committedText " else committedText, false,
+                    rememberContinuation = snapshot.inputText.isNotEmpty()
                 ))
                 if (delivered.accepted) learnGlide(glideEntry, snapshot)
                 if (autoSpace && delivered.accepted) {

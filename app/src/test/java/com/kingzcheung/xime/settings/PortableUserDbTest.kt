@@ -2,6 +2,7 @@ package com.kingzcheung.xime.settings
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PortableUserDbTest {
@@ -14,6 +15,42 @@ class PortableUserDbTest {
         assertEquals(supported, PortableUserDb.validate(supported + db("other")))
         val old = PortableUserDb("cyime", "# Rime user dictionary\r\n#@/db_name\tcyime.userdb\r\nni hao \t你好\tc=3\r\n")
         assertEquals(listOf(old), PortableUserDb.validate(listOf(old)))
+    }
+
+    @Test fun portableExportStripsOnlyValidatedPhoneInitials() {
+        val legacy = db().let { it.copy(snapshot = it.snapshot.replace("t=18", "t=18 l=2.75")
+            .replace("东京", "东京 i=literal").replace("\n", "\r\n")) }
+        val rich = legacy.copy(snapshot = legacy.snapshot.replace("l=2.75", "l=2.75 i=dj:18,@:12,+:9,dj:2,dj:0"))
+        assertEquals(listOf(rich), PortableUserDb.validate(listOf(rich)))
+        assertEquals(listOf(legacy), PortableUserDb.forExport(listOf(rich)))
+        assertEquals(listOf(legacy), PortableUserDb.forExport(listOf(legacy)))
+        val limit = "bcdfghjklmnp:10,".repeat(47) + "bcdfghjklmnp:100"
+        assertEquals(768, limit.length)
+        val max = db().let { it.copy(snapshot = it.snapshot.replace("t=18", "t=18 i=$limit")) }
+        assertEquals(listOf(db()), PortableUserDb.forExport(listOf(max)))
+    }
+
+    @Test fun projectionKeepsRecentAndLongTermEvidenceWithInitials() {
+        val legacy = db().let { it.copy(snapshot = it.snapshot.replace("t=18", "t=18 l=2 r=1.5")) }
+        val rich = legacy.copy(snapshot = legacy.snapshot.replace("r=1.5", "r=1.5 i=dj:18,@:17"))
+        assertEquals(rich.snapshot to 0, PortableUserDb.readable(rich.snapshot))
+        val text = PortableUserDb.forExport(listOf(rich)).single().snapshot
+        assertEquals(legacy.snapshot, text)
+        val wire = PortableUserDb.forOlderVersions(text)
+        assertTrue(wire.contains("\n#+ r=1.5"))
+        assertEquals(legacy.snapshot, PortableUserDb.withNewFields(wire))
+    }
+
+    @Test fun malformedInitialHistoryIsRejectedBeforeProjection() {
+        val normal = db()
+        for (value in listOf("", "d:1", "bcdfghjklmnpq:1", "da:1", "DJ:1", "dj:", "dj:-1", "dj:+1",
+            "dj:1e4", "dj:18446744073709551616", "dj:1,", ",dj:1", "dj:1,,sh:2", "dj:1 i=sh:2",
+            "dj:1 x=extra", "dj:1\ninjected", "bcdfghjklmnp:10,".repeat(47) + "bcdfghjklmnp:1000")) {
+            val bad = normal.copy(snapshot = normal.snapshot.replace("t=18", "t=18 l=2 i=$value"))
+            assertThrows(value, IllegalArgumentException::class.java) { PortableUserDb.forExport(listOf(bad)) }
+        }
+        val wrongSchema = db("wubi86").let { it.copy(snapshot = it.snapshot.replace("t=18", "t=18 i=dj:18")) }
+        assertThrows(IllegalArgumentException::class.java) { PortableUserDb.validate(listOf(wrongSchema)) }
     }
 
     @Test fun invalidNamesMetadataRowsAndDuplicatesAreRejectedBeforeMutation() {

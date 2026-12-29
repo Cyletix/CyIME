@@ -2,6 +2,7 @@ package com.kingzcheung.xime.association
 
 import android.content.Context
 import android.util.Log
+import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -100,6 +101,21 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
             TypedPhraseTable.withinCommit(text, typedWordLookup, lexicalPair), wordContext)
     }
 
+    internal fun undoRejectedInput(word: String) {
+        if (userNgramCache.undoRejectedInput(word)) blockList.undoUnblockForCommit()
+    }
+
+    internal fun selectionLearningEnabled(): Boolean = SettingsPreferences.isSmartPredictionEnabled(context)
+
+    fun recordSelection(context: String, text: String) = userNgramCache.recordSelection(context, text)
+
+    internal fun frequentSingles(): String =
+        if (selectionLearningEnabled()) userNgramCache.frequentSingles() else ""
+
+    internal fun compositionChoices(prefix: String, repeatedOnly: Boolean): List<AssociationPreference> =
+        if (SettingsPreferences.isSmartPredictionEnabled(context)) userNgramCache.compositionChoices(prefix, repeatedOnly)
+        else emptyList()
+
     /** 忘掉某条联想候选：清个人学习，同时写入屏蔽表压制内置静态表同名搭配（以后手打自动解除）。 */
     fun forgetAssociation(context: String, word: String): Boolean {
         val removed = userNgramCache.forgetAssociation(context, word)
@@ -186,6 +202,18 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
                 }
             }
             if (score > 0f) allCandidates[word] = (allCandidates[word] ?: 0f) + score
+        }
+
+        val selected = userNgramCache.selectedCandidates(context).filterNot { blockList.isBlocked(context, it.text) }
+        val totalSelected = selected.sumOf { it.weight.toDouble() }.toFloat()
+        if (totalSelected > 0f) {
+            // Explicit choices can overcome corpus frequency. Recent alternatives gradually replace
+            // the preference instead of permanently pinning a once-selected continuation.
+            val confidence = .85f * minOf(1f, totalSelected / 3f)
+            allCandidates.replaceAll { _, score -> score * (1f - confidence) }
+            selected.forEach { row ->
+                allCandidates[row.text] = (allCandidates[row.text] ?: 0f) + confidence * row.weight / totalSelected
+            }
         }
 
         return allCandidates.entries.asSequence()

@@ -1022,7 +1022,7 @@ class RimeEngine {
     fun selectCandidateByGlobalIndex(index: Int): Boolean {
         return tryMutating(false) {
             if (!nativeHasSession()) return@tryMutating false
-            nativeSelectCandidateByGlobalIndex(index)
+            pickCandidate(index, true, "")
         }
     }
 
@@ -1431,6 +1431,7 @@ class RimeEngine {
      */
     internal fun noteTypedText(text: String) {
         // 和交给引擎的前文同一个写法（[setLeftContext]），对得上才认得出是在这里打的。
+        recentlyTyped = if (isInitialized && !learningOff) text.takeLast(24) else ""
         if (isInitialized && !learningOff) nativeNoteTypedText(readText(text))
     }
 
@@ -1439,12 +1440,21 @@ class RimeEngine {
      * 少听一半，换了应用（[forget]）不再听。
      */
     internal fun noteOtherField(forget: Boolean) {
+        recentlyTyped = ""
         if (isInitialized) nativeNoteOtherField(forget)
     }
 
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
         learningOff = on
+        if (on) {
+            recentlyTyped = ""
+            rejectedCommit.clear()
+        }
+        if (on && isInitialized && nativeHasSession()) {
+            clearSegmentChoices()
+            nativeSetContextChoices(null, null)
+        }
         nativeSetIncognito(on)
     }
 
@@ -1454,9 +1464,13 @@ class RimeEngine {
     internal val rejectedCommit = RejectedCommit()
 
     /** 每段 Rime 上屏文字只从原生层取出一次，在这里记下；没有上屏时不动。 */
-    private fun noteCommit(text: String) {
+    private var nextViewInput = ""
+
+    private fun noteCommit(text: String, nextInput: String = nextViewInput) {
+        nextViewInput = ""
+        if (text.isNotEmpty()) rejectedCommit.committed(text, learned = !learningOff)
+        if (!learningOff) rejectedCommit.composing(nextInput)
         if (text.isEmpty()) return
-        rejectedCommit.committed(text, learned = !learningOff)
         // 手选上屏了挪下去的整句：回到原位（12-12）。无痕模式不写盘。
         if (!learningOff && userDataDir.isNotEmpty()) runCatching { SentenceBlockList.unblockCommitted(File(userDataDir), text) }
         if (typoTracking) synchronized(typoLock) {
@@ -1480,6 +1494,9 @@ class RimeEngine {
     private var typoCommit: TypoKeys? = null
 
     private fun noteTypoView(input: String, candidates: Array<RimeCandidate>) {
+        // The same result can finish one word and start a new one. Consume
+        // the previous spelling before promoting this input in noteCommit.
+        nextViewInput = if (learningOff) "" else input
         if (!typoTracking || input.isEmpty()) return
         synchronized(typoLock) {
             if (input == typoInput) return
@@ -1954,13 +1971,19 @@ class RimeEngine {
     fun t9Memorize(text: String, pinyin: String): Boolean = t9DictOp(text, pinyin, true)
 
     /** Learn exactly the selected native syllable codes; never infer them from display comments. */
-    fun t9MemorizeSelection(text: String): Boolean {
+    fun t9MemorizeSelection(text: String, keys: String = ""): Boolean {
         // 九键由编辑器确认后才写词库，不经过普通上屏回调。先作废上一次，
         // 以免锁忙或写入失败后误撤销同名旧词。
         rejectedCommit.clear()
         return tryMutating(false) {
             // 繁体输出时按简体写进词库（#698）；记下的上屏仍是显示的字，退格时才对得上输入框。
-            nativeT9Memorize(learnedText(text), "").also { if (it) noteCommit(text) }
+            nativeT9Memorize(learnedText(text), "").also {
+                if (it) {
+                    if (!learningOff) rejectedCommit.composing(keys)
+                    noteCommit(text)
+                    rejectedCommit.delivered(text)
+                }
+            }
         }
     }
 
@@ -2006,6 +2029,19 @@ class RimeEngine {
     private external fun nativeGetInput(): String?
     private external fun nativeGetComposition(): RimeComposition
     private external fun nativeSelectCandidate(index: Int): Boolean
+    // Low-level callers can prove the preceding commit with noteTypedText.
+    // The keyboard passes LearningHistory's stricter uninterrupted input tail.
+    @Volatile private var recentlyTyped = ""
+
+    private fun pickCandidate(index: Int, global: Boolean, typed: String): Boolean {
+        val before = t9LeftContext?.let(CursorText::before).orEmpty()
+        val trusted = !learningOff && typed.codePointCount(0, typed.length) >= 2 && before.endsWith(typed) &&
+            com.kingzcheung.xime.association.AssociationManager.selectionLearningEnabled()
+        recentlyTyped = ""
+        return nativePickCandidate(index, global, trusted)
+    }
+
+    private external fun nativePickCandidate(index: Int, global: Boolean, localChoices: Boolean): Boolean
     private external fun nativeSelectCandidateByGlobalIndex(index: Int): Boolean
     private external fun nativeDeleteCandidateOnCurrentPage(index: Int): Boolean
     private external fun nativeDeleteCandidateByGlobalIndex(index: Int): Boolean
@@ -2034,10 +2070,43 @@ class RimeEngine {
     private external fun nativeIsAsciiMode(): Boolean
     private external fun nativeSetOption(option: String, value: Boolean)
     private external fun nativeSetNeighborMap(encoded: String)
+    // Read the in-memory preferences once per composition, including first-key speculation.
+    private fun continuationChoices(text: String?): String? = if (learningOff) null else
+        com.kingzcheung.xime.association.AssociationManager.compositionChoices(text).takeIf { it.isNotEmpty() }
+            ?.joinToString("\n", prefix = "\n", postfix = "\n") { it.text }
+
+    private var hasSegmentChoices = false
+
+    private fun clearSegmentChoices() {
+        if (!hasSegmentChoices) return
+        nativeSetSegmentChoices(null, null)
+        hasSegmentChoices = false
+    }
+
+    // The editor still contains the original left context. Rime's selected segments
+    // are provisional: use them for this menu only, never append them to commit history.
+    private fun refreshSegmentChoices() {
+        val left = t9LeftContext?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) } ?: return
+        if (learningOff || nativeGetInput().isNullOrEmpty() || nativeIsAsciiMode()) return
+        val snapshot = nativePinyinEditSnapshot()
+        val input = snapshot.getOrNull(0) ?: return
+        val confirmedEnd = snapshot.getOrNull(2)?.toIntOrNull() ?: return
+        val confirmed = snapshot.getOrNull(3).orEmpty()
+        if (confirmed.isEmpty() || confirmedEnd !in 1 until input.length ||
+            snapshot.getOrNull(1)?.toIntOrNull() != input.length ||
+            input.any { it !in 'a'..'z' && it != '\'' }) return
+        val choices = continuationChoices(left + confirmed) ?: return clearSegmentChoices()
+        nativeSetSegmentChoices(confirmed, choices)
+        hasSegmentChoices = true
+        nativeRefreshComposition()
+    }
+
+    private external fun nativeSetSegmentChoices(confirmed: String?, choices: String?)
+    private external fun nativeSetContextChoices(choices: String?, frequent: String?)
     private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeSetTextAfter(text: String?)
-    private external fun nativeSetTextRemoved(text: String?)
+    private external fun nativeSetTextRemoved(text: String?, retry: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean
     private external fun nativeEnsureT9SchemaPatches(schemaId: String): Boolean
@@ -2091,8 +2160,9 @@ class RimeEngine {
     private external fun nativeNoteTypedText(text: String)
     private external fun nativeNoteOtherField(forget: Boolean)
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
-    private external fun nativeUnlearn(rows: String): Int
+    private external fun nativeUnlearn(rows: String, latestOnly: Boolean): Int
     private external fun nativeLearn(rows: String): Int
+    private external fun nativeLearnAssociation(prefix: String, suffix: String): Boolean
     private external fun nativeLearnContext(rows: String): Int
     private external fun nativeExportUserDict(file: String): Boolean
     private external fun nativeExportUserDictForUndo(file: String): Boolean
@@ -2216,9 +2286,15 @@ class RimeEngine {
      */
     private fun setLeftContext(text: String?) {
         t9LeftContext = text
-        nativeSetT9LeftContext(text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) })
+        val before = text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) }
+        clearSegmentChoices()
+        val frequent = if (learningOff || before == null) null else
+            com.kingzcheung.xime.association.AssociationManager.frequentSingles()
+        nativeSetContextChoices(continuationChoices(before), frequent)
+        nativeSetT9LeftContext(before)
         nativeSetTextAfter(text?.let(CursorText::after)?.let(::readText))
-        nativeSetTextRemoved(text?.let(CursorText::removed)?.let(::readText))
+        val removed = text?.let(CursorText::removed)
+        nativeSetTextRemoved(removed?.let(::readText), if (learningOff) null else rejectedCommit.retryFor(removed, ::readText))
     }
 
     internal data class T9KeyResult(
@@ -2315,14 +2391,25 @@ class RimeEngine {
 
     /** Validate identity and consume this selection's commit while holding the same lock. */
     @androidx.annotation.WorkerThread
-    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false): RimeProcessResult? = locked {
+    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false,
+                                           explicitChoice: Boolean = true): RimeProcessResult? =
+        selectCandidateAtRevision(index, revision, global, explicitChoice, recentlyTyped)
+
+    @androidx.annotation.WorkerThread
+    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean,
+                                           explicitChoice: Boolean, typedTail: String): RimeProcessResult? = locked {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
-        val selected = if (global) nativeSelectCandidateByGlobalIndex(index) else nativeSelectCandidate(index)
+        val selected = when {
+            explicitChoice && !learningOff -> pickCandidate(index, global, typedTail)
+            global -> nativeSelectCandidateByGlobalIndex(index)
+            else -> nativeSelectCandidate(index)
+        }
         // Context::Select rejects a missing candidate before changing the composition.
         if (!selected) return@locked null
         candidateRevision.incrementAndGet()
         val caret = reselectCaret.also { reselectCaret = -1 }
         if (caret > 0) resumeCaretAfterPartialReselect(caret, reselectInput)
+        else refreshSegmentChoices()
         withDisplayPreedit(nativeGetProcessResult(true))
     }
 
@@ -2352,10 +2439,20 @@ class RimeEngine {
      * tool, and「删掉刚上屏的词不学习」 (one commit of the word just deleted).
      */
     @androidx.annotation.WorkerThread
-    fun unlearn(rows: String): Int = locked {
+    fun unlearn(rows: String, latestOnly: Boolean = false): Int = locked {
         if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked -1
         candidateRevision.incrementAndGet()
-        nativeUnlearn(rows)
+        nativeUnlearn(rows, latestOnly)
+    }
+
+    /** Extend the preceding native pick only after the editor accepted a Chinese association. */
+    internal fun learnAssociation(prefix: String, suffix: String): Boolean = locked {
+        if (!isInitialized || !nativeHasSession() || nativeIsMaintaining() || learningOff ||
+            prefix.isEmpty() || suffix.isEmpty() || (prefix + suffix).let { word ->
+                word.codePointCount(0, word.length) !in 2..12 ||
+                    !word.codePoints().allMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
+            }) return@locked false
+        nativeLearnAssociation(prefix, suffix)
     }
 
     /** Developer tool: teaches words the user wrote elsewhere (rows "text<TAB>pin yin<TAB>commits") to the current schema's user dictionary. */
@@ -2936,7 +3033,7 @@ class RimeEngine {
     internal fun readQueuedComposition(): RimeComposition? = locked {
         if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         val result = nativeGetComposition()
-        noteCommit(result.committedText)
+        noteCommit(result.committedText, result.input)
         result.copy(preedit = displayPreedit(result.input, result.preedit, result.candidates),
             engineRevision = candidateRevision.get())
     }

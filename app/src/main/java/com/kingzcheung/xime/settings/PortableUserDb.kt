@@ -15,9 +15,10 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
             "cyime_cangjie" to "cyime_cangjie", "cyime_quick" to "cyime_quick",
         )
         private val validName = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+        private val initialPick = Regex("""(?:[bcdfghjklmnpqrstwxyz]{2,12}|[@+]):([0-9]{1,20})""")
         // t= 后面允许任意个「小写字母=非负数」：引擎给记录加过 l=（长期用量，#1156）和 r=（这组按键上最近的选择，
         // 2026-12-20），每加一个这里不认就导不出选词记录。值仍然逐个检查。
-        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)((?: [a-z]=[0-9.eE+\-]+)*))?""")
+        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)((?: [a-hj-z]=[0-9.eE+\-]+)*)(?: i=([^ ]{1,768}))?)?""")
         private fun target(name: String) = if (name == "rime_ice") name else phoneNames[name]
         private const val INVALID = "选词记录无效，词库名称不符、重复或内容损坏"
         private const val NAME = "#@/db_name\t"
@@ -31,12 +32,15 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
         private const val ENCODED = "\u007Fenc\u001F"
 
         /** `编码<TAB>词<TAB>c=次数 d=… t=…`，后面可以再跟 l=、r= 这类字段；引擎自己会写出来的样子。 */
-        private fun validRow(line: String): Boolean {
+        private fun validRow(line: String, allowInitials: Boolean = true): Boolean {
             val fields = line.split('\t', limit = 4)
             if (fields.size != 3 || fields[1].isEmpty()) return false
             val code = fields[0].removePrefix(ENCODED)
             if (code.isBlank() || code.any { it.isISOControl() }) return false
-            val (count, weight, time, more) = (value.matchEntire(fields[2]) ?: return false).destructured
+            val (count, weight, time, more, initials) = (value.matchEntire(fields[2]) ?: return false).destructured
+            if (initials.isNotEmpty() && (!allowInitials || !initials.splitToSequence(',').all { pick ->
+                initialPick.matchEntire(pick)?.groupValues?.get(1)?.toULongOrNull() != null
+            })) return false
             fun amount(text: String) = text.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true
             return count.toIntOrNull()?.let { it != Int.MIN_VALUE } == true &&
                 (weight.isEmpty() || amount(weight) && time.toLongOrNull() != null &&
@@ -108,7 +112,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                         line.startsWith('#') -> Unit
                         else -> {
                             data = true
-                            require(validRow(line)) { INVALID }
+                            require(validRow(line, allowInitials = target(name) == "rime_ice")) { INVALID }
                         }
                     }
                     afterRow = line.isNotEmpty() && !line.startsWith('#')
@@ -116,6 +120,16 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                 require(named) { INVALID }
                 supported
             }
+        }
+
+        // Only the portable JSON exchange uses this projection. A phone backup keeps the full
+        // database. Older readers require each value to end after c/d/t or its optional l field.
+        internal fun forExport(records: List<PortableUserDb>): List<PortableUserDb> = validate(records).map { db ->
+            if (" i=" !in db.snapshot) db else db.copy(snapshot = db.snapshot.splitToSequence('\n').joinToString("\n") { line ->
+                val start = line.lastIndexOf(" i=")
+                if (line.startsWith('#') || start <= line.lastIndexOf('\t')) line
+                else line.substring(0, start) + if (line.endsWith('\r')) "\r" else ""
+            })
         }
 
         data class Export(val records: List<PortableUserDb>, val skipped: Int)
@@ -136,11 +150,11 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                         remaining -= bytes.size
                         val (text, dropped) = readable(bytes.decodeToString())
                         skipped += dropped
-                        result += PortableUserDb(wire, forOlderVersions(text))
+                        result += PortableUserDb(wire, text)
                     }
                 }
             }.getOrThrow()
-            return Export(validate(result), skipped)
+            return Export(forExport(result).map { it.copy(snapshot = forOlderVersions(it.snapshot)) }, skipped)
         }
 
         fun merge(context: Context, records: List<PortableUserDb>) {

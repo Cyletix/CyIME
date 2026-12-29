@@ -51,8 +51,8 @@ internal inline fun CandidateState.refinedTapGlobalIndex(
 ): Int? {
     val target = engineRow(index, global) ?: return null
     val oldIndex = if (global) index else candidateActions.getOrNull(index)?.engineIndex ?: index
-    val offset = (oldIndex - 12).coerceAtLeast(0)
-    val rows = read(offset, 32) ?: return null
+    val offset = if (oldIndex < 64) 0 else (oldIndex - 16).coerceAtLeast(0)
+    val rows = read(offset, 64) ?: return null
     return rows.indices.uniqueRow(target) { rows[it] }?.plus(offset)
 }
 
