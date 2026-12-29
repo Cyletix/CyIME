@@ -119,15 +119,14 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
       const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均分", "总分", "体重",
                                             "时速", "水温", "气温", "室温", "倒计时", "还剩", "只剩"}) || old ||
                             (before.size() > 6 && AnyEnd(before, {"还有"}));  // 离高考还有; 还有就是三天没来了 says what else there is
-      // 一共就是三天, 打折后就是五块钱 are said as often as 一共九十三天, and a wrong number is worse than none (2026-12-29, made-up
-      // sentences, 26 keys: with 3 the ones with 就是 fell from 16 to 6 of 22, those with 九十 rose from 7 to 12 of 20).
-      const bool either = AnyEnd(before, {"一共", "总共", "打折后", "这件", "全程", "平均", "最高", "最低"});
+      // Not 一共, 总共, 打折后, 这件, 全程, 平均, 最高, 最低: 一共就是三天, 打折后就是五块钱 are said as often as 一共九十三天, and a wrong number
+      // is worse than none (2026-12-29, made-up sentences, 26 keys: with these the ones with 就是 fell from 16 to 6 of 22).
       for (const std::size_t digits : {1, 0}) {
         const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
         if (digits && !digit) continue;
         const std::string number = std::string("九十") + (digit ? digit : "");
         const bool meant = digits && characters[at + 2] == digit;  // 就是八, not 就是吧
-        if (points || (meant && !measured && !either)) continue;
+        if (points || (meant && !measured)) continue;
         for (const auto& unit : kUnits) {
           std::size_t end = at + 2 + digits;
           bool same = true;
@@ -139,7 +138,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
           if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
           if (meant && std::strcmp(unit.text, "分钟") == 0) continue;  // 语文就是八分钟的听力
-          add(at, number + unit.text, meant && !measured ? 0 : !meant && AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
+          add(at, number + unit.text, !meant && AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
         }
       }
     }

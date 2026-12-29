@@ -51,8 +51,8 @@ int main() {
   // 还有就是 at the beginning says what else there is; behind something it counts what is left.
   CHECK(Pull("高考还有就是五天", "gao kao hai you jiu shi wu tian", "高考还有九十五天") == 3 && Quiet("还有就是五天", "hai you jiu shi wu tian"));
   CHECK(Quiet("还有就是三块钱的差价", "hai you jiu shi san kuai qian de cha jia") && Pull("只剩就是八斤", "zhi sheng jiu shi ba jin", "只剩九十八斤") == 3);
-  // Said both ways: the model alone.
-  CHECK(Pull("一共就是三天", "yi gong jiu shi san tian", "一共九十三天") == 0 && Pull("打折后就是五块钱", "da zhe hou jiu shi wu kuai qian", "打折后九十五块钱") == 0);
+  // Said both ways: left as it is.
+  CHECK(Quiet("一共就是三天", "yi gong jiu shi san tian") && Quiet("打折后就是五块钱", "da zhe hou jiu shi wu kuai qian"));
   CHECK(Quiet("还有就是明天", "hai you jiu shi ming tian"));
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));
   CHECK(Quiet("就是块石头", "jiu shi kuai shi tou") && Quiet("一共就十块", "yi gong jiu shi kuai") && Quiet("说了就是说了", "shuo le jiu shi shuo le"));
