@@ -306,6 +306,7 @@ Zipformer · 中文	Zipformer · Chinese
 未知原因	Unknown reason
 已导入：{0}	Imported: {0}
 {0} 个文件不属于任何已知模型({1}{2})	{0} files don't belong to any known model ({1}{2})
+只能导入 CyIME 里能下载的模型	Only models that CyIME offers for download can be imported
 没有找到可导入的文件	No importable files found
 未知模型: {0}	Unknown model: {0}
 从安装包取回 {0} 失败，改为下载：{1}	Couldn't restore {0} from the installer; downloading instead: {1}
@@ -4131,7 +4132,7 @@ Shift、Ctrl、空格、删除键的小技巧	Tips for Shift, Ctrl, Space and De
 选导出的 TXT、Markdown 或 JSON 文件，已有的不会重复	Choose an exported TXT, Markdown or JSON file; existing items aren't duplicated
 选择切换栏里的布局，编辑自定义布局	Choose layouts for the switcher and edit custom ones
 选择双拼方案，或自建方案	Choose a Shuangpin scheme or make your own
-选模型文件、压缩包或文件夹，自动识别是哪个模型。	Choose a model file, archive or folder; the model is recognized automatically.
+选模型文件、压缩包或文件夹，自动识别是哪个模型。只能导入 CyIME 里能下载的模型。	Choose a model file, archive or folder; the model is recognized automatically. Only models that CyIME offers for download can be imported.
 释义词典还没下载(约 {0})。	The meaning dictionary isn't downloaded yet (about {0}).
 释义：中文候选显示英文，英文候选显示中文	Gloss: English for Chinese candidates, Chinese for English ones
 释放后再用时稍慢	Slightly slower the next time after release

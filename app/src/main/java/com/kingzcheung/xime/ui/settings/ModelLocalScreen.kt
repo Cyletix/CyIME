@@ -320,7 +320,7 @@ private fun ModelImportSection(
     }
     SettingsSection(title = "从本机导入") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("选模型文件、压缩包或文件夹，自动识别是哪个模型。",
+            Text("选模型文件、压缩包或文件夹，自动识别是哪个模型。只能导入 CyIME 里能下载的模型。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
