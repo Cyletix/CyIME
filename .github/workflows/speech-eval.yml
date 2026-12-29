@@ -1,0 +1,87 @@
+# 本机语音识别有多准：公开录音（许可清楚的）上比几个识别模型，做法见 tools/speech_lab/public_speech/README.md。
+name: Speech Eval
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches: ['claude/autodev-speecheval*']
+    paths: ['tools/speech_lab/public_speech/request.json']
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      models: ${{ steps.plan.outputs.models }}
+      from: ${{ steps.plan.outputs.from }}
+      clips: ${{ steps.plan.outputs.clips }}
+      groups: ${{ steps.plan.outputs.groups }}
+      parts: ${{ steps.plan.outputs.parts }}
+      more: ${{ steps.plan.outputs.more }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: python3 -c "import json; r=json.load(open('tools/speech_lab/public_speech/request.json')); print('models='+json.dumps(r['models'])); print('from='+str(r.get('from',''))); print('clips='+str(r.get('clips',''))); print('groups='+','.join(r.get('groups',[]))); print('parts='+json.dumps(list(range(r.get('parts',1))))); print('more='+str(r.get('more',1)))" >> "$GITHUB_OUTPUT"
+  clips:
+    needs: plan
+    if: needs.plan.outputs.from == '' && needs.plan.outputs.clips == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q numpy pyarrow soundfile soxr
+      - run: python3 tools/speech_lab/public_speech/clips.py clips ${{ needs.plan.outputs.groups }} ${{ needs.plan.outputs.more }} && cut -f1 clips/clips.tsv | sort | uniq -c && du -sh clips
+      - uses: actions/upload-artifact@v7
+        with: { name: clips, path: clips, retention-days: 3, compression-level: 1 }
+  hear:
+    needs: [plan, clips]
+    if: ${{ !cancelled() && needs.plan.outputs.from == '' && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: clips, path: clips, run-id: '${{ needs.plan.outputs.clips || github.run_id }}', github-token: '${{ github.token }}' }
+      - run: pip install -q numpy soundfile sherpa-onnx==1.13.8 kaldi-native-fbank onnxruntime
+      - run: |
+          parts=$(echo '${{ needs.plan.outputs.parts }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+          mkdir heard
+          for m in $(echo '${{ needs.plan.outputs.models }}' | python3 -c "import json,sys; print(*json.load(sys.stdin))"); do
+            if [ $m = frames ]; then python3 tools/speech_lab/public_speech/frames.py clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts
+            else python3 tools/speech_lab/public_speech/hear.py $m clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts || { echo "$m 没跑成"; bad=1; }; fi
+          done
+          exit ${bad:-0}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'heard-${{ matrix.part }}', path: heard, retention-days: 14 }
+  # 逐句结果压成一行行字写进日志，和 Sentence Eval 的 dump 一样，从日志取。
+  tell:
+    needs: [plan, clips, hear]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: heard-*
+          path: heard
+          merge-multiple: true
+          run-id: ${{ needs.plan.outputs.from || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: |
+          cd heard; mkdir ../all
+          for m in $(ls | cut -d. -f1 | sort -u); do cat $m.*.tsv > ../all/$m.tsv; done
+      - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py $(ls all/*.tsv | grep -v frames)
+      - run: |
+          pip install -q numpy
+          curl -fsSL -o sv.txt https://github.com/Cyletix/CyIME/releases/download/models/sensevoice-multilingual-int8-2365baeacb50-tokens.txt
+          time python3 tools/speech_lab/public_speech/fusion.py all sv.txt all/disputes.tsv; rm all/frames.tsv; ls -l all
+      - run: |
+          for f in all/*.tsv; do xz -9e -c "$f" | base64 -w 4000 | sed "s/^/DUMP $(basename "$f") /"; done

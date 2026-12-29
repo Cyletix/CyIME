@@ -15,20 +15,29 @@ runner=$($adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrument
 echo "$app $test_apk $runner"
 $adb logcat -G 16M
 status=0
+# 真触摸候选栏的用例要自己一个进程：键盘的画面跟着第一个用例的时钟走，那个用例一结束就不再刷新，后面的用例点到的是几千版以前
+# 画的候选，一律点了没反应（52027708193，2026-12-27）。整个类一起跑时把它挪出来单独跑。
+apart=aTappedCandidateIsTheOneTheFingerAimedAt
 run() {
+  case "$2" in
+    *.SpaceAfterTypingImeTest) one "$1" "$2" -e notClass "$2#$apart"; one "$1-tap" "$2#$apart" ;;
+    *) one "$1" "$2" ;;
+  esac
+}
+one() {
   $adb logcat -c
-  $adb shell am instrument -w -r -e realIme true -e class "$2" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
+  $adb shell am instrument -w -r -e realIme true -e class "$2" "${@:3}" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
   grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
   $adb logcat -d > "$out/logcat-$1.txt"
-  grep -E "${2##*.}|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-700 | tail -900
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
 echo "== 不带整句模型"; run plain "$1"
-# 安装包自带的整句模型不在调试包里：从公开的模型发布里取同一份，放进应用自己的目录，再跑一遍。
+# 整句模型不在调试包里：从公开的模型发布里取默认推荐的那一档（CandidateModelCatalog.kt），放进应用自己的目录，再跑一遍。
 models=https://github.com/Cyletix/CyIME/releases/download/models
 put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
   $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
-put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-r6-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
+put t9_ngram-v11b-67m-v3.c3.lm t9_ngram.lm && put t9_rerank-r7-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
 $adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
 echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
