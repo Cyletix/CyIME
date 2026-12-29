@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -411,6 +410,8 @@ fun SwipeableKeyButton(
     isTypingKey: Boolean = letterGroup != null,
     /** 外层自带长按（如语言键长按弹方案列表）时显式指定键缝长按进度时限。 */
     customHoldMillis: Long? = null,
+    /** 九键键帽显示的是字母组，按数字键码交落点。 */
+    touchDigit: Char? = null,
 ) {
     val customLayout = LocalCustomLayout.current
     val letterGeometry = LocalLetterGeometry.current
@@ -863,7 +864,7 @@ fun SwipeableKeyButton(
     val keyLabelFontFamily = AppFonts.keyLabelFontFamily
     val keyFontFamily = AppFonts.keyFontFamilyFor(themeLook)
 
-    val touchLetter = letterGeometry?.touchCode(text, letterGroup)?.takeIf { dragSpace.card == null }
+    val touchLetter = (touchDigit ?: letterGeometry?.touchCode(text, letterGroup))?.takeIf { dragSpace.card == null }
 
     BoxWithConstraints(
         modifier = modifier
@@ -876,18 +877,12 @@ fun SwipeableKeyButton(
                     ctrlTapFraction[0] = if (size.width > 0) down.position.x / size.width else 0.5f
                 }
             } else Modifier)
-            .then(if (touchLetter != null) Modifier.pointerInput(touchLetter) {
-                // 每根按下的手指都记：两只拇指交叠连打同一个键（uu）时，后一下不等前一下抬起。
-                awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
-                    if (change.changedToDownIgnoreConsumed())
-                        com.kingzcheung.xime.keyboard.LiveTouch.record(touchLetter, touchOrigin[0] + change.position.x,
-                            touchOrigin[1] + change.position.y)
-                }
-            } else Modifier)
-            .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys) {
+            .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys, touchLetter) {
                 // 滑行没接管的拖动抬手仍算点按（用户 11-10：快打一句吞一半的键）。键盘上手写接管得更远，没到也算点按。
                 detectExclusiveKeyGestures(reserveDragForGlide, letterGlide = letterGlideOwnsDrag,
-                    claimSpanKeys = letterDragClaimKeys) { currentActions }
+                    claimSpanKeys = letterDragClaimKeys, landing = touchLetter?.let { code ->
+                        { at -> com.kingzcheung.xime.keyboard.LiveTouch.Down(code, touchOrigin[0] + at.x, touchOrigin[1] + at.y) }
+                    }) { currentActions }
             }
             .padding(edgeContentPadding)
             .onGloballyPositioned { coordinates ->

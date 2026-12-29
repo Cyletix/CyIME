@@ -64,12 +64,16 @@ class TouchPointKeysTest {
     private fun tap(at: Offset) { board.performTouchInput { down(at); advanceEventTime(30); up() }; rule.waitForIdle() }
 
     private var typingCorrection by mutableStateOf(false)
+    private val taps = mutableListOf<String?>()
 
     private fun nine(neighborCorrection: Boolean) {
         AppFonts.initialize(rule.activity.application)
         val controller = mock<T9InputController> { on { leftPanelState } doReturn T9InputController.LeftPanelState.IDLE }
         val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}, inputAdmissionTicket = { 1L },
-            preeditEdit = PreeditEditCallbacks(onPreeditKeyInput = { true }))
+            preeditEdit = PreeditEditCallbacks(onPreeditKeyInput = { key ->
+                taps += LiveTouch.entryFor(key.single(), use = true, LiveMergedKeys.nine)
+                true
+            }))
         rule.setContent {
             CompositionLocalProvider(LocalKeyboardInputPreferences provides
                 KeyboardInputPreferences(neighborCorrection = neighborCorrection, t9TypingCorrection = typingCorrection)) {
@@ -85,14 +89,14 @@ class TouchPointKeysTest {
         val two = centerOf("ABC"); val five = centerOf("JKL")
         // 正中：旁边的键都贵。
         tap(five)
-        val middle = LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine)
+        val middle = taps.single()
         assertNotNull(middle)
         assertTrue(middle!!, cheapest(middle).second > 25)
         // 用过就没了。
         assertNull(LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine))
         // 5 的上沿：2 几乎不要代价。
         tap(Offset(five.x, (two.y + five.y) / 2 + 3f))
-        val border = LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine)!!
+        val border = taps[1]!!
         assertEquals(border, '2', cheapest(border).first)
         assertTrue(border, cheapest(border).second <= 25)
     }
@@ -103,20 +107,59 @@ class TouchPointKeysTest {
         typingCorrection = true
         rule.waitForIdle()
         tap(centerOf("JKL"))
-        assertNotNull(LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine))
+        assertNotNull(taps.single())
     }
 
     @Test fun nineKeyWithoutNeighbourCorrectionGivesNothing() {
         nine(neighborCorrection = false)
         tap(centerOf("JKL"))
+        assertNull(taps.single())
         assertNull(LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine))
+    }
+
+    @Test fun cancelledEdgePressDoesNotMoveTheNextTapOnTheSameKey() {
+        nine(neighborCorrection = true)
+        val two = centerOf("ABC")
+        val five = centerOf("JKL")
+        board.performTouchInput {
+            down(Offset(five.x, (two.y + five.y) / 2 + 3f))
+            advanceEventTime(20)
+            cancel()
+        }
+        rule.waitForIdle()
+        assertNull(LiveTouch.entryFor('5', use = false, LiveMergedKeys.nine))
+        tap(five)
+        val next = taps.single()!!
+        assertTrue(next, cheapest(next).second > 25)
+    }
+
+    @Test fun sameKeyHandoverUsesBothOriginalPositions() {
+        nine(neighborCorrection = true)
+        val two = centerOf("ABC")
+        val five = centerOf("JKL")
+        board.performTouchInput {
+            down(0, five)
+            advanceEventTime(20)
+            down(1, Offset(five.x, (two.y + five.y) / 2 + 3f))
+            advanceEventTime(20)
+            up(1)
+            advanceEventTime(20)
+            up(0)
+        }
+        rule.waitForIdle()
+        assertEquals(2, taps.size)
+        assertTrue(cheapest(taps[0]!!).second > 25)
+        assertEquals('2', cheapest(taps[1]!!).first)
+        assertTrue(cheapest(taps[1]!!).second <= 25)
     }
 
     @Test fun fourteenKeyTapNearTheBorder() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.initFromConfig(app); AppFonts.initialize(app)
         val viewModel = spy(KeyboardViewModel(app))
-        val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}, onAssociationSelect = {})
+        val callbacks = KeyboardCallbacks(onKeyPress = { key, _ ->
+            taps += LiveTouch.entryFor(key.first().uppercaseChar(), use = true, LiveMergedKeys.fourteen)
+        }, onCandidateSelect = {}, onAssociationSelect = {})
         doReturn(mock<T9InputController>()).whenever(viewModel).bindT9Controller(callbacks)
         rule.setContent {
             KeyboardView(viewModel, KeyboardUiState(currentSchemaId = "pinyin_14jian"), callbacks,
@@ -125,11 +168,11 @@ class TouchPointKeysTest {
         rule.waitForIdle()
         val upper = centerOf("ER"); val lower = centerOf("DF")
         tap(lower)
-        val middle = LiveTouch.entryFor('D', use = true, LiveMergedKeys.fourteen)
+        val middle = taps.single()
         assertNotNull(middle)
         assertEquals('D', middle!![0])
         tap(Offset((upper.x + lower.x) / 2, (upper.y + lower.y) / 2 + 3f))
-        val border = LiveTouch.entryFor('D', use = true, LiveMergedKeys.fourteen)!!
+        val border = taps[1]!!
         assertEquals(border, 'E', border[1])
         assertTrue(border, border.drop(2).takeWhile { it.isDigit() }.toInt() <= 25)
     }

@@ -3,6 +3,7 @@ package com.kingzcheung.xime.service
 import android.util.Log
 import android.view.KeyEvent
 import com.kingzcheung.xime.keyboard.KeyboardPage
+import com.kingzcheung.xime.keyboard.LiveTouch
 import com.kingzcheung.xime.keyboard.MainType
 import com.kingzcheung.xime.keyboard.OverlayRoute
 import com.kingzcheung.xime.rime.RimeCandidate
@@ -1674,17 +1675,17 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
-     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼（12-25）也交，
+     * 字母键 [point] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼（12-25）也交，
      * 引擎只在停一下整理整句时用（方案的 cyime_touch_on_pause_only），打字途中照旧按邻键表、固定代价。14 键（12-22）按键码算，
      * [merged] = 两个字母的键。自建的合并键布局量不齐 26 个字母的位置，本来就没有落点。
      */
-    private fun touchEntry(letter: Char, merged: Boolean, neighbors: String, use: Boolean): String? {
+    private fun touchEntry(point: LiveTouch.Down?, merged: Boolean, neighbors: String, use: Boolean): String? {
+        if (point == null) return null
         val profile = service.uiState.value.inputProfile
-        if (neighbors.isEmpty() || !com.kingzcheung.xime.keyboard.LiveTouch.sentFor(profile.scheme)) return null
+        if (neighbors.isEmpty() || !LiveTouch.sentFor(profile.scheme)) return null
         if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14)
-            return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(if (merged) letter.uppercaseChar() else letter, use,
-                com.kingzcheung.xime.keyboard.LiveMergedKeys.fourteen)
-        return if (merged) null else com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter, use)
+            return point.entry(use, com.kingzcheung.xime.keyboard.LiveMergedKeys.fourteen)
+        return if (merged) null else point.entry(use)
     }
 
     /**
@@ -1724,6 +1725,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val schemaId = state.currentSchemaId
         val geometry = letterNeighbors
         val neighbors = if (geometry.first == schemaId) geometry.second else ""
+        val point = LiveTouch.capture(if (group) letter.uppercaseChar() else letter, use = false)
         commandOwner(admission).runInline {
             service.inputCommands.submit(InputCommandOwner.requireOwner().context(), kind = "key_spec") spec@{
                 InputCommandOwner.requireOwner().requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
@@ -1736,7 +1738,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     service.sentenceContextBefore()
                 else null
                 // 按键落点（12-21）：邻键纠错开着、这块键盘量到了字母键位时，把手指按在键的哪里一起交给引擎。
-                val touch = touchEntry(letter, group, neighbors, use = false)
+                val touch = touchEntry(point, group, neighbors, use = false)
                 service.rimeEngine.speculateKey(code, schemaId, neighbors, context, touch)
             }
         }
@@ -1967,6 +1969,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (latencyKind == "letter" && hardwareEvent == null) KeyLatencyProbe.fired(service.uiState.value.inputProfile.layout.id)
         val inputContext = InputCommandOwner.requireOwner().context()
         val commandContext = if (submittingGlide) inputContext + glideBatch.asContextElement(true) else inputContext
+        // 在本次点按回调内取走坐标。等按键队列运行到这里时，下一拍可能已经按下甚至取消。
+        val point = if (hardwareEvent == null && key.length == 1 && key[0] in 'a'..'z')
+            LiveTouch.capture(if (mergedKey) key[0].uppercaseChar() else key[0], use = true) else null
         service.inputCommands.submit(commandContext, kind = latencyKind) command@{
             KeyLatencyProbe.started()
             try {
@@ -2241,7 +2246,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val neighborMap = if (hardwareEvent == null && geometry.first == service.uiState.value.currentSchemaId) geometry.second else ""
             service.rimeEngine.setNeighborMap(neighborMap)
             // 按键落点（12-21，keyboard/TouchCosts.kt）：和按下时先算的那一键交同一段，邻键纠错关着或实体键盘时不交。
-            val touch = if (key.length == 1 && key[0] in 'a'..'z') touchEntry(key[0], mergedKey, neighborMap, use = true) else null
+            val touch = touchEntry(point, mergedKey, neighborMap, use = true)
             // 设置页的候选开关（中英混输、繁体输出、时间日期、表情、符号名、希腊字母、生僻字）：设置一变已由
             // XimeInputMethodService 的设置监听立刻写进引擎；Rime 选项随会话重建而清零，按键前再补一次。
             // 只在变了时写，免得每键触发选项通知。独立排队的九键数字由切方案时同步。

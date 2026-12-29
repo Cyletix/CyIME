@@ -16,6 +16,44 @@ class TouchCostsTest {
     private fun center(ch: Char) = keys.getValue(ch).let { it.x + it.width / 2 to it.y + it.height / 2 }
     private val near = encodeLetterNeighbors(keys).split(';').associate { it[0] to it.substring(2) }
     private fun entry(typed: Char, x: Float, y: Float) = TouchCosts.entry(typed, x, y, keys, 100f, 120f, near.getValue(typed))!!
+
+    @Test fun cancelledOrRedirectedLetterDoesNotBiasNextTap() {
+        val (x, y) = center('s')
+        val edge = LiveTouch.Down('s', x - 47f, y)
+        val middle = LiveTouch.Down('s', x, y)
+        LiveLetterKeys.publish(keys)
+        try {
+            LiveTouch.dispatch(edge) { // 先算过，后来上滑、长按或取消，没出普通字母。
+                assertEquals(entry('s', x - 47f, y), LiveTouch.entryFor('s', use = false))
+            }
+            assertNull(LiveTouch.capture('s', use = false))
+            LiveTouch.dispatch(edge) { } // 面板截取这一下
+            var queued: LiveTouch.Down? = null
+            LiveTouch.dispatch(middle) {
+                queued = LiveTouch.capture('s', use = true)
+                assertNull(LiveTouch.capture('s', use = true))
+            }
+            LiveTouch.dispatch(edge) { assertEquals(entry('s', x, y), queued?.entry(use = true)) }
+            assertNull(LiveTouch.capture('s', use = false))
+        } finally {
+            LiveTouch.clearForTest()
+            LiveLetterKeys.publish(emptyMap())
+        }
+    }
+
+    @Test fun sameKeyHandoverRetainsEachPressUntilItsOwnDispatch() {
+        val first = LiveTouch.Down('u', 12f, 50f)
+        val second = LiveTouch.Down('u', 85f, 50f)
+        LiveTouch.dispatch(first) { assertEquals(first, LiveTouch.capture('u', use = false)) }
+        LiveTouch.dispatch(second) { assertEquals(second, LiveTouch.capture('u', use = false)) }
+        LiveTouch.dispatch(first) { assertEquals(first, LiveTouch.capture('u', use = true)) }
+        LiveTouch.dispatch(second) {
+            assertNull(LiveTouch.capture('i', use = true))
+            assertEquals(second, LiveTouch.capture('u', use = true))
+        }
+        assertNull(LiveTouch.capture('u', use = false))
+    }
+
     private fun costs(entry: String): Map<Char, Float> {
         val out = mutableMapOf<Char, Float>()
         var i = 1

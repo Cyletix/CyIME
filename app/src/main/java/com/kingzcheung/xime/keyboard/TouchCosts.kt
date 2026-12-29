@@ -181,39 +181,50 @@ class LiveMergedKeys private constructor(private val codes: () -> Set<Char>) {
 }
 
 /**
- * 最近一次按下每个字母键的落点（主线程写，按键队列读）。快打时上一个键还没抬手下一个键就按下了，所以按字母各记一份；
- * 太久以前的（[MAX_AGE_MS]）不算。
+ * 落点跟随手势，只有按下先算和实际点按的同步回调能取到。字母键在入队前取走 [Down]，
+ * 工作线程仍按原来的键位表打分；取消、长按、滑动或被别的面板截走的键不会留给下一次点按。
  */
 object LiveTouch {
     private const val MAX_AGE_MS = 2000L
     private const val MAX_PENDING_PER_KEY = 4
-    private class Down(val x: Float, val y: Float, val at: Long)
-    private val downs = HashMap<Char, ArrayDeque<Down>>()
+    internal class Down(val letter: Char, val x: Float, val y: Float, val at: Long = SystemClock.uptimeMillis()) {
+        fun entry(use: Boolean, merged: LiveMergedKeys? = null): String? =
+            if (merged != null) merged.touchEntry(letter, x, y, use)
+            else LiveLetterKeys.touchEntry(letter, x, y, use)
+    }
+    // 快速输入时上一拍的工作线程仍可能提交滑行键，不能从这里拿走主线程刚按下的落点。
+    private val pending = ThreadLocal.withInitial { HashMap<Char, ArrayDeque<Down>>() }
+    private val downs get() = checkNotNull(pending.get())
 
-    fun record(letter: Char, x: Float, y: Float) {
-        if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) {
-            val now = SystemClock.uptimeMillis()
-            synchronized(downs) {
-                val queue = downs.getOrPut(letter) { ArrayDeque(2) }
-                while (true) {
-                    val head = queue.firstOrNull() ?: break
-                    if (now - head.at <= MAX_AGE_MS) break
-                    queue.removeFirstOrNull()
-                }
-                while (queue.size >= MAX_PENDING_PER_KEY) queue.removeFirstOrNull()
-                queue.addLast(Down(x, y, now))
+    fun record(letter: Char, x: Float, y: Float) = record(Down(letter, x, y))
+
+    private fun record(down: Down, immediate: Boolean = false) {
+        val letter = down.letter
+        if (letter !in 'a'..'z' && letter !in 'A'..'Z' && letter !in '2'..'9') return
+        if (!down.x.isFinite() || !down.y.isFinite()) return
+        val queue = downs.getOrPut(letter) { ArrayDeque(2) }
+        while (queue.size >= MAX_PENDING_PER_KEY) queue.removeFirstOrNull()
+        if (immediate) queue.addFirst(down) else queue.addLast(down)
+    }
+
+    internal fun dispatch(down: Down, action: () -> Unit) {
+        record(down, immediate = true)
+        try {
+            action()
+        } finally {
+            downs[down.letter]?.let { queue ->
+                queue.remove(down)
+                if (queue.isEmpty()) downs.remove(down.letter)
             }
         }
     }
 
     internal fun clearForTest() {
-        synchronized(downs) { downs.clear() }
+        pending.remove()
     }
 
     fun clearDigits() {
-        synchronized(downs) {
-            for (d in '2'..'9') downs.remove(d)
-        }
+        for (d in '2'..'9') downs.remove(d)
     }
 
     /** 这种打法的落点交不交给引擎：拼音、双拼（12-25，方案写了只在停一下时用）；五笔、注音这些没有按落点纠错。 */
@@ -224,20 +235,19 @@ object LiveTouch {
      * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点按 FIFO 弹出，
      * 避免同键两指交接（如九键 6→3 擦边落到 6 上沿）把前指落点覆盖、导致后指失去边缘落点代价（A01）；按下时先算的那一次只看不弹出。
      */
-    fun entryFor(letter: Char, use: Boolean, merged: LiveMergedKeys? = null): String? {
+    fun entryFor(letter: Char, use: Boolean, merged: LiveMergedKeys? = null): String? =
+        capture(letter, use)?.entry(use, merged)
+
+    internal fun capture(letter: Char, use: Boolean): Down? {
         val now = SystemClock.uptimeMillis()
-        val down = synchronized(downs) {
-            val queue = downs[letter] ?: return null
-            while (true) {
-                val head = queue.firstOrNull() ?: break
-                if (now - head.at <= MAX_AGE_MS) break
-                queue.removeFirstOrNull()
-            }
-            val chosen = if (use) queue.removeFirstOrNull() else queue.firstOrNull()
-            if (queue.isEmpty()) downs.remove(letter)
-            chosen
-        } ?: return null
-        return if (merged != null) merged.touchEntry(letter, down.x, down.y, use)
-        else LiveLetterKeys.touchEntry(letter, down.x, down.y, use)
+        val queue = downs[letter] ?: return null
+        while (true) {
+            val head = queue.firstOrNull() ?: break
+            if (now - head.at <= MAX_AGE_MS) break
+            queue.removeFirstOrNull()
+        }
+        val chosen = if (use) queue.removeFirstOrNull() else queue.firstOrNull()
+        if (queue.isEmpty()) downs.remove(letter)
+        return chosen
     }
 }

@@ -63,8 +63,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1237,7 +1235,6 @@ internal fun T9DigitKey(
     val glideKeys = LocalT9GlideKeys.current
     val keyNeighbors = LocalT9KeyNeighbors.current
     val dragSpace = LocalKeyDragSpace.current
-    val touchOrigin = remember { floatArrayOf(Float.NaN, Float.NaN) }
     // 换方案、拨开关会换一个新的登记处，而键没挪就不再报位置：把上次量到的补给它。
     val placed = remember { arrayOfNulls<com.kingzcheung.xime.keyboard.LetterKeyRect>(1) }
     val code = digit.singleOrNull()
@@ -1245,6 +1242,7 @@ internal fun T9DigitKey(
 
     SwipeableKeyButton(
         text = t9LetterLabel(letters, uppercaseLetters),
+        touchDigit = code.takeIf { keyNeighbors != null },
         isTypingKey = true,
         onClick = { currentOnClick() },
         backgroundColor = backgroundColor,
@@ -1256,16 +1254,7 @@ internal fun T9DigitKey(
             val rect = com.kingzcheung.xime.keyboard.LetterKeyRect(bounds.left, bounds.top, bounds.width, bounds.height)
             placed[0] = rect
             if (code != null) keyNeighbors?.place(code, rect)
-            // 旋转的悬浮键盘不记落点（同 26 键），坐标对不上。
-            touchOrigin[0] = if (dragSpace.card == null) bounds.left else Float.NaN
-            touchOrigin[1] = bounds.top
-        }.then(if (keyNeighbors == null || code == null) Modifier else Modifier.pointerInput(digit) {
-            awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
-                if (change.changedToDownIgnoreConsumed())
-                    com.kingzcheung.xime.keyboard.LiveTouch.record(code, touchOrigin[0] + change.position.x,
-                        touchOrigin[1] + change.position.y)
-            }
-        }),
+        },
         onPress = { currentOnPress?.invoke() },
         // 九键开启滑行或选了「滑动＋字母气泡」时弹「大写 数字 小写」一排（中间数字默认选中，松手触发）；
         // 仅未开滑行且选「长按输入」时按满出数字（withSymbolInput），「滑动输入」长按无动作；拂动模式长按出数字。
