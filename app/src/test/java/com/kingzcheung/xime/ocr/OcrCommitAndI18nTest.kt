@@ -107,7 +107,7 @@ class OcrCommitAndI18nTest {
         )
         assertNull(ready("com.tencent.mm", editorReady = false))
         assertNull(ready(null, editorReady = true))
-        assertNull(ready("com.android.launcher3", editorReady = true))
+        assertNull(ready("com.android.launcher3", editorReady = false))
         assertEquals("early", ready("com.tencent.mm", editorReady = true))
         assertNull(ready("com.tencent.mm", editorReady = true))
 

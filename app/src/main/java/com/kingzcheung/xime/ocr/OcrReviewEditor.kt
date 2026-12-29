@@ -102,8 +102,8 @@ internal object OcrTemporaryDraft {
 /**
  * 拍照识别从透明宿主（相册选图）返回原应用输入框时的待上屏队列：
  * - 仅存内存，不落盘；限时 8 秒，只上屏到发起前的同一外部应用的普通输入框；
- * - 回来时输入框还没好（没有类型、没有应用名）或先经过别的应用：先等着，不丢；
- * - 回到密码框：这段字不再自动上屏。没上屏的都留给 [consumeIfUnconsumed]，由调用方复制并提示，不能一声不响就没了。
+ * - 回来时输入框还没好（没有类型、没有应用名，桌面也是这样）：先等着，不丢；
+ * - 回到密码框、别的应用的输入框：这段字不再自动上屏。没上屏的都留给 [consumeIfUnconsumed]，由调用方复制并提示，不能一声不响就没了。
  */
 internal object OcrPendingCommit {
     const val TTL_MS: Long = 8_000L
@@ -113,7 +113,7 @@ internal object OcrPendingCommit {
         val text: String,
         val expectedPackage: String?,
         val armedAtMs: Long,
-        /** 回到过密码框：不再自动上屏，免得落进接着点开的别的框。 */
+        /** 回到过密码框、别的应用的输入框：不再自动上屏，免得落进接着点开的别的框。 */
         val blocked: Boolean = false,
     )
 
@@ -156,8 +156,7 @@ internal object OcrPendingCommit {
             return null
         }
         if (packageName == ownPackage || packageName.isNullOrBlank() || !editorReady || entry.blocked) return null
-        if (entry.expectedPackage != null && entry.expectedPackage != packageName) return null
-        if (secret) {
+        if (secret || (entry.expectedPackage != null && entry.expectedPackage != packageName)) {
             current = entry.copy(blocked = true)
             return null
         }
