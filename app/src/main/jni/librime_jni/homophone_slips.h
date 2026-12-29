@@ -146,6 +146,83 @@ inline bool CanBeDone(const std::string& text, std::size_t next) {
   return false;  // 买的到了
 }
 
+// What a clause behind 得 says has come of it (2026-12-29): 站得我腿都麻了, 甜得我牙疼, 掉毛掉得满屋子飞, 呛得直咳嗽, 卡得声音都断了,
+// 背得比我都熟. SaysHow knows single words, and of 45 such sentences about the house, the gym or a trip 22 came with 的. How much the
+// models are off by, 0 for none of these. Nothing in front that has things of its own: 奶奶的腿都肿了, 我的头疼 (`whose` and the lists).
+inline std::size_t After(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
+  std::size_t longest = 0;
+  if (at <= text.size())
+    for (const std::string word : words)
+      if (word.size() > longest && text.compare(at, word.size(), word) == 0) longest = word.size();
+  return at + longest;
+}
+
+inline double WhatCameOfIt(const std::string& text, std::size_t at, bool whose) {
+  const std::size_t next = at + 3;
+  if (whose) return 0;
+  // What is done or felt until something comes of it.
+  const bool done = EndsWithOneOf(text, at, {
+      "压", "刷", "掉", "呛", "切", "骑", "跑", "走", "站", "坐", "躺", "蹲", "跪", "弯", "抬", "举", "提", "拎", "搬", "扛", "抱", "拉", "拽", "挤", "撞",
+      "摔", "敲", "捶", "按", "捏", "掐", "咬", "嚼", "喊", "叫", "唱", "讲", "笑", "哭", "咳", "喘", "吐", "吃", "喝", "洗", "擦", "拖", "扫", "搓", "拧",
+      "写", "抄", "看", "盯", "听", "熬", "睡", "晒", "冻", "吹", "淋", "烫", "烤", "热", "冷", "辣", "甜", "酸", "咸", "苦", "饿", "渴", "累", "困", "疼",
+      "痛", "痒", "晕", "吓", "气", "急", "愁", "忙", "练", "跳", "爬", "踢", "颠", "晃", "震", "吵", "闹", "催", "骂", "勒", "磨", "硌", "扎", "闷", "堵",
+      "熏", "辣", "喷", "溅", "洒", "跺", "拍", "追", "逼", "缠", "烦", "急", "乐", "馋", "臭", "香", "卡", "晃", "抖", "肿", "胖", "瘦", "穷", "冰", "炸", "压力大",
+      "激动", "高兴", "开心", "紧张", "难受", "感动", "兴奋", "尴尬", "无聊", "寂寞"});
+  // 切洋葱切得, 掉毛掉得, 走路走得: the verb said again.
+  bool again = false;
+  if (at >= 9)
+    for (std::size_t back = 6; back <= 15 && back + 3 <= at; back += 3)
+      again = again || text.compare(at - 3 - back, 3, text, at - 3, 3) == 0;
+  if (again && EndsWithOneOf(text, at, {"个", "天", "人", "家", "次", "点", "些", "样", "年", "月", "号", "上", "下", "里", "妈", "爸", "哥", "姐", "东西", "有", "是", "要", "的"}))
+    again = false;
+  // 我腿都麻了, 鼻子疼, 手都酸了, 胸口闷, 他眼泪直流
+  const std::size_t who = After(text, next, {"我", "你", "他", "她", "人", "人家", "孩子", "我们", "大家"});
+  const std::size_t part = After(text, who, {"头", "脸", "眼睛", "眼泪", "眼", "鼻子", "嘴", "嘴巴", "牙", "舌头", "嗓子", "喉咙", "脖子", "肩膀", "胳膊", "手", "手指", "手臂",
+                                              "手腕", "手心", "胸口", "胸", "心", "心口", "心里", "肺", "胃", "胃里", "肚子", "腰", "背", "后背", "屁股", "腿", "大腿", "小腿", "膝盖",
+                                              "脚", "脚趾", "脚底", "脚后跟", "浑身", "全身", "骨头", "鸡皮疙瘩", "耳朵", "汗", "魂"});
+  if (part > who && OneOf(text, part, {"都", "快", "直", "也", "全", "疼", "痛", "酸", "麻", "肿", "晕", "闷", "软", "抖", "发", "抽", "僵", "胀", "痒", "哑", "冒", "抠",
+                                       "睁不", "抬不", "合不", "伸不", "弯不", "站不", "慌", "烦", "累", "塞", "一紧", "砰砰", "怦怦"})) {
+    if (who > next) return 3.0;                       // 开学典礼站得我腿都麻了
+    if (done || again) return 2.5;                    // 眼镜压得鼻子疼; 奶奶的腿都肿了 is none
+  }
+  // 讲得我想撞墙, 吃得我都胖了, 催得我头大: with 我 behind it nobody owns anything.
+  if (who > next && (done || again) && !EndsWithOneOf(text, at, {"看", "听", "写", "讲", "吃", "喝", "唱"}) &&
+      OneOf(text, who, {"想", "都", "直", "好", "很", "不想", "没", "一", "半天", "满", "又", "快"})) return 1.5;
+  if (who > next && OneOf(text, who, {"想吐", "想哭", "想笑", "想撞墙", "想睡觉", "想打人", "想骂人", "头大", "一愣", "一哆嗦", "一身汗", "一头汗", "不行", "受不了", "睡不着"})) return 2.25;
+  // 满屋子飞, 满地都是, 满头汗
+  if ((done || again) && OneOf(text, next, {"满屋", "满地", "满头", "满脸", "满身", "满手", "满嘴", "满院", "满街", "满墙", "满桌", "满床", "满世界", "满天", "到处", "哪都是", "哪儿都"})) return 2.5;
+  // 直流泪, 直咳嗽
+  if (OneOf(text, next, {"直流泪", "直流口水", "直流汗", "直流鼻", "直流眼", "直掉", "直咳", "直叫", "直哭", "直喊", "直摇", "直点头", "直跺", "直拍", "直骂", "直抖", "直喘", "直吐",
+                         "直哼", "直乐", "直笑", "直想", "直响", "直晃", "直翻", "直皱", "直呼", "直打", "直犯", "直咽", "直嘀咕", "直挠"})) return 2.25;
+  // 起皮, 冒烟, 掉渣
+  for (const std::string word : {"起皮", "起泡", "起火", "冒烟", "冒汗", "冒火", "流油", "流口水", "流泪", "掉渣", "掉牙", "掉眼泪", "滴水", "发亮", "发光", "发白", "发黑", "发紫", "发黄", "发臭",
+                                 "发疯", "发狂", "反光", "打滚", "打颤", "打哆嗦", "跳脚", "跺脚", "吓人", "惊人", "心疼", "心慌", "心烦", "心累", "想哭", "想吐", "想笑", "睡着了", "没人样", "没法说",
+                                 "没法看", "没法吃", "没法用", "没法睡", "没脾气", "没力气", "没精神", "没话说", "没胃口", "没心情", "没朋友", "不像话", "不像样", "不成样子", "不要不要的"})
+    if (text.compare(next, word.size(), word) == 0 && Closes(text, next + word.size()))
+      // 干得起皮 however dry, but 亮的发光 as well.
+      return done || again || EndsWithOneOf(text, at, {"干", "亮", "白", "黑", "红", "大", "小", "高", "低", "贵", "多", "少", "快", "慢", "静", "旧", "土", "老", "油", "脏", "乱", "强"}) ? 2.5 : 0;
+  // 忙得饭都没吃, 气得话都说不出来. Only what one feels, and what goes with it: 晒的被子都收了, 冻的肉都化了, 急的单都先发 are things.
+  if (EndsWithOneOf(text, at, {"忙", "气", "急", "累", "困", "饿", "疼", "痛", "吓", "穷", "激动", "高兴", "开心", "紧张", "馋", "咳", "抖", "哭", "笑", "烦"}) &&
+      OneOf(text, next, {"饭都", "觉都", "话都", "水都", "眼泪都", "脸都", "嗓子都", "声音都", "头发都", "路都", "字都", "连", "什么都"})) return 1.75;
+  // 喷得桌面都是水
+  if (EndsWithOneOf(text, at, {"喷", "溅", "洒", "弄", "搞", "掉", "蹭", "沾", "漏"}))
+    for (const std::string word : {"都是水", "都是油", "都是汗", "都是血", "都是灰", "都是泥", "都是毛", "都是渣", "都是土"})
+      if (const std::size_t all = text.find(word, next); all != std::string::npos && all >= next + 3 && all <= next + 9 && Closes(text, all + word.size())) return 1.75;
+  // 差得能听见打喷嚏, 静得能听见心跳
+  if (OneOf(text, next, {"能听见", "能听到", "能看见", "能看到", "能闻", "能煎", "能照见", "能冻死"}) &&
+      EndsWithOneOf(text, at, {"差", "静", "亮", "香", "臭", "薄", "冷", "热", "响", "瘦", "黑", "烫", "大", "清"})) return 1.5;
+  // 背得比我都熟, 起得比鸡早. 你买的比我贵 is as good.
+  if (OneOf(text, next, {"比"}) && !OneOf(text, next, {"比赛", "比较", "比分", "比例", "比方", "比如", "比亚", "比特", "比萨", "比基", "比重", "比价"}) &&
+      EndsWithOneOf(text, at, {"跑", "走", "起", "睡", "背", "学", "长", "跳", "涨", "活", "懂", "爬", "飞", "游", "玩", "唱", "记", "练", "吃", "干", "哭", "叫", "骑", "降", "混"})) {
+    // 走的比来的多, 玩的比吃的多; 我背的比你重: things.
+    if (text.find("的", next) != std::string::npos) return 0;
+    return again ? 2.5 : EndsWithOneOf(text, text.size(), {"多", "少", "重", "轻", "贵", "便宜", "大", "小", "新", "旧", "好吃", "多了", "少了"}) ? 0 : 1.5;
+  }
+  // 吃饭吃得一头汗. Not 打球打的都是新手, 洗衣服洗的手套.
+  if (again && OneOf(text, next, {"手都", "一身汗", "一头汗", "起不来", "连"})) return 1.75;
+  return 0;
+}
+
 // The pull of `pair` for the 的 at `at`; false: not to be asked about there.
 inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull, bool* after_long) {
   const std::size_t next = at + 3;
@@ -225,6 +302,10 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
   if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || !FourSayHow(text, next))) {
+    if (const double more = WhatCameOfIt(text, at, whose); more > 0) {
+      *pull = more;
+      return true;
+    }
     if (whose || EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next)) return false;  // 我打的回来的: a taxi; 没写完的起来
     if (!OneOf(text, 0, {"我", "你", "您", "他", "她", "咱", "谁"})) *pull = 0.75;  // 排队的进去吧, 迟到的出来 are as good as 扛得起
   }
