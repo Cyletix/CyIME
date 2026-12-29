@@ -57,6 +57,8 @@ internal const val KEYBOARD_INK_MIN_SINGLE_STROKE_DP = 24f
 internal const val KEYBOARD_INK_SINGLE_STROKE_MIN_CONFIDENCE = 0.28f
 internal const val KEYBOARD_INK_SHORT_SINGLE_STROKE_MIN_CONFIDENCE = 0.48f
 internal const val KEYBOARD_INK_MULTI_STROKE_MIN_CONFIDENCE = 0.12f
+/** 误触的杂笔最多这么多笔；更多就是在写字。 */
+internal const val KEYBOARD_INK_ACCIDENT_MAX_STROKES = 3
 
 internal fun filterConservativeKeyboardSegments(
     strokes: List<List<StrokePoint>>,
@@ -86,10 +88,11 @@ internal fun filterConservativeKeyboardSegments(
         }
         if (topScore < threshold) return emptyList()
     }
-    return segments.filter { seg ->
-        val topScore = seg.candidates.firstOrNull()?.score ?: 0f
-        topScore >= KEYBOARD_INK_MULTI_STROKE_MIN_CONFIDENCE
-    }
+    // 四笔以上不会是误触：生僻字靠模板认出来排第一时，分数仍是模型的低分（见 HandwritingCandidatePolicy.mergeRare），不能照分数丢。
+    if (strokes.size > KEYBOARD_INK_ACCIDENT_MAX_STROKES) return segments
+    // 连着写的几个字里有一个认得准，就是真的在写：不从中间悄悄少掉一个字。
+    val written = segments.any { (it.candidates.firstOrNull()?.score ?: 0f) >= KEYBOARD_INK_MULTI_STROKE_MIN_CONFIDENCE }
+    return if (written) segments else emptyList()
 }
 
 /** 键盘上手写的一轮：笔画、识别、候选去向；键盘层（KeyboardLayout）只管把笔画交给它和画笔迹。 */

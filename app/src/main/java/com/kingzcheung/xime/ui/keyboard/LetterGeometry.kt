@@ -88,6 +88,8 @@ class LetterGeometry(
         val tap = spelling?.codeOfGroup?.invoke(rawGroup) ?: rawGroup[0]
         // 分体右半边重复 G 键：横坐标与已登记的同组键相距超过 2 倍键宽时，作为第二个独立物理键保留。
         val existing = glidePhysical[rawGroup]
+        // 14 键按 Shift 时「qw」拆成 q、w，松开又合回来：同一处换上来的键顶掉原来的，不留着拆开时的（滑行会当成多出几个键）。
+        glidePhysical.values.removeAll { it.codes != rawGroup && it.codes.any(rawGroup::contains) && sameSpot(it.rect, measured) }
         val slotId = if (existing != null && abs(existing.rect.x - measured.x) > measured.width * 2f) {
             if (measured.x > existing.rect.x) "$rawGroup#right" else {
                 glidePhysical["$rawGroup#right"] = existing.copy(id = "$rawGroup#right")
@@ -95,6 +97,15 @@ class LetterGeometry(
             }
         } else rawGroup
         glidePhysical[slotId] = GlidePhysicalKey(slotId, rawGroup, measured, tap)
+    }
+
+    /** 一个键的正中落在另一个键里：两次量的是同一块地方。 */
+    private fun sameSpot(a: LetterKeyRect, b: LetterKeyRect): Boolean {
+        fun holds(outer: LetterKeyRect, inner: LetterKeyRect): Boolean {
+            val x = inner.x + inner.width / 2; val y = inner.y + inner.height / 2
+            return x > outer.x && x < outer.x + outer.width && y > outer.y && y < outer.y + outer.height
+        }
+        return holds(a, b) || holds(b, a)
     }
 
     /** 按住 Shift 时整组送来的是大写。 */

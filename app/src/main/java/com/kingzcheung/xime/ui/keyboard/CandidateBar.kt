@@ -804,7 +804,10 @@ fun CandidateBar(
                         val panelHasToolbarBack = page is KeyboardPage.Overlay &&
                             (page.route is OverlayRoute.Menu || page.route is OverlayRoute.SchemaList || page.route is OverlayRoute.Edit ||
                                 page.route is OverlayRoute.Emoji || page.route is OverlayRoute.Clipboard || page.route is OverlayRoute.Phrases)
-                        if (hiddenActivePanels.isNotEmpty()) {
+                        // 表情、剪贴板这些盖在手写上面时，左上角管的是上面这一层：照旧是返回，不去关底下的手写。
+                        val handwritingBelow = panelHasToolbarBack && callbacks.onBack != null &&
+                            hiddenActivePanels.lastOrNull()?.item?.id == com.kingzcheung.xime.keyboard.ToolbarButton.HANDWRITING_LOOKUP.id
+                        if (hiddenActivePanels.isNotEmpty() && !handwritingBelow) {
                             StackedHiddenPanelLeadingButton(
                                 panels = hiddenActivePanels,
                                 visuals = protectedVisuals,
