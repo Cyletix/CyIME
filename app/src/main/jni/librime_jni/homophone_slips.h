@@ -188,6 +188,8 @@ inline double WhatCameOfIt(const std::string& text, std::size_t at, bool whose) 
   const std::size_t part = After(text, who, {"头", "脸", "眼睛", "眼泪", "眼", "鼻子", "嘴", "嘴巴", "牙", "舌头", "嗓子", "喉咙", "脖子", "肩膀", "胳膊", "手", "手指", "手臂",
                                               "手腕", "手心", "胸口", "胸", "心", "心口", "心里", "肺", "胃", "胃里", "肚子", "腰", "背", "后背", "屁股", "腿", "大腿", "小腿", "膝盖",
                                               "脚", "脚趾", "脚底", "脚后跟", "浑身", "全身", "骨头", "鸡皮疙瘩", "耳朵", "汗", "魂", "脑袋", "脑子", "眼圈", "嘴唇"});
+  // 他举的手都放下了, 她洗的手也很干净: the hand that was raised or washed.
+  if (part > who && OneOf(text, part, {"都放下", "都举", "都伸", "都收", "都缩", "都洗", "也洗", "也很干净", "很干净", "都擦", "都干净"})) return 0;
   if (part > who && (done || again) && !OneOf(text, who, {"头发", "胃酸", "头疼药", "头痛药", "胃疼药", "胃痛药", "牙疼药", "牙痛药", "手软", "心酸", "心软"}) && OneOf(text, part, {"都", "快", "直", "也", "全", "疼", "痛", "酸", "麻", "肿", "晕", "闷", "软", "抖", "发", "抽", "僵", "胀", "痒", "哑", "冒", "抠",
                                        "睁不", "抬不", "合不", "伸不", "弯不", "站不", "慌", "烦", "累", "塞", "一紧", "砰砰", "怦怦"})) {
     // 开学典礼站得我腿都麻了; 眼镜压得鼻子疼. 奶奶的腿都肿了, 好的我头疼先睡了 are none.
@@ -197,7 +199,9 @@ inline double WhatCameOfIt(const std::string& text, std::size_t at, bool whose) 
   // Not 你切的我不想吃, 老板提的我都改了.
   if (who > next && (again || (done && !EndsWithOneOf(text, at, {"看", "听", "写", "讲", "吃", "喝", "唱", "提", "搬", "拎", "切", "洗", "擦", "拖", "扫", "抄", "叫", "喊", "敲", "炸", "烤", "熬",
                                                                  "追", "拉", "冰", "练", "抬", "加", "考", "问", "抱", "举", "扛"}))) &&
-      OneOf(text, who, {"想", "都", "直", "好", "很", "不想", "没", "一", "半天", "满", "又", "快"})) return 1.5;
+      OneOf(text, who, {"想", "都", "直", "好", "很", "不想", "没", "一", "半天", "满", "又", "快"}) &&
+      // 老板催的我都做完了, 你骂的我都听见了: what was done to it, the thing it was.
+      !OneOf(text, who, {"都做", "都改", "都看", "都听", "都弄", "都交", "都干", "都办", "都处理", "都发", "都收", "都写", "都记", "都骑", "都去", "都试", "都用", "都买", "都见"})) return 1.5;
   if (who > next && (done || again) && OneOf(text, who, {"想吐", "想哭", "想笑", "想撞墙", "想睡觉", "想打人", "想骂人", "头大", "一愣", "一哆嗦", "一身汗", "一头汗", "不行", "受不了", "睡不着"})) return 2.25;
   // 满屋子飞, 满地都是, 满头汗
   if ((done || again) && OneOf(text, next, {"满屋", "满地", "满头", "满脸", "满身", "满手", "满嘴", "满院", "满街", "满墙", "满桌", "满床", "满世界", "满天飞", "到处都是", "到处飞", "到处跑", "到处找", "哪都是", "哪儿都是"})) return 2.5;
@@ -255,6 +259,8 @@ inline bool SaidAsOne(const std::string& text, std::size_t at) {
   const std::size_t next = at + 3;
   for (const auto& one : all) {
     if (!EndsWithOneOf(text, at, {one.verb})) continue;
+    // 跟对比的上一个版本相比: 对比 is no 比 that can be done.
+    if (EndsWithOneOf(text, at, {"对比", "相比", "攀比", "好比", "类比", "评比", "无比"})) continue;
     for (const std::string done : one.done) {
       if (text.compare(next, done.size(), done) != 0) continue;
       const std::size_t end = next + done.size();
@@ -265,6 +271,9 @@ inline bool SaidAsOne(const std::string& text, std::size_t at) {
       // 我吃的完了, 买的到了, 听的懂了: it is over.
       if (OneOf(text, end, {"了"}) && !(done == "了" || done == "起来" || done == "过去" || done == "通" || done == "上")) continue;
       if (OneOf(text, end, {"头等", "头发", "头条", "头挺", "头不", "头就", "头很", "头还", "气球", "饭菜", "饭店", "一个人", "可乐", "都市", "他人"})) continue;
+      // 我用的上一个版本, 坐的下一班车: 上一, 下一 is the one before or after. 我只看的开头: 开头 is one word.
+      if ((done == "上" || done == "下") && OneOf(text, end, {"一"})) continue;
+      if (done == "开" && OneOf(text, end, {"头"})) continue;
       return true;
     }
   }

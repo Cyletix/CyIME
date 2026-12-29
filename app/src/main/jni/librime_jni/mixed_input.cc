@@ -1421,6 +1421,11 @@ class MixedTranslator : public Translator {
                           c->preedit().empty() ? raw_piece : c->preedit(), ExtractWholeSpans(model_.get(), c),
                           HoldsLearned(model_.get(), c)});
     }
+    // A key came while it was looked up: the look-up may have stopped half way. Not kept until a commit, as above.
+    if (T9KeyWaitsForRefinement()) {
+      pieces_.erase(cache_key);
+      return nullptr;
+    }
     return readings.empty() ? nullptr : &readings;
   }
 

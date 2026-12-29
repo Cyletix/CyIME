@@ -624,6 +624,11 @@ internal fun bottomNavDiagnostic(
     if (position != SettingsPreferences.KeyboardBottomPosition.AUTO) {
         parts += "legacyPos=${position.name}"
     }
+    // 1.16.13 及更早存过的「底部位置」和「调低」：升级后多一条、少一条时，看这里就知道是不是从那时带来的（#1354 没有这一项，猜不准）。
+    val stored = SettingsPreferences.keyboardBottomPosition(context)
+    val lowered = -SettingsPreferences.getKeyboardBottomAdjustmentDp(context)
+    if (stored != position) parts += "saved=${stored.name}"
+    if (lowered > 0) parts += "lowered=${lowered}dp"
     return parts.joinToString(" · ")
 }
 
