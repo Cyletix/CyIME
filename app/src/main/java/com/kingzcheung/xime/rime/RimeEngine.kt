@@ -1201,6 +1201,27 @@ class RimeEngine {
             nativeGetInput().orEmpty() == target && nativeT9GetRemainingDigits().orEmpty() == target
         }
 
+    /**
+     * 左滑删编码（组合里有已选定的一段时）：按真实 Backspace 键一个个删，删到 [floor] 就停。
+     * 不能走 setInput：那会重建整个组合，把定好的字放回候选里去。
+     */
+    internal fun deleteDragCodeKeys(expected: String, count: Int, floor: Int, schema: String,
+                                    current: () -> Boolean): RimeProcessResult? = editPinyinAndReadState {
+        if (count <= 0 || !current() || !nativeHasSession() || nativeIsAsciiMode() ||
+            nativeGetCurrentSchema() != schema || nativeGetInput().orEmpty() != expected)
+            return@editPinyinAndReadState false
+        var input = expected
+        var deleted = 0
+        while (deleted < count && input.length > floor) {
+            if (!current() || !nativeProcessKey(0xff08, 0)) break
+            val next = nativeGetInput().orEmpty()
+            if (next == input) break
+            input = next
+            deleted++
+        }
+        deleted > 0
+    }
+
     /** Queried only while the expanded reading rail is visible, off the UI thread. */
     internal fun readPinyinSyllableChoices(expectedRevision: Long, merged14: Boolean,
         isStillCurrent: () -> Boolean = { true }): PinyinSyllableChoices? = locked {
