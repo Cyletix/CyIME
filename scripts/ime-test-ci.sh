@@ -33,11 +33,11 @@ one() {
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
 echo "== 不带整句模型"; run plain "$1"
-# 安装包自带的整句模型不在调试包里：从公开的模型发布里取同一份，放进应用自己的目录，再跑一遍。
+# 整句模型不在调试包里：从公开的模型发布里取默认推荐的那一档（CandidateModelCatalog.kt），放进应用自己的目录，再跑一遍。
 models=https://github.com/Cyletix/CyIME/releases/download/models
 put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
   $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
-put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-r6-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
+put t9_ngram-v11b-67m-v3.c3.lm t9_ngram.lm && put t9_rerank-r7-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
 $adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
 echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"

@@ -76,13 +76,13 @@ jobs:
       matrix:
         include:
           # 模拟器跑十来分钟常自己死掉（图形那层），所以短跑、多开几台。
-          - { api: 34, seed: 11, models: true, profile: pixel_6 }
-          - { api: 34, seed: 12, models: true, profile: pixel_6 }
-          - { api: 33, seed: 13, models: true, profile: pixel_3a }
-          - { api: 33, seed: 14, models: false, profile: pixel_3a }
-          - { api: 35, seed: 15, models: true, profile: pixel_tablet }
-          - { api: 34, seed: 16, models: false, profile: pixel_6, more: --settings }
-          - { api: 33, seed: 17, models: false, profile: pixel_3a, more: --settings }
+          - { api: 34, seed: 21, models: true, profile: pixel_6 }
+          - { api: 34, seed: 22, models: true, profile: pixel_6 }
+          - { api: 33, seed: 23, models: true, profile: pixel_3a }
+          - { api: 33, seed: 24, models: false, profile: pixel_3a }
+          - { api: 35, seed: 25, models: true, profile: pixel_tablet }
+          - { api: 34, seed: 26, models: false, profile: pixel_6, more: --settings }
+          - { api: 33, seed: 27, models: false, profile: pixel_3a, more: --settings }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -96,7 +96,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/models" && cd "$RUNNER_TEMP/models"
           if ${{ matrix.models }}; then
             get() { curl -fsSL --retry 5 -o "$2" "https://github.com/Cyletix/CyIME/releases/download/models/$1"; }
-            get t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm; get t9_rerank-r6-pro.onnx t9_rerank.onnx; get t9_rerank-v1.vocab t9_rerank.vocab
+            get t9_ngram-v11b-67m-v3.c3.lm t9_ngram.lm; get t9_rerank-r7-pro.onnx t9_rerank.onnx; get t9_rerank-v1.vocab t9_rerank.vocab
           fi
           ls "$ANDROID_HOME/cmdline-tools"/*/bin/retrace
       - uses: reactivecircus/android-emulator-runner@v2
