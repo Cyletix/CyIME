@@ -1,6 +1,6 @@
-"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐，这事写成这是）的固定检查：九键、14 键、26 键，真引擎，约两分钟（2026-12-27）。
+"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐，这事写成这是，问句的吗写成嘛）的固定检查：九键、14 键、26 键，真引擎，约两分钟（2026-12-27）。
 
-规则在 app/src/main/jni/librime_jni/homophone_slips.h。看三件事：
+规则在 app/src/main/jni/librime_jni/homophone_slips.h，吗 / 嘛 在 librime-t9/src/asks_with_ma.h。看三件事：
   改过来      写得太潦草了、不停地打电话 停一下以后不再是写错的那句
   不碍事      的、带、登陆 本来就对的句子（静静的顿河、打的电话、没带钥匙、台风登陆）不被改掉
   学过以后    「写的」照首选单独发过几次，长句里照样改成「写得」；亲手把整句选回「写的太潦草了」以后就不再改这一句
@@ -36,7 +36,11 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("doushiwodeshi", "都是我的事", "都是我的是"),
            ("zheshimeinamejiandan", "这事没那么简单", "这是没那么简单"), ("zheshishuishuolesuan", "这事谁说了算", "这是谁说了算"), ("zheshiwozhidao", "这事我知道", "这是我知道"),
            ("nashidouguoqule", "那事都过去了", "那是都过去了"), ("zheshitingwode", "这事听我的", "这是听我的"),
-           ("zhiyaobagaoxingjiuhao", "只要爸高兴就好", "只要把高兴就好"), ("genmahuijia", "跟妈回家", "跟马回家")]
+           ("zhiyaobagaoxingjiuhao", "只要爸高兴就好", "只要把高兴就好"), ("genmahuijia", "跟妈回家", "跟马回家"),
+           # 问句的「吗」（librime-t9/src/asks_with_ma.h，2026-12-29）
+           ("zhebushitingganjingdema", "这不是挺干净的吗", "这不是挺干净的嘛"), ("nibushiyingyuhaoma", "你不是英语好吗", "你不是英语好嘛"),
+           ("nixianzaibushigaosanlema", "你现在不是高三了吗", "你现在不是高三了嘛"), ("jiubunengxiangwodianhaoma", "就不能想我点好吗", "就不能想我点好嘛"),
+           ("zheshibushinishuolesuanma", "这事不是你说了算吗", "这事不是你说了算嘛")]
 KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdejiaobu", "匆匆的脚步", "匆匆地脚步"), ("jingjingdeyewan", "静静的夜晚", "静静地夜晚"),
         ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
         ("tashuodehenduohua", "他说的很多话", "他说得很多话"),
@@ -55,7 +59,9 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("zheshiwozhidaode", "这是我知道的", "这事我知道的"), ("zheshishuifuzede", "这是谁负责的", "这事谁负责的"), ("zheshitingshuishuode", "这是听谁说的", "这事听谁说的"),
         ("nashiguoqudeshile", "那是过去的事了", "那事过去的事了"),
         ("mazaicaodishangchicao", "马在草地上吃草", "妈在草地上吃草"), ("nibahuashuoqingchu", "你把话说清楚", "你爸话说清楚"), ("geiwoyibasan", "给我一把伞", "给我一爸伞"),
-        ("shuodeyoudaoli", "说得有道理", "说地有道理")]
+        ("shuodeyoudaoli", "说得有道理", "说地有道理"),
+        ("nijiupeipeiwoma", "你就陪陪我嘛", "你就陪陪我吗"), ("dajiadoushipengyouma", "大家都是朋友嘛", "大家都是朋友吗"), ("nidaodixiangganma", "你到底想干嘛", "你到底想干吗"),
+        ("youhuahaohaoshuoma", "有话好好说嘛", "有话好好说吗")]
 
 # 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。
 LEARNED = [([("F", "xiede")], "xiedetailiaocaole", "写得太潦草了"), ([("T", "xiede", "写的")] * 5, "xiedetailiaocaole", "写得太潦草了"),
@@ -66,7 +72,8 @@ LEARNED = [([("F", "xiede")], "xiedetailiaocaole", "写得太潦草了"), ([("T"
            ([("T", "paodezhenkuai", "跑的真快")], "paodezhenkuai", "跑的真快"),
            ([("T", "zheshizenmejiejue", "这是怎么解决")], "zheshizenmejiejue", "这是怎么解决"),
            ([("F", "zheshi")] * 3, "nashijiusuanleba", "那事就算了吧"),
-           ([("T", "chongxindengluyixia", "重新登陆一下")], "chongxindengluyixia", "重新登陆一下")]
+           ([("T", "chongxindengluyixia", "重新登陆一下")], "chongxindengluyixia", "重新登陆一下"),
+           ([("T", "zhebushitinghaoma", "这不是挺好嘛")], "zhebushitinghaoma", "这不是挺好嘛")]
 
 
 def main() -> int:

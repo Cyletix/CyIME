@@ -20,6 +20,7 @@ import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
 import com.kingzcheung.xime.ui.settings.SettingsSearchFocus
 import com.kingzcheung.xime.ui.settings.SettingsSearchIndex
 import com.kingzcheung.xime.ui.settings.ThemeSettingsContent
+import com.kingzcheung.xime.ui.settings.settingsSearchAnchor
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import org.junit.Assert.assertNull
@@ -71,6 +72,67 @@ class SettingsSearchJumpRenderTest {
         rule.waitForIdle()
         rule.onNodeWithTag("settings-search-anchor:按键字号").assertIsDisplayed()
         assertNull("定位后请求要清掉，只亮一次", SettingsSearchFocus.request)
+    }
+
+    /** #1343 报告里的那一条：智能联想页的「按键与手势 › 删除键」，要停在「删除键」那一组，不是它上面。 */
+    @Test fun deleteKeyLinkStopsAtTheDeleteKeyGroup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        KeyboardThemes.initFromConfig(context)
+        rule.mainClock.autoAdvance = false
+        SettingsSearchFocus.open(com.kingzcheung.xime.ui.settings.settingsJumpEntry("按键与手势 › 删除键")!!)
+        rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") { Page("gestures") } }
+        rule.mainClock.advanceTimeBy(2_500)
+        rule.waitForIdle()
+        val node = rule.onNodeWithTag("settings-search-anchor:删除键")
+        node.assertIsDisplayed()
+        val top = node.fetchSemanticsNode().positionInRoot.y
+        org.junit.Assert.assertTrue("那一组的开头要在屏幕上半截，现在在 $top", top in 0f..400f)
+    }
+
+    /** #1343：点说明里的指路去别的页，这一页在切页动画里自己往下翻，返回时停在了下面。 */
+    @Test fun pageBeingLeftStaysWhereItWas() {
+        val list = androidx.compose.foundation.lazy.LazyListState(3, 5)
+        rule.setContent {
+            com.kingzcheung.xime.ui.settings.SettingsSearchAutoScroll(list)
+            androidx.compose.foundation.lazy.LazyColumn(state = list) {
+                items(80) { Box(Modifier.size(100.dp)) }
+            }
+        }
+        val target = SettingsSearchIndex.first { it.title == "按键字号" }
+        Thread.sleep(5)
+        rule.runOnIdle {
+            SettingsSearchFocus.open(target, leavesPage = true)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.runOnIdle { org.junit.Assert.assertEquals(3 to 5, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
+    }
+
+    /** #1343：列表提前组合、还没排位置的那一项不算出现，等它排好了再滚过去、再亮。 */
+    @Test fun itemWithoutAPlaceIsNotTheTargetYet() {
+        val placed = androidx.compose.runtime.mutableStateOf(false)
+        open("按键字号")
+        val request = SettingsSearchFocus.request!!
+        rule.setContent {
+            XimeTheme(darkTheme = false, themeId = "soft_blue") {
+                androidx.compose.ui.layout.Layout({
+                    Box(Modifier.settingsSearchAnchor("按键字号").size(100.dp))
+                }) { items, constraints ->
+                    val item = items.single().measure(constraints)
+                    layout(item.width, item.height) { if (placed.value) item.place(0, 0) }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnIdle {
+            org.junit.Assert.assertFalse(SettingsSearchFocus.anyShown(request))
+            org.junit.Assert.assertSame(request, SettingsSearchFocus.request)
+            placed.value = true
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        // 位置是排版时才知道的：每走一小段停一下，让它通知出去、重组。
+        repeat(10) { rule.mainClock.advanceTimeBy(150); rule.waitForIdle() }
+        rule.runOnIdle { assertNull(SettingsSearchFocus.request) }
     }
 
     @Test fun renderHighlight() {

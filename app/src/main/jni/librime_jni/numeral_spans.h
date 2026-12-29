@@ -116,8 +116,11 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
     if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒" || only_ten)) {
       const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
       // 数学就是三分, 体重就是八斤, 爷爷就是一岁了: somebody who says so means the larger number.
-      const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均", "平均分", "总分", "最高", "最低", "体重",
-                                            "一共", "总共", "打折后", "这件", "时速", "全程", "水温", "气温", "室温", "倒计时", "还有", "还剩", "只剩"}) || old;
+      const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均分", "总分", "体重",
+                                            "时速", "水温", "气温", "室温", "倒计时", "还剩", "只剩"}) || old ||
+                            (before.size() > 6 && AnyEnd(before, {"还有"}));  // 离高考还有; 还有就是三天没来了 says what else there is
+      // Not 一共, 总共, 打折后, 这件, 全程, 平均, 最高, 最低: 一共就是三天, 打折后就是五块钱 are said as often as 一共九十三天, and a wrong number
+      // is worse than none (2026-12-29, made-up sentences, 26 keys: with these the ones with 就是 fell from 16 to 6 of 22).
       for (const std::size_t digits : {1, 0}) {
         const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
         if (digits && !digit) continue;

@@ -84,13 +84,14 @@ fun SettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     // 说明里的「」指路：亮哪一项和搜索点开一样；已经在那一页就只滚过去高亮，不再压一层。
     val jump: (SettingsSearchEntry) -> Unit = { target ->
-        SettingsSearchFocus.open(target)
         val current = navController.currentBackStackEntry
+        val here = settingsPageMatches(current?.destination?.route, { current?.arguments?.getString(it) }, target.target)
+        SettingsSearchFocus.open(target, leavesPage = !here)
         if (target.target == SEARCH_TARGET_CUSTOM_LAYOUT) {
             context.startActivity(android.content.Intent(context, com.kingzcheung.xime.CustomLayoutActivity::class.java))
         } else if (isKeyEditorTarget(target.target)) {
             openKeyEditorTarget(context, target.target)
-        } else if (!settingsPageMatches(current?.destination?.route, { current?.arguments?.getString(it) }, target.target)) {
+        } else if (!here) {
             runCatching { navController.navigate(target.target) }
         }
     }

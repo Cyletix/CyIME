@@ -206,6 +206,23 @@ class PressOrderTest {
         assertEquals("oy", typed.toString())
     }
 
+    /** #1341：交叠连打时，后一键在前一键出字以后、自己抬手以前先算（大写 = 先算，小写 = 出字）。 */
+    @Test fun overlappedLetterIsComputedAheadAfterTheOlderOneIsTyped() {
+        fun ahead(name: String) = Letter(name) { it.copy(onPress = {
+            val upper = name.uppercase()
+            if (!KeyPressOrder.whenOlderSettled { typed.append(upper) }) typed.append(upper)
+        }) }
+        show(ahead("n"), ahead("i"), ahead("h"))
+        touches { step ->
+            down(0, at(0)); step(); down(1, at(1)); step(); up(0); step(); down(0, at(2)); step(); up(1); step(); up(0)
+        }
+        assertEquals("NnIiHh", typed.toString())
+        typed.clear()
+        // 后一键先抬手：两个一起出，没有先算。
+        touches { step -> down(0, at(0)); step(); down(1, at(1)); step(); up(1); step(); up(0) }
+        assertEquals("Nni", typed.toString())
+    }
+
     /** One finger after the other, nothing overlapping. */
     @Test fun separateTaps() {
         show("n", "i")

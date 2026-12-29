@@ -1509,8 +1509,10 @@ class PolicyTranslation : public Translation {
     }
   }
   // The first words of the other sentences the pause weighed, up to and with the one the first candidate has otherwise
-  // (sentence_beginnings.h). The first two candidates keep their places, and so do those near the front that read all the
-  // keys: a slip looked up after a pause stands third, behind a word that reads a part.
+  // (sentence_beginnings.h). The first three candidates keep their places, and so do those near the front that read all the
+  // keys: a slip looked up after a pause stands third, behind a word that reads a part. (Three, not two, since 2026-12-29:
+  // put third, they moved what the eye was on after every fourth pause on 14 keys though the first candidate stayed, 465 of
+  // 1707 clauses, now 131; what it takes to put a wrong sentence right is the same, 5.16 taps and swipes, now 5.21.)
   void ListBeginnings(const PhraseContext& context) {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_BEGINNINGS=0 lists none.
@@ -1523,7 +1525,13 @@ class PolicyTranslation : public Translation {
     const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
     const auto weighed = first ? context.weighed() : nullptr;
     if (!weighed) return;
-    size_t place = std::min<size_t>(2, head_.size());
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_BEGINNINGS_BEHIND=2 puts them third, as before.
+    static const size_t keep = [] { const char* v = std::getenv("CYIME_BEGINNINGS_BEHIND"); return v ? static_cast<size_t>(std::atoi(v)) : 3; }();
+#else
+    constexpr size_t keep = 3;
+#endif
+    size_t place = std::min(keep, head_.size());
     for (size_t i = place; i < head_.size() && i < place + 6; ++i)
       if (head_[i]->end() == end_) place = i + 1;
     std::set<string> listed;

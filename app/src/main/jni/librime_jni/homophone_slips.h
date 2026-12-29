@@ -27,10 +27,12 @@ constexpr double kWords = 0.15;
 // (build_particle_set.py there), and phrases in which the 的 is right though the other reads as well (静静的顿河, 打的电话, 他送的
 // 真贵). Fifty more pairs (在再, 做作, 那哪, 坐座, 吗嘛, 是事, 有又 ...) were tried: the models are not off there, and asked about
 // the first sentence once more they righted 1 and spoilt 8 of 2160. Nor is 得 or 地 taken back for 的: 时不时地, 说得有道理.
+// 2026-12-29, r7-pro, 26 keys, clauses nothing was tuned on: of 149 written with 的 for 得 or 地 62 were put right, now 89; of 249 with 的 as it
+// should be 4 were spoilt, now 6.
 inline const std::vector<Pair>& Pairs() {
   static const std::vector<Pair> pairs = {
-      {"的", "得", "de", 0.75},
-      {"的", "地", "de", 1.25},
+      {"的", "得", "de", 1.5},
+      {"的", "地", "de", 2.0},
       {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
       {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
       {"帐", "账", "zhang", 1.0},
@@ -125,7 +127,11 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
 inline bool FourSayHow(const std::string& text, std::size_t next) {
   if (next + 12 > text.size() || !Closes(text, next + 12)) return false;
   const std::string a = text.substr(next, 3), b = text.substr(next + 3, 3), c = text.substr(next + 6, 3), d = text.substr(next + 9, 3);
-  if (a == b && c == d) return !OneOf(a, 0, {"爸", "妈", "爷", "奶", "哥", "姐", "弟", "妹", "宝"});
+  if (a == b && c == d)
+    return !OneOf(a, 0, {"爸", "妈", "爷", "奶", "哥", "姐", "弟", "妹", "宝"}) &&
+           // 路边长的花花草草, 收拾的瓶瓶罐罐: things.
+           !OneOf(text, next, {"花花草草", "瓶瓶罐罐", "坛坛罐罐", "盆盆罐罐", "锅锅碗碗", "猫猫狗狗", "山山水水", "条条框框", "汤汤水水", "方方面面", "是是非非",
+                               "点点滴滴", "沟沟坎坎", "枝枝叶叶", "家家户户", "风风雨雨", "恩恩怨怨", "日日夜夜"});
   if (a == c && b != d) return OneOf(a, 0, {"没", "不", "又", "一", "半", "有", "大", "七", "无"});  // 没完没了, 不三不四, 一模一样, 有模有样
   return OneOf(text, next, {"一动不动", "一干二净", "一言难尽", "一身是汗", "满头大汗", "满身是汗", "前仰后合", "稀里哗啦", "鼻青脸肿", "不可开交", "井井有条",
                             "滚瓜烂熟", "面红耳赤", "一塌糊涂", "目瞪口呆", "眼花缭乱", "精疲力尽", "筋疲力尽", "手忙脚乱", "心惊肉跳", "屁滚尿流", "语无伦次",
@@ -156,12 +162,22 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"}))
       *pull = 0;
     // 感谢你们一如既往的支持, 设计更改的批准: a noun, whatever stands in front.
-    if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系"})) return false;
+    if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系",
+                           "历史", "事实", "现实", "原因", "结果", "条件", "环境", "问题"})) return false;  // 客观的历史存在吗
     // 找个地方的吃饭, 什么时候的火车.
-    if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市"})) return false;
+    if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市",
+                                  "有头有脸", "有血有肉", "有钱有势", "有权有势", "有情有义", "有名有姓"})) return false;
+    // 成功的合作, 正式的邀请, 自然的呼唤 and nothing else: a phrase, and with what is rather a quality than a manner 的 is as good. With the pull
+    // 7 of 30 such became 地 (2026-12-29). Not for the others: 拼命的赚钱, 认真的听讲, 大声的朗读 want it.
+    if (at == 6 && next + 6 == text.size() &&
+        OneOf(text, 0, {"成功", "正式", "温柔", "真诚", "自然", "全面", "完美", "幸福", "健康", "深刻", "明显", "自由", "友好", "热情", "简单", "合理",
+                        "公平", "系统", "完整", "优雅", "深情", "亲切", "秘密", "公开", "意外", "惊喜", "痛苦", "愉快", "快乐", "紧张", "严格", "强烈",
+                        "清晰", "明确", "详细", "具体", "有效", "无聊", "长久", "持续", "频繁", "默契", "郑重", "隆重", "突然"})) *pull = 0;
     *after_long = !Adverbial(text, at);
     return true;
   }
+  // 孩子们笑的声音, 他哭的样子.
+  if (OneOf(text, next, {"声音", "样子", "时候", "表情", "原因", "地方", "次数", "日子", "程度", "感觉", "理由", "方式", "速度"})) return false;
   // 好得很, 闷得慌: a sentence does not end in 的很, nor in 的慌.
   if (OneOf(text, next, {"慌了", "慌啊", "慌吗", "慌呢"}) || (next + 3 == text.size() && OneOf(text, next, {"很", "慌"}))) {
     *pull = 4;
@@ -174,16 +190,20 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵",
                                                                        "掉", "涨", "跌", "卡", "漏", "胖", "瘦", "酸", "裂", "冷",
                                                                        "亏", "输", "褪", "颠", "喘", "晃"})) {
-    *pull = 1.5;
+    *pull = 2.25;
     return true;
   }
-  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) With more than
-  // 1.5 我买的很便宜 and 他送的真贵 are lost, without it 0.75, or 打的电话 and 穿的衣服 are.
+  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) 我买的很便宜 and
+  // 他送的真贵 are seen to below. The pulls of 得 and 地 were set again on 2026-12-29 for t9_rerank-r7-pro, which 1.16.14 comes with: it is
+  // further off than the models before it. See Pairs().
   const bool how = OneOf(text, next, {"很", "太", "真", "挺", "更", "怎么", "这么", "那么", "有点", "比较", "越", "非常", "特别", "像",
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
                                       "睁不开", "合不拢", "团团转", "直发", "直冒", "直跳", "直哆嗦",
                                       "发抖", "发慌", "发麻", "发烫"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
+  // 便宜的太差了, 热的真舒服, 贵的更好看: the one that is so. (热得受不了, 冷得要命 do not go on like this.)
+  if (OneOf(text, next, {"很", "太", "真", "挺", "更", "比较", "非常", "特别", "有点"}) &&
+      EndsWithOneOf(text, at, {"便宜", "凉快", "热", "冷", "贵", "大", "小", "新", "旧", "坏", "辣", "甜", "咸", "酸", "苦", "冰", "短", "厚", "薄"})) return false;
   // 气得我睡不着, 吓得他一动不动.
   const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
   // 长得还挺漂亮, 管得也太严了; 大的也挺好 is as good. Not 磕磕绊绊的也很正常.
@@ -199,8 +219,12 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                     !(OneOf(text, next, {"跟"}) && EndsWithOneOf(text, at, {"说", "吃", "喝"}));
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
-  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) &&
-      (EndsWithOneOf(text, at, {"打"}) || !CanBeDone(text, next))))) return false;  // 我打的回来的: a taxi
+  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || !FourSayHow(text, next))) {
+    if (whose || EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next)) return false;  // 我打的回来的: a taxi; 没写完的起来
+    if (!OneOf(text, 0, {"我", "你", "您", "他", "她", "咱", "谁"})) *pull = 0.75;  // 排队的进去吧, 迟到的出来 are as good as 扛得起
+  }
+  if (whose && !how && !struck && !made) *pull = 0.75;  // 你们的高多了
+  if (like && !made && OneOf(text, next, {"跟我", "跟你", "跟他", "跟她"})) *pull = 0.75;  // 我用的跟你一样
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
@@ -209,8 +233,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // thing itself that is good or too little, not how it was done.
   // 该说的我都说了, 干什么吃的你.
   if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲", "吃", "喝"})) ||
-      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租"})) *pull = 0;
-  else if (how) *pull = 1.5;
+      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租", "摘", "种", "要"})) *pull = 0;
+  else if (how) *pull = 2.25;
   return true;
 }
 
