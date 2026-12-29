@@ -5,6 +5,7 @@
 // comes first, and on letter keyboards the right one is not even made. So after the pause the first sentence is read once
 // more with the other character (CandidatePolicy::HomophoneToLead). How far apart the two are says clearly which is meant;
 // `pull` is what the models are off by. No librime types here (test/homophone_slips_test.cc).
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -238,6 +239,64 @@ inline double WhatCameOfIt(const std::string& text, std::size_t at, bool whose) 
   return 0;
 }
 
+// 看得出来, 用得上, 受得了: said as one word, and with 的 it is none, wherever it stands (CanBeDone: only at the end, any verb).
+inline bool SaidAsOne(const std::string& text, std::size_t at) {
+  struct Verb { const char* verb; std::vector<const char*> done; };
+  static const std::vector<Verb> all = {
+      {"看", {"出来", "出", "上", "懂", "见", "清", "起", "惯", "开", "下去", "过去"}}, {"拿", {"出来", "出", "起", "动", "下"}}, {"用", {"上", "着", "了", "完"}},
+      {"想", {"开", "起来", "通", "出来", "到"}}, {"受", {"了", "起", "住"}}, {"买", {"起", "到"}}, {"说", {"过去", "出口", "清", "通", "准", "上话"}},
+      {"谈", {"来", "拢"}}, {"合", {"来", "上"}}, {"配", {"上"}}, {"搭", {"上"}}, {"对", {"起", "上"}}, {"吃", {"下", "完", "消", "惯", "起", "上饭"}},
+      {"记", {"住", "清"}}, {"信", {"过"}}, {"忍", {"住", "了"}}, {"撑", {"住"}}, {"沉", {"住"}}, {"靠", {"住"}}, {"比", {"上", "过"}}, {"赶", {"上", "及"}},
+      {"来", {"及"}}, {"顾", {"上", "过来"}}, {"轮", {"到", "着"}}, {"做", {"到", "出来", "出", "了"}}, {"听", {"懂", "见", "清", "进去", "出来"}},
+      {"数", {"过来", "清"}}, {"忙", {"过来"}}, {"玩", {"起", "转"}}, {"养", {"起", "活"}}, {"惹", {"起"}}, {"付", {"起"}}, {"输", {"起"}}, {"经", {"起", "住"}},
+      {"住", {"下", "起"}}, {"放", {"下"}}, {"装", {"下"}}, {"坐", {"下", "住"}}, {"容", {"下"}}, {"睡", {"着"}}, {"管", {"着", "了", "住"}}, {"划", {"来"}},
+      {"打", {"过", "开", "通"}}, {"跑", {"掉", "动", "了"}}, {"走", {"开", "动", "了"}}, {"抬", {"起", "动"}}, {"干", {"了", "动"}}, {"担", {"起"}},
+      {"扛", {"住", "起"}}, {"嫁", {"出去"}}, {"豁", {"出去"}}, {"进", {"去", "来"}}, {"出", {"去", "来"}}, {"回", {"来", "去"}}, {"离", {"开"}}, {"治", {"好"}}, {"瞒", {"住", "过"}}};
+  const std::size_t next = at + 3;
+  for (const auto& one : all) {
+    if (!EndsWithOneOf(text, at, {one.verb})) continue;
+    for (const std::string done : one.done) {
+      if (text.compare(next, done.size(), done) != 0) continue;
+      const std::size_t end = next + done.size();
+      // Only before what may follow it: 看的出版社, 买的起重机, 配的上衣, 听的清华讲座 begin another word.
+      if (end < text.size() &&
+          !OneOf(text, end, {"了", "吗", "吧", "啊", "呢", "呀", "嘛", "么", "的", "你", "我", "他", "她", "您", "咱", "它", "这", "那", "人家", "别人", "自己", "孩子", "房", "什么", "谁", "任何", "一个", "一条",
+                             "不", "就", "才", "也", "还", "都", "吃", "看医", "头", "气", "饭", "但", "可", "所以"})) continue;
+      // 我吃的完了, 买的到了, 听的懂了: it is over.
+      if (OneOf(text, end, {"了"}) && !(done == "了" || done == "起来" || done == "过去" || done == "通" || done == "上")) continue;
+      if (OneOf(text, end, {"头等", "头发", "头条", "头挺", "头不", "头就", "头很", "头还", "气球", "饭菜", "饭店", "一个人", "可乐", "都市", "他人"})) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+// 变得, 显得, 活得: what stands in front hardly ever has a 的 behind it that goes on; and what only says how: 确实不好, 多厉害, 再像点.
+inline double SaysHowAtLength(const std::string& text, std::size_t at, bool whose) {
+  const std::size_t next = at + 3;
+  if (whose) return 0;
+  if (EndsWithOneOf(text, at, {"会变", "多变", "善变", "快活", "生活", "干活", "鲜活", "贫穷", "很穷", "最穷", "明显", "好活", "大活", "小丑", "最丑", "很丑", "农活", "家务活", "累活", "重活", "绝活", "减胖"})) return 0;
+  const bool only = EndsWithOneOf(text, at, {"变", "显", "活", "混", "穷", "丑", "蠢", "胖", "打扮", "表现", "长", "嫁", "恢复", "准备", "相处", "收拾", "布置", "安排", "描述", "形容", "控制", "掌握"});
+  if (OneOf(text, next, {"确实", "果然", "忒", "好着呢", "多好", "多厉害", "多漂亮", "多像", "多开心", "多难", "多快", "多累", "不是很", "不是一", "不是那么", "不咋", "不大", "不愉快", "不容易",
+                         "不值", "再好", "再像", "再详细", "再多", "再快", "没错", "没你", "没有我", "没有你", "没有他", "没有以前", "没有想", "没以前", "再也", "一点也不", "一点都不", "连自己", "几乎", "简直",
+                         "可开心了", "可好了", "可吓人了", "可激动了"}) &&
+      !OneOf(text, next, {"没错的"}) &&
+      (only || EndsWithOneOf(text, at, {"做", "过", "睡", "玩", "写", "画", "唱", "跳", "演", "跑", "聊", "吃", "花", "起", "走", "学", "考", "打", "想", "想象", "累", "忙", "热", "冷", "疼", "贵", "便宜", "高兴", "紧张", "差", "穿", "干",
+                                        "拍", "教", "开", "骂", "哭", "笑", "气", "分析", "修", "搞", "弄", "搀", "甜", "丢"})))
+    return only ? 2.25 : 1.5;
+  for (const std::string word : {"精致", "突然", "值", "难听", "干脆", "将就", "正好", "一样", "容易", "愉快", "舒坦", "珠光宝气", "天衣无缝", "头破血流", "八九不离十", "溜溜的", "一穷二白", "美美的", "白白胖胖", "好好的",
+                                 "一般", "还行", "敞亮", "狼狈", "憋屈", "滋润", "麻利", "细致", "大方", "得体", "老练", "熟练", "流利", "标准", "失败", "成功", "密", "旺", "齐", "全", "勤", "猛", "死", "圆"})
+    if (text.compare(next, word.size(), word) == 0 && Closes(text, next + word.size()) &&
+        (only || EndsWithOneOf(text, at, {"做", "过", "睡", "玩", "写", "画", "唱", "跳", "演", "跑", "聊", "起", "走", "学", "考", "打", "穿", "干", "教", "开", "修", "弄", "搞", "来", "分", "花", "背", "骂", "哭", "死", "下", "切", "摆"})))
+      return 1.5;
+  // 穷得就剩钱了, 活得像个人样, 胖得没人理: only these, and a noun is not likely.
+  if (only && !EndsWithOneOf(text, at, {"长", "准备", "安排", "收拾"}) &&
+      OneOf(text, next, {"没人", "没钱", "没地方", "没出息", "就剩", "只剩", "就这么", "还不", "也不", "越来越", "更加", "不敢", "不像", "不如", "不一样", "跟", "像", "比", "这么", "那么", "无", "格外", "尤其", "异常", "如此", "十分", "相当", "极其", "极"}) &&
+      !OneOf(text, next, {"比赛", "比较"}))
+    return 1.5;
+  return 0;
+}
+
 // The pull of `pair` for the 的 at `at`; false: not to be asked about there.
 inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull, bool* after_long) {
   const std::size_t next = at + 3;
@@ -318,7 +377,11 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
   if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || !FourSayHow(text, next))) {
-    if (const double more = WhatCameOfIt(text, at, whose); more > 0) {
+    if (SaidAsOne(text, at)) {
+      *pull = 3;
+      return true;
+    }
+    if (const double more = std::max(WhatCameOfIt(text, at, whose), SaysHowAtLength(text, at, whose)); more > 0) {
       *pull = more;
       return true;
     }

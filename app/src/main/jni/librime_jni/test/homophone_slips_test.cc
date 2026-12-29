@@ -29,7 +29,7 @@ int main() {
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   CHECK(Pull("好的很", "好得很") == 4 && Pull("心里闷的慌", "心里闷得慌") == 4 && Pull("他的慌张", "他得慌张") == -1);
   // Four characters that say how, up to the end; whether it can be done; what it made of somebody; what it is like (2026-12-28).
-  for (const char* text : {"路上堵的一动不动", "字写的歪歪扭扭的", "这雨下的没完没了", "屋里收拾的干干净净", "我憋的住", "你也做的出来", "我扛的起吗", "弄的我很烦躁",
+  for (const char* text : {"路上堵的一动不动", "字写的歪歪扭扭的", "这雨下的没完没了", "屋里收拾的干干净净", "我憋的住", "弄的我很烦躁",
                            "搞的人家措手不及", "瘦的跟猴似的", "拍照把我拍的好胖", "日子过的踏实", "她长的可漂亮了", "时间过的还行", "破的不能再破了"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == 1.5);
   CHECK(Pull("头晕的厉害想吐", "头晕得厉害想吐") == 2.25 && Pull("太阳晒的头疼", "太阳晒得头疼") == 1.5 && Pull("她长的还挺漂亮", "她长得还挺漂亮") == 1.5);
@@ -55,6 +55,12 @@ int main() {
   // Somebody's, or things.
   for (const char* text : {"奶奶的腿都肿了", "我的头疼", "你的比我贵", "晒的被子都收了", "打球打的都是新手", "洗衣服洗的手套", "走的比来的多", "大的能塞进去吗", "公司的直属领导", "脸上的发亮的东西",
                            "刚洗的头发都干了", "教练的嗓子都哑了", "校长的比老师早到", "看门的直打盹", "好的我头疼先睡了", "爱跳的腿都细", "你切的我不想吃", "帮忙的连水都没喝"})
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
+  // Said as one word (was 1.5 at the end, 0.75 behind another word, not asked before more), and how it is at length (2026-12-30).
+  for (const char* text : {"你也做的出来", "我扛的起吗", "这我看的出来", "哪条用的上", "你对的起我吗", "时间来的及", "还用的着我养", "买的起房", "说的过去"})
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == 3);
+  CHECK(Pull("变的确实不太好", "变得确实不太好") == 2.25 && Pull("事情做的确实不对", "事情做得确实不对") == 1.5 && Pull("最近穷的没钱网购", "最近穷得没钱网购") == 1.5 && Pull("孩子来的突然", "孩子来得突然") == 1.5);
+  for (const char* text : {"他看的出版社不同", "买的起重机", "配的上衣", "听的清华讲座", "我说的上海那家", "用的上好的木料", "比的上一届", "我吃的完了", "买的到了", "忍的住院了", "活的都卖了", "丑的不想要", "学的都忘了", "很穷的没钱"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   // What is 得 or 地 already stays.
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
