@@ -51,6 +51,19 @@ class OverlappedHandwritingRecognizerTest {
         assertEquals("中", result.segments.single().candidates.first().char)
     }
 
+    /** 上一个字还在认，笔迹就清掉了（点了候选、换了输入框）：认完写回来的结果不能给下一个笔画数相同的字用。 */
+    @Test
+    fun `正在认时清掉笔迹下一个字不沿用上一个的结果`() {
+        val recognizer = OverlappedHandwritingRecognizer()
+        val first = recognizer.recognizeDeferred(strokesOf(3), fastPredictFn = { _, _ -> cand("大", .95f) },
+            finalPredictFn = { _, _ -> recognizer.reset(); cand("大", .95f) })
+        assertEquals("大", first.segments.single().candidates.first().char)
+        val other = strokesOf(3).map { stroke -> stroke.map { Pair(it.first + 50f, it.second + 50f) } }
+        val second = recognizer.recognizeDeferred(other, fastPredictFn = { _, _ -> cand("小", .95f) },
+            finalPredictFn = { _, _ -> cand("小", .95f) })
+        assertEquals("小", second.segments.single().candidates.first().char)
+    }
+
     @Test
     fun `单字未分裂时切为一段`() {
         // 假模型：任意段都识别为"张"（单段分数最高，无更优切分）

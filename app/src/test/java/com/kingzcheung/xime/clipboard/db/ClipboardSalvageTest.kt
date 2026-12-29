@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -212,6 +213,31 @@ class ClipboardSalvageTest {
         ClipboardSalvage.forgetAsides(file)
         assertTrue(dir.list()!!.none { ".damaged-" in it })
         assertArrayEquals(before, file.readBytes())
+    }
+
+    /** 新库已经换上、旧日志还没删时进程没了：下次启动只删旧日志，不能放回新库旁边。 */
+    @Test
+    fun `an interruption right after the swap keeps the rebuilt database`() {
+        filled()
+        val wal = File(file.path + "-wal")
+        if (!wal.isFile || wal.length() == 0L) wal.writeBytes(ByteArray(4152) { 7 })
+        val leaf = file.readBytes().let { bytes -> (1 until bytes.size / 4096).first { bytes[it * 4096].toInt() == 13 } }
+        RandomAccessFile(file, "rw").use { it.seek(leaf * 4096L); it.write(ByteArray(4096)) }
+        try {
+            ClipboardSalvage.beforeReplaceHookForTest = { stage ->
+                if (stage == "after_replace") throw RuntimeException("simulated crash right after the swap")
+            }
+            assertTrue(runCatching { ClipboardSalvage.repair(file) }.isFailure)
+        } finally {
+            ClipboardSalvage.beforeReplaceHookForTest = null
+        }
+        val rebuilt = file.readBytes()
+        assertTrue("旧日志还暂存着", file.parentFile!!.list()!!.any { ".replacing" in it })
+        assertNull("新库是好的，不用再救", ClipboardSalvage.repair(file))
+        assertArrayEquals(rebuilt, file.readBytes())
+        assertFalse("旧日志不能回到新库旁边", wal.isFile)
+        assertTrue(file.parentFile!!.list()!!.none { ".replacing" in it || ".rebuilt" in it })
+        assertTrue(readBack().size >= 300)
     }
 
     @Test
