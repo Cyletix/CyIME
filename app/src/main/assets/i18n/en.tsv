@@ -2292,6 +2292,9 @@ settings-fold:语言键切换方式	=
 布局与符号	Layouts & symbols
 标点与上屏	Punctuation & commit
 横竖屏分开记布局	Separate layouts for portrait and landscape
+中文标点改回全角	Restore full-width Chinese punctuation
+已改回，中文键盘打出来是 ，。？！	Restored. The Chinese keyboard now types ，。？！
+现在打出来是半角的 , . ? !，点一下改回 ，。？！。键盘菜单里的「全角」「半角」也能换	Chinese punctuation is currently half-width (, . ? !). Tap to restore ，。？！. You can also switch it in the keyboard menu (全角 / 半角)
 标点上屏首选	Commit top candidate on punctuation
 输入成对符号	Type paired symbols
 数字后标点自动半角	Half-width punctuation after digits

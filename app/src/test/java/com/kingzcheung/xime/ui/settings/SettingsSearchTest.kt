@@ -30,6 +30,17 @@ class SettingsSearchTest {
         assertTrue("用自己的图片" in titles("gif"))
     }
 
+    /** #1187、#1329：误点了键盘菜单里的「全角」，中文标点一直是半角，在设置里搜不到怎么改回来。 */
+    @Test fun halfWidthPunctuationCanBeRestoredFromSearch() {
+        val title = "中文标点改回全角"
+        for (query in listOf("中文标点", "英文标点", "全角", "半角", "标点变成英文", "中文逗号")) {
+            val found = searchSettings(query)
+            assertTrue(query, withPunctuationWidthState(found, fullWidth = false).any { it.title == title })
+            assertFalse(query, withPunctuationWidthState(found, fullWidth = true).any { it.title == title })
+        }
+        assertEquals(title, titles("中文标点").first())
+    }
+
     @Test fun emojiReturnHasItsOwnSearchableSwitch() {
         for (query in listOf("emoji", "表情锁定", "非锁定", "输入界面")) {
             assertTrue(query, "选完 Emoji 自动返回" in titles(query))
