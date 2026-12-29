@@ -1,7 +1,7 @@
 """Regenerate the optional CyIME catalog and its versioned XIPKs (requires PyYAML).
 
 插件改了（plugins/<名>/ 里的 manifest.yaml 升版本号）以后跑一遍，把新包和 store/plugins/index.yaml 一起提交：
-安装包和商店带的都是这里的包，不跑的话用户拿到的一直是旧版（1.16.9～1.16.14 的翻译就是这样，#1352）。
+安装包和商店带的都是这里的包，不跑的话用户拿到的一直是旧版（1.16.8～1.16.14 的翻译就是这样，#1352）。
 没升版本号却改了内容会报错；旧版本留在目录里，还能下载。`--check` 只查不写，PluginPackagesCurrentTest 也会查。
 """
 from pathlib import Path
