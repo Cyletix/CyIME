@@ -105,6 +105,10 @@ object CyInkZhRecognizer {
     private var sessionBoundary: OrtSession? = null
     private var meta: Meta? = null
     @Volatile private var rareTemplates: HanziRareTemplates? = null
+    /** [invalidateRareTemplates] 记的一笔，只由 [ensureAuxLoaded] 清掉。 */
+    @Volatile private var rareStale = false
+    /** 模板读过了但用不上（和手上的模型对不上）：不要每写一个字都重算一遍模型哈希、重读一遍模板。 */
+    private var rareTried = false
     @Volatile private var frequency: Map<String, Int> = emptyMap()
     private val segCache = object : LinkedHashMap<SegCacheKey, SegCacheValue>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SegCacheKey, SegCacheValue>?): Boolean =
@@ -125,8 +129,18 @@ object CyInkZhRecognizer {
 
     fun isAvailable(context: Context): Boolean = hasMinimumFiles(dir(context))
 
-    @Synchronized
-    fun ensureLoaded(context: Context): Boolean {
+    /** 加载、识别都在这里面；放掉从不等它（见 [ReleaseGate]）。 */
+    internal val gate = ReleaseGate(::closeAll)
+
+    fun ensureLoaded(context: Context): Boolean = gate.use { load(context) }
+
+    /** 预热：连生僻字模板、字频、:inference 里的手写模型一起备好。以前这几样等第一个字写完才读，那个字出得慢。后台线程调用。 */
+    fun warmUp(context: Context) {
+        gate.use { if (load(context)) ensureAuxLoaded(context) }
+    }
+
+    /** 只在 [gate] 里调用。 */
+    private fun load(context: Context): Boolean {
         if (session2d != null && meta != null) return true
         if (!isAvailable(context)) return false
         return try {
@@ -162,25 +176,29 @@ object CyInkZhRecognizer {
         } catch (t: Throwable) {
             Log.e(TAG, "load CyInk-Zh failed", t)
             FileLogger.e(TAG, "load CyInk-Zh failed", t)
-            release()
+            closeAll()
             false
         }
     }
 
-    @Synchronized
+    /** 模板或手写模型换了：下次识别前重读。不等正在识别的那次。 */
     fun invalidateRareTemplates() {
+        rareStale = true
         rareTemplates = null
-        segCache.clear()
     }
 
-    @Synchronized
-    fun release() {
+    /** 放掉模型；正在识别时由识别的线程用完再放，这里不等（主线程会调）。 */
+    fun release() = gate.release()
+
+    /** 只在 [gate] 里调用。 */
+    private fun closeAll() {
         runCatching { session2d?.close() }
         runCatching { sessionBoundary?.close() }
         session2d = null
         sessionBoundary = null
         meta = null
         rareTemplates = null
+        rareTried = false
         frequency = emptyMap()
         segCache.clear()
     }
@@ -198,7 +216,14 @@ object CyInkZhRecognizer {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** 只在 [gate] 里调用。 */
     private fun ensureAuxLoaded(context: Context) {
+        if (rareStale) {
+            rareStale = false
+            rareTemplates = null
+            rareTried = false
+            segCache.clear()
+        }
         runCatching { HandwritingEngine.initialize(context, com.kingzcheung.xime.settings.InputLanguage.CHINESE) }
         if (frequency.isEmpty()) {
             runCatching {
@@ -213,10 +238,11 @@ object CyInkZhRecognizer {
                 if (map.isNotEmpty()) frequency = map
             }
         }
-        if (rareTemplates == null) {
+        if (rareTemplates == null && !rareTried) {
             runCatching {
                 val packCopies = HandwritingRarePack.copies(context)
                 if (packCopies.isEmpty()) return@runCatching
+                rareTried = true
                 val personal = HandwritingEngine.personalModelFile(context).isFile
                 val ochFile = File(ModelStorage.getModelDir(context, "ochwpro"), "ochwpro.onnx")
                 val modelSha = if (personal || !ochFile.isFile) null else runCatching { sha256File(ochFile) }.getOrNull()
@@ -297,15 +323,20 @@ object CyInkZhRecognizer {
     }
 
     /** 单字双流识别（供 [HandwritingJoin] 停顿合字等单字场景复用），分数为校准后概率 `(0, 1]`。 */
-    @Synchronized
     fun recognizeSingle(
         context: Context,
         strokes: List<List<Pair<Float, Float>>>,
         topK: Int = 8,
+    ): List<HandwritingCandidate> = gate.use { single(context, strokes, topK) }
+
+    private fun single(
+        context: Context,
+        strokes: List<List<Pair<Float, Float>>>,
+        topK: Int,
     ): List<HandwritingCandidate> {
         val clean = strokes.filter { it.isNotEmpty() }
         if (clean.isEmpty() || topK <= 0) return emptyList()
-        if (!ensureLoaded(context)) return emptyList()
+        if (!load(context)) return emptyList()
         ensureAuxLoaded(context)
         val e = env ?: return emptyList()
         val s2 = session2d ?: return emptyList()
@@ -330,7 +361,6 @@ object CyInkZhRecognizer {
      *
      * [gaps] 为归一化笔间停顿（毫秒，长度可空）；[checkActive] 在重型切分推理前调用，用于响应协程取消。
      */
-    @Synchronized
     fun recognizeUnified(
         context: Context,
         strokes: List<List<Pair<Float, Float>>>,
@@ -338,10 +368,19 @@ object CyInkZhRecognizer {
         filter: (List<HandwritingCandidate>) -> List<HandwritingCandidate> = { it },
         checkActive: () -> Unit = {},
         gaps: List<Long> = emptyList(),
+    ): List<OverlappedHandwritingRecognizer.Segment> = gate.use { unified(context, strokes, topK, filter, checkActive, gaps) }
+
+    private fun unified(
+        context: Context,
+        strokes: List<List<Pair<Float, Float>>>,
+        topK: Int,
+        filter: (List<HandwritingCandidate>) -> List<HandwritingCandidate>,
+        checkActive: () -> Unit,
+        gaps: List<Long>,
     ): List<OverlappedHandwritingRecognizer.Segment> {
         val clean = strokes.filter { it.isNotEmpty() }
         if (clean.isEmpty() || topK <= 0) return emptyList()
-        if (!ensureLoaded(context)) return emptyList()
+        if (!load(context)) return emptyList()
         ensureAuxLoaded(context)
         val e = env ?: return emptyList()
         val s2 = session2d ?: return emptyList()

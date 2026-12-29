@@ -417,7 +417,7 @@ fun HandwritingKeyboardLayout(
             if (recognitionLanguage == InputLanguage.CHINESE &&
                 com.kingzcheung.xime.handwriting.CyInkZhRecognizer.isAvailable(context)
             ) {
-                com.kingzcheung.xime.handwriting.CyInkZhRecognizer.ensureLoaded(context)
+                com.kingzcheung.xime.handwriting.CyInkZhRecognizer.warmUp(context)
             }
             HandwritingEngine.initialize(context, recognitionLanguage)
         }
