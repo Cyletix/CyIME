@@ -19,6 +19,7 @@
 #include <person_names.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
+#include <still_short.h>
 #include <thing_sent.h>
 
 namespace rime {
@@ -38,6 +39,9 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   // 收款码发我, not 收款码打我 (thing_sent.h).
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::SaysThingSent(texts[j])) (*scores)[j] += cyime::ThingSentGain();
+  // 还差两个人, not 哈哈哈两个人 (still_short.h).
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j]) && cyime::SaysStillShort(texts[j])) (*scores)[j] += cyime::StillShortGain();
   if (!ngram) return;
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word, double weight) {
