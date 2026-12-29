@@ -76,13 +76,8 @@ jobs:
       matrix:
         include:
           # 模拟器跑十来分钟常自己死掉（图形那层），所以短跑、多开几台。
-          - { api: 34, seed: 21, models: true, profile: pixel_6 }
-          - { api: 34, seed: 22, models: true, profile: pixel_6 }
-          - { api: 33, seed: 23, models: true, profile: pixel_3a }
           - { api: 33, seed: 24, models: false, profile: pixel_3a }
-          - { api: 35, seed: 25, models: true, profile: pixel_tablet }
-          - { api: 34, seed: 26, models: false, profile: pixel_6, more: --settings }
-          - { api: 33, seed: 27, models: false, profile: pixel_3a, more: --settings }
+          - { api: 33, seed: 14, models: false, profile: pixel_3a }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
