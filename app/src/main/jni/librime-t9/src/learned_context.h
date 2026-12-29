@@ -348,10 +348,12 @@ class LearnedContext {
     return changed;
   }
 
-  // What picking `word` a piece at a time counted inside it (紫 after 刘, 陌 after 刘紫) is taken back when the word is
-  // forgotten: those built 刘紫陌 again at once, first as before, and forgetting it once more found nothing. `uses`: how often
-  // the word was committed. No piece loses more than that, nor more than kPieceUses: 明天 after 我们 was typed in many other
-  // sentences too and stays when 我们明天下午一起 is forgotten. Returns the keys changed.
+  // What picking `word` a piece at a time counted for its last piece (陌 after 紫, after 刘紫, after 叫刘紫) is taken back when
+  // the word is forgotten: it built 刘紫陌 again at once, first as before, and forgetting it once more found nothing. `uses`:
+  // how often the word was committed. No piece loses more than that, nor more than kPieceUses: 明天 after 我们 was typed in
+  // many other sentences too and stays when 我们明天下午一起 is forgotten. Only pieces that end the word: nothing says which
+  // inner ones it added, and 紫 after 刘 of 刘紫薇, or 下 after 天 of other sentences, went with it (2026-12-30 review).
+  // Returns the keys changed.
   static constexpr double kPieceUses = 3.0;
   std::vector<std::string> ForgetPieces(const std::string& word, double uses) {
     std::vector<std::string> changed;
@@ -367,8 +369,15 @@ class LearnedContext {
       if (before.empty()) continue;
       bool any = false;
       for (auto& entry : place.second.words) {
-        const std::string span = before + entry.first;
-        if (at_start ? word.rfind(span, 0) != 0 : word.find(span) == std::string::npos) continue;
+        const std::string& piece = entry.first;
+        if (piece.empty() || piece.size() >= word.size() ||
+            word.compare(word.size() - piece.size(), piece.size(), piece) != 0) continue;
+        // What came before the last piece: inside the word (紫 of 刘紫 before 陌), or reaching back past its start (叫刘).
+        const std::string rest = word.substr(0, word.size() - piece.size());
+        const auto ends = [](const std::string& text, const std::string& tail) {
+          return text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0;
+        };
+        if (!(ends(rest, before) && (!at_start || before == rest)) && !ends(before, rest)) continue;
         entry.second = std::max(0.0, entry.second - amount);
         any = true;
       }
