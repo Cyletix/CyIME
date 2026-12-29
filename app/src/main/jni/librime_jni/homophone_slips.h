@@ -127,7 +127,11 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
 inline bool FourSayHow(const std::string& text, std::size_t next) {
   if (next + 12 > text.size() || !Closes(text, next + 12)) return false;
   const std::string a = text.substr(next, 3), b = text.substr(next + 3, 3), c = text.substr(next + 6, 3), d = text.substr(next + 9, 3);
-  if (a == b && c == d) return !OneOf(a, 0, {"爸", "妈", "爷", "奶", "哥", "姐", "弟", "妹", "宝"});
+  if (a == b && c == d)
+    return !OneOf(a, 0, {"爸", "妈", "爷", "奶", "哥", "姐", "弟", "妹", "宝"}) &&
+           // 路边长的花花草草, 收拾的瓶瓶罐罐: things.
+           !OneOf(text, next, {"花花草草", "瓶瓶罐罐", "坛坛罐罐", "盆盆罐罐", "锅锅碗碗", "猫猫狗狗", "山山水水", "条条框框", "汤汤水水", "方方面面", "是是非非",
+                               "点点滴滴", "沟沟坎坎", "枝枝叶叶", "家家户户", "风风雨雨", "恩恩怨怨", "日日夜夜"});
   if (a == c && b != d) return OneOf(a, 0, {"没", "不", "又", "一", "半", "有", "大", "七", "无"});  // 没完没了, 不三不四, 一模一样, 有模有样
   return OneOf(text, next, {"一动不动", "一干二净", "一言难尽", "一身是汗", "满头大汗", "满身是汗", "前仰后合", "稀里哗啦", "鼻青脸肿", "不可开交", "井井有条",
                             "滚瓜烂熟", "面红耳赤", "一塌糊涂", "目瞪口呆", "眼花缭乱", "精疲力尽", "筋疲力尽", "手忙脚乱", "心惊肉跳", "屁滚尿流", "语无伦次",
@@ -205,8 +209,11 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                     !(OneOf(text, next, {"跟"}) && EndsWithOneOf(text, at, {"说", "吃", "喝"}));
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
-  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) &&
-      (EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next))))) return false;  // 我打的回来的: a taxi; 没写完的起来
+  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || !FourSayHow(text, next))) {
+    if (whose || EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next)) return false;  // 我打的回来的: a taxi; 没写完的起来
+    if (!OneOf(text, 0, {"我", "你", "您", "他", "她", "咱", "谁"})) *pull = 0.75;  // 排队的进去吧, 迟到的出来 are as good as 扛得起
+  }
+  if (like && !made && OneOf(text, next, {"跟我", "跟你", "跟他", "跟她"})) *pull = 0.75;  // 我用的跟你一样
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
@@ -215,7 +222,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // thing itself that is good or too little, not how it was done.
   // 该说的我都说了, 干什么吃的你.
   if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲", "吃", "喝"})) ||
-      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租"})) *pull = 0;
+      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租", "摘", "种"})) *pull = 0;
   else if (how) *pull = 2.25;
   return true;
 }
