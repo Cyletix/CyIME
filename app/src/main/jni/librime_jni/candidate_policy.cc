@@ -552,6 +552,7 @@ struct PhraseContext {
   double fuzzy_lead_margin = 0;
   bool digits_spell = false;  // t9/digits_spell: see CandidatePolicy::DigitsSpell
   bool flicked = false;  // nine keys, and the input is letters flicked one by one
+  bool nine_keys = false;  // the schema's own, whatever the input holds (letters of a syllable chosen on the rail)
   bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
@@ -1387,6 +1388,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
+    ListOtherPronoun(context, numeric);
     PutReadRightNext(context, numeric);
     ListPieces(context);
     ListBeginnings(context);
@@ -1426,6 +1428,72 @@ class PolicyTranslation : public Translation {
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
   }
+  // 他, 她 and 它 sound alike and mostly fit the same places, so whoever is meant the first candidate has one of them by
+  // chance, and the same sentence with another was listed nowhere on letters: of 7376 everyday clauses (2026-12-30, 26 keys)
+  // the first candidate had one of them in 1517 and was wrong in nothing else in 450, where the one meant stood second 60
+  // times and on no page 378 times. So the same one with the likelier of the other two stands right behind a first
+  // candidate that reads all the keys and is longer than a word (the words themselves, 她的 and 她家, are in the
+  // dictionary; 他们 is left alone: 她们 is meant there one time in thirty, less often than something else is wrong).
+  // While typing the word model tells which of the other two; once the pause has weighed both, the sentence model, which hears that
+  // 它的门票 is of a place. Nine keys list a second sentence of their own, mostly this one: nothing is added there.
+  void ListOtherPronoun(const PhraseContext& context, bool nine_keys) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_OTHER_PRONOUN=0 lists none, as before 2026-12-30.
+    static const bool on = [] { const char* v = std::getenv("CYIME_OTHER_PRONOUN"); return !v || std::atoi(v) > 0; }();
+    if (!on) return;
+#endif
+    if (nine_keys || context.nine_keys || !context.piece_worth || head_.empty() || head_.front()->end() != end_ ||
+        head_.front()->type() == "cyime_omission" || head_.front()->type() == "cyime_spelling_edit") return;
+    const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+    if (!first || !first->is_exact_match()) return;
+    const size_t characters = HanCharacters(first->text()).size(), at = cyime::PronounAt(first->text(), true);
+    if (characters < 4 || first->code().size() != characters || at == string::npos || cyime::PronounOfMany(first->text(), at)) return;
+    // Not where it stands for nobody: in 奥司他韦, 马耳他, 顾左右而言他 no other fits, and the word model has seen none there.
+    const double least = context.piece_worth(first->text()) - kNoPronoun;
+    vector<an<Phrase>> others;
+    vector<double> worths;
+    bool learned = false;
+    for (const char* pronoun : {"她", "它", "他"}) {
+      const auto made = WithPronoun(first, pronoun);
+      if (!made || hidden.count(made->text())) continue;
+      const double worth = context.piece_worth(made->text());
+      // One the user typed before is his: before one he never did.
+      const bool his = std::any_of(head_.begin() + 1, head_.end(), [&](const auto& c) {
+        return c->end() == end_ && c->text() == made->text() && Learned(c);
+      });
+      if (learned && !his) continue;
+      if (his && !learned) others.clear(), worths.clear(), learned = true;
+      if (!his && worth < least) continue;
+      others.push_back(made);
+      worths.push_back(worth);
+    }
+    if (others.empty()) return;
+    auto other = others.front();
+    if (others.size() > 1) {
+      const auto weighed = context.weighed ? context.weighed() : nullptr;
+      const auto by_pause = [&](const an<Phrase>& one) {
+        if (weighed)
+          for (const auto& item : weighed->sentences)
+            if (item.first->text() == one->text()) return item.second;
+        return std::numeric_limits<double>::quiet_NaN();
+      };
+      double here = by_pause(others[0]), there = by_pause(others[1]);
+      if (!std::isfinite(here) || !std::isfinite(there))
+        here = worths[0], there = worths[1];
+      if (there > here) other = others[1];
+    }
+    const string& text = other->text();
+    const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
+    if (old == head_.end()) {
+      seen_.insert(text);
+      head_.insert(head_.begin() + 1, other);
+    } else if ((*old)->end() == end_ && old > head_.begin() + 1) {
+      std::rotate(head_.begin() + 1, old, old + 1);
+    }
+  }
+  // Ln units of the word model. 357 sentences of dialogue where the other one was meant: 2 lay further behind (她长什么样), most
+  // within 6; 马耳她给 lies 10.1 behind 马耳他给, 马耳她共和国 14, 奥司她韦 26.
+  static constexpr double kNoPronoun = 10.0;
   // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
   // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.
   // Nine keys (`nine_keys`) list two sentences over all the keys at most (the author's rule of 11-29; more is IME-013): there
@@ -2348,6 +2416,7 @@ class CandidatePolicy : public Filter {
     PhraseContext context;
     context.digits_spell = digits_spell_;
     context.flicked = nine_keys_ && !numeric;
+    context.nine_keys = nine_keys_;
     // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
     const bool rest = at_end && RestStart(comp) != kNoRest;
     if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
@@ -2436,6 +2505,7 @@ class CandidatePolicy : public Filter {
   }
   // Every key of the schema's own alphabet spells, not only the letters (t9/digits_spell).
   bool DigitsSpell() const { return digits_spell_; }
+  bool ListsOtherPronoun(const string& input) const { return !NineKeys(input); }
   static bool WordsAfterMark() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_AFTER_MARK=0 leaves the first word after punctuation as before 2026-12-24.
@@ -3624,10 +3694,12 @@ class AsShown : public SimpleCandidate {
   an<Candidate> item_;
 };
 
-// A menu that was weighed already with one candidate put before the others; its own copy further down is left out.
+// A menu that was weighed already with one candidate put before the others; its own copy further down is left out, and so
+// is the one with the text `instead_of`.
 class OneBefore : public Translation {
  public:
-  OneBefore(const an<Candidate>& one, const an<Menu>& menu) : one_(one), menu_(menu) {}
+  OneBefore(const an<Candidate>& one, const an<Menu>& menu, const string& instead_of = string())
+      : one_(one), menu_(menu), instead_of_(instead_of) {}
   bool Next() override {
     if (exhausted()) return false;
     if (one_first_) one_first_ = false; else ++at_;
@@ -3638,11 +3710,13 @@ class OneBefore : public Translation {
 
  private:
   void Settle() {
-    for (auto c = menu_->GetCandidateAt(at_); c && c->text() == one_->text(); c = menu_->GetCandidateAt(at_)) ++at_;
+    for (auto c = menu_->GetCandidateAt(at_); c && (c->text() == one_->text() || (!instead_of_.empty() && c->text() == instead_of_));
+         c = menu_->GetCandidateAt(at_)) ++at_;
     if (!menu_->GetCandidateAt(at_)) set_exhausted(true);
   }
   an<Candidate> one_;
   an<Menu> menu_;
+  string instead_of_;
   bool one_first_ = true;
   size_t at_ = 0;
 };
@@ -3722,8 +3796,22 @@ bool RefineHomophone(rime::Context* context) {
   const string code = pins::ActiveCode(context);
   if ((!pins::Pinned(code).empty() && pins::PinnedPlace(code, leads->text()) != 0) || pins::Blocked(context, leads->text()) ||
       pins::Blocked(context, made->text())) return false;
+  auto rest = segment.menu;
+  // The same sentence with another 他/她/它 stands second (ListOtherPronoun), written the old way: right as well, in its place.
+  if (shown == first && registered->second->ListsOtherPronoun(context->input())) {
+    const auto second = rest->GetCandidateAt(1);
+    const auto next = second ? As<Phrase>(Candidate::GetGenuineCandidate(second)) : nullptr;
+    const auto pronoun = next ? PronounIn(next->text(), true) : string();
+    if (next && !pronoun.empty() && next->text() == PronounAsIn(first->text(), next->text())) {
+      const auto other = WithPronoun(made, pronoun);
+      if (other && !pins::Blocked(context, other->text())) {
+        rest = New<Menu>();
+        rest->AddTranslation(New<OneBefore>(other, segment.menu, next->text()));
+      }
+    }
+  }
   auto menu = New<Menu>();
-  menu->AddTranslation(New<OneBefore>(leads, segment.menu));
+  menu->AddTranslation(New<OneBefore>(leads, rest));
   if (!menu->Prepare(2)) return false;
   segment.menu = menu;
   return true;
