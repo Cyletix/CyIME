@@ -37,6 +37,8 @@ object ModelImporter {
             if (unmatched.isNotEmpty()) {
                 if (isNotEmpty()) append("；")
                 append("${unmatched.size} 个文件不属于任何已知模型(${unmatched.take(3).joinToString("、")}${if (unmatched.size > 3) " 等" else ""})")
+                // 别家的模型（TinyASR 等）格式、用法都不同，换个文件再试也导不进来，说明白（#1350）。
+                if (installed.isEmpty()) append("；只能导入 CyIME 里能下载的模型")
             }
             if (isEmpty()) append("没有找到可导入的文件")
         }
