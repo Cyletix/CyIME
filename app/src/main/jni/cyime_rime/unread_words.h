@@ -8,9 +8,11 @@
 #define CYIME_UNREAD_WORDS_H_
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include <person_names.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
+#include <still_short.h>
 #include <thing_sent.h>
 
 namespace rime {
@@ -28,19 +31,53 @@ inline double T9DictionaryWeight(const DictEntry& word) {
   return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
 }
 
+// A word with a character the sentence model does not know gives back what is not its own (T9UnknownWordShares). Sentences with letters in
+// them are seen to by the scorer.
+template <class EachWord>
+void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::string>& texts, EachWord each_word,
+                             std::vector<double>* scores) {
+  thread_local std::unordered_set<std::string> known;  // characters: nearly every one there is, asked about once
+  std::vector<std::string> words;
+  std::vector<size_t> of;
+  for (size_t j = 0; j < texts.size(); ++j) {
+    if (!std::isfinite((*scores)[j]) ||
+        std::any_of(texts[j].begin(), texts[j].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
+    each_word(j, [&](const std::string& word, double, bool learned = false) {
+      if (learned) return;  // 婳婳, a name the user has picked: as likely as his picks make it
+      for (size_t at = 0; at < word.size();) {
+        const auto lead = static_cast<unsigned char>(word[at]);
+        const size_t bytes = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (bytes >= 3 && !known.count(word.substr(at, bytes))) {
+          words.push_back(word);
+          of.push_back(j);
+          return;
+        }
+        at += bytes;
+      }
+    });
+  }
+  if (words.empty()) return;
+  const auto shares = T9UnknownWordShares(model, words, &known);
+  for (size_t i = 0; i < shares.size(); ++i) (*scores)[of[i]] -= shares[i];
+}
+
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
-// use(word, its T9DictionaryWeight) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
+// use(word, its T9DictionaryWeight, whether the user has picked it) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                        const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
   if (scores->size() != texts.size()) return;
+  T9TakeUnknownCharacters(model, texts, each_word, scores);
   // 收款码发我, not 收款码打我 (thing_sent.h).
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::SaysThingSent(texts[j])) (*scores)[j] += cyime::ThingSentGain();
+  // 还差两个人, not 哈哈哈两个人 (still_short.h).
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j]) && cyime::SaysStillShort(texts[j])) (*scores)[j] += cyime::StillShortGain();
   if (!ngram) return;
   std::map<std::string, double> counted;
-  const auto note = [&](const std::string& word, double weight) {
+  const auto note = [&](const std::string& word, double weight, bool = false) {
     // Two to eight Han characters.
     if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
     // 二〇二三年 (2026-12-29): no word new to it but another way to write 二零二三年, which is how people write it.
@@ -104,7 +141,7 @@ template <class SentenceOf>
 void T9HelpUnreadSentences(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                            const std::vector<std::string>& texts, SentenceOf sentence, std::vector<double>* scores) {
   T9HelpUnreadWords(model, left_context, ngram, texts, [&](size_t j, const auto& use) {
-    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word));
+    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word), word.evidence > 0);
   }, scores);
 }
 

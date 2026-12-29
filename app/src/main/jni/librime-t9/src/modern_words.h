@@ -21,7 +21,7 @@ constexpr char kEverydayWords[] =
     "拼多多 视频号 教资 科目二 科目三 科目一 王者荣耀 短视频 大模型 打工人 奶茶店 搭子 饭搭子 工作群 恋爱脑 "
     "高级感 高铁票 高铁站 预制菜 剧本杀 情绪价值 小作文 带节奏 营销号 学生党 网红店 网约车 腾讯会议 智驾 "
     "充电桩 退烧药 年终奖 减脂餐 柠檬水 煎饼果子 土豆粉 可颂 库迪 胖东来 松弛感 核磁共振 "
-    "收款码 单身狗 灵活就业 稳定币 比特币 点赞 评论区 表情包 ";
+    "收款码 单身狗 灵活就业 稳定币 比特币 骑手 点赞 评论区 表情包 ";
 // Known to most, said now and then.
 constexpr double kKnownWord = -13.0;
 constexpr char kKnownWords[] =
@@ -56,7 +56,7 @@ constexpr char kErrandWords[] =
     "贴条 保险杠 倒车入库 侧方停车 高速口 停车费 充电站 乳胶漆 花洒 除甲醛 纱窗 射灯 收纳箱 净水器 燃气灶 暖气片 除霜 "
     "尿不湿 打疫苗 兴趣班 婴儿车 安抚奶嘴 吸奶器 育儿嫂 待产包 猫抓板 牵引绳 还款日 账单日 退税 工资条 工资卡 手续费 借条 "
     "登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 "
-    "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 骑手 长牙 ";
+    "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 长牙 ";
 
 // ln P of `word` when it is one of these; -infinity for any other.
 inline double ModernWord(const std::string& word) {

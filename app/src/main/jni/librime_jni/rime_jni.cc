@@ -33,6 +33,7 @@
 #include "called_names.h"
 #include "t9_sentence_scorer.h"
 #include "t9_ngram_model.h"
+#include "t9_pinyin_map.h"
 #include <jni.h>
 namespace rime {
 // cyime_rime/t9_cylm_sentence.h (in rime-static; that header needs cylm.h, not on this target's include path).
@@ -218,6 +219,11 @@ public:
 
     bool createSession() {
         if (!rime || !initialized_) return false;
+        if (session_id_ != 0) {
+            releaseSessionBoundState();
+            rime->destroy_session(session_id_);
+            session_id_ = 0;
+        }
         session_id_ = rime->create_session();
         if (session_id_ != 0) {
             LOGI("Session created: %lu", (unsigned long)session_id_);
@@ -414,15 +420,102 @@ public:
                     if (c >= '0' && c <= '9') panelDigits += c;
                 }
             }
-            std::vector<std::string> options;
-            t9proc->GetFirstSyllableOptions(panelDigits, 20, options);
-            std::string joined;
-            for (size_t i = 0; i < options.size(); ++i) {
-                if (i > 0) joined += ",";
-                joined += options[i];
-            }
-            result.t9SyllableOptions = joined;
+            result.t9SyllableOptions = t9FirstSyllableOptionsJoined(
+                t9proc, panelDigits, 20, result.t9PanelState, &result.candidates, &result.corrections);
         }
+    }
+
+    // The first syllable (code) of a corrected candidate stands on as many keys as it is spelt with, one of them another:
+    // so says its own mark (typed=read), or the whole reading is the keys typed but for that one.
+    static bool OneKeySlip(const std::string& code, const std::string& marks, const std::string& reading, const std::string& digits) {
+        const auto other_keys = [&digits](const std::string& keys) {
+            size_t changed = 0;
+            for (size_t i = 0; i < keys.size(); ++i) changed += keys[i] != digits[i];
+            return changed;
+        };
+        if (code.size() > digits.size() || other_keys(code) != 1) return false;
+        if (marks.find('=') == code.size() && digits.compare(0, code.size(), marks, 0, code.size()) == 0) return true;
+        std::string whole;
+        std::istringstream syllables(reading);
+        for (std::string syllable; syllables >> syllable;) {
+            const auto keys = rime::T9PinyinMap::Instance().PinyinToDigitCode(syllable);
+            if (!keys) return false;
+            whole += *keys;
+        }
+        return whole.size() == digits.size() && other_keys(whole) == 1;
+    }
+
+    std::string t9FirstSyllableOptionsJoined(
+        rime::T9Processor* t9proc,
+        const std::string& panelDigits,
+        int maxResults,
+        const std::string& panelState,
+        const std::vector<std::pair<std::string, std::string>>* knownCandidates,
+        const std::vector<std::string>* knownMarks
+    ) {
+        if (!t9proc) return "";
+        std::vector<std::string> options;
+        t9proc->GetFirstSyllableOptions(panelDigits, maxResults, options);
+        if (!panelDigits.empty() && panelState.rfind("INPUT;", 0) == 0) {
+            std::vector<std::pair<std::string, std::string>> fetched;
+            std::vector<std::string> fetchedMarks;
+            const auto* cands = knownCandidates;
+            const auto* marks = knownMarks;
+            if (!cands && rime && session_id_) {
+                RIME_STRUCT(RimeContext, ctx);
+                if (rime->get_context(session_id_, &ctx)) {
+                    for (int i = 0; i < ctx.menu.num_candidates; ++i) {
+                        fetched.emplace_back(
+                            ctx.menu.candidates[i].text ? ctx.menu.candidates[i].text : "",
+                            ctx.menu.candidates[i].comment ? ctx.menu.candidates[i].comment : "");
+                    }
+                    fetchedMarks = correctionMarks(ctx.menu.page_no * ctx.menu.page_size, ctx.menu.num_candidates);
+                    rime->free_context(&ctx);
+                }
+                cands = &fetched;
+                marks = &fetchedMarks;
+            }
+            if (cands && marks && !cands->empty()) {
+                static const std::set<std::string> kValidSyllables(
+                    rime::T9PinyinMap::PinyinList().begin(), rime::T9PinyinMap::PinyinList().end());
+                auto option_len = [](const std::string& item) -> size_t {
+                    const size_t bar = item.find('|');
+                    return bar == std::string::npos ? 0 : static_cast<size_t>(std::atoi(item.c_str() + bar + 1));
+                };
+                auto has_pinyin = [&](const std::string& py) {
+                    const std::string prefix = py + "|";
+                    return std::any_of(options.begin(), options.end(), [&](const std::string& item) {
+                        return item.compare(0, prefix.size(), prefix) == 0;
+                    });
+                };
+                const size_t limit = std::min<size_t>({cands->size(), marks->size(), 10});
+                for (size_t ci = 0; ci < limit; ++ci) {
+                    if ((*marks)[ci].find('=') == std::string::npos) continue;
+                    const std::string norm = rime::NormalizePinyinComment((*cands)[ci].second);
+                    if (norm.empty()) continue;
+                    const size_t sp = norm.find(' ');
+                    const std::string first_py = sp == std::string::npos ? norm : norm.substr(0, sp);
+                    if (first_py.empty() || !kValidSyllables.count(first_py) || has_pinyin(first_py)) continue;
+                    const auto code = rime::T9PinyinMap::Instance().PinyinToDigitCode(first_py);
+                    // Only a first syllable read off one slipped key (huan for 4825): tapping it takes as many keys as it is
+                    // spelt with. The first syllable of any other candidate may stand for fewer (什么时候 for smshi: shen
+                    // would swallow "smsh"; 永恩 for 96636 put yong above wo, 1.16.14).
+                    if (!code || code->empty() || !OneKeySlip(*code, (*marks)[ci], norm, panelDigits)) continue;
+                    const std::string entry = first_py + "|" + std::to_string(code->size());
+                    auto pos = ci == 0 ? options.begin()
+                        : std::find_if(options.begin(), options.end(), [&](const std::string& item) {
+                              return option_len(item) < code->size();
+                          });
+                    options.insert(pos, entry);
+                }
+            }
+        }
+        std::string joined;
+        for (size_t i = 0; i < options.size(); ++i) {
+            if (i > 0) joined += ",";
+            joined += options[i];
+        }
+        return joined;
     }
 
     std::string conversionPreview() {
@@ -617,6 +710,20 @@ public:
         if (clear_undo_ && clear_undo_->t9 && rime::T9ProcessorRequire() == clear_undo_->t9)
             clear_undo_->t9->DiscardClearUndo();
         clear_undo_.reset();
+    }
+
+    // 切换方案或销毁会话/引擎前释放绑定在旧引擎（Lua lua_State*、T9Processor*、词典迭代器）上的组合快照，防止悬垂析构崩溃。
+    void clearSchemaBoundSnapshots() {
+        discardClearUndo();
+        dropKeySpeculation();
+        speculation_bindings_.reset();
+        speculation_bound_keys_.clear();
+    }
+
+    void releaseSessionBoundState() {
+        clearSchemaBoundSnapshots();
+        aux_connection_.disconnect();
+        aux_session_ = 0;
     }
 
     // Editable suffix only: confirmed segments stay owned by Rime and are never replayed.
@@ -1924,6 +2031,7 @@ public:
     void releaseSessionForMaintenance() {
         if (!rime || !session_id_) return;
         schema_before_maintenance_ = getCurrentSchema();
+        releaseSessionBoundState();
         rime->destroy_session(session_id_);
         session_id_ = 0;
     }
@@ -1932,10 +2040,14 @@ public:
         if (!rime || !initialized_ || rime->is_maintenance_mode()) return false;
         const auto schema = session_id_ ? getCurrentSchema() : schema_before_maintenance_;
         schema_before_maintenance_.clear();
+        releaseSessionBoundState();
         if (session_id_) rime->destroy_session(session_id_);
         session_id_ = 0;
         if (!createSession()) return false;
-        if (!schema.empty() && schema != getCurrentSchema()) rime->select_schema(session_id_, schema.c_str());
+        if (!schema.empty() && schema != getCurrentSchema()) {
+            clearSchemaBoundSnapshots();
+            rime->select_schema(session_id_, schema.c_str());
+        }
         reapplyPageSizeIfNeeded();
         return true;
     }
@@ -2132,7 +2244,8 @@ public:
         }
         
         LOGI("switchSchema: switching to '%s'", schema_id);
-        
+        clearSchemaBoundSnapshots();
+
         // 直接切换方案，不验证方案是否存在（get_schema_list 不读 default.custom.yaml 的 patch）
         bool result = rime->select_schema(session_id_, schema_id);
         LOGI("select_schema result: %s", result ? "true" : "false");
@@ -2243,6 +2356,7 @@ public:
         // 先销毁旧session
         if (session_id_) {
             LOGI("Destroying old session before deployment");
+            releaseSessionBoundState();
             rime->destroy_session(session_id_);
             session_id_ = 0;
         }
@@ -2357,6 +2471,7 @@ public:
         
         // 先销毁旧session
         if (session_id_) {
+            releaseSessionBoundState();
             rime->destroy_session(session_id_);
             session_id_ = 0;
         }
@@ -2495,6 +2610,7 @@ public:
         // 先说已经关了，再等正在读写设置的线程出来，然后才拆组件：以前先拆后说，界面线程读设置撞上恢复备份会用到拆掉的组件。
         initialized_ = false;
         { std::unique_lock<std::shared_mutex> wait_for_them(settings_users_); }
+        releaseSessionBoundState();
         if (rime) {
             if (session_id_) {
                 rime->destroy_session(session_id_);
@@ -4891,16 +5007,10 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9GetFirstSyllableOptions(
         return env->NewStringUTF("");
     }
 
-    std::vector<std::string> options;
-    proc->GetFirstSyllableOptions(digits, j_max_results, options);
+    std::string digit_str(digits);
     env->ReleaseStringUTFChars(j_digits, digits);
-
-    // 序列化为 "pinyin|digitLength,pinyin|digitLength,..."
-    std::string result;
-    for (size_t i = 0; i < options.size(); i++) {
-        if (i > 0) result += ",";
-        result += options[i];
-    }
+    std::string result = Rime::Instance().t9FirstSyllableOptionsJoined(
+        proc, digit_str, j_max_results, proc->GetLeftPanelState(), nullptr, nullptr);
     return env->NewStringUTF(result.c_str());
 }
 

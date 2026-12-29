@@ -70,6 +70,19 @@ class ChatFloorWordsTest {
         )) assertTrue("$common $other", weight(common.first, common.second) > weight(other.first, other.second))
     }
 
+    @Test fun `a word of two one-letter syllables stays behind the everyday characters on the same two keys`() {
+        // 2026-12-29：「啊啊」提到 49 万，九键空框打 22 先出它，把、吧 退到第二、第三。
+        val character = HashMap<String, Int>()
+        repoFile("build/generated/chinese-assets/rime_ice/cn_dicts/8105.dict.yaml").forEachLine { line ->
+            val f = line.split('\t')
+            if (f.size == 3 && !line.startsWith("#")) f[2].toIntOrNull()?.let { character.merge(f[0] + "\t" + f[1], it, ::maxOf) }
+        }
+        val ba = character.getValue("把\tba")
+        assertTrue("啊啊 ${weight("啊啊", "a a")} 把 $ba", weight("啊啊", "a a") in 1..ba / 20)
+        val rows = repoFile("data/cyime_chat_floor.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
+        for ((text, code, floor) in rows) if (code.length == 3) assertTrue("$text $floor", floor.toInt() <= 3000)
+    }
+
     @Test fun `a verb with the person it is about outweighs the rare word read the same`() {
         // 2026-12-29：打 fawo 先出「罚我」、laiwo「赖我」、fangge「放歌」。
         for ((common, rare) in listOf(

@@ -36,6 +36,9 @@ inline const std::vector<Pair>& Pairs() {
       {"帐", "账", "zhang", 1.0},
       // 你吗身体怎么样: 你妈, if it is one sentence (Slip::one). 我吧, 他吧 are how people begin (我吧反正没事), so not 爸.
       {"吗", "妈", "ma", 1.0},
+      // 给把养老, 跟马回家: 爸, 妈, see Family. 妈 as a word by itself; more for it and 马在草地上吃草 becomes 妈.
+      {"把", "爸", "ba", 2.5},
+      {"马", "妈", "ma", 0.6},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
   };
   return pairs;
@@ -47,9 +50,11 @@ struct Slip {
   double pull;
   bool after_long = false;  // only where the word in front has four characters or more (名正言顺, 鞍前马后)
   bool one = false;         // only where it reads better as one sentence than as two (IsOne)
+  bool alone = false;       // only where it is a word by itself or stands behind 你, 我 (not 罗马, 老马)
 };
 
 inline bool OneOf(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
+  if (at > text.size()) return false;  // compare() throws
   for (const std::string word : words)
     if (text.compare(at, word.size(), word) == 0) return true;
   return false;
@@ -218,6 +223,28 @@ inline bool EndsInBelt(const std::string& text, std::size_t at) {
                                   "松紧", "绿化", "隔离"});
 }
 
+// What follows 这事, 那事 and hardly ever 这是, 那是 (2026-12-29): 这事没那么简单, 这事听我的, 那事都过去了. The models had them as 是.
+// Most only up to the end: 这是我知道的, 这是谁负责的, 那是过去很久的事了, 那是都过去了的事 go on.
+inline bool NoIsBefore(const std::string& rest, bool here) {
+  if (OneOf(rest, 0, {"没那么简单", "没那么容易", "没那么严重", "没那么复杂", "没那么好办", "别告诉", "急不急", "要不要紧",
+                      "先别说", "先别提", "先别管", "先别急", "先别告诉", "改天再", "改天说", "改天聊", "改天谈"})) return true;
+  // 那事你别放心上; 那是你别有用心.
+  if (OneOf(rest, 0, {"你别放", "你别往", "你别管", "你别急", "你别担", "你别瞎", "你别操", "你别说", "你别提", "你别问", "你别告诉", "你别跟", "你别再", "你别掺", "你别插"})) return true;
+  // 那事你跟他说了没; 那是你跟他的事, 这是你跟他说的.
+  if (OneOf(rest, 0, {"你跟"}) && (rest.find("说了没") != std::string::npos || rest.find("说了吗") != std::string::npos)) return true;
+  for (const std::string whole : {"听我的", "听你的", "谁说了算", "谁负责", "谁来负责", "要紧", "不要紧", "不急", "挺急", "很急", "比较急", "解决了", "黄了", "搞定了",
+                                  "我听说了", "我早听说了", "过去很久了", "过去这么久了", "过去好久了", "都过去了", "早过去了", "早就过去了", "我知道", "我不知道"}) {
+    if (rest.compare(0, whole.size(), whole) != 0) continue;
+    // 那是我不知道啊: because.
+    if (!here && OneOf(whole, 0, {"我知道", "我不知道"})) continue;
+    const std::string after = rest.substr(whole.size());
+    if (after.empty() || after == "吗" || after == "啊" || after == "了" || after == "呢" || after == "吧" ||
+        (after == "的" && OneOf(whole, whole.size() - 6, {"挺急", "很急", "较急"})))
+      return true;
+  }
+  return false;
+}
+
 // 这事, 那事, 我的事 written 这是, 那是, 我的是: the sentence models have read far more 这是 and rather leave a sentence that does not
 // go together. Asked about everywhere, 是 and 事 were as often spoilt as righted; behind 这 and 那 the two lie well apart. The
 // pulls were chosen on 370 sentences people said and 900 made up, half of them to break it: 你这是没完没了啊, 吵架了这是, 我就说这是吧
@@ -249,9 +276,14 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
     return at >= 6;
   }
   if (OneOf(rest, 0, {"吧", "了", "啊", "呢", "呀", "嘛"}) && rest.size() <= 6) return false;
+  if (OneOf(rest, 0, {"说给"})) return false;  // 这是说给谁听呢
   // 你这是没完没了啊, 他这是早就知道了: what somebody is doing.
   if (EndsWithOneOf(text, at - 3, {"我", "你", "您", "他", "她", "们"})) {
     *pull = -1.25;
+    return true;
+  }
+  if (NoIsBefore(rest, EndsWithOneOf(text, at, {"这"}))) {
+    *pull = 5;  // 3 left 这是谁说了算, 那是过去很久了, 那是先别提
     return true;
   }
   *pull = 0.75;
@@ -284,6 +316,34 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
   return at + 6 < text.size() && EndsWithOneOf(text, at, {"我", "你", "您", "咱"}) && !OneOf(text, at + 3, {"我", "你", "您", "咱"});
 }
 
+// 爸 and 妈 as people say them at home: 怎么给爸养老, 然后爸也没说什么, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
+// 把 only where it cannot be one, something has to be done behind it. (2026-12-29: asked about everywhere with 1.75, t9_rerank-r6-pt1
+// righted 7 sentences of 636 and spoilt none, r7-pro of 1.16.14 righted 13 and spoilt 4: 把结婚告诉他, 你把这路线你跟我说一遍.)
+// Not at the end, 是他把 goes on (杯子打碎的). Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
+inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
+  const std::size_t next = at + 3;
+  if (std::string(pair.from) == "马") {
+    // Not 跟马一样, 跟马老师说一声.
+    if ((EndsWithOneOf(text, at, {"跟", "陪"}) && OneOf(text, next, {"回家", "说", "去", "一起", "讲", "打电话", "商量", "出去", "逛"})) ||
+        (EndsWithOneOf(text, at, {"听"}) && OneOf(text, next, {"的话"})))
+      *pull = 1.5;
+    return true;
+  }
+  // One of something: 玩一把高兴就好, 拖把的.
+  if (next >= text.size() || EndsWithOneOf(text, at, {"一", "两", "几", "每", "这", "那", "论", "拖", "火", "车", "大"})) return false;
+  if (OneOf(text, next, {"高兴"}) && (next + 6 == text.size() || OneOf(text, next + 6, {"就", "了"}))) {
+    *pull = 5;  // 只要爸高兴就好; 把高兴的事说出来
+    return true;
+  }
+  // Not 给把椅子, 给把勺子, 给把把关, 给把门关上.
+  if (EndsWithOneOf(text, at, {"给"}))
+    return OneOf(text, next, {"养老", "买", "提前", "打电话", "打个电话", "做饭", "做个", "倒点", "倒杯", "过生日", "发个", "寄", "捎", "带点", "带回", "报个"});
+  return OneOf(text, next, {"的事", "的话", "的钱", "的手机", "的病", "的身体", "也没", "也不", "也来", "也在", "也说", "没去成", "没有了", "没说什么", "贵姓"});
+}
+
+// 你马, 他马 are words of the dictionary as well. (So is 只要把: 把 is asked about at the end of any word.)
+inline bool WhoseWord(const std::string& word) { return word.size() == 6 && OneOf(word, 0, {"我", "你", "您", "他", "她", "咱"}); }
+
 // Every place of `text` where the other one of a pair may be meant.
 inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
@@ -296,6 +356,10 @@ inline std::vector<Slip> Find(const std::string& text) {
       if (from == "带" && (EndsInBelt(text, at) || TakesClothes(text, at))) continue;
       if (from == "吗") {
         if (WhoseMother(text, at)) found.push_back({at, &pair, pull, false, true});
+        continue;
+      }
+      if (from == "把" || from == "马") {
+        if (Family(text, at, pair, &pull)) found.push_back({at, &pair, pull, false, false, from == "马"});
         continue;
       }
       if (from == "是" && !MatterPull(text, at, &pull)) continue;
