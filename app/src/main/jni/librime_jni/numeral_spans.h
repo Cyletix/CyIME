@@ -3,9 +3,10 @@
 // People who type a price or a temperature with its reading write it in Han characters, but in the text the models learnt from
 // it is nearly always 38度5 and 9块4: they find 度无 as likely as 度五, and the word model does not even make 九块四. So after
 // the pause the first sentence is looked through for places that read as a number with its unit, and where characters stand that
-// hardly ever stand there it is read once more with the number (CandidatePolicy::NumeralToLead). `pull` is what the
-// sentence model is off by. Only sentences whose reading stays the same; what is a number already is left alone.
-// No librime types here (test/numeral_spans_test.cc).
+// hardly ever stand there it is read once more with the number (PutNumeralsRight in left_context_filter.cc; Android:
+// CandidatePolicy::NumeralToLead). `pull` is what the sentence model is off by. Only sentences whose reading stays the same; what
+// is a number already is left alone.
+// No librime types here; the same file as Android's (tests there: numeral_spans_test.cc).
 #include <cstddef>
 #include <cstring>
 #include <initializer_list>
@@ -106,18 +107,20 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
   for (std::size_t at = 0; at < count; ++at) {
     const std::string before = between(0, at);
     // 考了就是八分, 体重就是斤, 高度就是厘米: 九十八分, 九十斤, 九十厘米 (2026-12-29). With a digit behind it 就是 may well be
-    // meant (那就是五分): the model has to like the number better by itself. Without one hardly anything else can stand there.
+    // meant: 走过去就是六分钟, 我等的就是八分钟, 一口价就是五块 came out as ninety when the model was left to choose (35 made-up sentences: 8
+    // wrong, for 4 of 26 with a ninety put right), so only what is measured before it counts. Without a digit hardly anything else
+    // can stand there.
     if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒")) {
       const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
       // 数学就是三分, 体重就是八斤, 爷爷就是一岁了: somebody who says so means the larger number.
       const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均", "平均分", "总分", "最高", "最低", "体重",
-                                            "一共", "总共", "打折后", "这件", "时速", "爷爷", "奶奶", "外公", "外婆", "姥姥", "姥爷", "老人", "老太太"});
+                                            "一共", "总共", "打折后", "这件", "时速", "全程", "水温", "气温", "室温", "倒计时", "爷爷", "奶奶", "外公", "外婆", "姥姥", "姥爷", "老人", "老太太"});
       for (const std::size_t digits : {1, 0}) {
         const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
         if (digits && !digit) continue;
         const std::string number = std::string("九十") + (digit ? digit : "");
         const bool meant = digits && characters[at + 2] == digit;  // 就是八, not 就是吧
-        if (points || (at == 0 && meant)) continue;
+        if (points || (meant && !measured)) continue;
         for (const auto& unit : kUnits) {
           std::size_t end = at + 2 + digits;
           bool same = true;
@@ -126,9 +129,28 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
           if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
-          add(at, number + unit.text, meant ? (measured && std::strcmp(unit.text, "分钟") ? 3 : 0) : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
+          if (meant && std::strcmp(unit.text, "分钟") == 0) continue;  // 语文就是八分钟的听力
+          add(at, number + unit.text, !meant && AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
         }
       }
+    }
+    // 月薪八千就, 这双鞋四百无, 花了一万而: 八千九, 四百五, 一万二 (2026-12-29). A digit behind a round number, where the sentence ends.
+    // 八千起, 一百吧, 一百亿 are said as well: they stay. 彩礼要留万一, 报价就万一: the whole number is written otherwise.
+    if (at + 1 < count && Digit(readings[at + 1]) && at > 0 && ends(at + 2) && (characters[at] == "百" || characters[at] == "千" || characters[at] == "万")) {
+      const std::string digit = Digit(readings[at + 1]), &round = characters[at - 1];
+      const char* count_of = reads(at - 1, "liang") ? "两" : Digit(readings[at - 1]);
+      const bool number = round == "十" || (count_of && round == count_of);
+      if (number && AnyOf(characters[at + 1], {"无", "物", "务", "而", "死", "似", "就", "久", "酒", "其", "气"}))
+        add(at - 1, round + characters[at] + digit, 4);
+      if (!number && count_of && characters[at] == "万" && AnyOf(round, {"留", "流", "就", "久"}))
+        add(at - 1, count_of + characters[at] + digit, 1);
+    }
+    // 尾号三五七吧, 二零五无: digits read one by one.
+    if (at >= 2 && ends(at + 1) && Digit(readings[at])) {
+      std::size_t run = 0;
+      while (run < at && (characters[at - run - 1] == "零" || (Digit(readings[at - run - 1]) && characters[at - run - 1] == Digit(readings[at - run - 1])))) ++run;
+      if ((run >= 2 && AnyOf(characters[at], {"无", "物", "务", "而", "死", "似", "就", "久", "酒", "其", "气"})) || (run >= 3 && characters[at] == "吧"))
+        add(at, Digit(readings[at]), characters[at] == "吧" ? 2 : 4);
     }
     for (const auto& number : Numbers(readings, at)) {
       const std::size_t size = number.size() / 3, place = at + size;

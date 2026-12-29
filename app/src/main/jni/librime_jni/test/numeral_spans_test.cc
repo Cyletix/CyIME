@@ -41,13 +41,20 @@ int main() {
   CHECK(Pull("买吧瓶水", "mai ba ping shui", "买八瓶水") == 1 && Quiet("把瓶水喝了", "ba ping shui he le") && Pull("抢了吧毛", "qiang le ba mao", "抢了八毛") == 1);
   CHECK(Quiet("起毛了", "qi mao le") && Quiet("我的旧毛衣", "wo de jiu mao yi"));
   CHECK(Quiet("要死一块死", "yao si yi kuai si"));
-  // 九十 and 就是: with a digit the model alone decides, without one nothing else can stand there.
-  CHECK(Pull("考了就是八分", "kao le jiu shi ba fen", "考了九十八分") == 3 && Pull("他就是六斤", "ta jiu shi liu jin", "他九十六斤") == 0 && Pull("得了就是无分", "de le jiu shi wu fen", "得了九十五分") == 3);
+  // 九十 and 就是: with a digit only behind what is measured, without one nothing else can stand there.
+  CHECK(Pull("考了就是八分", "kao le jiu shi ba fen", "考了九十八分") == 3 && Quiet("他就是六斤", "ta jiu shi liu jin") && Pull("得了就是无分", "de le jiu shi wu fen", "得了九十五分") == 3);
   CHECK(Pull("体重就是斤", "ti zhong jiu shi jin", "体重九十斤") == 3 && Pull("高度就是厘米", "gao du jiu shi li mi", "高度九十厘米") == 3);
   CHECK(Pull("一杯酒十毫升", "yi bei jiu shi hao sheng", "一杯九十毫升") == 3 && Pull("奶奶就是碎了", "nai nai jiu shi sui le", "奶奶九十岁了") == 1);
-  CHECK(Pull("语文就是八分", "yu wen jiu shi ba fen", "语文九十八分") == 3 && Pull("语文就是八分钟的听力", "yu wen jiu shi ba fen zhong de ting li", "语文九十八分钟的听力") == 0);
+  CHECK(Pull("语文就是八分", "yu wen jiu shi ba fen", "语文九十八分") == 3 && Quiet("语文就是八分钟的听力", "yu wen jiu shi ba fen zhong de ting li"));
+  CHECK(Quiet("走过去就是六分钟", "zou guo qu jiu shi liu fen zhong") && Quiet("一口价就是五块", "yi kou jia jiu shi wu kuai") && Pull("水温就是五度", "shui wen jiu shi wu du", "水温九十五度") == 3);
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));
   CHECK(Quiet("就是块石头", "jiu shi kuai shi tou") && Quiet("一共就十块", "yi gong jiu shi kuai") && Quiet("说了就是说了", "shuo le jiu shi shuo le"));
+  // A digit behind a round number at the end; 起, 吧, 亿 and 就 with something behind it stay.
+  CHECK(Pull("月薪八千就", "yue xin ba qian jiu", "月薪八千九") == 4 && Pull("才五千而", "cai wu qian er", "才五千二") == 4 && Pull("有三万死了", "you san wan si le", "有三万四了") == 4 && Pull("花了两百就", "hua le liang bai jiu", "花了两百九") == 4);
+  CHECK(Pull("彩礼要留万一", "cai li yao liu wan yi", "彩礼要六万一") == 1 && Quiet("不怕一万就怕万一", "bu pa yi wan jiu pa wan yi") && Quiet("以防万一", "yi fang wan yi"));
+  CHECK(Quiet("八千起", "ba qian qi") && Quiet("给你一百吧", "gei ni yi bai ba") && Quiet("一百就一百", "yi bai jiu yi bai") && Quiet("我出一千就行", "wo chu yi qian jiu xing") && Quiet("投资一百亿", "tou zi yi bai yi") && Quiet("第一百期", "di yi bai qi"));
+  // Digits read one by one.
+  CHECK(Pull("尾号三五七吧", "wei hao san wu qi ba", "尾号三五七八") == 2 && Pull("尾号七七就", "wei hao qi qi jiu", "尾号七七九") == 4 && Pull("工号零零无", "gong hao ling ling wu", "工号零零五") == 4 && Quiet("二零吧", "er ling ba"));
   // A number already, readings that do not go with the characters, nothing at all.
   CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
   if (!failures) std::puts("numeral_spans_test passed");
