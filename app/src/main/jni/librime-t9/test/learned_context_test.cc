@@ -196,14 +196,22 @@ TEST(LearnedContext, AForgottenWordTakesItsPiecesAlong) {
     return false;
   };
   ASSERT_TRUE(has("1刘", "紫") && has("2是刘", "紫") && has("1紫", "陌") && has("2刘紫", "陌"));
+  learned.Add("叫刘", "紫陌", 1.0, 6);
   learned.ForgetPieces("刘紫陌", 1);
-  EXPECT_FALSE(has("1刘", "紫") || has("1紫", "陌") || has("2刘紫", "陌"));
+  EXPECT_FALSE(has("1紫", "陌") || has("2刘紫", "陌") || has("2叫刘", "紫陌")) << "the last piece goes";
   EXPECT_TRUE(has("1刘", "先生") && has("1紫", "薯") && has("1是", "刘")) << "what goes on otherwise stays";
+  // Pieces inside the word may be another word's (刘紫薇) or other sentences' (天 下): nothing says this one added them.
+  EXPECT_TRUE(has("1刘", "紫") && has("2是刘", "紫"));
+  learned.Add("明", "天", 1.0, 7);
+  learned.Add("天", "下", 1.0, 8);
+  learned.Add("一", "起", 1.0, 9);
   EXPECT_TRUE(learned.ForgetPieces("", 1).empty() && learned.ForgetPieces("刘先生", 0).empty());
   // A habit from other sentences gives back a few uses at most, however often the word was committed.
   for (int i = 0; i < 12; ++i) learned.Add("我们", "明天", 1.0, 10 + i);
   learned.ForgetPieces("我们明天下午一起", 50);
   EXPECT_TRUE(has("2我们", "明天") && has("1们", "明天"));
+  EXPECT_TRUE(has("1明", "天") && has("1天", "下"));
+  EXPECT_FALSE(has("1一", "起")) << "the piece ending it goes, a few uses at most";
   EXPECT_TRUE(has("1刘", "先生"));
   // The first words of a text: 刘 at the start goes with 刘紫陌 only when the word begins there.
   LearnedContext start;
