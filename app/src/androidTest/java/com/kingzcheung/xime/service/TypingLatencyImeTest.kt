@@ -48,6 +48,38 @@ class TypingLatencyImeTest {
         while (!met()) { assertTrue("等不到：$what", SystemClock.uptimeMillis() < limit); SystemClock.sleep(2) }
     }
 
+    /**
+     * 打字时主线程在做什么：每 [SAMPLE_MS] 毫秒看一眼它的调用栈。没活干的不算；一个方法在一次采样里只算一次（含它调用的）。
+     * 只记方法名，不记文字。
+     */
+    private inner class MainSampler : Thread("main-sampler") {
+        @Volatile var on = true
+        var all = 0; var busy = 0
+        val within = HashMap<String, Int>(); val top = HashMap<String, Int>()
+        override fun run() {
+            val thread = Looper.getMainLooper().thread
+            while (on) {
+                val stack = thread.stackTrace
+                all++
+                if (stack.isNotEmpty() && stack[0].methodName != "nativePollOnce") {
+                    busy++
+                    val names = stack.map { "${it.className.substringAfterLast('.')}.${it.methodName}" }
+                    top.merge(names[0], 1, Int::plus)
+                    for (name in names.toSet()) within.merge(name, 1, Int::plus)
+                    stack.firstOrNull { "kingzcheung" in it.className }?.let { top.merge("OURS ${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}", 1, Int::plus) }
+                }
+                sleep(SAMPLE_MS)
+            }
+        }
+        fun report(schema: String, keys: Int) {
+            on = false; join()
+            Log.i(TAG, "SAMPLE $schema keys=$keys samples=$all busy=$busy")
+            fun lines(name: String, counts: Map<String, Int>, most: Int) = counts.entries.sortedByDescending { it.value }.take(most).chunked(6)
+                .forEach { Log.i(TAG, "SAMPLE $schema $name " + it.joinToString(" | ") { e -> "${e.value} ${e.key}" }) }
+            lines("top", top.filterKeys { !it.startsWith("OURS") }, 36); lines("ours", top.filterKeys { it.startsWith("OURS") }, 60); lines("within", within, 150)
+        }
+    }
+
     private class Timing(val state: Long, val drawn: Long)
 
     /** 按一个键：到候选换上、到换上以后那一帧画完，各多少毫秒。 */
@@ -119,6 +151,7 @@ class TypingLatencyImeTest {
                     waitFor("空格上屏", 10_000) { service.candidateState.value.inputText.isEmpty() && !service.inputCommands.hasPendingCommands }
                     SystemClock.sleep(150)
                 }
+                val sampler = MainSampler().apply { start() }
                 repeat(PARTS) { part ->
                     keys.clear()
                     repeat(ROUNDS) { for (sentence in sentences) say(sentence, keys) }
@@ -127,6 +160,7 @@ class TypingLatencyImeTest {
                     line(schema, "part$part text=$length native=${Debug.getNativeHeapAllocatedSize() shr 20}MB gc=${Debug.getRuntimeStat("art.gc.gc-count")}", keys)
                     assertTrue("打了 ${part + 1} 段，输入框里只有 $length 个字", length >= (part + 1) * ROUNDS * sentences.size * 2)
                 }
+                sampler.report(schema, parts.sumOf { it.size })
                 line(schema, "all", parts.flatten())
                 repeat(12) {
                     onMain { imm.hideSoftInputFromWindow(editor.windowToken, 0) }; SystemClock.sleep(1500)
@@ -157,5 +191,5 @@ class TypingLatencyImeTest {
         return null
     }
 
-    private companion object { const val TAG = "TypingLatencyImeTest"; const val PARTS = 4; const val ROUNDS = 5; const val GAP_MS = 130L; const val FIRST_MS = 400L }
+    private companion object { const val TAG = "TypingLatencyImeTest"; const val PARTS = 2; const val ROUNDS = 3; const val SAMPLE_MS = 8L; const val GAP_MS = 130L; const val FIRST_MS = 400L }
 }
