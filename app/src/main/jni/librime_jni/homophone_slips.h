@@ -36,9 +36,8 @@ inline const std::vector<Pair>& Pairs() {
       {"帐", "账", "zhang", 1.0},
       // 你吗身体怎么样: 你妈, if it is one sentence (Slip::one). 我吧, 他吧 are how people begin (我吧反正没事), so not 爸.
       {"吗", "妈", "ma", 1.0},
-      // 只要把高兴, 当时把没去成, 跟马回家: 爸, 妈 as a word by itself, see Family. 636 sentences of CPED with either in them (tune half, 26 keys):
-      // of 23 that should change 17 do, of 553 that have 把, 马 rightly none. More for 马 and 马在草地上吃草 becomes 妈.
-      {"把", "爸", "ba", 1.75},
+      // 给把养老, 跟马回家: 爸, 妈, see Family. 妈 as a word by itself; more for it and 马在草地上吃草 becomes 妈.
+      {"把", "爸", "ba", 2.5},
       {"马", "妈", "ma", 0.6},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
   };
@@ -314,17 +313,25 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
   return at + 6 < text.size() && EndsWithOneOf(text, at, {"我", "你", "您", "咱"}) && !OneOf(text, at + 3, {"我", "你", "您", "咱"});
 }
 
-// 爸 and 妈 as people say them at home: 只要爸高兴, 你爸这个签证的事情, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
-// 把 at the end goes on more often than not (然后他把); 是你把 does not. Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
+// 爸 and 妈 as people say them at home: 怎么给爸养老, 然后爸也没说什么, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
+// 把 only where it cannot be one, something has to be done behind it. (2026-12-29: asked about everywhere with 1.75, the 34 MB model of 1.16.13
+// righted 7 sentences of 636 and spoilt none, the one of 1.16.14 righted 13 and spoilt 4: 把结婚告诉他, 你把这路线你跟我说一遍.)
+// Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
 inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
-  // 我把爸爸送给我的手表弄丢了, 把我爸我妈接过来, 先给我把奶喝了.
-  if (OneOf(text, at + 3, {"爸", "妈"}) || OneOf(text, at + 6, {"爸", "妈"}) || EndsWithOneOf(text, at, {"给我", "帮我"})) return false;
-  if (std::string(pair.from) == "马" || at + 3 < text.size()) return true;
-  *pull = 3;
-  return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});
+  const std::size_t next = at + 3;
+  if (std::string(pair.from) == "马") return true;
+  if (next >= text.size()) return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});  // 然后他把 goes on
+  if (OneOf(text, next, {"高兴"}) && (next + 6 == text.size() || OneOf(text, next + 6, {"就", "了"}))) {
+    *pull = 5;  // 只要爸高兴就好; 把高兴的事说出来
+    return true;
+  }
+  // 给把椅子, 给把伞.
+  if (EndsWithOneOf(text, at, {"给", "跟", "对"}))
+    return !OneOf(text, next, {"椅", "伞", "刀", "钥匙", "剪", "锁", "手", "力", "枪", "尺", "梳", "扇", "火", "劲", "壶", "琴"});
+  return OneOf(text, next, {"的", "也没", "也不", "也来", "也在", "也说", "没去成", "没有了", "没说什么", "贵姓"});
 }
 
-// 你马, 他马 are words of the dictionary as well. (So are 只要把 and 一把: 把 is asked about at the end of any word, and 一爸 is far off.)
+// 你马, 他马 are words of the dictionary as well. (So is 只要把: 把 is asked about at the end of any word.)
 inline bool WhoseWord(const std::string& word) { return word.size() == 6 && OneOf(word, 0, {"我", "你", "您", "他", "她", "咱"}); }
 
 // Every place of `text` where the other one of a pair may be meant.
