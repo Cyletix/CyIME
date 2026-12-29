@@ -29,17 +29,77 @@ constexpr double kWords = 0.15;
 // the first sentence once more they righted 1 and spoilt 8 of 2160. Nor is 得 or 地 taken back for 的: 时不时地, 说得有道理.
 inline const std::vector<Pair>& Pairs() {
   static const std::vector<Pair> pairs = {
-      {"的", "得", "de", 0.75},
-      {"的", "地", "de", 1.25},
-      {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
-      {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
-      {"帐", "账", "zhang", 1.0},
-      // 你吗身体怎么样: 你妈, if it is one sentence (Slip::one). 我吧, 他吧 are how people begin (我吧反正没事), so not 爸.
-      {"吗", "妈", "ma", 1.0},
-      // 给把养老, 跟马回家: 爸, 妈, see Family. 妈 as a word by itself; more for it and 马在草地上吃草 becomes 妈.
-      {"把", "爸", "ba", 2.5},
-      {"马", "妈", "ma", 0.6},
-      {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
+      {"在", "再", "zai", -100},
+      {"再", "在", "zai", -100},
+      {"有", "又", "you", -100},
+      {"又", "有", "you", -100},
+      {"那", "哪", "na", -100},
+      {"哪", "那", "na", -100},
+      {"做", "坐", "zuo", -100},
+      {"坐", "做", "zuo", -100},
+      {"作", "做", "zuo", -100},
+      {"做", "作", "zuo", -100},
+      {"和", "喝", "he", -100},
+      {"嘛", "妈", "ma", -100},
+      {"吗", "嘛", "ma", -100},
+      {"嘛", "吗", "ma", -100},
+      {"吗", "妈", "ma", -100},
+      {"买", "卖", "mai", -100},
+      {"卖", "买", "mai", -100},
+      {"要", "药", "yao", -100},
+      {"就", "酒", "jiu", -100},
+      {"到", "倒", "dao", -100},
+      {"倒", "到", "dao", -100},
+      {"叫", "交", "jiao", -100},
+      {"会", "回", "hui", -100},
+      {"回", "会", "hui", -100},
+      {"这", "着", "zhe", -100},
+      {"着", "这", "zhe", -100},
+      {"打", "大", "da", -100},
+      {"大", "打", "da", -100},
+      {"像", "想", "xiang", -100},
+      {"想", "像", "xiang", -100},
+      {"没", "美", "mei", -100},
+      {"比", "逼", "bi", -100},
+      {"跑", "泡", "pao", -100},
+      {"钱", "签", "qian", -100},
+      {"前", "钱", "qian", -100},
+      {"钱", "前", "qian", -100},
+      {"理", "离", "li", -100},
+      {"接", "借", "jie", -100},
+      {"是", "事", "shi", -100},
+      {"时", "事", "shi", -100},
+      {"事", "是", "shi", -100},
+      {"事", "时", "shi", -100},
+      {"是", "时", "shi", -100},
+      {"把", "爸", "ba", -100},
+      {"吧", "爸", "ba", -100},
+      {"吧", "把", "ba", -100},
+      {"把", "吧", "ba", -100},
+      {"味", "位", "wei", -100},
+      {"进", "近", "jin", -100},
+      {"近", "进", "jin", -100},
+      {"以", "已", "yi", -100},
+      {"已", "以", "yi", -100},
+      {"他", "它", "ta", -100},
+      {"呐", "哪", "na", -100},
+      {"拿", "那", "na", -100},
+      {"那", "拿", "na", -100},
+      {"找", "招", "zhao", -100},
+      {"学", "雪", "xue", -100},
+      {"刚", "钢", "gang", -100},
+      {"过", "国", "guo", -100},
+      {"以", "一", "yi", -100},
+      {"一", "已", "yi", -100},
+      {"到", "道", "dao", -100},
+      {"的", "得", "de", -100},
+      {"得", "的", "de", -100},
+      {"的", "地", "de", -100},
+      {"地", "的", "de", -100},
+      {"订", "定", "ding", -100},
+      {"定", "订", "ding", -100},
+      {"需", "须", "xu", -100},
+      {"象", "像", "xiang", -100},
   };
   return pairs;
 }
@@ -344,27 +404,11 @@ inline bool Family(const std::string& text, std::size_t at, const Pair& pair, do
 // 你马, 他马 are words of the dictionary as well. (So is 只要把: 把 is asked about at the end of any word.)
 inline bool WhoseWord(const std::string& word) { return word.size() == 6 && OneOf(word, 0, {"我", "你", "您", "他", "她", "咱"}); }
 
-// Every place of `text` where the other one of a pair may be meant.
 inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
   for (const auto& pair : Pairs()) {
     const std::string from = pair.from;
-    const bool particle = from == "的";
-    for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + from.size())) {
-      double pull = pair.pull;
-      bool after_long = false;
-      if (from == "带" && (EndsInBelt(text, at) || TakesClothes(text, at))) continue;
-      if (from == "吗") {
-        if (WhoseMother(text, at)) found.push_back({at, &pair, pull, false, true});
-        continue;
-      }
-      if (from == "把" || from == "马") {
-        if (Family(text, at, pair, &pull)) found.push_back({at, &pair, pull, false, false, from == "马"});
-        continue;
-      }
-      if (from == "是" && !MatterPull(text, at, &pull)) continue;
-      if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
-    }
+    for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + from.size())) found.push_back({at, &pair, pair.pull, false});
   }
   return found;
 }

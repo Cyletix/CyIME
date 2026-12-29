@@ -14,6 +14,7 @@ for ((s = 0; s < procs; s++)); do
   (u=$(mktemp -d); rm -rf "$u"; cp -a "$work/tpl4" "$u"
    if [ -n "${POOL:-}" ]; then export CYIME_SENTENCE_DUMP="$work/eval/pool-$tag-$s.tsv"; rm -f "$CYIME_SENTENCE_DUMP"
      export CYIME_SECOND_DUMP="$work/eval/snd-$tag-$s.tsv"; rm -f "$CYIME_SECOND_DUMP"; fi
+   export CYIME_HOMOPHONE_DUMP="$work/eval/pool-$tag-$s.tsv"
    LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" java -Xmx1g ${PROBE_JAVA:-} -Dfile.encoding=UTF-8 -cp "${PROBE_CLASSES:-$work/evcls}" SentenceEvalProbe \
      "${libs%%:*}" "$u" "$keys" "$work/eval/out-$tag-$s.tsv" "$schemas" "$s/$procs" > "$work/eval/log-$tag-$s" 2>&1 \
      || echo FAILED >> "$work/eval/log-$tag-$s"

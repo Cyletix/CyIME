@@ -2647,7 +2647,7 @@ class CandidatePolicy : public Filter {
     if (slips.empty() || !T9SentenceModelLoaded(word_model_)) return nullptr;
     const vector<string> syllables = Spelt(first->code());
     if (syllables.size() != length) return nullptr;
-    constexpr size_t kMost = 8;  // sentences read once more
+    constexpr size_t kMost = 60;  // sentences read once more
     vector<string> texts{was};
     vector<cyime::homophone::Slip> asked;
     for (const auto& slip : slips) {
