@@ -52,7 +52,11 @@ ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyid
          # 九十 和 就是 同音（2026-12-29，numeral_spans.h）：后面是分数、斤、岁、厘米时写成 九十，别的照旧
          ("tizhongjiushijiujin", "体重九十九斤", "26键"), ("laolaojiushisansuile", "姥姥九十三岁了", ALL), ("yibeijiushihaosheng", "一杯九十毫升", LETTERS),
          ("gaodujiushilimi", "高度九十厘米", LETTERS), ("shuolejiushishuole", "说了就是说了", ALL), ("yuwenjiushibafenzhongdetingli", "语文就是八分钟的听力", "26键"),
-         ("tajiushibafenzhongredu", "他就是八分钟热度", "26键"), ("nainaijiushizheyang", "奶奶就是这样", ALL)]
+         ("tajiushibafenzhongredu", "他就是八分钟热度", "26键"), ("nainaijiushizheyang", "奶奶就是这样", ALL),
+         # 前面没有要量的东西时，就是八分钟 不再变 九十八分钟（2026-12-29）；整数后面的零头写成数字，八千起、一百吧 照旧
+         ("zouguoqujiushiliufenzhong", "走过去就是六分钟", "26键"), ("wodengdejiushibafenzhong", "我等的就是八分钟", "26键"),
+         ("yuexinbaqianjiu", "月薪八千九", "26键"), ("nianzhongjiangyousanwansile", "年终奖有三万四了", "26键"), ("gongzicaiwuqianer", "工资才五千二", "26键"),
+         ("geiniyibaiba", "给你一百吧", "26键"), ("baqianqi", "八千起", "26键"), ("bupayiwanjiupawanyi", "不怕一万就怕万一", "26键")]
 
 
 def main() -> int:
