@@ -6556,7 +6556,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..8503438 100644
+index 99e4511..687a88a 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -6964,7 +6964,7 @@ index 99e4511..8503438 100644
 +  vector<std::pair<double, an<Sentence>>> menu_runners_up_;
 +  an<Sentence> exact_sentence_;
 +  // CyIME: whether the letters have a fuzzy spelling (模糊音) anywhere; -1 until HasFuzzySpelling looks.
-+  // CyIME (2026-12-29): PrepareForMakingSentence stopped half way for a key (T9LookUpMayStop); the graph it made is not
++  // CyIME (2026-12-29): PrepareForMakingSentence stopped half way for a key (sentence_look_up_stops); the graph it made is not
 +  // kept for the next key or a pause in two steps, nor the sentences on it (the refinement puts back what it showed).
 +  bool graph_cut_ = false;
 +  mutable int fuzzy_spelling_ = -1;
@@ -9442,10 +9442,10 @@ index 99e4511..8503438 100644
               !y.second.exhausted()) {
 +        if (!take_corrected()) break;
 +        if (enrolled == 0) first_weight = y.second.Peek()->weight;
-+        homophones.push_back(y.second.Peek());
+         homophones.push_back(y.second.Peek());
 +        ++enrolled;
-+        if (!y.second.Next())
-+          break;
+         if (!y.second.Next())
+           break;
 +        skip_doubled();
 +      }
 +      const auto is_char = [](const string& text) {
@@ -9475,9 +9475,9 @@ index 99e4511..8503438 100644
 +      const size_t chars = static_cast<size_t>(std::max(0, translator_->sentence_char_homophones()));
 +      while (typed_count() < chars && take_corrected() &&
 +             is_char(y.second.Peek()->text)) {
-         homophones.push_back(y.second.Peek());
-         if (!y.second.Next())
-           break;
++        homophones.push_back(y.second.Peek());
++        if (!y.second.Next())
++          break;
 +        skip_doubled();
 +      }
 +      if (enable_correction_) {
@@ -9986,15 +9986,15 @@ index 99e4511..8503438 100644
      }
    }
    {
-@@ -999,10 +3716,204 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -999,10 +3716,206 @@ void ScriptTranslation::EnrollIncrementalBuckets(
                                         &translator_->blacklist(), false,
                                         old_interpreted + 1);
      for (auto& kv : sys_buckets)
 -      EnrollEntries(inc->graph[kv.first], kv.second);
 +      EnrollEntries(inc->graph[kv.first], kv.second, kv.first);
-+  }
-+}
-+
+   }
+ }
+ 
 +// CyIME 辅助码 (2026-12-01). The keyboard sets the context property cyime_aux, one condition per line:
 +//   <offset>\t<characters>   the character whose syllable ends at input offset <offset> must be one of <characters>
 +//   ^\t<characters>          the first character of a word or sentence that starts this segment must be one of them
@@ -10154,9 +10154,9 @@ index 99e4511..8503438 100644
 +    for (auto it = user_phrase_->begin(); it != user_phrase_->end();)
 +      it = it->second.exhausted() ? user_phrase_->erase(it) : std::next(it);
 +    user_phrase_iter_ = user_phrase_->rbegin();
-   }
- }
- 
++  }
++}
++
 +deque<an<Sentence>> ScriptTranslation::MakeAuxSentences(Dictionary* dict, UserDictionary* user_dict, int count) {
 +  const WordGraph graph = PrepareForMakingSentence(dict, user_dict);
 +  t9_own_sentence_graph_.clear();
@@ -10189,10 +10189,12 @@ index 99e4511..8503438 100644
 +  if (sentences_.empty()) learned_first_ = false;
 +}
 +
++bool (*sentence_look_up_stops)() = nullptr;
++
  // 全量建图（上游 1.17.0 从 MakeSentence 抽出）；这里并入多源查询
  // LookupAll（单次遍历收集全部 start 桶），供 MakeSentence 全量回退与
  // MakeSentences 共用。
-@@ -1011,24 +3922,52 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
+@@ -1011,24 +3924,52 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
      UserDictionary* user_dict) {
    const int kMaxSyllablesForUserPhraseQuery = 5;
    const auto& syllable_graph = syllabifier_->syllable_graph();
@@ -10202,7 +10204,7 @@ index 99e4511..8503438 100644
    WordGraph result;
 +  // CyIME (2026-12-29): a key came in a pause that puts back what it showed when it gives way (14 keys, its second step):
 +  // the look-ups stop here and there, 30 to 50 ms on a computer that the key waited for. What is made is thrown away.
-+  const auto cut = [this] { return graph_cut_ || (graph_cut_ = T9LookUpMayStop()); };
++  const auto cut = [this] { return graph_cut_ || (graph_cut_ = sentence_look_up_stops && sentence_look_up_stops()); };
    if (user_dict) {
 +    UserDictionary::Batch batch(user_dict);
      for (const auto& x : syllable_graph.edges) {
@@ -10253,7 +10255,7 @@ index 99e4511..8503438 100644
    return result;
  }
 diff --git a/src/rime/gear/script_translator.h b/src/rime/gear/script_translator.h
-index 28e4f3b..9560557 100644
+index 28e4f3b..638f846 100644
 --- a/src/rime/gear/script_translator.h
 +++ b/src/rime/gear/script_translator.h
 @@ -7,6 +7,11 @@
@@ -10268,7 +10270,7 @@ index 28e4f3b..9560557 100644
  #include <rime/common.h>
  #include <rime/translation.h>
  #include <rime/translator.h>
-@@ -15,6 +20,12 @@
+@@ -15,18 +20,49 @@
  #include <rime/gear/poet.h>
  #include <rime/gear/translator_commons.h>
  
@@ -10280,8 +10282,14 @@ index 28e4f3b..9560557 100644
 +
  namespace rime {
  
++// CyIME (2026-12-29): whether the look-ups for a sentence's words (ScriptTranslation::PrepareForMakingSentence) are to stop
++// half way for a key. Set by the T9 layer while a refinement that puts its candidates back holds T9PutsBack; null otherwise
++// (and in builds without it).
++extern bool (*sentence_look_up_stops)();
++
  class Code;
-@@ -23,10 +34,30 @@ struct DictEntry;
+ class Corrector;
+ struct DictEntry;
  class Dictionary;
  struct SyllableGraph;
  class UserDictionary;
@@ -10312,7 +10320,7 @@ index 28e4f3b..9560557 100644
  struct ScriptIncrementalState {
    bool enabled = false;            // 配置 translator/incremental_compose
    string input;                    // 上次参与合成的查询输入（段内编码串）
-@@ -40,6 +71,16 @@ struct ScriptIncrementalState {
+@@ -40,6 +76,16 @@ struct ScriptIncrementalState {
    an<Poet::Lattice> lattice;       // Poet 前向搜索状态
    SyllableGraphCache syllable_cache;  // 音节图增量缓存（syllabifier 持有）
    bool has_graph = false;          // graph/lattice 与上述指纹配套有效
@@ -10329,7 +10337,7 @@ index 28e4f3b..9560557 100644
  };
  
  class ScriptTranslator : public Translator,
-@@ -47,6 +88,11 @@ class ScriptTranslator : public Translator,
+@@ -47,6 +93,11 @@ class ScriptTranslator : public Translator,
                           public TranslatorOptions {
   public:
    ScriptTranslator(const Ticket& ticket);
@@ -10341,7 +10349,7 @@ index 28e4f3b..9560557 100644
  
    virtual an<Translation> Query(const string& input,
                                  const Segment& segment) override;
-@@ -54,10 +100,15 @@ class ScriptTranslator : public Translator,
+@@ -54,10 +105,15 @@ class ScriptTranslator : public Translator,
    virtual bool ProcessSegmentOnCommit(CommitEntry& commit_entry,
                                        const Segment& seg) override;
  
@@ -10357,7 +10365,7 @@ index 28e4f3b..9560557 100644
  
    // ── T9 增量 compose（详见 ScriptIncrementalState）──
    ScriptIncrementalState* incremental_state() { return incremental_.get(); }
-@@ -72,31 +123,152 @@ class ScriptTranslator : public Translator,
+@@ -72,31 +128,152 @@ class ScriptTranslator : public Translator,
                           const string& preceding_text,
                           bool cacheable);
  
