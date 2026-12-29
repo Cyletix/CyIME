@@ -239,8 +239,14 @@ class FixedKeyboardBottomInsetTest {
             navBarColorArgb = 0xFF1A1A1D.toInt(), lightNavIcons = false)
         for (part in listOf("Android ", "CyIME ", "mode=0", "nav=48", "三键(safe=48dp)", "winGap=0px", "hostGap=4px", "kept=44dp", "navBg=#FF1A1A1D", "lightIcons=false"))
             org.junit.Assert.assertTrue("$part 不在 $line", part in line)
+        for (part in listOf("saved=", "lowered=")) org.junit.Assert.assertFalse("$part 多余：$line", part in line)
         SettingsPreferences.setKeyboardBottomDiagnostic(activity, line)
         assertEquals(line, SettingsPreferences.getKeyboardBottomDiagnostic(activity))
+        // 以前选过「贴到最底」、调低过的，诊断行里看得出来；不改键盘停在哪。
+        SettingsPreferences.setKeyboardBottomPosition(activity, SettingsPreferences.KeyboardBottomPosition.FLUSH)
+        SettingsPreferences.setKeyboardBottomAdjustmentDp(activity, -6)
+        val upgraded = bottomNavDiagnostic(activity, readBottomNav(insets, activity, activity.window))
+        for (part in listOf("saved=FLUSH", "lowered=6dp")) org.junit.Assert.assertTrue("$part 不在 $upgraded", part in upgraded)
     }
 
     @Test fun vendorKeyboardBarTracksTheSystemSwitchAndActualControls() {
