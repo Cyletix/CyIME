@@ -12,7 +12,9 @@ internal fun saveOcrDraft(context: Context, text: String): ClipboardDraftSaveRes
     if (text.isBlank()) return ClipboardDraftSaveResult.EMPTY_TEXT
     val manager = ClipboardManager.getInstance(context)
     manager.copyToSystemClipboard(text)
-    manager.addItem(text)
+    // 和别处复制同一条规矩：无痕、密码框里的字只放系统剪贴板，不记进历史。
+    if (!com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(context) &&
+        !com.kingzcheung.xime.settings.IncognitoState.passwordField) manager.addItem(text)
     return ClipboardDraftSaveResult.ACCEPTED
 }
 
@@ -99,9 +101,9 @@ internal object OcrTemporaryDraft {
 
 /**
  * 拍照识别从透明宿主（相册选图）返回原应用输入框时的待上屏队列：
- * - 仅存内存，不落盘、不进剪贴板、不触发同步；
- * - 限时 8 秒，仅允许回落到发起前的同一外部应用且非密码框；
- * - 切到其他应用、密码框或超时一律清空，避免误提交。
+ * - 仅存内存，不落盘；限时 8 秒，只上屏到发起前的同一外部应用的普通输入框；
+ * - 回来时输入框还没好（没有类型、没有应用名，桌面也是这样）：先等着，不丢；
+ * - 回到密码框、别的应用的输入框：这段字不再自动上屏。没上屏的都留给 [consumeIfUnconsumed]，由调用方复制并提示，不能一声不响就没了。
  */
 internal object OcrPendingCommit {
     const val TTL_MS: Long = 8_000L
@@ -111,6 +113,8 @@ internal object OcrPendingCommit {
         val text: String,
         val expectedPackage: String?,
         val armedAtMs: Long,
+        /** 回到过密码框、别的应用的输入框：不再自动上屏，免得落进接着点开的别的框。 */
+        val blocked: Boolean = false,
     )
 
     private var nextToken: Long = 0L
@@ -143,20 +147,18 @@ internal object OcrPendingCommit {
         packageName: String?,
         ownPackage: String,
         secret: Boolean,
+        editorReady: Boolean = true,
         nowMs: Long = SystemClock.elapsedRealtime(),
     ): String? {
         val entry = current ?: return null
+        // 过了时限（点完上屏马上锁屏，醒来时定时器还没轮到）：不再上屏，字留给调用方复制。
         if (nowMs - entry.armedAtMs > TTL_MS || nowMs < entry.armedAtMs) {
-            current = null
+            current = entry.copy(blocked = true)
             return null
         }
-        if (packageName == ownPackage) return null
-        if (secret || packageName.isNullOrBlank()) {
-            current = null
-            return null
-        }
-        if (entry.expectedPackage != null && entry.expectedPackage != packageName) {
-            current = null
+        if (packageName == ownPackage || packageName.isNullOrBlank() || !editorReady || entry.blocked) return null
+        if (secret || (entry.expectedPackage != null && entry.expectedPackage != packageName)) {
+            current = entry.copy(blocked = true)
             return null
         }
         current = null

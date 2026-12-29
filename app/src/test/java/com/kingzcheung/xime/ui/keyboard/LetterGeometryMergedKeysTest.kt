@@ -46,6 +46,18 @@ class LetterGeometryMergedKeysTest {
         assertEquals("", published)
     }
 
+    /** 14 键按一下 Shift，双字母键拆成单个字母，用完合回来：滑行认的键要和没按过一样。 */
+    @Test fun splitPairsLeaveNoKeysBehindForGliding() {
+        val geometry = LetterGeometry({})
+        layOut(geometry)
+        val before = geometry.glidePhysicalKeys().toSet()
+        geometry.place("A", Rect(0.5f, 1f, 1.5f, 2f), "a")
+        geometry.place("S", Rect(1.5f, 1f, 2.5f, 2f), "s")
+        assertEquals((before.map { it.codes } - "as" + "a" + "s").toSet(), geometry.glidePhysicalKeys().map { it.codes }.toSet())
+        geometry.place("AS", Rect(0.5f, 1f, 2.5f, 2f), "as")
+        assertEquals(before, geometry.glidePhysicalKeys().toSet())
+    }
+
     /** 乱序十七：17 个字母键，键帽写 HP、Zh、MS，配置里的键名是点按送的字母。 */
     private val seventeen = listOf(listOf("h", "s", "z", "b", "x", "m"), listOf("l", "d", "y", "w", "j", "n"), listOf("c", "q", "g", "f", "t"))
     private val caps = mapOf("h" to "HP", "s" to "Sh", "z" to "Zh", "m" to "MS", "w" to "WZ", "j" to "JK", "n" to "NR", "c" to "Ch", "f" to "FC")

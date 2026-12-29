@@ -31,13 +31,15 @@ import org.junit.Test
 
 /**
  * 两只拇指交叠着快打（#1341）：真键盘、真触摸，下一键按下以后上一键才抬。每个字母都要按顺序进编码，
- * 而且大多数键在抬手时已经算好（延迟探针的 spec=hit）。只用虚构的句子，编辑框是测试自己的。
+ * 而且大多数键在抬手时已经算好（延迟探针的 spec=hit）。26 键、14 键、九键各打一遍：报告人用的是 14 键。
+ * 只用虚构的句子，编辑框是测试自己的。
  */
 @SdkSuppress(minSdkVersion = 29)
 class OverlapTypingImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var editor: EditText
     private lateinit var service: XimeInputMethodService
+    private val results = mutableListOf<String>()
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
     private fun waitFor(what: String, millis: Long, met: () -> Boolean) {
@@ -50,7 +52,7 @@ class OverlapTypingImeTest {
         val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         val enabled = SchemaManager.getEnabledSchemas(context)
-        SchemaManager.setEnabledSchemas(context, enabled + "rime_ice")
+        SchemaManager.setEnabledSchemas(context, enabled + layouts.map { it.first })
         kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
@@ -72,33 +74,45 @@ class OverlapTypingImeTest {
                     found?.inputReadiness?.ticket() != null && found?.keyboardCallbacks != null
                 }
                 service = checkNotNull(found)
-                onMain { service.schemaController.switchSchema("rime_ice") }
-                waitFor("切到 26 键全拼", 20_000) { service.uiState.value.currentSchemaId == "rime_ice" && !service.inputCommands.hasPendingCommands }
-                SystemClock.sleep(4000)
-                val spots = ('a'..'z').associateWith { spot(it) }
-                Log.i(TAG, "键的位置：" + spots.count { it.value != null })
-                shell("logcat -c")
-                var keys = 0
-                for (sentence in sentences) {
-                    type(sentence.map { checkNotNull(spots[it]) { "键盘上找不到 $it" } })
-                    waitFor("$sentence 处理完", 10_000) { !service.inputCommands.hasPendingCommands && !service.keyRouter.hasUnshownFrame }
-                    SystemClock.sleep(400)
-                    assertEquals("交叠着打，字母不能乱、不能少", sentence, service.candidateState.value.engineInput)
-                    keys += sentence.length
-                    service.rimeEngine.clearQueuedComposition(); onMain { service.updateUI() }; SystemClock.sleep(300)
-                }
-                val lines = shell("logcat -d -s ${KeyLatencyProbe.TAG}:D").lines().filter { " spec=" in it }
-                val specs = lines.groupingBy { it.substringAfter(" spec=").substringBefore(' ').substringBefore(':') }.eachCount()
-                fun middle(name: String) = lines.mapNotNull { it.substringAfter(" $name=", "").substringBefore(' ').toLongOrNull() }
-                    .filter { it >= 0 }.sorted().let { if (it.isEmpty()) "-" else "p50=${it[it.size / 2]} p95=${it[it.size * 95 / 100]}" }
-                Log.i(TAG, "RESULT keys=$keys lines=${lines.size} specs=$specs bg(us) ${middle("bg")} total(us) ${middle("total")}")
+                val slow = mutableListOf<String>()
+                for ((schema, groups) in layouts) typeOn(schema, groups)?.let(slow::add)
+                results.forEach { Log.i(TAG, it) }  // 每种键盘开打前清过日志，最后一起写
                 // 模拟器慢，先算的偶尔还没轮到就抬手了；以前交叠的键一个都不先算。
-                assertTrue("抬手时算好的键太少：$specs", (specs["hit"] ?: 0) * 2 > lines.size)
+                assertTrue("抬手时算好的键太少：$slow", slow.isEmpty())
             }
         } finally {
             shell("setprop log.tag.${KeyLatencyProbe.TAG} INFO")
             SchemaManager.setEnabledSchemas(context, enabled)
         }
+    }
+
+    /** 在一种键盘上把几句都打一遍；抬手时算好的不到一半就返回说明。 */
+    private fun typeOn(schema: String, groups: List<String>): String? {
+        onMain { service.schemaController.switchSchema(schema) }
+        waitFor("切到 $schema", 20_000) { service.uiState.value.currentSchemaId == schema && !service.inputCommands.hasPendingCommands }
+        SystemClock.sleep(4000)
+        val spots = groups.associateWith(::spot)
+        Log.i(TAG, "$schema 键的位置：" + spots.count { it.value != null } + " / " + groups.size)
+        fun group(letter: Char) = groups.first { letter in it }
+        // 编码里九键是数字，14 键是一组的头一个字母：都换成「哪个键」再比。
+        fun keyOf(code: Char) = if (code in '2'..'9') groups[code - '2'] else groups.firstOrNull { code.lowercaseChar() in it }
+        shell("logcat -c")
+        var keys = 0
+        for (sentence in sentences) {
+            type(sentence.map { checkNotNull(spots[group(it)]) { "$schema 键盘上找不到 $it" } })
+            waitFor("$schema $sentence 处理完", 10_000) { !service.inputCommands.hasPendingCommands && !service.keyRouter.hasUnshownFrame }
+            SystemClock.sleep(400)
+            val typed = service.candidateState.value.engineInput
+            assertEquals("$schema 交叠着打，键不能乱、不能少：$typed", sentence.map(::group), typed.map(::keyOf))
+            keys += sentence.length
+            service.rimeEngine.clearQueuedComposition(); onMain { service.updateUI() }; SystemClock.sleep(300)
+        }
+        val lines = shell("logcat -d -s ${KeyLatencyProbe.TAG}:D").lines().filter { " spec=" in it }
+        val specs = lines.groupingBy { it.substringAfter(" spec=").substringBefore(' ').substringBefore(':') }.eachCount()
+        fun middle(name: String) = lines.mapNotNull { it.substringAfter(" $name=", "").substringBefore(' ').toLongOrNull() }
+            .filter { it >= 0 }.sorted().let { if (it.isEmpty()) "-" else "p50=${it[it.size / 2]} p95=${it[it.size * 95 / 100]}" }
+        results.add("RESULT $schema keys=$keys lines=${lines.size} specs=$specs bg(us) ${middle("bg")} engine(us) ${middle("engine")} total(us) ${middle("total")}")
+        return if ((specs["hit"] ?: 0) * 2 > lines.size) null else "$schema $specs"
     }
 
     /** 左右手轮着按：每 [STEP_MS] 按下一个，下一个按下 [OVERLAP_MS] 以后才抬上一个。 */
@@ -127,15 +141,16 @@ class OverlapTypingImeTest {
         send(MotionEvent.ACTION_UP, last, down + spots.size * STEP_MS)
     }
 
-    private fun spot(letter: Char): Pair<Float, Float>? {
+    private fun spot(letters: String): Pair<Float, Float>? {
         val window = instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return null
-        val node = window.root?.let { find(it, letter.toString()) } ?: return null
+        val node = window.root?.let { find(it, letters) } ?: return null
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         return bounds.exactCenterX() to bounds.exactCenterY()
     }
 
     private fun find(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
-        if (node.text?.toString().equals(label, ignoreCase = true) || node.contentDescription?.toString().equals(label, ignoreCase = true)) {
+        // 键面写 a、qw、Q W、ABC 都算；旁边的小数字、符号不看。
+        if (listOf(node.text, node.contentDescription).any { it != null && it.filter(Char::isLetter).toString().equals(label, ignoreCase = true) }) {
             var target: AccessibilityNodeInfo? = node
             while (target != null && !target.isClickable) target = target.parent
             return target ?: node
@@ -159,6 +174,10 @@ class OverlapTypingImeTest {
 
     private companion object {
         const val TAG = "OverlapTypingImeTest"; const val STEP_MS = 160L; const val OVERLAP_MS = 40L
+        val layouts = listOf(
+            "rime_ice" to ('a'..'z').map(Char::toString),
+            "pinyin_14jian" to listOf("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "l", "zx", "cv", "bn", "m"),
+            "t9_pinyin" to listOf("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"))
         val sentences = listOf("womenmingtianyiqiquchifan", "zhegedongxiduoshaoqian", "wozaigongsijiabanne", "nishenmeshihouhuilai", "zhoumoyaobuyaoqukandianying")
     }
 }

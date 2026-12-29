@@ -1,4 +1,5 @@
 #include "candidate_policy.h"
+#include "everyday_words.h"
 #include "candidate_pins.h"
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
@@ -3108,6 +3109,10 @@ class CandidatePolicy : public Filter {
     }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
+      // 餐馆 just deleted here is not what is wanted, however often people say it (everyday_words.h).
+      if (deleted(words[i])) scores[i] -= cyime::EverydayInSentence(words[i], {words[i]}, [&](const char* text, size_t bytes) {
+        return model.Gain(model.Id(text, bytes));
+      });
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);

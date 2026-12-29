@@ -147,8 +147,9 @@ internal class LayoutShapeExpert private constructor(
     }
 
     companion object {
-        private const val MAX_CACHE = 16
-        private val cache = object : LinkedHashMap<Long, LayoutShapeExpert>(24, 0.75f, true) {
+        // 一份约 15 MB（全词表的模板）：竖屏中文、英文再加一种形状够用；以前留 16 份，换着形状滑能涨到两百多兆。
+        internal const val MAX_CACHE = 3
+        private val cache = object : LinkedHashMap<Long, LayoutShapeExpert>(4, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, LayoutShapeExpert>?): Boolean =
                 size > MAX_CACHE
         }

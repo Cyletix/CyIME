@@ -75,8 +75,8 @@ class OcrCommitAndI18nTest {
             ),
         )
 
-        // Password/secret field clears immediately.
-        OcrPendingCommit.arm("secret", expectedPackage = "com.tencent.mm", nowMs = 2_000L)
+        // A password field never gets it, nor does the field tapped next; the text is still there for the copy.
+        val refused = OcrPendingCommit.arm("secret", expectedPackage = "com.tencent.mm", nowMs = 2_000L)
         assertNull(
             OcrPendingCommit.consumeIfReady(
                 packageName = "com.tencent.mm",
@@ -85,6 +85,31 @@ class OcrCommitAndI18nTest {
                 nowMs = 2_100L,
             ),
         )
+
+        assertNull(
+            OcrPendingCommit.consumeIfReady(
+                packageName = "com.tencent.mm",
+                ownPackage = "com.kingzcheung.xime",
+                secret = false,
+                nowMs = 2_200L,
+            ),
+        )
+        assertEquals("secret", OcrPendingCommit.consumeIfUnconsumed(refused))
+
+        // Back in the app before its field is there (no type yet, no package, the launcher in between): wait, do not drop.
+        OcrPendingCommit.arm("early", expectedPackage = "com.tencent.mm", nowMs = 2_500L)
+        fun ready(packageName: String?, editorReady: Boolean) = OcrPendingCommit.consumeIfReady(
+            packageName = packageName,
+            ownPackage = "com.kingzcheung.xime",
+            secret = !editorReady,
+            editorReady = editorReady,
+            nowMs = 2_600L,
+        )
+        assertNull(ready("com.tencent.mm", editorReady = false))
+        assertNull(ready(null, editorReady = true))
+        assertNull(ready("com.android.launcher3", editorReady = false))
+        assertEquals("early", ready("com.tencent.mm", editorReady = true))
+        assertNull(ready("com.tencent.mm", editorReady = true))
 
         // TTL expiry clears.
         OcrPendingCommit.arm("expired", expectedPackage = "com.tencent.mm", nowMs = 3_000L)
