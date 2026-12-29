@@ -1710,6 +1710,10 @@ bool T9KeyCame() {
 T9WholePause::T9WholePause() { ++whole_pause; }
 T9WholePause::~T9WholePause() { --whole_pause; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
+namespace { int puts_back = 0; }
+T9PutsBack::T9PutsBack() { ++puts_back; }
+T9PutsBack::~T9PutsBack() { --puts_back; }
+bool T9LookUpMayStop() { return refining && puts_back > 0 && KeyWaits(); }
 bool T9RefinementGaveWay() { return gave_way; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
