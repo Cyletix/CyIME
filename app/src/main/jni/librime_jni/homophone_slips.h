@@ -194,6 +194,9 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                                       "睁不开", "合不拢", "团团转", "直发", "直冒", "直跳", "直哆嗦",
                                       "发抖", "发慌", "发麻", "发烫"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
+  // 便宜的太差了, 热的真舒服, 贵的更好看: the one that is so. (热得受不了, 冷得要命 do not go on like this.)
+  if (OneOf(text, next, {"很", "太", "真", "挺", "更", "比较", "非常", "特别", "有点"}) &&
+      EndsWithOneOf(text, at, {"便宜", "凉快", "热", "冷", "贵", "大", "小", "新", "旧", "坏", "辣", "甜", "咸", "酸", "苦", "冰", "短", "厚", "薄"})) return false;
   // 气得我睡不着, 吓得他一动不动.
   const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
   // 长得还挺漂亮, 管得也太严了; 大的也挺好 is as good. Not 磕磕绊绊的也很正常.
@@ -222,7 +225,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // thing itself that is good or too little, not how it was done.
   // 该说的我都说了, 干什么吃的你.
   if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲", "吃", "喝"})) ||
-      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租", "摘", "种"})) *pull = 0;
+      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租", "摘", "种", "要"})) *pull = 0;
   else if (how) *pull = 2.25;
   return true;
 }
