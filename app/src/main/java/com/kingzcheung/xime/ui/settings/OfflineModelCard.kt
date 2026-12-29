@@ -163,8 +163,29 @@ internal fun composeDictationPlanId(
     }
     return candidates.firstOrNull { it in allowedChoices }
         ?: allowedChoices.firstOrNull { it.startsWith("$primaryId:") }
+        // 一次识别不是边说边出字的那几种（自动选到只有整句的 X-ASR）：落到同是整句的 SenseVoice，不能跳到没装过的流式模型。
+        ?: ":sensevoice".takeIf { it in allowedChoices }
         ?: allowedChoices.firstOrNull()
         ?: ":sensevoice"
+}
+
+/**
+ * 关掉「自动选择」那一下先指定哪一种：还没挑就得能用。以前自动正在用的组合不在手动的单子里时（装了 X-ASR 整句、没装 X-ASR 流式）
+ * 直接取单子第一条，常常没下载过，回到键盘说中文就只剩「没下载」。
+ * [last] 上次手动指定的；[current] 正在用的；[nearest] 单子里和它最接近的。装着的一种都不在单子里、自动又正能用时返回 null：留在自动。
+ */
+internal fun planWhenAutoIsTurnedOff(
+    last: String?,
+    current: String,
+    nearest: String,
+    allowedChoices: List<String>,
+    autoWorks: Boolean,
+    downloaded: (String) -> Boolean,
+): String? {
+    last?.takeIf { it in allowedChoices }?.let { return it }
+    val sameFirst = allowedChoices.filter { it.substringBefore(':') == nearest.substringBefore(':') }
+    return (listOf(current, nearest) + sameFirst + allowedChoices).firstOrNull { it in allowedChoices && downloaded(it) }
+        ?: if (autoWorks) null else current.takeIf { it in allowedChoices } ?: allowedChoices.firstOrNull()
 }
 
 private fun primaryStageLabel(primaryId: String): String = when (primaryId) {
@@ -455,10 +476,14 @@ internal fun SpeechDictationModelSubPage(
                                 manager.setManualDictation(currentLanguage, null)
                                 manual = manual + (currentLanguage to null)
                             } else {
-                                val fallback = previousManual[currentLanguage]
-                                    ?.takeIf { it in allowedChoices }
-                                    ?: effectivePlanId.takeIf { it in allowedChoices }
-                                    ?: allowedChoices.firstOrNull()
+                                val fallback = planWhenAutoIsTurnedOff(
+                                    last = previousManual[currentLanguage],
+                                    current = effectivePlanId,
+                                    nearest = composeDictationPlanId(currentLanguage, activePrimaryId, activeSecondId, allowedChoices),
+                                    allowedChoices = allowedChoices,
+                                    autoWorks = autoPlans[currentLanguage] != null,
+                                    downloaded = manager::choiceDownloaded,
+                                )
                                 if (fallback != null) {
                                     previousManual[currentLanguage] = fallback
                                     manager.setManualDictation(currentLanguage, fallback)
