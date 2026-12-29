@@ -15,7 +15,7 @@ import math
 import sys
 from collections import defaultdict
 
-NAMES = {"t9_pinyin": "九键", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼", "double_pinyin_flypy_14jian": "14 键小鹤双拼",
+NAMES = {"t9_pinyin": "九键", "double_pinyin_flypy_t9": "九键小鹤双拼", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼", "double_pinyin_lxsq17": "乱序十七", "double_pinyin_ziranma": "自然码", "double_pinyin_microsoft": "微软双拼", "double_pinyin_shoudao": "首道双拼", "double_pinyin_znabc": "智能ABC双拼", "double_pinyin_jiajia": "拼音加加", "double_pinyin_microsoft_14jian": "14 键微软双拼", "double_pinyin_ziranma_14jian": "14 键自然码", "double_pinyin_flypy_14jian": "14 键小鹤双拼",
          "eval_layout": "自建 18 键全拼", "eval_layout_flypy": "自建 18 键小鹤双拼", "eval_semicolon": "小鹤双拼，ing 在分号上"}
 
 

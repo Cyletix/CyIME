@@ -10,6 +10,18 @@
 - `build_set.py` 切成 4–14 个汉字的分句，去重；词库读音和 pypinyin 按上下文读出的读音逐字一致才留（避免多音字标错）。按文字的哈希分成两半：`tune` 调参用，`final` 只用来记改前改后的数。
 - 2026-12-22：82351 条话语 → 43230 个分句（`final` 21639，其中用户 14513、客服 7126）。读音不一致丢掉 745 个。
 
+- `shop-cases.tsv`（2026-12-28，`build_shop_set.py`）：网购、快递、退换货、客服这类话，SnowNLP 自带的购物评论（PyPI `snownlp` 0.12.3，MIT）里带「发货、到货、下单、收货、客服……」的 4–14 字分句，795 句，两半照同一个哈希分。别的几套几乎没有这类话，整句模型又是聊天训的。`request.json` 里写 `"cases": "shop-cases.tsv"`，`"half": "all"`。同样只用来量
+
+- `everyday-cases.tsv`（2026-12-29，`build_everyday_set.py`）：Tatoeba 的中文例句（tatoeba.org，CC BY 2.0 FR），4–20 字的分句 8.9 万句，两半照同一个哈希分。上面几套调了一百多次，这一套谁都没调过，**拿来看有没有调偏**，别拿它挑参数。`request.json` 里写 `"cases": "everyday-cases.tsv"`，`"every": 4` 约一万句
+
+- `wechat-cases.tsv`（2026-12-29，`build_wechat_set.py`）：照现在的人发微信的说法自己写的 1128 句（约人、上班、快递、看病、带娃、租房、吵架安慰、网络说法）。`"cases": "wechat-cases.tsv"`，`"half": "all"`。`tune` 半逐句看过错在哪，`final` 半只记数。34 MB 重排、开发分支 `25985c594`：九键 84.8%、14 键 88.6%、26 键 93.6%；加第二个模型 85.8 / 88.7 / 94.4%
+
+- `life-cases.tsv`（2026-12-29，`build_life_set.py`）：过日子说的话 12 个话题各 120 句（学校、带娃、装修、搬家家居、健身减肥、养生身体、做饭、宠物、出游、游戏追剧、农村老家、开车骑车），写的人没看过词表和规则。`"cases": "life-cases.tsv"`。`tune` 半逐句看过错在哪，`final` 半只记数
+
+- `number-talk-cases.tsv`（2026-12-29，`build_number_talk_set.py`）：平常说话里用拼音打的数（价钱零头、工资、身高体重、打折、楼层、日期、比分）和听着像数其实不是的，自己写的。`"cases": "number-talk-cases.tsv"`，`"half": "all"`。`tune` 半照着定过规则，`final` 半只记数
+
+- `counter-cases.tsv`（2026-12-29，`build_counter_set.py`）：照每条规则的条件**反着写**的平常话，规则不该动它们，自己写的。公开语料「一句没变」看不出误伤，**新加或放宽规则先往这里加几十句再量**。`"cases": "counter-cases.tsv"`，`"half": "all"`
+
 - `long-cases.tsv`（2026-12-23）：一整句话去掉句中标点连着打，15–28 字，两半共 5519 句，挨着店名、价格空缺的半截话不要。`request.json` 里写 `"cases": "long-cases.tsv"`。4–14 字的分句看不出「好句子半路被丢掉」，长句才看得出。
 
 ## 怎么跑
@@ -33,6 +45,7 @@ python3 -I tools/ime_lab/public_eval/score.py compare <工作目录>/eval/keys-f
 ```
 
 - 每句连续按完（26 键、双拼不打隔音符），先读一次候选（「不停顿」），再像键盘停顿时那样做一次整理（九键的整句重排、其他键盘的拼写和整句重排），再读一次（「首选」）。只读，不选候选，不学习。
+- 首选错了要点几下、滑几下才改得好：`FixupProbe.java`（`-Dstrategy=strip` 按手机候选栏的宽度算）和 `fixup.py`。
 - 输出最后一列是引擎的打分状态：每行都应该是 `sentence=ready`。如果是 `not_requested`，说明重排模型没读上（多半缺 `t9_rerank.vocab`），量的就不是安装包里的引擎。
 - 两核机器 4 个进程，2.2 万句 × 4 种键盘约一小时。`keys.py --every 100` 取 1% 先试。
 - 验收（两周冲刺）：九键、14 键首选错的句子少四分之一以上；26 键不变差；同一套 `compare` 看变错的句子，`p` 是符号检验。
@@ -50,6 +63,9 @@ python3 -I tools/ime_lab/public_eval/score.py compare <工作目录>/eval/keys-f
 
 - 九键首选错的 2404 句（宽口径）：1036 句正确答案在第 2、3 位，1335 句不在候选里。常见混淆：哪/那、呢/么、在/再、评/情、家/俩、菜/才、高/好。
 - 26 键、双拼还没跑全量；先试的 217 句：首选 79.7%、80.6%。
+
+- 小鹤以外的双拼（首道、自然码、智能ABC、拼音加加、微软、乱序十七）：`../double_schemas/write.sh <工作目录> [kotlinc]` 用 App 自己的
+  `DoublePinyinScheme.kt` 写出方案并部署，跑的时候 `PROBE_JAVA="-Ddouble.codes=<工作目录>/eval/codes.tsv"`，方案名照写。
 
 ## 在云端机器上跑
 

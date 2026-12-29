@@ -44,7 +44,7 @@ def full(base, groups, old):
     pairs = exact_letters(groups, speller)
     at = speller.index("- abbrev/^(.*[A-Z].*)$/\\L$1/")
     end = speller.index("\n", at)
-    rules = speller[:end] + re.sub(r"(?m)^(\s*)- derive/", r"\1- fuzz/", speller[end:])
+    rules = speller[:end] + re.sub(r"(?m)^(\s*- fuzz/[^/]+/[^/]*/)slip", r"\1", re.sub(r"(?m)^(\s*)- derive/", r"\1- fuzz/", speller[end:]))
     rules = rules.replace("speller:", 'speller:\n  cyime_exact_letters: "' + "".join(a + b for a, b in pairs) + '"', 1)
     exact = "".join(f'    - "{r}"\n' for r in exact_derives(pairs, 6))
     text = text[:m.start()] + rules.rstrip() + "\n" + exact + merged_rules(groups) + "\n" + text[m.end():]

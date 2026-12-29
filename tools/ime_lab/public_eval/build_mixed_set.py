@@ -8,6 +8,9 @@
 
     python3 -I build_mixed_set.py CPED_REPO DIALOGS_DIR DICT_DIR ENGLISH_DICT OUT_DIR
 
+另写 names-cases.tsv（英文词不在词表里、按 Shift 打了大写的，Rihanna 这类）和 letter-cases.tsv（只夹一个大写字母的：C位、A座），
+格式一样，字母也保留大写。
+
 写 OUT_DIR/mixed-cases.tsv：id half group text pinyin context；pinyin 里英文词小写、自己一段，全拼、14 键能用。
 打的时候用 SentenceEvalProbe 的 -Dmixed=true，比的时候英文不分大小写（rank_mixed.py）。
 """
@@ -53,19 +56,25 @@ def main():
     words, chars = readings(dict_dir / "cn_dicts")
     known = english_words(english)
     seen, rows, stats = set(), [], Counter()
+    names, letters = [], []
     for group, text in lines(cped, dialogs):
         for m in CLAUSE.finditer(text):
             clause = m.group()
             found = ENGLISH.findall(clause)
-            if len(found) != 1 or len(found[0]) < 2 or not 3 <= len(clause) - len(found[0]) <= 16:
+            if len(found) != 1 or len(found[0]) < 2 and not found[0].isupper() or not 3 <= len(clause) - len(found[0]) <= 16:
                 continue
             if clause.lower() in seen:
                 stats["duplicate"] += 1
                 continue
             seen.add(clause.lower())
-            if found[0].lower() not in known:
+            to = rows
+            if len(found[0]) < 2:
+                to = letters
+            elif found[0].lower() not in known:
                 stats["unknown_word"] += 1
-                continue
+                if found[0] == found[0].lower():
+                    continue
+                to = names
             at = clause.index(found[0])
             keys = []
             for part in (clause[:at], clause[at + len(found[0]):]):
@@ -77,12 +86,14 @@ def main():
             if keys is None:
                 stats["reading"] += 1
                 continue
-            rows.append((half(clause), group, clause, "'".join(keys[0] + [found[0].lower()] + keys[1]), ""))
-    with open(out_dir / "mixed-cases.tsv", "w", encoding="utf-8", newline="\n") as f:
-        f.write("id\thalf\tgroup\ttext\tpinyin\tcontext\n")
-        for k, row in enumerate(rows, 1):
-            f.write(f"mx{k:05}\t" + "\t".join(row) + "\n")
-    print(dict(stats), len(rows), sorted(Counter((r[0], r[1]) for r in rows).items()))
+            word = found[0].lower() if to is rows else found[0]
+            to.append((half(clause), group, clause, "'".join(keys[0] + [word] + keys[1]), ""))
+    for name, mark, kept in (("mixed", "mx", rows), ("names", "mn", names), ("letter", "ml", letters)):
+        with open(out_dir / f"{name}-cases.tsv", "w", encoding="utf-8", newline="\n") as f:
+            f.write("id\thalf\tgroup\ttext\tpinyin\tcontext\n")
+            for k, row in enumerate(kept, 1):
+                f.write(f"{mark}{k:05}\t" + "\t".join(row) + "\n")
+    print(dict(stats), len(rows), "names", len(names), "letters", len(letters), sorted(Counter((r[0], r[1]) for r in rows).items()))
 
 
 if __name__ == "__main__":

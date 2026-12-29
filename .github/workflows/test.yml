@@ -409,7 +409,7 @@ jobs:
           # 只有下载失败才重试，测试没过的照旧当场失败。
           run() {
             for wait in 60 180 300 0; do
-              if ./gradlew "$@" --no-daemon 2>&1 | tee /tmp/gradle.log; then return 0; fi
+              if ./gradlew -I scripts/ci-maven-mirror.init.gradle "$@" --no-daemon 2>&1 | tee /tmp/gradle.log; then return 0; fi
               if [ "$wait" = 0 ] || ! grep -qE 'Received status code (429|5[0-9][0-9]) from server' /tmp/gradle.log; then return 1; fi
               echo "下载被限流，$wait 秒后再试"; sleep "$wait"
             done

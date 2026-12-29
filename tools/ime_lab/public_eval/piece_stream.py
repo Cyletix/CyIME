@@ -1,6 +1,6 @@
 """一个人的话按对话顺序、一段一段打（一到四个字一段），错了动手改，学习开着：首选对多少段。
 
-    python3 -I piece_stream.py script REPOS_DIR DICT_DIR OUT.txt SCHEMA [PIECES [ta]]    写 LearnScriptProbe 的脚本；ta：只打带他/她/它的段
+    python3 -I piece_stream.py script REPOS_DIR DICT_DIR OUT.txt SCHEMA [PIECES [ta|tune]]    写 LearnScriptProbe 的脚本；ta：只打带他/她/它的段；tune：调参用的那一半
     python3 -I piece_stream.py score BASE.tsv NEW.tsv                      比两次的结果
 
 语料、许可同 build_dialog_set.py，只用来量。每段对话只取说话的一方；换一段对话像在同一个应用里换了聊天（N 0）。
@@ -16,20 +16,24 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 from build_dialog_set import dialogues  # noqa: E402
 from build_set import HAN, contextual_reading, dictionary_reading, readings  # noqa: E402
 from learning_effect import LAYOUTS  # noqa: E402
+from keys import flypy  # noqa: E402
 from score import sign_p  # noqa: E402
 
 PRONOUN = re.compile("[他她它]")
 
 
-def script(repos, dict_dir, out, schema, most, only):
+def script(repos, dict_dir, out, schema, most, only, half=0):
     import jieba
     jieba.setLogLevel(logging.ERROR)
-    keys = {name: k for name, k in LAYOUTS.values()}[schema]
+    layouts = {name: lambda s, k=k: k("".join(s)) for name, k in LAYOUTS.values()}
+    # 九键小鹤双拼：每个字两个键，换成数字（t9_double_schema.py 生成的方案）。
+    layouts["double_pinyin_flypy_t9"] = lambda s: layouts["t9_pinyin"]([flypy(x) or "xx" for x in s])
+    keys = layouts[schema]
     words, chars = readings(dict_dir / "cn_dicts" if (dict_dir / "cn_dicts").is_dir() else dict_dir)
     talks = sorted((hashlib.sha256("\n".join(t).encode()).hexdigest(), t) for _, t in dialogues(repos))
     lines, count = [], 0
     for digest, turns in talks:
-        if int(digest[:2], 16) % 2 or count >= most:  # the half not tuned on
+        if int(digest[:2], 16) % 2 != half or count >= most:  # the half not tuned on
             continue
         lines.append("N\t0")
         for turn in turns[::2]:
@@ -44,7 +48,7 @@ def script(repos, dict_dir, out, schema, most, only):
                         continue
                     reading = dictionary_reading(piece, words, chars)
                     if (not only or PRONOUN.search(piece)) and reading is not None and reading == contextual_reading(piece) and len(piece) <= 6:
-                        code = keys("".join(reading))
+                        code = keys(reading)
                         lines += [f"C\t{turn[:at]}", f"M\t{count}\t{code}\t{piece}", f"T\t{code}\t{piece}"]
                         count += 1
                     at += len(piece)
@@ -69,6 +73,6 @@ def score(base, new):
 if __name__ == "__main__":
     if sys.argv[1] == "script":
         script(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], int(sys.argv[6]) if len(sys.argv) > 6 else 1500,
-               len(sys.argv) > 7)
+               sys.argv[7:] == ["ta"], int(sys.argv[7:] == ["tune"]))
     else:
         score(sys.argv[2], sys.argv[3])

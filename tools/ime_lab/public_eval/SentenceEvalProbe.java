@@ -12,7 +12,7 @@ import java.util.List;
  *
  * SentenceEvalProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT
  *   CASES: keys.tsv of keys.py (id, text, pinyin, flypy); SCHEMAS: comma list of t9_pinyin, pinyin_14jian,
- *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian, and eval_layout, eval_layout_flypy (layout_schema.py: a layout of
+ *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian, double_pinyin_flypy_t9 (t9_double_schema.py), and eval_layout, eval_layout_flypy (layout_schema.py: a layout of
  *   the user's own with two letters on a key, -Dlayout.groups=we,rt,io,sd,fg,jk,xc,bn as given to it); SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
  * Output, one row per schema and case: schema, id, keys, rank right after the last key, rank after the pause
  * (1-based within 100, -1 = absent), first candidate after the pause, first 5 after the pause (| separated),
@@ -21,7 +21,7 @@ import java.util.List;
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
- * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
+ * types the same clauses without it, -Dcontext.empty=true at the start of an empty box where there is none. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
  * last N chars.
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
@@ -46,14 +46,19 @@ import java.util.List;
  * scores took to be put on (nativeRefineT9Sentences), the first candidate then, microseconds of the look-up after it
  * (nativeRefineOmission), and the first candidate before the pause. Tells how long the last step holds back a first choice
  * that is final already.
+ * -Dlook.later=true: nine keys, as the keyboard does since 2026-12-29: the sentences first, the look at words typed by their initials
+ * with the look-up after it (nativeLeaveFurtherLook, nativeTakeFurtherLook). The lists at the end are to be the same either way.
  * Schema cyime_zhuyin (注音): the keys are read from -Dzhuyin.keys=FILE (zhuyin_keys.py), -Dzhuyin.tones=typed (default) | none |
  * mainland; run it with -Dtraditional=true, as that keyboard writes, and -Drefine.cyime_zhuyin=full.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
+ * -Dmixed.option=false with it: the same clauses with 中英混输 off, as it is by default. -Dmixed.case=true: only the case that was written counts.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
+  static final boolean MIXED_CASE = Boolean.getBoolean("mixed.case");
+  static final boolean EMPTY = Boolean.getBoolean("context.empty");
   static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
   static int rank(String[][] rows, String text) {
@@ -62,7 +67,7 @@ public final class SentenceEvalProbe {
       for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].startsWith(head)) return i + 1;
       return -1;
     }
-    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
+    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED && !MIXED_CASE ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
     return -1;
   }
 
@@ -83,15 +88,70 @@ public final class SentenceEvalProbe {
     return b.toString();
   }
 
+  /** 九键双拼（小鹤，t9_double_schema.py）：每个字两个键，走的是九键那条路。 */
+  static final String NINE_DOUBLE = "double_pinyin_flypy_t9";
+
+  static boolean nine(String schema) { return schema.equals("t9_pinyin") || schema.equals(NINE_DOUBLE); }
+
+  static String digits(String letters) {
+    StringBuilder b = new StringBuilder();
+    for (char c : letters.toCharArray()) b.append("22233344455566677778889999".charAt(c - 'a'));
+    return b.toString();
+  }
+
+  /**
+   * The other 双拼 of the app (自然码, 微软, 乱序十七…, and their 14-key versions): -Ddouble.codes=FILE, rows of schema, syllable, code
+   * (double_schemas.py). null for a schema that is not in it.
+   */
+  static java.util.Map<String, String> codes;
+
+  static String doubleCode(String schema, String pinyin) {
+    if (codes == null) {
+      codes = new java.util.HashMap<>();
+      if (System.getProperty("double.codes") != null) try {
+        for (String line : Files.readAllLines(new File(System.getProperty("double.codes")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          codes.put(f[0] + " " + f[1], f[2]);
+        }
+      } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+    boolean merged = schema.endsWith("_14jian") && !schema.equals("pinyin_14jian");
+    String code = codes.get((merged ? schema.substring(0, schema.length() - 7) : schema) + " " + pinyin);
+    // 14 键没有分号键，ing 在分号上的并到 L 键（DoublePinyinScheme.semicolonOnL）。
+    return code == null || !merged ? code : merged14(code.replace(';', 'l'));
+  }
+
+  static java.util.Map<String, String> asGiven;
+
+  /** -Dtyped.keys=FILE, rows of schema, id, keys (double_schemas.py slips): these keys instead of the right ones. */
+  static String given(String schema, String id, String keys) throws java.io.IOException {
+    if (asGiven == null) {
+      asGiven = new java.util.HashMap<>();
+      if (System.getProperty("typed.keys") != null)
+        for (String line : Files.readAllLines(new File(System.getProperty("typed.keys")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          asGiven.put(f[0] + " " + f[1], f[2]);
+        }
+    }
+    return asGiven.getOrDefault(schema + " " + id, keys);
+  }
+
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
+    // The English word of a clause (keys.py --mixed): its own letters, in the case given.
+    if (MIXED && flypy.equals("@@") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
+    String other = doubleCode(schema, pinyin);
+    if (other != null) return other;
     switch (schema) {
       case "double_pinyin_flypy": return flypy;
       case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;
       case "double_pinyin_flypy_14jian": return merged14(flypy);
       case "eval_layout": return grouped(pinyin);
       case "eval_layout_flypy": return grouped(flypy);
-      default: return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
+      default: {
+        if (schema.equals(NINE_DOUBLE)) return Boolean.getBoolean("nine.letters") ? flypy : digits(flypy);
+        return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
+      }
     }
   }
 
@@ -147,6 +207,24 @@ public final class SentenceEvalProbe {
     e.nativeSetInput("");
   }
 
+  /** As LearnedSentenceProbe has it. */
+  static String qwertyNeighbors() {
+    String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    double[] offset = {0, 0.5, 1.5};
+    StringBuilder out = new StringBuilder();
+    for (int r = 0; r < 3; r++)
+      for (int i = 0; i < rows[r].length(); i++) {
+        if (out.length() > 0) out.append(';');
+        out.append(rows[r].charAt(i)).append(':');
+        for (int r2 = 0; r2 < 3; r2++)
+          for (int j = 0; j < rows[r2].length(); j++) {
+            if (r2 == r && j == i) continue;
+            if (Math.abs(r2 - r) <= 1 && Math.abs(j + offset[r2] - i - offset[r]) <= 1.0) out.append(rows[r2].charAt(j));
+          }
+      }
+    return out.toString();
+  }
+
   static java.util.Map<String, String> zhuyin;
 
   /** Clauses whose keys zhuyin_keys.py has none of are left out (null). */
@@ -164,7 +242,7 @@ public final class SentenceEvalProbe {
 
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
-    int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
+    int split = Integer.getInteger(nine(schema) ? "nine.split" : "type.split", 0);
     if (f[3].length() != 2 * syllables.length) throw new IllegalArgumentException("flypy " + f[0]);
     StringBuilder keys = new StringBuilder();
     for (int i = 0; i < syllables.length; i++) {
@@ -209,9 +287,11 @@ public final class SentenceEvalProbe {
         if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
         e.nativeSetOption("ascii_mode", false);
         e.nativeSetOption("traditionalization", traditional);
-        if (MIXED) e.nativeSetOption("cyime_mixed_input", true);
+        if (MIXED) e.nativeSetOption("cyime_mixed_input", !System.getProperty("mixed.option", "").equals("false"));
+        // -Dneighbors=true: 邻键纠错 with each key's neighbours, as the app gives them on 26 keys (without the finger's own costs).
+        if (Boolean.getBoolean("neighbors")) e.nativeSetNeighborMap(schema.equals("rime_ice") ? qwertyNeighbors() : schema.equals("double_pinyin_flypy") ? "~;" + qwertyNeighbors() : "");
         T9MixedLearnProbe.schema = schema;
-        boolean nine = schema.equals("t9_pinyin");
+        boolean nine = nine(schema);
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
         // spelling/sentence pass of schemas with an edit or omission schema (14 keys, 26 keys, 双拼).
         boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
@@ -219,7 +299,7 @@ public final class SentenceEvalProbe {
             // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
             // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
             || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian")
-            || schema.startsWith("eval_layout")
+            || schema.startsWith("eval_layout") || schema.equals(NINE_DOUBLE)  // T9InputController 停一下一律再看一遍，不看方案写没写
             || System.getProperty("refine." + schema, "").equals("full");
         // -Dnine.refine=words | none: nine keys after their sentences are weighed, only a word by the text before it, or nothing more.
         String refine = nine ? System.getProperty("nine.refine", "") : System.getProperty("refine." + schema, "");
@@ -232,7 +312,7 @@ public final class SentenceEvalProbe {
             e.nativeNoteTypedText(f[6]);
           }
           // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
-          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : typed(schema, f);
+          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : given(schema, f[0], typed(schema, f));
           if (keys == null) continue;
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
@@ -240,7 +320,7 @@ public final class SentenceEvalProbe {
           String[] row = f;
           if (Boolean.getBoolean("context.shuffle")) row = lines.get(1 + (n - 1 + (lines.size() - 1) / 2) % (lines.size() - 1)).split("\t", -1);
           String[] before = row.length > 5 ? row[5].split("\u001f", -1) : new String[0];
-          String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
+          String given = noContext || before.length == 0 ? (EMPTY ? "" : null) : before[Math.min(pick, before.length - 1)];
           // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
           int last = Integer.getInteger("context.last", 0);
           if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);
@@ -301,10 +381,12 @@ public final class SentenceEvalProbe {
           while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < settleMs) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
           boolean stages = Boolean.getBoolean("stages");
           long w1 = System.nanoTime();
+          if (state == 2 && Boolean.getBoolean("look.later")) e.nativeLeaveFurtherLook();
           if (state == 2) e.nativeRefineT9Sentences();
           long w2 = System.nanoTime();
           String afterScores = stages ? first(e) : "";
           long w3 = System.nanoTime();
+          if (nine && state == 2 && Boolean.getBoolean("look.later") && e.nativeFurtherLookLeft()) e.nativeTakeFurtherLook();
           if (refine.equals("words")) e.nativeRefineWords();
           else if (idle && state != 1 && !refine.equals("none")) e.nativeRefineOmission();
           long w4 = System.nanoTime();
