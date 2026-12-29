@@ -976,7 +976,7 @@ class RimeEngine {
 
     private fun withDisplayPreedit(result: RimeProcessResult): RimeProcessResult = result.copy(
         preeditText = displayPreedit(result.inputText, result.preeditText, result.candidates),
-        engineRevision = candidateRevision.get()).also { noteTypoView(it.inputText, it.candidates); noteCommit(it.committedText, it.inputText) }
+        engineRevision = candidateRevision.get()).also { noteTypoView(it.inputText, it.candidates); noteCommit(it.committedText) }
 
     /** For destructive routing: null means busy/unavailable, never an empty composition. */
     internal fun compositionActiveForDeletion(): Boolean? {
@@ -1004,7 +1004,7 @@ class RimeEngine {
         return tryLocked(RimeComposition("", "", "", emptyArray(), false, false, false)) {
             nativeGetComposition().let { result -> result.copy(preedit = displayPreedit(
                 result.input, result.preedit, result.candidates), engineRevision = candidateRevision.get()) }
-                .also { noteTypoView(it.input, it.candidates); noteCommit(it.committedText, it.input) }
+                .also { noteTypoView(it.input, it.candidates); noteCommit(it.committedText) }
         }
     }
 
@@ -1464,7 +1464,10 @@ class RimeEngine {
     internal val rejectedCommit = RejectedCommit()
 
     /** 每段 Rime 上屏文字只从原生层取出一次，在这里记下；没有上屏时不动。 */
-    private fun noteCommit(text: String, nextInput: String = "") {
+    private var nextViewInput = ""
+
+    private fun noteCommit(text: String, nextInput: String = nextViewInput) {
+        nextViewInput = ""
         if (text.isNotEmpty()) rejectedCommit.committed(text, learned = !learningOff)
         if (!learningOff) rejectedCommit.composing(nextInput)
         if (text.isEmpty()) return
@@ -1491,6 +1494,9 @@ class RimeEngine {
     private var typoCommit: TypoKeys? = null
 
     private fun noteTypoView(input: String, candidates: Array<RimeCandidate>) {
+        // The same result can finish one word and start a new one. Consume
+        // the previous spelling before promoting this input in noteCommit.
+        nextViewInput = if (learningOff) "" else input
         if (!typoTracking || input.isEmpty()) return
         synchronized(typoLock) {
             if (input == typoInput) return

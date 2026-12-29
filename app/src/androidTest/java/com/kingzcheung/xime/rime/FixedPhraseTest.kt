@@ -53,6 +53,10 @@ class FixedPhraseTest {
     @Test fun rollbackOnlyTouchesTheMostRecentMatchingTransactionOnce() = isolated {
         val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "retry-undo.userdb.txt")
         fun entries(word: String): List<String> {
+            // ESC finishes the preceding pending Rime transaction. Otherwise the
+            // baseline export lags one pick behind the snapshot after undo.
+            engine.clearQueuedComposition()
+            engine.processKeyAndGetResult(0xff1b, 0)
             assertTrue(engine.exportUserDict(file.absolutePath))
             return file.readLines().filter { it.split('\t').getOrNull(1) == word }.sorted()
         }
