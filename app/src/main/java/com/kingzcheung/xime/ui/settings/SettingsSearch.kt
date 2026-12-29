@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -884,17 +885,24 @@ private const val SEARCH_EXPIRE_MS = 8_000L
  * 按请求里的先后（先具体那一行，再它所在的组）选一个滚到可见处并渐变高亮一次，然后清掉请求。
  */
 internal object SettingsSearchFocus {
-    internal class Request(val keys: List<String>, val at: Long)
+    internal class Request(val keys: List<String>, val at: Long, val leavesPage: Boolean = false)
 
     var request by mutableStateOf<Request?>(null)
         private set
 
     private val shown = mutableMapOf<String, Int>()
 
-    fun open(entry: SettingsSearchEntry) {
+    /** [leavesPage]：那一项在别的页上，点的这一页马上要退到后面。 */
+    fun open(entry: SettingsSearchEntry, leavesPage: Boolean = false) {
         val keys = listOfNotNull(entry.anchor, entry.section)
-        request = if (keys.isEmpty()) null else Request(keys, nowMs())
+        request = if (keys.isEmpty()) null else Request(keys, nowMs(), leavesPage)
     }
+
+    /**
+     * [pageShownAt] 就在显示的页面要不要为这次请求往下翻。去别的页时，点的那一页在切页动画里还在，
+     * 它自己找不到那一项，以前会一直往下翻，返回时就停在了下面（#1343）。
+     */
+    internal fun mayScroll(r: Request, pageShownAt: Long) = isLive(r) && !(r.leavesPage && pageShownAt < r.at)
 
     internal fun register(key: String) { shown[key] = (shown[key] ?: 0) + 1 }
 
@@ -905,7 +913,10 @@ internal object SettingsSearchFocus {
 
     internal fun isLive(r: Request) = request === r && nowMs() - r.at < SEARCH_EXPIRE_MS
 
-    /** 请求里有一项已经出现在页面上（懒加载列表据此停止往下翻）。 */
+    /**
+     * 请求里有一项已经出现在页面上（懒加载列表据此停止往下翻）。出现指排好了位置：列表会提前组合下一项，
+     * 那时它还没有位置，停在那里、滚过去都会差一截（#1343）。
+     */
     internal fun anyShown(r: Request) = r.keys.any { it in shown }
 
     /** [key] 是不是该亮的那一项：排在它前面的项已在页面上就让给那一项。认领后清掉请求，只亮一次。 */
@@ -933,13 +944,15 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     val scope = rememberCoroutineScope()
     var size by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    DisposableEffect(key) {
-        SettingsSearchFocus.register(key)
-        onDispose { SettingsSearchFocus.unregister(key) }
+    var placed by remember { mutableStateOf(false) }
+    DisposableEffect(key, placed) {
+        if (placed) SettingsSearchFocus.register(key)
+        onDispose { if (placed) SettingsSearchFocus.unregister(key) }
     }
     val request = SettingsSearchFocus.request
-    LaunchedEffect(request, key) {
+    LaunchedEffect(request, key, placed) {
         val r = request ?: return@LaunchedEffect
+        if (!placed) return@LaunchedEffect
         if (key !in r.keys) return@LaunchedEffect
         val wait = r.at + SEARCH_SETTLE_MS - nowMs()
         if (wait > 0) delay(wait)
@@ -957,6 +970,7 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     val color = MaterialTheme.colorScheme.primary
     Modifier
         .bringIntoViewRequester(requester)
+        .onPlaced { placed = true }
         .onSizeChanged { size = it }
         .drawWithContent {
             drawContent()
@@ -983,11 +997,12 @@ internal fun rememberSettingsSearchListState(): LazyListState = rememberLazyList
 @Composable
 internal fun SettingsSearchAutoScroll(state: LazyListState) {
     TypingTrialKeepsPosition(state)
+    val shownAt = remember { nowMs() }
     val request = SettingsSearchFocus.request
     LaunchedEffect(request) {
         val r = request ?: return@LaunchedEffect
         withFrameNanos { }
-        while (SettingsSearchFocus.isLive(r) && !SettingsSearchFocus.anyShown(r) && state.canScrollForward) {
+        while (SettingsSearchFocus.mayScroll(r, shownAt) && !SettingsSearchFocus.anyShown(r) && state.canScrollForward) {
             state.scrollBy(state.layoutInfo.viewportSize.height * 0.8f)
             withFrameNanos { }
         }
