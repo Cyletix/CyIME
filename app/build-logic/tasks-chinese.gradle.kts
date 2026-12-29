@@ -6,6 +6,8 @@ import java.util.zip.ZipFile
 // Pinned upstream dictionaries; local schema/filter adaptations are recorded below.
 val chineseRevision = "9e66b0729083b37d217312294f6d516c8d7234be"
 val chineseArchiveSha = "85c66668255de755b51d3513ecdc612eada0e0b8d4ea27716a046257f17464e0"
+val builtinNgramFile = "t9_ngram-v11b-builtin-4m.c3.lm"
+val builtinNgramSha = "19e6270f6b027bb2aaebc95de3e719069aea55d9c40844374694457cabefa71f"
 val chineseRoot = layout.buildDirectory.dir("generated/chinese-assets/rime_ice")
 val chineseTopFiles = setOf("LICENSE", "README.md", "rime_ice.schema.yaml", "rime_ice.dict.yaml",
     "double_pinyin_flypy.schema.yaml", "melt_eng.schema.yaml", "melt_eng.dict.yaml",
@@ -239,6 +241,7 @@ val prepareChineseDictionaries by tasks.registering {
     // 表情的常用叫法（黑脸 🌚、滑稽 🌚），和表情面板搜索共用。
     val emojiColloquial = file("data/emoji_colloquial_zh.tsv")
     inputs.file(emojiColloquial)
+    inputs.property("builtinNgramSha", builtinNgramSha)
     outputs.dir(chineseRoot)
     doLast {
         val archive = File(rootProject.projectDir, ".gradle/chinese-data/$chineseRevision.zip")
@@ -275,6 +278,14 @@ val prepareChineseDictionaries by tasks.registering {
               "name": "Chinese to Emoji (CyIME: common emoji only)",
               "segmentation": { "type": "mmseg", "dict": { "type": "text", "file": "cyime_emoji.txt" } },
               "conversion_chain": [ { "dict": { "type": "text", "file": "cyime_emoji.txt" } } ]
+            }
+        """.trimIndent() + "\n")
+        // 「候选显示全部表情」开着时（默认关，Rime 选项 cyime_emoji_all）读全量 emoji.txt（与表情面板搜索共用，零额外体积）。
+        File(root, "opencc/cyime_emoji_all.json").writeText("""
+            {
+              "name": "Chinese to Emoji (CyIME: all emoji)",
+              "segmentation": { "type": "mmseg", "dict": { "type": "text", "file": "emoji.txt" } },
+              "conversion_chain": [ { "dict": { "type": "text", "file": "emoji.txt" } } ]
             }
         """.trimIndent() + "\n")
         val emojiTable = File(root, "opencc/emoji.txt")
@@ -614,9 +625,15 @@ val prepareChineseDictionaries by tasks.registering {
         // common only words of five letters and more, at weight 1, so they never come before a commoner
         // word on the same keys and short ones (zoo, xi) do not sit among Chinese candidates of short
         // inputs (terminal used to be missing on nine keys).
+        val greekNames4 = listOf(
+            "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "theta",
+            "iota", "kappa", "lambda", "omicron", "sigma", "upsilon", "omega",
+        )
         val commonEnglish = file("src/main/assets/english.txt").readLines().map { it.trim().lowercase(java.util.Locale.ROOT) }
             .filter { it.isNotEmpty() }.withIndex().filter { it.index < 3000 || it.value.length >= 5 }
             .associate { it.value to maxOf(1, 3000 - it.index) }
+            .toMutableMap()
+            .apply { greekNames4.forEach { this[it] = maxOf(this[it] ?: 0, 500) } }
         val english = linkedMapOf<String, String>()
         val english14 = linkedMapOf<String, String>()
         val digits = "22233344455566677778889999"
@@ -852,6 +869,7 @@ val prepareChineseDictionaries by tasks.registering {
             }
             mixedWeights.forEach { (text, weight) -> put(text, weight) }
             extraMixed.forEach { put(it[0], maxOf(mixedWeight(it[0]), common)) }
+            greekNames4.forEach { put(it, common) }
             check((weights["ok"] ?: 0) >= common && (weights["b站"] ?: 0) >= common && (weights["meeting"] ?: common) < common) {
                 "English chat weights rescaled: ok ${weights["ok"]}, B站 ${weights["b站"]}, meeting ${weights["meeting"]}, common $common"
             }
@@ -931,6 +949,12 @@ val prepareChineseDictionaries by tasks.registering {
         fun withDatetimeHints(schema: String) = schema.replace("\n    - simplifier@traditionalize",
             "\n    - cyime_datetime\n    - simplifier@traditionalize")
             .also { check(it.split("\n    - cyime_datetime\n").size == 2) { "Upstream traditionalize filter changed" } }
+        // 候选显示全部表情 (default off, Rime option cyime_emoji_all): placed right before simplifier@emoji so common
+        // and colloquial emoji stay first when both are enabled, while uncommon/newer emoji from emoji.txt still appear.
+        fun withAllEmoji(schema: String) = schema.replace("\n    - simplifier@emoji",
+            "\n    - simplifier@cyime_emoji_all\n    - simplifier@emoji")
+            .also { check(it.split("\n    - simplifier@cyime_emoji_all\n").size == 2) { "Upstream emoji filter changed" } } +
+            "\ncyime_emoji_all:\n  option_name: cyime_emoji_all\n  opencc_config: cyime_emoji_all.json\n  inherit_comment: false\n"
         // 打符号名出符号 (default off, Rime option cyime_symbol_names): 加号 is followed by +, 问号 by ？ and ?.
         // Table assets/rime_chinese/opencc/cyime_symbols.json, shared with the nine-key and 14-key schemas; after
         // the emoji filter so the symbols come right after the word, before traditionalize like datetime.
@@ -1126,7 +1150,7 @@ val prepareChineseDictionaries by tasks.registering {
             .also { check(it.split("    - xform/^/［/\n").size == 2) { "Upstream rime_ice comment format changed" } }
             .replace("    - xform/^/［/\n", "    - xform/(^| )[-=]([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
             .also { check(it.split(vuRule).size == 2) { "Upstream v/u spelling rules changed" } }
-            .let { withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))) } +
+            .let { withAllEmoji(withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it)))))) } +
             "\ncyime:\n  candidate_policy: true\n" +
             // 26-key ranking by the nine-key word n-gram model (docs/development/pinyin26-word-model-20261018.md):
             // same decoder and model file; initials are not penalized (a letter names its initial, unlike a
@@ -1203,7 +1227,7 @@ val prepareChineseDictionaries by tasks.registering {
             // 2026-12-23 整句重排的份量 2.05 → 4、门槛 1.15 → 1.7：34 MB 重排成了默认以后更可信，可以多听它的。公开对话（CrossWOZ）
             // tune 半 21591 句离线定、final 半 10820 句真引擎复核：首选对 34 MB 9037 → 9103（错句少 3.7%，变对 208、变错 142，p=5e-4），
             // 17 MB 8838 → 8913（少 3.8%），前 5 也多；停顿等待不变。学习门禁公开那一半过（新装首选 530 → 529）。双拼同改（下面）。
-            "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
+            "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_skip_margin: 4.5\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
                     // 2026-12-23 停一下时两个模型一起拼整句，见 t9_pinyin.schema.yaml 的 search_lines。
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
             // 2026-12-25 一句里夹着简拼（ws 为什么、最后一个字只打声母），见 pinyin_14jian.schema.yaml 的 shorthand_word。
@@ -1221,7 +1245,7 @@ val prepareChineseDictionaries by tasks.registering {
             "  context_weight: 0.5\n" +
             // 2026-12-22 单打一个词时停一下后按前文重挑首选（同九键，见 t9_pinyin.schema.yaml 的 word_choice_weight）。公开对话
             // 3000 个词：首选对 91.8% → 95.1%，双拼一样。
-            "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
+            "  word_choice_weight: 0.75\n  word_choice_margin: 1.5\n" +
             // tail_correction_margin: a slip in the last syllable (nihso 你好, jintisn 今天, xiexir 谢谢) leads the typed
             // abbreviations when the corrected sentence beats them by this margin (ln units; ln 20 like the other typo gates).
             // 11-11 tablet: the typed readings 你受 / 近体是你 / 歇息人 came first. To be swept on the computer (0 = off).
@@ -1540,7 +1564,7 @@ val prepareChineseDictionaries by tasks.registering {
                 // 中英混输 as in full pinyin above.
                 else if (it == "    - script_translator") sequenceOf(it, "    - cyime_mixed_input") else sequenceOf(it) }
             .joinToString("\n")
-            .let { withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))) }
+            .let { withAllEmoji(withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it)))))) }
             // 生僻字 also for double pinyin (GitHub #72, same default-off switch): the Lua translator maps the two keys
             // through this scheme's preedit_format; DoublePinyinScheme copies both lines into every generated scheme.
             // menu_prefixes (2026-11-27): the first sentence cut at its word boundaries, as full pinyin since 11-23.
@@ -1562,7 +1586,7 @@ val prepareChineseDictionaries by tasks.registering {
                     // 排不排第一由两个模型一起定（t9_sentence_rescore.cc 的 fuzzy_slip）。没开模糊音时结果不变。
                     "  model_sentences_fuzzy_penalty: 1\n" +
                     // 2026-12-23 份量 4、门槛 1.7，同全拼（上面 26 键 t9 段）：小鹤 final 半 10820 句首选对 34 MB 9042 → 9108，17 MB 8843 → 8920。
-                    "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
+                    "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_skip_margin: 4.5\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
                     // 2026-12-23 停一下时两个模型一起拼整句，见 t9_pinyin.schema.yaml 的 search_lines。
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
                     // 2026-12-27 停在一个字中间（只打了它的头一个键），见 pinyin_14jian.schema.yaml 的 last_key_begun。双拼一个键都不是整个字，
@@ -1583,7 +1607,9 @@ val prepareChineseDictionaries by tasks.registering {
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
                     "  context_weight: 0.5\n" +
                     // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
-                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
+                    "  word_choice_weight: 0.75\n  word_choice_margin: 1.5\n" +
+                    // 2026-12-25 邻键纠错强度滑条默认值（F6：供 SpellingPatches.leadLines 写入双拼强度档位）。
+                    "  correction_lead_bias: 2.3\n" +
                     // 2026-12-25 按偏、打反的整句停一下由两个模型找，同全拼（上面 26 键 t9 段 touch_joint_*、pause_edit_*）。双拼按错一个键
                     // 多半还是一个读得通的音节，照键读的要让得更难：打对的 9596 句，多赢 22 才换变错 11 句，28 变错 2 句；按错一个键的 2399 句
                     // 首选对 328 → 1202、1049（Sentence Eval 51773316653，云端模拟落点，没有真机）。
@@ -1942,6 +1968,40 @@ val prepareChineseDictionaries by tasks.registering {
         check(taiwan.size > 100 && taiwan.all { it.matches(Regex("[^\t]+\t[a-z]+( [a-z]+)+")) }) { "Bad row in data/cyime_zhuyin_readings.tsv" }
         File(root, "cyime_readings_tw.txt").writeText(
             readings.filterNot { it.split('\t', limit = 3).take(2).joinToString("\t") in taiwan }.joinToString("\n", postfix = "\n"))
+        // Zero-download 3.84 MB built-in word trigram fallback (t9_ngram_builtin.lm): used when rime/t9_ngram.lm is
+        // not downloaded yet or fails validation, while keeping SentenceModelGuarantee auto-download active.
+        val cachedBuiltin = File(rootProject.projectDir, ".gradle/chinese-data/$builtinNgramFile")
+        if (!cachedBuiltin.isFile || chineseSha(cachedBuiltin) != builtinNgramSha) {
+            check(!gradle.startParameter.isOffline) { "Run prepareChineseDictionaries once online." }
+            cachedBuiltin.parentFile.mkdirs()
+            val pending = File(cachedBuiltin.parentFile, "${cachedBuiltin.name}.download")
+            val urls = listOf(
+                "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/$builtinNgramFile",
+                "https://github.com/Cyletix/CyIME/releases/download/models/$builtinNgramFile",
+            )
+            var fetched = false
+            for (url in urls) {
+                val connection = URI(url).toURL().openConnection() as HttpURLConnection
+                connection.connectTimeout = 30000
+                connection.readTimeout = 300000
+                try {
+                    if (connection.responseCode == 200) {
+                        connection.inputStream.use { i -> pending.outputStream().use { i.copyTo(it) } }
+                        if (chineseSha(pending) == builtinNgramSha) {
+                            pending.copyTo(cachedBuiltin, overwrite = true)
+                            fetched = true
+                            break
+                        }
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    connection.disconnect()
+                    pending.delete()
+                }
+            }
+            check(fetched) { "Built-in N-gram model download or checksum failed ($builtinNgramFile)" }
+        }
+        cachedBuiltin.copyTo(File(root, "t9_ngram_builtin.lm"), overwrite = true)
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(prepareChineseDictionaries) }

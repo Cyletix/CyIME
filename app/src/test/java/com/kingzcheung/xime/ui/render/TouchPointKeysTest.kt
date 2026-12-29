@@ -54,7 +54,8 @@ import org.robolectric.annotation.GraphicsMode
 class TouchPointKeysTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    @After fun forget() { LiveMergedKeys.nine.clear(); LiveMergedKeys.fourteen.clear() }
+    @org.junit.Before fun resetTouch() { LiveTouch.clearForTest(); LiveMergedKeys.nine.clear(); LiveMergedKeys.fourteen.clear() }
+    @After fun forget() { LiveTouch.clearForTest(); LiveMergedKeys.nine.clear(); LiveMergedKeys.fourteen.clear() }
 
     private val board get() = rule.onNodeWithTag("keyboard")
     private fun centerOf(text: String) = rule.onNodeWithText(text, ignoreCase = true, useUnmergedTree = true)

@@ -111,6 +111,8 @@ class CutoutStripRenderTest {
             val x = keys.left + 1f
             check("按键区底边和导航条", bitmap.px(x, nav.top - 2f), bitmap.px(x, nav.top + 1f),
                 own = diff(bitmap.px(x, nav.top - 5f), bitmap.px(x, nav.top - 2f)))
+            if (failures.any { it.startsWith("$name：") }) failures += "$name：从上到下 " +
+                (-8..6).joinToString(" ") { "%06x".format(bitmap.px(x, nav.top + it) and 0xFFFFFF) }
             // 底色确实画了，不是三处都透出宿主。
             assertTrue("$name：按键区应有底色", diff(bitmap.px(x, y), HOST_ARGB) > 3)
         }
@@ -123,12 +125,14 @@ class CutoutStripRenderTest {
         val background = KeyboardThemes.getRenderingScheme(case.themeId).keyboardBackground
         val palette = resolveKeyboardPalette(case.themeId, case.dark)
         val glass = FrostedGlassConfig.defaults(case.dark, enabled = true)
-        val paint = Modifier.keyboardBackgroundOf(case, glass)
         val cardWidth = if (case.oneHanded) HOST_W - 80 else HOST_W
         Box(Modifier.width(HOST_W.dp).height(HOST_H.dp).background(Color(HOST_ARGB))) {
             KeyboardBackdropHost(enabled = true, background = background, isDark = case.dark,
                 fallback = palette.background, glass = glass, backdropHeight = (KB_H + NAV_H).dp,
                 modifier = Modifier.fillMaxWidth().height((KB_H + NAV_H).dp).align(Alignment.BottomCenter)) {
+                // 和服务里一样在共用底色里面建、每处各建一份：在外面建拿不到共用的那张图；几处用同一份，
+                // 只记得住一个位置，渐变会画错段。
+                val sides = Modifier.keyboardBackgroundOf(case, glass)
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxWidth().height(KB_H.dp)) {
                         CompositionLocalProvider(LocalKeyboardInputPreferences provides KeyboardInputPreferences(frostedGlass = glass)) {
@@ -139,15 +143,15 @@ class CutoutStripRenderTest {
                                 backgroundColor = palette.background,
                                 onOneHandedSwitchSide = {}.takeIf { case.oneHanded },
                                 onOneHandedExpand = {}.takeIf { case.oneHanded },
-                                unifiedSideBackdrop = paint,
+                                unifiedSideBackdrop = sides,
                                 fixedCutout = WindowInsets(case.left, 0, case.right, 0)) {
                                 Box(Modifier.fillMaxSize().onGloballyPositioned { case.keys.value = it.boundsInWindow() }
-                                    .then(if (LocalUnifiedSideBackdropActive.current) Modifier else paint))
+                                    .then(if (LocalUnifiedSideBackdropActive.current) Modifier else Modifier.keyboardBackgroundOf(case, glass)))
                             }
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(NAV_H.dp)
-                        .onGloballyPositioned { case.strip.value = it.boundsInWindow() }.then(paint))
+                        .onGloballyPositioned { case.strip.value = it.boundsInWindow() }.then(Modifier.keyboardBackgroundOf(case, glass)))
                 }
             }
         }

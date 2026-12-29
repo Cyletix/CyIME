@@ -2381,6 +2381,11 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 从{0}调低 {1} dp	{1} dp lower than {0}
 固定键盘	Fixed keyboard
 底部位置	Bottom position
+额外抬高键盘	Extra keyboard lift
+额外抬高 0 dp	Extra lift 0 dp
+额外抬高 {0} dp	Extra lift {0} dp
+键盘已自动避让系统导航栏与手势条；仅在习惯更高按键位时可额外抬高	Keyboard automatically avoids system bars and gesture hints; add extra lift only if you prefer higher keys
+降低	Lower
 调低	Lower
 抬高	Raise
 底部诊断	Bottom diagnostics
@@ -2388,6 +2393,7 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 按键与手势	Keys & gestures
 键盘上显示的字	Text shown on the keyboard
 角标与气泡	Hints & popups
+角标大小：{0}%	Hint size: {0}%
 角标不透明度：{0}%	Hint opacity: {0}%
 按键与手势 › 按键角标的符号和数字	Keys & gestures › Key hint symbols and digits
 键盘顶部样式	Keyboard top style
@@ -2953,6 +2959,7 @@ CommentDisplayCard - 显示注释	=
 视觉样式	Visual style
 按键形状	Key shape
 按键字号	Key label size
+角标大小	Hint size
 角标不透明度	Hint opacity
 拼音气泡不透明度	Pinyin bubble opacity
 启用智能联想	Enable smart prediction
@@ -3777,6 +3784,7 @@ Tab S8+ 全拼九键实测。	Measured on Tab S8+ with full-pinyin 9-key.
 按本机配置选：{0} ({1})	Choose by this device's specs: {0} ({1})
 性能开销：{0}	Performance cost: {0}
 性能开销(已开的 {0} 组合计)：{1}	Performance cost ({0} groups on in total): {1}
+iOS	iOS
 iOS 渐变	iOS gradient
 不加	None
 本机实测 {0} 项	{0} measured on this device
@@ -3993,7 +4001,7 @@ Shift、Ctrl、空格、删除键的小技巧	Tips for Shift, Ctrl, Space and De
 按下时在键上方显示放大的字	Show an enlarged key above your finger
 按住删除键左右滑动，连续删除光标前后的字	Hold Delete and slide left or right to delete text before or after the cursor
 按住删除键时连续删除的快慢	How fast text is deleted while holding Delete
-按住时沿键边显示进度	Show progress along the key edge while holding
+按住时键边轮廓由内向外增宽显示进度	Show progress as the key outline widens outward while holding
 按到旁边的键时也能出想打的词	Get the intended word when you hit a neighboring key
 按机型和导航按钮自动留位，不重复加高	Detect navigation buttons and account for space already reserved by the system
 按意思自动加标点。本地中文要在「说完后」选整句定稿	Add punctuation by meaning. For local Chinese, choose whole-sentence finalizing under “After speaking”
@@ -5744,3 +5752,134 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 已更新「{0}」并加入拼音词库，全拼、简拼与语音热词均可用	Updated “{0}” and added to Pinyin dictionary
 已保存短语「{0}」，但未能写入拼音词库，请检查读音或在「查词」页补充	Saved phrase “{0}”, but could not add to Pinyin dictionary; check the reading or add it in Lookup
 已更新短语「{0}」，但未能写入拼音词库，请检查读音或在「查词」页补充	Updated phrase “{0}”, but could not add to Pinyin dictionary; check the reading or add it in Lookup
+柔光·鼠尾草	Soft Sage
+几何·琥珀	Geo Amber
+设计主题	Design themes
+自带独立字体、键帽造型与图标风格。点击可预览。	Includes dedicated typography, keycap shapes, and icon style. Tap to preview.
+设计主题自带材质外观，换配色方案后恢复	Design themes use their own surface finish; switch to a color scheme to restore
+允许相机后，在键盘内拍照识别	Allow the camera to read text from photos inside the keyboard
+重拍	Retake
+已复制到剪贴板	Copied to clipboard
+未能自动回到输入框，已复制到剪贴板	Could not return to the text field; copied to clipboard
+当前输入框暂不支持直接上屏，已复制到剪贴板	This field doesn't support direct insertion; copied to clipboard
+输入剪贴板内容	Enter clipboard text
+编辑剪贴板	Edit clipboard
+新增固定	Add pinned item
+编码（选填，如 dh）	Code (optional, e.g. dh)
+葡萄牙语（巴西）	Portuguese (Brazil)
+葡萄牙语（巴西）补全词表	Portuguese (Brazil) word list
+巴西葡萄牙语键盘的单词补全，约 3.8 万个常用词。不打重音也能补全：nao → não、voce → você、coracao → coração。	Word completion for the Brazilian Portuguese keyboard, about 38,000 common words. Works without accents: nao → não, voce → você, coracao → coração.
+候选显示全部表情	All emoji in candidates
+包含非常用及更多新表情（如 🧋、🕴）；关闭时只出常用表情	Include less common and more emoji (e.g. 🧋, 🕴); off shows common emoji only
+要先打开「候选里显示表情」	Turn on “Emoji in candidates” first
+手写增强模型 · 中文（CyInk-Zh）	Chinese neural handwriting model (CyInk-Zh)
+可选增强：免疫倒笔顺并强化双字连写与 8,105 规范字识别；安装后自动启用，删除后回退默认手写模型。	Optional upgrade: stroke-order invariant recognition for 8,105 characters and 2-character cursive words; enabled automatically once installed, falls back to the default model if removed.
+空间条带金字塔 2D 骨干（8,555 类笔顺无关）配双字切分边界网络，倒笔顺与双字连写识别更准。	Spatial strip-pyramid 2D backbone (8,555 classes, stroke-order invariant) with 2-character boundary network for better reversed-stroke and cursive 2-character accuracy.
+识别方式	Recognition
+文字格式	Text formatting
+联网与隐私	Network & privacy
+仅在本机处理	On-device only
+本机识别 · 在线校正	On-device ASR · Online correction
+在线语音已开启	Online speech enabled
+在线识别与校正已开启	Online speech & correction enabled
+语音输入已关闭	Voice input off
+全部自动	All automatic
+全部手动	All manual
+{0}手动 · 其余自动	{0} manual · others auto
+{0} 种语言手动	{0} languages manual
+手动指定	Manual selection
+选择后，下次说话生效	Applies next time you speak
+自动选择	Automatic selection
+当前使用 {0}	Currently using {0}
+下载下方语音包后自动选用最优方案	Download a voice pack below to select the best scheme automatically
+已手动指定 · {0}	Manual · {0}
+识别方案	Scheme
+错字率	CER
+耗时 / 秒	Time / s
+未下载 · 点击下载并选用	Not downloaded · Tap to download & select
+可下载的语音包	Available speech packs
+自动选择的依据	How automatic selection works
+当前自动方案为 {0}。	Current automatic scheme: {0}.
+系统根据本机已下载的语音包与公开测试集的实测表现自动选择方案；手动指定后，该语言将固定使用所选方案。	Chooses a scheme automatically based on downloaded voice packs and benchmark accuracy; once specified manually, this language keeps your selection.
+公开录音与人工稿对照。耗时为处理 1 秒语音所需的秒数，— 表示未测。	Measured against human transcripts on public recordings. Time is compute seconds per 1 s of speech; — means unmeasured.
+录音转写	Audio transcription
+实时字幕	Live captions
+收音与输入	Microphone & input
+收音与连续说话	Microphone & continuous speech
+默认收音	Default mic
+蓝牙收音	Bluetooth mic
+自动复听	Auto re-listen
+不复听	No re-listen
+始终复听	Always re-listen
+仅在测试表现更优、设备算力足够且模型已下载时使用	Used only when benchmarks improve, the device can keep up, and the model is downloaded
+只做首轮识别，不调用精修模型复听	Single pass only, without refinement re-listening
+每次均使用精修模型额外识别一遍	Always run an extra refinement pass
+每次均额外识别一遍（需先下载精修模型）	Always run an extra pass (download refinement model first)
+整段精修	Full-segment refinement
+精修模型已下载	Refinement model ready
+精修模型未下载	Refinement model not downloaded
+实时字幕已启用精修	Caption refinement active
+实时字幕默认不使用精修	Captions skip refinement by default
+对比复听前后的错字率与耗时	Compare CER & compute time before and after re-listening
+每秒语音耗时	Compute time per 1 s audio
+标点与空格	Punctuation & spacing
+自动标点	Auto punctuation
+仅加空格	Spaces only
+效果预览	Live preview
+自动排版	Auto formatting
+保留哪些标点	Punctuation to keep
+只在没有标点的停顿处加空格	Insert spaces only at pauses without punctuation
+仅影响整段话的最后一个标点	Affects only the final punctuation mark of an utterance
+使用阿拉伯数字	Use Arabic numerals
+三百二十五 → 325	Three hundred twenty-five → 325
+保留中文数字	Keep spoken numerals
+自定义纠错	Custom corrections
+已开启 · {0} 条	On · {0} rules
+启用自定义纠错	Enable custom corrections
+识别结果上屏前，按下方条目自动替换常认错的词	Replace misrecognized words using the table below before committing text
+添加纠错条目	Add correction rule
+添加条目	Add rule
+批量导入	Batch import
+批量导入纠错条目	Batch import correction rules
+纠错词表	Correction table
+共 {0} 条	{0} rules
+暂无纠错条目	No correction rules yet
+识别错词	Misrecognized
+正确写法	Replacement
+编辑纠错条目	Edit correction rule
+错词：熊本大雪	Wrong: Kumamoto Snow
+正词：熊本大学	Right: Kumamoto Univ.
+在线服务	Online services
+全部关闭	All off
+仅文本校正	Text correction only
+仅语音识别	Speech recognition only
+在线语音识别	Online speech recognition
+只发送识别文字和语种，不上传录音	Sends recognized text and language only; no audio uploaded
+发送录音到所选在线语音服务	Sends audio recordings to the configured online service
+配置接口密钥	Configure API key
+语音服务来源	Speech service source
+英文错词按整词匹配且不区分大小写；中文按字面替换，不会对已替换的文字连环套用。	English rules match whole words case-insensitively; Chinese rules replace literally without chaining on already-replaced text.
+一次识别	First-pass recognition
+二次校正	Second-pass refinement
+不使用	None
+X-ASR 整句	X-ASR full-sentence
+可下载的语音包	Available speech packs
+配置向导	Setup guide
+按语种设置自动选择、一次识别与二次校正模型	Configure automatic selection, first-pass, and second-pass models per language
+长录音与音视频转写的整段复听精修	Full-pass refinement for audio and video transcription
+后台与悬浮实时字幕的复听设置	Refinement options for background and floating live captions
+连续语音、蓝牙耳机收音、屏蔽外放音与隔空输入	Continuous listening, Bluetooth mic, audio ducking, and remote dictation
+自动补全标点符号与停顿空格	Auto-insert punctuation marks and pause spaces
+按词表自动替换常认错的同音词	Auto-replace commonly misrecognized homophones using custom rules
+在线文本校正与在线语音识别接口配置	Online text refinement and online speech recognition endpoints
+说话时使用的首轮识别模型（点此可手动指定）	Primary recognizer while speaking (tap to override manually)
+不使用二次校正，直接采用一次识别结果	Skip second-pass refinement and keep first-pass output directly
+不做二次校正，直接采用一次识别结果	Do not run a second pass; use first-pass recognition directly
+当前一次识别已为整句定稿，无需二次校正	Current first-pass recognizer already finalizes full sentences
+当前一次识别模型本身为整句定稿，无需二次校正	This first-pass recognizer already finalizes full sentences
+选「不使用」时只运行一次识别模型，省去停顿后的二次计算。	Choosing "None" runs only the first-pass model without extra post-pause compute.
+复听方式	Replay mode
+整段复听	Full-pass replay
+光标调整	Cursor control
+光标调整遮罩	Cursor control overlay
+移动光标时压淡按键并显示光标调整图标，关闭后仅在空格键上提示	Dim keys and show the cursor control icon while moving the cursor; when off, show a hint on the Space key only

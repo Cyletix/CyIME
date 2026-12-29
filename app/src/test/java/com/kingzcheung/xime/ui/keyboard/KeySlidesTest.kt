@@ -60,7 +60,7 @@ class KeySlidesTest {
         assertFalse(SlideKeyboard.CHINESE_LETTERS.compatible(G, U))
     }
 
-    /** 每类键盘能选的组合数（含全关）：别的几样合法的组合 × 输入角标开/关。26 键 14、合并键 14、九键 12、英文 6。 */
+    /** 每类键盘能选的组合数（含全关）：别的几样合法的组合 × 输入角标开/关。26 键 14、合并键 16（已支持合并键滑行）、九键 12、英文 6。 */
     @Test fun everyKeyboardOffersExactlyTheListedCombinations() {
         fun combos(kb: SlideKeyboard): List<Set<KeySlide>> {
             val f = kb.features
@@ -68,7 +68,7 @@ class KeySlidesTest {
                 .filter { kb.legal(it) }
         }
         assertEquals(14, combos(SlideKeyboard.CHINESE_LETTERS).size)
-        assertEquals(14, combos(SlideKeyboard.MERGED).size)
+        assertEquals(16, combos(SlideKeyboard.MERGED).size)
         assertEquals(12, combos(SlideKeyboard.T9).size)
         assertEquals(6, combos(SlideKeyboard.OTHER_LETTERS).size)
         assertTrue(setOf(C, U, S) in combos(SlideKeyboard.CHINESE_LETTERS))

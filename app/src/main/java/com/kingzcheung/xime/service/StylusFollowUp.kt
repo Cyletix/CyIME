@@ -20,12 +20,17 @@ internal class StylusFollowUp(private val scope: CoroutineScope, private val wai
     /** 刚写完的那个字占的地方（左、上、右、下，墨迹窗坐标）；没在等下一个字时为 null。 */
     private var last: FloatArray? = null
 
-    /** 上屏了一个字：[ink] 是它的笔迹，过 [waitMs] 没接着写（[writing] 为假）才 [finish]。 */
-    fun wait(ink: List<List<StrokePoint>>, writing: () -> Boolean, finish: () -> Unit) {
+    /** 上屏了一个字：[ink] 是它的笔迹，过 [customWaitMs] 没接着写（[writing] 为假）才 [finish]。 */
+    fun wait(
+        ink: List<List<StrokePoint>>,
+        writing: () -> Boolean,
+        customWaitMs: Long = waitMs,
+        finish: () -> Unit,
+    ) {
         job?.cancel()
         last = bounds(ink)
         job = scope.launch {
-            delay(waitMs)
+            delay(customWaitMs)
             // 正写着下一个字：那个字认完会再走到这里。
             if (!writing()) {
                 last = null

@@ -10,6 +10,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <string>
 #include <system_error>
 #include <thread>
 #include <unordered_map>
@@ -30,6 +31,8 @@
 #include <arm_neon.h>
 #if defined(__linux__)
 #include <sys/auxv.h>
+#elif defined(__APPLE__)
+#include <sys/sysctl.h>
 #endif
 #elif defined(__x86_64__) || defined(_M_X64)
 #define CYIME_X86 1
@@ -295,8 +298,15 @@ CYIME_MATRIX void KernelMatrix(const int8_t* w, const int8_t* const* x, size_t r
 #if defined(__linux__)
 bool HasDot() { return (getauxval(AT_HWCAP) & (1ul << 20)) != 0; }      // HWCAP_ASIMDDP
 [[maybe_unused]] bool HasMatrix() { return (getauxval(AT_HWCAP2) & (1ul << 13)) != 0; }  // HWCAP2_I8MM
+#elif defined(__APPLE__)
+bool HasDot() { return true; }  // every 64-bit Apple processor since 2018 (A12 / M1+)
+[[maybe_unused]] bool HasMatrix() {
+  int has = 0;
+  size_t size = sizeof has;
+  return sysctlbyname("hw.optional.arm.FEAT_I8MM", &has, &size, nullptr, 0) == 0 && has != 0;
+}
 #else
-bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
+bool HasDot() { return true; }
 [[maybe_unused]] bool HasMatrix() { return false; }
 #endif
 #elif defined(CYIME_X86_64)

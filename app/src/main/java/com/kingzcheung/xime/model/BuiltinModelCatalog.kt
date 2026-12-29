@@ -39,6 +39,23 @@ object BuiltinModelCatalog {
                     ModelFile("ochwpro.onnx", "https://www.modelscope.cn/models/bikeand/ochwpro/resolve/master/ochwpro.onnx", "eb04d62a314c7d7bac4e34d6ce0c24137474d30ff94b929115a621385420ce13", 7001270L, mirrors = listOf(RELEASE + "ochwpro-v1.0-ochwpro.onnx")),
                     ModelFile("char_index.json", "https://www.modelscope.cn/models/bikeand/ochwpro/resolve/master/char_index.json", "171cf2ac23731428ac9dd28f64be82dece5f66a0ca3d674ffb3b567b51532176", 51317L, mirrors = listOf(RELEASE + "ochwpro-v1.0-char_index.json")),
                 )))),
+        // 中文神经手写增强（可选下载，不替换默认 ochwpro）：CyInk-Zh v3.1 2D 笔顺无关骨干 + 轻量边界切分网络 + 8,555 字/13 万双字词频元数据。
+        // 训练来源见 NOTICE.txt（Make Me a Hanzi、AnimCJK、CyIME CC0 社区贡献与 ochwpro MIT 蒸馏，零非商用数据）。
+        ModelInfo(com.kingzcheung.xime.handwriting.CyInkZhRecognizer.MODEL_ID, "手写增强模型 · 中文（CyInk-Zh）",
+            "可选增强：免疫倒笔顺并强化双字连写与 8,105 规范字识别；安装后自动启用，删除后回退默认手写模型。", ModelCategory.HANDWRITING,
+            versions = listOf(ModelVersion(version = "v3.1", size = "13.2 MB",
+                changelog = "空间条带金字塔 2D 骨干（8,555 类笔顺无关）配双字切分边界网络，倒笔顺与双字连写识别更准。",
+                files = listOf(
+                    ModelFile("cyink_zh_2d.onnx", RELEASE + "cyink-zh-v3.1-2d.onnx",
+                        "8944fdf2d21d591a72f94aa532fefb6994a97bc0c0f56c4e83b3c3c201df2b9e", 12694839L,
+                        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyink-zh-v3.1-2d.onnx")),
+                    ModelFile("cyink_zh_boundary.onnx", RELEASE + "cyink-zh-v3.1-boundary.onnx",
+                        "1b039719171f79bc8845ec54234794a50f77d9cc0832a553fdbecef7e3bad0b8", 377789L,
+                        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyink-zh-v3.1-boundary.onnx")),
+                    ModelFile("cyink_zh_meta.bin", RELEASE + "cyink-zh-v3.1-meta.bin",
+                        "34f1fb5821776578c99d1089261f25f5bc2b3dcc7659d3a16d67049e825145ff", 718539L,
+                        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyink-zh-v3.1-meta.bin")),
+                )))),
         // 拍照识别：PP-OCRv5 mobile 检测和识别模型（PaddlePaddle，RapidAI/RapidOCR v3.9.2 的 ONNX，Apache-2.0，未改动）；
         // 字符表从识别模型元数据原样取出。国内走魔搭（RapidAI 原仓库、CyIME 仓库），海外走 CyIME Release 转存。
         ModelInfo(OCR_MODEL, "拍照识别模型", "拍照识字用。轻量版第一次用时下载，完整版已内置。", ModelCategory.OTHER,
@@ -205,6 +222,10 @@ object BuiltinModelCatalog {
             versions = listOf(ModelVersion(version = "v1", size = "0.34 MB",
                 files = listOf(ModelFile("cyime-words-it-v1.txt", RELEASE + "cyime-words-it-v1.txt", "a746aaaea5d3142fe22dc940cf8f390709242bddbc7a71d4dca67124cfc1d5a2", 356137L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyime-words-it-v1.txt")))))),
+        ModelInfo("words-pt", "葡萄牙语（巴西）补全词表", "巴西葡萄牙语键盘的单词补全，约 3.8 万个常用词。不打重音也能补全：nao → não、voce → você、coracao → coração。", ModelCategory.LANGUAGE,
+            versions = listOf(ModelVersion(version = "v1", size = "0.33 MB",
+                files = listOf(ModelFile("cyime-words-pt-v1.txt", RELEASE + "cyime-words-pt-v1.txt", "d3d0d57fde7eed01f474a13029d15f05aaaccb23ab6cd84762cbca1e607133a3", 345846L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyime-words-pt-v1.txt")))))),
         ModelInfo("words-ru", "俄语补全词表", "俄语键盘的单词补全，约 4 万个常用词。不打 ё 也能补全：еще → ещё。", ModelCategory.LANGUAGE,
             versions = listOf(ModelVersion(version = "v1", size = "0.62 MB",
                 files = listOf(ModelFile("cyime-words-ru-v1.txt", RELEASE + "cyime-words-ru-v1.txt", "7a818abbe5e85670b76cdac369453848c664540122cf33112365eae749728177", 654612L,

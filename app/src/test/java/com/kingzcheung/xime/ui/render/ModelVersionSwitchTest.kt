@@ -33,6 +33,7 @@ class ModelVersionSwitchTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val ngramModel = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
+    private val latest = ngramModel.downloadableVersions.first { it.version == "v11b-190m-r7pro" }
     private val r5 = ngramModel.downloadableVersions.first { it.version == "v10d-dr5pro" }
     private val r6 = ngramModel.downloadableVersions.first { it.version == "v10d-r6pro" }
 
@@ -111,7 +112,7 @@ class ModelVersionSwitchTest {
             XimeTheme {
                 ModelTrailingButton(
                     item = legacyItem,
-                    selectedVersion = r6.version,
+                    selectedVersion = latest.version,
                     onDownload = { clicked = true },
                 )
             }
@@ -206,6 +207,9 @@ class ModelVersionSwitchTest {
         assertNull(ModelAutoUpdater.pendingUpdate(ngramModel, r5, pinned))
 
         ModelAutoUpdater.onUserInstalled(app, ngramModel, r6)
+        assertEquals(r6.version, ModelAutoUpdater.pinnedVersion(app, ngramModel.id))
+
+        ModelAutoUpdater.onUserInstalled(app, ngramModel, latest)
         assertNull(ModelAutoUpdater.pinnedVersion(app, ngramModel.id))
     }
 }

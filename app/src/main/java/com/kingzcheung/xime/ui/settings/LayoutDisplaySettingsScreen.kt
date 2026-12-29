@@ -1018,69 +1018,62 @@ private fun LayoutDisplayPage(
     }
 }
 
-/** 普通 Activity 中的校准入口，底边手势被系统拦走时仍可点按。 */
+/** 普通 Activity 中的底部额外抬高与诊断入口，键盘默认按系统窗口几何自动避让。 */
 @Composable
 private fun FixedBottomCalibrationSettings() {
     val context = LocalContext.current
-    var bottomPosition by remember(context) { mutableStateOf(SettingsPreferences.keyboardBottomPosition(context)) }
-    var adjustment by remember(context) { mutableIntStateOf(SettingsPreferences.getKeyboardBottomAdjustmentDp(context)) }
+    var extraRaise by remember(context) { mutableIntStateOf(SettingsPreferences.getKeyboardBottomPaddingDp(context)) }
+    var hasLegacyOverride by remember(context) {
+        mutableStateOf(
+            SettingsPreferences.keyboardBottomPosition(context) != SettingsPreferences.KeyboardBottomPosition.AUTO ||
+                SettingsPreferences.getKeyboardBottomAdjustmentDp(context) != extraRaise
+        )
+    }
     var diagnostic by remember(context) { mutableStateOf(SettingsPreferences.getKeyboardBottomDiagnostic(context)) }
     DisposableEffect(context) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == SettingsPreferences.KEY_KEYBOARD_BOTTOM_POSITION || key == SettingsPreferences.KEY_KEYBOARD_BOTTOM_DIAGNOSTIC ||
                 SettingsPreferences.isBottomCalibrationKey(key)) {
-                bottomPosition = SettingsPreferences.keyboardBottomPosition(context)
-                adjustment = SettingsPreferences.getKeyboardBottomAdjustmentDp(context)
+                extraRaise = SettingsPreferences.getKeyboardBottomPaddingDp(context)
+                hasLegacyOverride = SettingsPreferences.keyboardBottomPosition(context) != SettingsPreferences.KeyboardBottomPosition.AUTO ||
+                    SettingsPreferences.getKeyboardBottomAdjustmentDp(context) != extraRaise
                 diagnostic = SettingsPreferences.getKeyboardBottomDiagnostic(context)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    // 三档都从所选位置往下调（键盘那边到 0 为止）、往上抬，只存一套（11-19：原来跟着隐藏的贴底开关换存储，切档时数值会变）。
-    val lowest = -80
-    val value = adjustment.coerceAtLeast(lowest)
-    val reference = "「${bottomPosition.label}」的位置"
-    val position = when {
-        value == 0 -> "底部留白 0 dp"
-        value > 0 -> "从${reference}抬高 ${value} dp"
-        else -> "从${reference}调低 ${-value} dp"
-    }
+    val value = extraRaise.coerceIn(0, 80)
+    val title = if (value == 0) "额外抬高 0 dp" else "额外抬高 ${value} dp"
     SettingsSection("固定键盘") {
-        // 「底部位置」三选一（11-08）：原「手势导航时键盘贴底」开关并进来，下面的留白在所选位置上微调。
-        Column(Modifier.fillMaxWidth().settingsSearchAnchor("底部位置", bleed = 16.dp, bleedVertical = 6.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text("底部位置", style = MaterialTheme.typography.titleSmall)
-            SettingsPreferences.KeyboardBottomPosition.entries.forEach { option ->
-                Row(Modifier.fillMaxWidth().clickable { SettingsPreferences.setKeyboardBottomPosition(context, option) }
-                    .testTag("bottom-position:${option.name}").padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = bottomPosition == option, onClick = null)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(option.label, style = MaterialTheme.typography.bodyLarge)
-                        Text(option.description, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(position, style = MaterialTheme.typography.titleSmall)
-            Text("只调整键盘留白，系统导航按钮由手机设置控制",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.fillMaxWidth().settingsSearchAnchor("额外抬高键盘").padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                "键盘已自动避让系统导航栏与手势条；仅在习惯更高按键位时可额外抬高",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { SettingsPreferences.setKeyboardBottomAdjustmentDp(context, (value - 2).coerceAtLeast(lowest)) },
-                    enabled = value > lowest) { Text("调低") }
-                OutlinedButton(onClick = { SettingsPreferences.setKeyboardBottomAdjustmentDp(context, (value + 2).coerceAtMost(80)) },
-                    enabled = value < 80) { Text("抬高") }
+                OutlinedButton(
+                    onClick = { SettingsPreferences.setKeyboardBottomPaddingDp(context, (value - 2).coerceAtLeast(0)) },
+                    enabled = value > 0,
+                ) { Text("降低") }
+                OutlinedButton(
+                    onClick = { SettingsPreferences.setKeyboardBottomPaddingDp(context, (value + 2).coerceAtMost(80)) },
+                    enabled = value < 80,
+                ) { Text("抬高") }
             }
-            TextButton(onClick = { SettingsPreferences.resetKeyboardBottomCalibration(context) },
+            TextButton(
+                onClick = { SettingsPreferences.resetKeyboardBottomCalibration(context) },
                 modifier = Modifier.testTag("bottom-calibration-reset"),
-                enabled = bottomPosition != SettingsPreferences.KeyboardBottomPosition.AUTO || adjustment != 0) { Text("恢复默认") }
+                enabled = value != 0 || hasLegacyOverride,
+            ) { Text("恢复默认") }
         }
-        // 底部诊断（11-19）：反馈「被挡住」「底下有缝」时把这一行一起发来，就知道是哪种手机、系统报了什么、按哪一步判断的。
+        // 底部诊断：反馈异常机型时直接上报窗口边界、可见 insets、栏色与图标明暗请求。
         diagnostic?.let { line ->
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             Column(Modifier.fillMaxWidth().settingsSearchAnchor("底部诊断").padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1123,6 +1116,12 @@ internal fun KeyboardAppearanceSettings() {
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
+                    CornerHintScaleSetting(Modifier.padding(16.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 16.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
                     CornerHintOpacitySetting(Modifier.padding(16.dp))
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),
@@ -1155,10 +1154,10 @@ internal fun KeyboardAppearanceSettings() {
                         }
                         Switch(checked = keyPrefs.doublePinyinKeyHints, onCheckedChange = null)
                     }
-                    // 图例：上面的角标显示、不透明度和双拼键位提示开关一起实时变化。
+                    // 图例：上面的角标显示、大小、不透明度和双拼键位提示开关一起实时变化。
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
                         KeyFaceHintsLegend(keyPrefs.swipeUpHints, keyPrefs.swipeDownHints, keyPrefs.doublePinyinKeyHints,
-                            keyPrefs.cornerHintOpacity)
+                            keyPrefs.cornerHintOpacity, keyPrefs.cornerHintScale)
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),

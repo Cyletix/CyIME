@@ -179,6 +179,7 @@ class OmissionPauseTest {
         assertTrue(pauseInputLetters("BUGAO'mA", merged14 = true))
         assertTrue(pauseInputLetters("women'mingtian'jian", merged14 = false))
         assertTrue(pauseInputLetters("m;tmjm", merged14 = false))
+        assertFalse(pauseInputLetters("j;t;", merged14 = false, allowSemicolon = false))
         assertFalse(pauseInputLetters("m;tm", merged14 = true))
         assertFalse(pauseInputLetters("abc123", merged14 = false))
         assertFalse(pauseInputLetters("GAO1", merged14 = true))
@@ -197,6 +198,7 @@ class OmissionPauseTest {
         val single = traits(com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER, false)
         val double = com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
         val pinyin = com.kingzcheung.xime.settings.InputScheme.PINYIN
+        val wubi = com.kingzcheung.xime.settings.InputScheme.WUBI
         assertTrue(pauseRefines(false, double, capital))
         assertTrue(pauseRefines(true, pinyin, capital))
         assertFalse(pauseRefines(false, pinyin, capital))
@@ -204,7 +206,7 @@ class OmissionPauseTest {
         assertFalse(pauseRefines(false, double, single))
         assertTrue(pauseRefines(false, pinyin, custom))
         assertTrue(pauseRefines(false, double, custom))
-        assertFalse(pauseRefines(false, com.kingzcheung.xime.settings.InputScheme.WUBI, custom))
+        assertFalse(pauseRefines(false, wubi, custom))
         assertFalse(pauseRefines(false, pinyin, builtin18))
         // 14 键双拼的编码：小鹤 zuo → zo → ZO，ming → mk → mJ（j、k 同一个键）。
         assertTrue(pauseInputLetters("ZOmJ", merged14 = true))

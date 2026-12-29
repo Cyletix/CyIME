@@ -462,6 +462,29 @@ internal fun mergeEditBreaks(fresh: List<Int>, old: List<Int>, oldText: String, 
 }
 
 /**
+ * 字母键盘编辑条更新自动分割：
+ * - 引擎已给出整串读音（[fullBreaks] 非 null：改码时 `nativeSetInput` 完成后、或只挪光标回到末尾时）直接采用整串分界，
+ *   避免把改前残段的分界带到改后（如 `hobgmeng` 改 `b→n` 成 `hongmeng` 时残留 `hon g meng`）。
+ * - 仅在编码中间移动光标（[changed] 为 false 且无整串读音）时保留 [oldBreaks]。
+ * - 兜底路径（改码但未拿到整串读音）沿用 [mergeEditBreaks]。
+ */
+internal fun resolveLetterEditBreaks(
+    changed: Boolean,
+    fullBreaks: List<Int>?,
+    oldBreaks: List<Int>,
+    oldText: String,
+    oldCaret: Int,
+    text: String,
+    caret: Int,
+    fallbackFreshBreaks: () -> List<Int>,
+): List<Int> = when {
+    fullBreaks != null -> fullBreaks
+    !changed -> oldBreaks
+    caret >= text.length -> fallbackFreshBreaks()
+    else -> mergeEditBreaks(fallbackFreshBreaks(), oldBreaks, oldText, oldCaret, text, caret)
+}
+
+/**
  * 九键双拼的编辑条显示双拼键（[t9DoublePinyinKeys] 给的 [codes] 每个音节之间都有 '），读音 [reading] 里的分割和它一一对应：
  * 空格是自动分割，' 是手动分割（只有手动的进编辑缓冲，见 ImePreeditEditor.t9EditReading）。返回自动分割在第几个键后面。
  */

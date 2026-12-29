@@ -43,6 +43,9 @@ internal object ClipboardSalvage {
 
     private class Rebuilt(val records: Int, val complete: Boolean)
 
+    /** 测试专用钩子：模拟在暂存旧 WAL 后、切换主库前发生进程中断或磁盘异常。 */
+    internal var beforeReplaceHookForTest: ((stage: String) -> Unit)? = null
+
     /**
      * 库是好的、不存在、说不准（被占用之类）时返回 null，文件不动。坏了就换成救出来的新库；
      * 救不了（结构读不出、存储满了）时把原件挪到旁边，让 Room 建新库，不留给系统去删。
@@ -50,10 +53,23 @@ internal object ClipboardSalvage {
     fun repair(file: File, now: Long = System.currentTimeMillis(), maxReads: Int = MAX_READS): Result? {
         val source = File(file.path + ".salvage")
         val rebuilt = File(file.path + ".rebuilt")
-        // 上次救到一半进程没了，会剩下整份副本；库是好的也要清。
+        val ready = File(file.path + ".rebuilt.ready")
+        val stash = File(file.path + ".replacing")
+        // 只清未完成的半成品副本；已落盘校验过的 ready 与暂存的旧 WAL 先恢复或续装，绝不误删。
         removeAll(source)
         removeAll(rebuilt)
         removeOldAsides(file, now)
+        if (ready.isFile) {
+            if (!damaged(ready)) {
+                return if (installReady(ready, file, stash)) Result(countSavedRecords(file), null) else null
+            }
+            restoreStashedSides(file, stash)
+            removeAll(ready)
+            removeAll(stash)
+        } else {
+            restoreStashedSides(file, stash)
+            removeAll(stash)
+        }
         if (!file.isFile || !damaged(file)) return null
         try {
             val done = runCatching {
@@ -65,19 +81,62 @@ internal object ClipboardSalvage {
                 padToDeclaredSize(source)
                 rebuild(source, rebuilt, maxReads)?.takeIf { !damaged(rebuilt) }
                     ?.also { RandomAccessFile(rebuilt, "rw").use { raf -> raf.fd.sync() } }
-            }.getOrNull() ?: return Result(0, setAside(file, now) { from, to -> from.renameTo(to) })
+            }.getOrNull() ?: return Result(0, setAside(file, now, ::replaceFile))
+            if (!replaceFile(rebuilt, ready)) return null
             // 一条没有，或者没来得及全试一遍：原件另留一份。
             val aside = if (done.complete && done.records > 0) null else setAside(file, now) { from, to ->
                 runCatching { from.copyTo(to, overwrite = true) }.isSuccess
             }
-            // 先删旧日志再换主文件：反过来的话，旧日志会被并进新库。中途断了，下次启动照样是坏的，再救一次。
-            SIDE_FILES.forEach { File(file.path + it).delete() }
-            return if (rebuilt.renameTo(file)) Result(done.records, aside) else null
+            return if (installReady(ready, file, stash)) Result(done.records, aside) else null
         } finally {
             removeAll(source)
             removeAll(rebuilt)
         }
     }
+
+    private fun installReady(ready: File, file: File, stash: File): Boolean {
+        for (suffix in SIDE_FILES) {
+            val side = File(file.path + suffix)
+            val backup = File(stash.path + suffix)
+            if (side.isFile && !replaceFile(side, backup)) {
+                restoreStashedSides(file, stash)
+                return false
+            }
+        }
+        beforeReplaceHookForTest?.invoke("after_side_stash")
+        return if (replaceFile(ready, file)) {
+            removeAll(stash)
+            removeAll(ready)
+            true
+        } else {
+            restoreStashedSides(file, stash)
+            false
+        }
+    }
+
+    private fun restoreStashedSides(file: File, stash: File) {
+        for (suffix in SIDE_FILES) {
+            val st = File(stash.path + suffix)
+            val dst = File(file.path + suffix)
+            if (st.isFile && !dst.isFile) replaceFile(st, dst)
+        }
+    }
+
+    private fun countSavedRecords(file: File): Int = runCatching {
+        SQLiteDatabase.openDatabase(
+            file.path,
+            null,
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            KEEP_FILE,
+        ).use { db ->
+            db.rawQuery("SELECT COUNT(*) FROM $TABLE", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        }
+    }.getOrDefault(0)
+
+    private fun replaceFile(from: File, to: File): Boolean = runCatching {
+        java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        true
+    }.getOrDefault(false)
 
     private fun removeAll(file: File) {
         file.delete()

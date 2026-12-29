@@ -241,11 +241,14 @@ class WindowsSecureTransport internal constructor(
             }
             val bytes = withContext(Dispatchers.IO) { fetchBlob(newest.peer, newest.profile.hash, newest.profile.size) }
                 ?: throw TransferFailure(502)
-            newest.seen()
-            if (ClipboardClock.accept(newest.profile.hash, newest.stamp)) {
-                onImagePulled?.invoke(newest.profile, bytes)
+            val handler = onImagePulled ?: throw TransferFailure(503)
+            val outcome = ClipboardClock.receiveChecked(newest.profile.hash, newest.stamp) {
+                handler.invoke(newest.profile, bytes)
             }
-            acceptedHash = newest.profile.hash
+            if (outcome == ClipboardClock.ReceiveOutcome.WRITE_FAILED) {
+                throw TransferFailure(503)
+            }
+            newest.seen()
             return@coroutineScope null
         }
         // Older than what this device holds, or the same text: leave the clipboard alone.

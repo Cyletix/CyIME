@@ -150,6 +150,7 @@ object SettingsPreferences {
     private const val KEY_CLEAR_SWIPE_SKIPS_ASSOCIATION = "clear_swipe_skips_association"
     private const val KEY_DELETE_SKIPS_ASSOCIATION = "delete_skips_association"
     internal const val KEY_DELETE_RECOVERY = "delete_recovery_candidates"
+    const val KEY_CANDIDATE_ALL_EMOJI = "candidate_all_emoji"
     private const val KEY_UNLEARN_REJECTED_COMMIT = "unlearn_rejected_commit"
     
     const val KEY_STT_ENABLED = "stt_enabled"
@@ -1306,6 +1307,14 @@ object SettingsPreferences {
 
     fun setDirectWordCompletionEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_DIRECT_COMPLETION, enabled).apply()
+    }
+
+    /** 候选显示全部表情（默认开）：包含非常用及更多新表情（emoji.txt）；关闭时仅显示常用表情（cyime_emoji.txt）。 */
+    fun isCandidateAllEmojiEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_CANDIDATE_ALL_EMOJI, true)
+
+    fun setCandidateAllEmojiEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CANDIDATE_ALL_EMOJI, enabled).apply()
     }
     
     

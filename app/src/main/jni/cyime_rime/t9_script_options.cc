@@ -175,8 +175,10 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     // 26-key: Rime makes translator/max_sentences sentences as usual; the word model only picks
     // which one comes first (pinyin26-word-model-20261018.md, 2026-10-20).
     string ngram_model;
-    if (config->GetString("t9/ngram_model", &ngram_model) && !ngram_model.empty())
+    if (config->GetString("t9/ngram_model", &ngram_model) && !ngram_model.empty()) {
       t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model));
+      if (!t9_ngram_) t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model + "_builtin"));
+    }
     T9UseNames(config, t9_ngram_.get());
     config->GetBool("t9/ngram_sentence_start", &t9_ngram_sentence_start_);
     config->GetDouble("t9/merged_tail_word_margin", &t9_merged_tail_word_margin_);
@@ -205,6 +207,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetString("t9/sentence_model", &t9_sentence_model_);
     config->GetDouble("t9/sentence_weight", &t9_sentence_weight_);
     config->GetDouble("t9/sentence_margin", &t9_sentence_margin_);
+    config->GetDouble("t9/sentence_skip_margin", &t9_sentence_skip_margin_);
     config->GetInt("t9/sentence_min_syllables", &t9_sentence_min_syllables_);
     config->GetInt("t9/sentence_max_candidates", &t9_sentence_max_candidates_);
     config->GetBool("t9/sentence_reorder_all", &t9_sentence_reorder_all_);
@@ -212,6 +215,14 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     int keys_per_syllable = 0;
     config->GetInt("t9/rescore_keys_per_syllable", &keys_per_syllable);
     t9_rescore_keys_per_syllable_ = static_cast<size_t>(std::max(0, keys_per_syllable));
+    // Calibrated double-pinyin prior for the 3.84 MB built-in fallback LM: higher Rime lexical prior prevents
+    // pruned trigram sparse backoff from over-splitting 2-key double-pinyin spans before a full tier is downloaded.
+    if (t9_ngram_ && t9_ngram_->IsBuiltin() && t9_rescore_keys_per_syllable_ == 2) {
+      t9_rescore_rime_weight_ = std::max(t9_rescore_rime_weight_, 0.45);
+      if (t9_near_homophone_penalty_ > 0.0) {
+        t9_near_homophone_penalty_ = std::min(t9_near_homophone_penalty_, 1.5);
+      }
+    }
   }
   {
     // t9/reading_table: ln(count / count of the text's main reading) for minority readings
@@ -259,6 +270,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetString("t9/sentence_model", &t9_sentence_model_);
     config->GetDouble("t9/sentence_weight", &t9_sentence_weight_);
     config->GetDouble("t9/sentence_margin", &t9_sentence_margin_);
+    config->GetDouble("t9/sentence_skip_margin", &t9_sentence_skip_margin_);
     config->GetInt("t9/sentence_min_syllables", &t9_sentence_min_syllables_);
     config->GetInt("t9/sentence_max_candidates", &t9_sentence_max_candidates_);
     config->GetBool("t9/sentence_reorder_all", &t9_sentence_reorder_all_);
@@ -267,6 +279,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     if (!model_sentences && config->GetString("t9/ngram_model", &ngram_model) && !ngram_model.empty()) {
       // Not .bin: Rime cleanup moves *.bin in the user directory to trash.
       t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model));
+      if (!t9_ngram_) t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model + "_builtin"));
       T9UseNames(config, t9_ngram_.get());
     }
     config->GetDouble("t9/ngram_user_weight", &t9_ngram_user_weight_);

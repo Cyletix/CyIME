@@ -211,6 +211,7 @@ object VoiceTextCorrectionApi {
             InputLanguage.GERMAN -> "German"
             InputLanguage.FRENCH -> "French"
             InputLanguage.ITALIAN -> "Italian"
+            InputLanguage.PORTUGUESE -> "Portuguese (Brazil)"
             InputLanguage.RUSSIAN -> "Russian"
             InputLanguage.VIETNAMESE -> "Vietnamese"
             InputLanguage.MALAY -> "Malay"

@@ -930,55 +930,76 @@ class PolicyTranslation : public Translation {
     // and stand where Rime's quality puts them. Only pure English words keep this rule.
     {
       constexpr size_t kSlot = 5;
-      auto bundled = [&](const an<Candidate>& c, bool* pull_only) {
+      auto bundled_kind = [&](const an<Candidate>& c) -> int {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-        if (!p || !p->language() || c->end() != end_ || p->entry().commit_count > 0 ||
-            (p->type() != "table" && p->type() != "user_table")) return false;
+        if (!p || !p->language() || c->end() != end_ || p->entry().commit_count > 0) return 0;
         const auto& name = p->language()->name();
-        *pull_only = false;
-        if (name != "cyime_t9_english" && name != "cyime_k14_english") return false;
+        if (name != "cyime_t9_english" && name != "cyime_k14_english") return 0;
+        // Prefix completions (advance, Beta版 for 2382; lambda演算 for 526232) carry end == end_ and would otherwise
+        // jump ahead of partial Chinese words and ahead of the exact whole English word moved below.
+        if (p->type() == "completion") return 2;
+        if (p->type() != "table" && p->type() != "user_table") return 0;
         // Four keys or more: shorter English words (go, the) stay after the Chinese ones. Mixed words: by weight.
-        return c->end() - c->start() >= 4 && HanCharacters(p->text()).empty();
+        return c->end() - c->start() >= 4 && HanCharacters(p->text()).empty() ? 1 : 0;
       };
-      // A Chinese candidate reading every key of the input as a full letter of its pinyin (one letter per key on
-      // 9/14/26 keys), not an abbreviation: what a typed word is, at the end of a syllable.
-      auto fully_spelled = [&](const an<Candidate>& c) {
+      // A single-syllable Chinese character reading every key of the input as a full letter of its pinyin
+      // (nine-key bang: 帮 棒 绑 … 傍, 20th in the replay gate). Multi-character homophones beyond the first kSlot
+      // (42662: 24 homophones of hao ma / gan ma) do not push exact five-letter English words like gamma off the menu.
+      auto fully_spelled_char = [&](const an<Candidate>& c) {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-        if (!p || c->end() != end_ || HanCharacters(p->text()).empty()) return false;
+        if (!p || c->end() != end_ || HanCharacters(p->text()).size() != 1) return false;
         size_t keys = 0, letters = 0;
         for (size_t i = c->start(); i < end_ && i < input.size(); ++i) keys += input[i] != ' ' && input[i] != '\'';
         for (unsigned char ch : c->comment())
           letters += (ch & 0xC0) != 0x80 && ch != ' ' && ch != '\'' && !(ch >= '0' && ch <= '9');
         return letters > 0 && letters == keys;
       };
-      // Positions count the other candidates only. 26 keys' mixed words only move up: one already within the
-      // place stays where it is.
-      size_t slot = kSlot, others = 0;
-      std::vector<int> move(head_.size(), 0);  // 1: placed at the slot, -1: stays
+      size_t whole_others = 0, others = 0, exact_slot = 0;
+      bool saw_partial = false;
+      std::vector<int> move(head_.size(), 0);  // 1: exact whole word, 2: prefix completion
       for (size_t i = 0; i < head_.size(); ++i) {
-        bool pull_only = false;
-        if (bundled(head_[i], &pull_only)) {
-          move[i] = pull_only ? -2 - static_cast<int>(others) : 1;
+        const int kind = bundled_kind(head_[i]);
+        if (kind) {
+          move[i] = kind;
         } else {
-          if (fully_spelled(head_[i])) slot = std::max(slot, others + 1);
+          if (!saw_partial && head_[i]->end() == end_) {
+            ++whole_others;
+            if (whole_others <= kSlot) exact_slot = others + 1;
+          } else {
+            saw_partial = true;
+          }
+          if (fully_spelled_char(head_[i])) exact_slot = std::max(exact_slot, others + 1);
           ++others;
         }
       }
-      for (auto& m : move) if (m <= -2) m = static_cast<size_t>(-2 - m) <= slot ? -1 : 1;
-      CandidateList moved, result;
-      for (size_t i = 0; i < head_.size(); ++i) if (move[i] == 1) moved.push_back(head_[i]);
-      if (!moved.empty()) {
+      if (exact_slot == 0 && others > 0) exact_slot = std::min(kSlot, others);
+      const size_t completion_slot = std::max(exact_slot, std::min(kSlot, others));
+      CandidateList moved_exact, moved_completions;
+      for (size_t i = 0; i < head_.size(); ++i) {
+        if (move[i] == 1) moved_exact.push_back(head_[i]);
+        else if (move[i] == 2) moved_completions.push_back(head_[i]);
+      }
+      if (!moved_exact.empty() || !moved_completions.empty()) {
+        CandidateList result;
+        result.reserve(head_.size());
         size_t emitted = 0;
-        bool inserted = false;
+        bool exact_inserted = moved_exact.empty();
+        bool comp_inserted = moved_completions.empty();
         for (size_t i = 0; i < head_.size(); ++i) {
-          if (move[i] == 1) continue;
-          if (move[i] == 0) {
-            if (!inserted && emitted == slot) { result.insert(result.end(), moved.begin(), moved.end()); inserted = true; }
-            ++emitted;
+          if (move[i] != 0) continue;
+          if (!exact_inserted && emitted == exact_slot) {
+            result.insert(result.end(), moved_exact.begin(), moved_exact.end());
+            exact_inserted = true;
+          }
+          if (!comp_inserted && emitted == completion_slot) {
+            result.insert(result.end(), moved_completions.begin(), moved_completions.end());
+            comp_inserted = true;
           }
           result.push_back(head_[i]);
+          ++emitted;
         }
-        if (!inserted) result.insert(result.end(), moved.begin(), moved.end());
+        if (!exact_inserted) result.insert(result.end(), moved_exact.begin(), moved_exact.end());
+        if (!comp_inserted) result.insert(result.end(), moved_completions.begin(), moved_completions.end());
         head_.swap(result);
       }
       // (2026-11-09's「a learned mixed word comes first」was removed on 2026-11-11: a pick raises its weight in the
@@ -2137,6 +2158,7 @@ class CandidatePolicy : public Filter {
       const ResourceType type{"t9_ngram", "", ".lm"};
       the<ResourceResolver> resolver(Service::instance().CreateResourceResolver(type));
       edit_model_ = T9NgramModel::Open(resolver->ResolvePath(model).string());
+      if (!edit_model_) edit_model_ = T9NgramModel::Open(resolver->ResolvePath(model + "_builtin").string());
     }
   }
   ~CandidatePolicy() override {
@@ -2264,9 +2286,12 @@ class CandidatePolicy : public Filter {
         static const double kSlip = std::log(100.0);
         return Likely(edited->text(), first->text(), kSlip * CorrectedSyllables(edited));
       };
-    // The pause prism is opened only after a pause, never while typing, and never while an explicit cyime_aux filter
-    // constrains the composition (the helper prism does not evaluate cyime_aux conditions).
-    auto* omission = !explicit_aux && idle && OmissionLookup(input.size()) ? Omission() : nullptr;
+    // The pause prism is opened only after a pause, never while typing, never while an explicit cyime_aux filter
+    // constrains the composition, and only when the input uses characters indexed by that pause prism
+    // (skipping ';' / '\'' and 14-key exact lowercase letters here while still allowing PauseSentences() to run, F2).
+    const bool omission_chars_ok = input.find_first_of(";'") == std::string::npos &&
+                                   (!pause_letters_ || input.find_first_not_of("QETUOADGJZCBlm") == std::string::npos);
+    auto* omission = !explicit_aux && idle && omission_chars_ok && OmissionLookup(input.size()) ? Omission() : nullptr;
     auto* letters = pause_letters_ ? dynamic_cast<Memory*>(omission) : nullptr;
     auto* omission_memory = dynamic_cast<Memory*>(omission);
     // ln units. At 2.0, four of 5638 correctly typed 14-key words gave way to a completion (能挖 to 能玩, 会被删 to
@@ -2917,8 +2942,19 @@ class CandidatePolicy : public Filter {
         }
       }
       if (number) here = cyime::AfterNumber(here, anew);
-      const double common = !sentence ? p->weight()
-          : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
+      double common = 0.0;
+      if (!sentence || sentence->components().size() == 1) {
+        common = !sentence ? p->weight() : sentence->components().front().weight;
+      } else {
+        // 3-char 2+1 assemblies (地址+是, 底子+是, 餐馆+吗) already have ln P(w1)+ln P(w2|w1) on the same scale as
+        // 3-char dict entries; 2-char non-particle 1+1 stitchings (唱+是) are unlisted out-of-vocabulary pairs and pay
+        // a 2.5-nat stitching penalty so a high-frequency copula/verb tail cannot hijack real 2-char words (常识/尝试).
+        static const std::set<string> kPieceParticles = {
+            "吗", "呢", "吧", "啊", "嘛", "啦", "呀", "哦", "哇", "呗", "咯", "哟", "了", "的", "过", "着"};
+        const bool non_particle_pair =
+            count == 2 && !kPieceParticles.count(sentence->components().back().text);
+        common = anywhere - (non_particle_pair ? 2.5 : 0.0);
+      }
       words.push_back(p->text());
       if (one_word(p)) listed.emplace(p->text(), T9DictionaryWeight(sentence ? sentence->components().front() : p->entry()));
       lines.push_back(sentence != nullptr);
@@ -3256,7 +3292,7 @@ class CandidatePolicy : public Filter {
   struct Seen { string input, left; an<Candidate> first; };
   Seen seen_;
   string word_model_;
-  double word_weight_ = 0, word_margin_ = 0.5, code_prior_ = 0, line_weight_ = 2.05;
+  double word_weight_ = 0, word_margin_ = 1.5, code_prior_ = 0, line_weight_ = 2.05;
   Translator* Omission() {
     if (!omission_ && HasOmission()) {
       Schema schema(omission_id_);

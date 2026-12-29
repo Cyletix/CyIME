@@ -92,6 +92,8 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
          * 只要布局能用辅助码就收，不看「笔画筛选」开关：这是用户在「键上滑动」里自己选的。
          */
         const val STROKE_FILTER_PREFIX = "stroke_filter:"
+        /** 展开候选页笔画栏旁的「逐字 / 末字」快速切换事件，保留已确认前缀、只重置未完成筛选。 */
+        const val TOGGLE_MODE_KEY = "aux_toggle_mode"
         /** 旧版合并开关（笔画+声调），仅用于向后兼容读取默认值；新版拆分为 [STROKE_KEY] 与 [TONE_KEY]。 */
         const val ENABLED_KEY = "aux_code_enabled"
         /** 笔画筛选开关（展开候选页底部五笔画 + 引导输入 hspnz + 无形码表时的双拼直接笔画），默认关。 */
@@ -144,6 +146,25 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
         /** 已选形码表且未显式关闭过「分号键引导辅助码」时默认开启，全拼与双拼选表后可直接按 ; 引导辅助码。 */
         fun semicolonEnabled(prefs: android.content.SharedPreferences): Boolean =
             if (prefs.contains(SEMICOLON_KEY)) prefs.getBoolean(SEMICOLON_KEY, false) else hasShapeTable(prefs)
+
+        /**
+         * 筛选方式（逐字筛选 / 末字筛选）：
+         * 统一控制候选页笔画按钮、键盘手势笔画、「辅」键引导、分号引导及引导式形码/声调筛选；
+         * - 用户显式选过 [FROM_FIRST_KEY] 时始终尊重已保存值；
+         * - 已完成首次设置且在旧版配置过辅助码的老用户升级时保留原默认（末字筛选），避免突然改变习惯；
+         * - 新用户：九键、14 键、26 键等全拼默认「逐字筛选」（true），双拼默认「末字筛选」（false）。
+         */
+        fun isFromFirst(prefs: android.content.SharedPreferences, profile: InputProfile): Boolean {
+            if (prefs.contains(FROM_FIRST_KEY)) return prefs.getBoolean(FROM_FIRST_KEY, false)
+            val legacyAuxUser = prefs.getBoolean("setup_completed", false) && (
+                prefs.contains(ENABLED_KEY) ||
+                    prefs.contains(STROKE_KEY) ||
+                    prefs.contains(TONE_KEY) ||
+                    prefs.contains(SpellingPatches.AUX_CODE_KEY)
+                )
+            if (legacyAuxUser) return false
+            return profile.scheme == InputScheme.PINYIN
+        }
 
         fun enabled(prefs: android.content.SharedPreferences): Boolean =
             strokeEnabled(prefs) ||
@@ -223,7 +244,7 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
 
     private fun semicolonTriggerOn(): Boolean = semicolonEnabled(prefs())
 
-    private fun fromFirst(): Boolean = prefs().getBoolean(FROM_FIRST_KEY, false)
+    private fun fromFirst(): Boolean = isFromFirst(prefs(), service.uiState.value.inputProfile)
 
     private fun uppercaseAuxOn(): Boolean = prefs().getBoolean(UPPERCASE_KEY, false)
 
@@ -377,7 +398,8 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
     private fun shownStale(): Boolean {
         val shown = service.candidateState.value
         return label != session.label() || open != session.isOpen ||
-            shown.auxCodeLabel != label || shown.auxCodeOpen != open || (!session.isOpen && padOpen)
+            shown.auxCodeLabel != label || shown.auxCodeOpen != open ||
+            shown.auxCodeLeading != session.isLeading || (!session.isOpen && padOpen)
     }
 
     /**
@@ -400,6 +422,22 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
         val toneDigitCandidate = !hardware && tone != null && toneDigitsOn() &&
             service.keyboardViewModel.keyboardState.value !is com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Number &&
             !service.keyRouter.unicodeCodeDigit(key) && !service.keyRouter.continuesPhraseCode(key)
+        if (key == TOGGLE_MODE_KEY) {
+            val next = !fromFirst()
+            prefs().edit().putBoolean(FROM_FIRST_KEY, next).apply()
+            // 中途切换筛选方式：保留已确认文字，只重置未完成的辅助码/笔画条件并刷新候选。
+            val hadCondition = !session.isEmpty || open || padOpen
+            reopenPad = false
+            session.reset()
+            val refreshed = if (hadCondition) {
+                service.rimeEngine.editAuxCode { "" }
+            } else {
+                null
+            }
+            refreshState()
+            if (refreshed != null) publish(refreshed)
+            return true
+        }
         val strokeFilter = key.startsWith(STROKE_FILTER_PREFIX)
         val candidate = key == KEY || key.startsWith(PAD_PREFIX) || strokeFilter || (key == SpellingPatches.AUX_CODE_TRIGGER && hardware) ||
             semicolonAux || toneDigitCandidate || (uppercaseChar != null && uppercaseAuxOn()) || !session.isEmpty
@@ -485,7 +523,7 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
             key == BACK -> { session.backspace(input); return true }
             key.startsWith(STROKE_FILTER_PREFIX) -> {
                 val stroke = key.removePrefix(STROKE_FILTER_PREFIX).singleOrNull()?.uppercaseChar() ?: return true
-                session.addStrokeAtEnd(input, stroke)
+                session.addStroke(input, stroke, fromFirst())
                 return true
             }
             key.startsWith(PAD_PREFIX) -> {
@@ -546,10 +584,17 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
         val shown = label
         val padShown = padOpen
         val openShown = open
+        val leadingShown = session.isLeading
         service.mainHandler.post {
             val current = service.candidateState.value
-            if (current.auxCodeLabel != shown || current.auxCodePad != padShown || current.auxCodeOpen != openShown)
-                service.candidateState.value = current.copy(auxCodeLabel = shown, auxCodePad = padShown, auxCodeOpen = openShown)
+            if (current.auxCodeLabel != shown || current.auxCodePad != padShown ||
+                current.auxCodeOpen != openShown || current.auxCodeLeading != leadingShown)
+                service.candidateState.value = current.copy(
+                    auxCodeLabel = shown,
+                    auxCodePad = padShown,
+                    auxCodeOpen = openShown,
+                    auxCodeLeading = leadingShown,
+                )
         }
     }
 

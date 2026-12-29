@@ -538,7 +538,7 @@ internal fun KeyLabelCaseIllustration(choice: com.kingzcheung.xime.ui.keyboard.K
  * 双拼键位提示和角标都开着时分上下两层（和键盘上一样，见 KeyButton 的 dpWithCorners）。
  */
 @Composable
-internal fun KeyFaceHintsLegend(up: Boolean, down: Boolean, doublePinyin: Boolean, opacity: Float) {
+internal fun KeyFaceHintsLegend(up: Boolean, down: Boolean, doublePinyin: Boolean, opacity: Float, scale: Float = 1f) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     // 小鹤双拼的 u、i、o 三个键；角标只是示意。
     val keys = listOf(Triple("u", "sh", "u"), Triple("i", "ch", "i"), Triple("o", null, "uo"))
@@ -548,7 +548,7 @@ internal fun KeyFaceHintsLegend(up: Boolean, down: Boolean, doublePinyin: Boolea
             keys.zip(corners).forEach { (key, corner) ->
                 val (letter, initial, finals) = key
                 SettingsKeyFace(letter, corner.first.takeIf { up }, corner.second.takeIf { down },
-                    Modifier.size(width = 48.dp, height = 54.dp), mainSize = if (doublePinyin) 16.sp else 20.sp, cornerSize = 10.sp,
+                    Modifier.size(width = 48.dp, height = 54.dp), mainSize = if (doublePinyin) 16.sp else 20.sp, cornerSize = (10f * scale).sp,
                     cornerOpacity = opacity, initial = initial.takeIf { doublePinyin }, finals = finals.takeIf { doublePinyin })
             }
         }

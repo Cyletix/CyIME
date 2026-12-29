@@ -122,7 +122,9 @@ internal fun SideRailEditItem(target: SideSymbolTarget, textColor: Color, backgr
                 currentOnRelease?.invoke()
             }, onTap = { onOpen(context) })
         }, contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.Edit, contentDescription = "编辑${target.label}", tint = textColor.copy(alpha = 0.6f),
+        val iconStyle = com.kingzcheung.xime.ui.theme.currentThemeLook()?.iconStyle
+        Icon(com.kingzcheung.xime.ui.theme.ThemeIcons.railEdit(iconStyle) ?: Icons.Filled.Edit,
+            contentDescription = "编辑${target.label}", tint = textColor.copy(alpha = 0.6f),
             modifier = Modifier.size(iconSize))
     }
 }
