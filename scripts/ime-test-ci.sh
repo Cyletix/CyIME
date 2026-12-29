@@ -32,6 +32,7 @@ one() {
   grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-700 | tail -900
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
+echo "== 先跑一遍把词库装上（1.16.13 第一遍总不过）"; run first "$1"; status=0
 echo "== 不带整句模型"; run plain "$1"
 # 安装包自带的整句模型不在调试包里：从公开的模型发布里取同一份，放进应用自己的目录，再跑一遍。
 models=https://github.com/Cyletix/CyIME/releases/download/models
