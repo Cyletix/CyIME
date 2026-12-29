@@ -38,7 +38,7 @@ inline const std::vector<Pair>& Pairs() {
       {"吗", "妈", "ma", 1.0},
       // 只要把高兴, 当时把没去成, 跟马回家: 爸, 妈 as a word by itself, see Family. 636 sentences of CPED with either in them (tune half, 26 keys):
       // of 23 that should change 17 do, of 553 that have 把, 马 rightly none. More for 马 and 马在草地上吃草 becomes 妈.
-      {"把", "爸", "ba", 1.95},
+      {"把", "爸", "ba", 1.75},
       {"马", "妈", "ma", 0.6},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
   };
@@ -55,6 +55,7 @@ struct Slip {
 };
 
 inline bool OneOf(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
+  if (at > text.size()) return false;  // compare() throws
   for (const std::string word : words)
     if (text.compare(at, word.size(), word) == 0) return true;
   return false;
@@ -316,7 +317,8 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
 // 爸 and 妈 as people say them at home: 只要爸高兴, 你爸这个签证的事情, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
 // 把 at the end goes on more often than not (然后他把); 是你把 does not. Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
 inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
-  if (OneOf(text, at + 3, {"爸", "妈"})) return false;  // 我把爸爸送给我的手表弄丢了
+  // 我把爸爸送给我的手表弄丢了, 把我爸我妈接过来, 先给我把奶喝了.
+  if (OneOf(text, at + 3, {"爸", "妈"}) || OneOf(text, at + 6, {"爸", "妈"}) || EndsWithOneOf(text, at, {"给我", "帮我"})) return false;
   if (std::string(pair.from) == "马" || at + 3 < text.size()) return true;
   *pull = 3;
   return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});
