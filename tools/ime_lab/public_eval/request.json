@@ -1,7 +1,7 @@
 {
- "half": "all",
- "every": 1,
- "shards": 1,
+ "half": "tune",
+ "every": 6,
+ "shards": 2,
  "list": 4,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "dump": true,
@@ -48,7 +48,7 @@
    }
   }
  ],
- "cases": "wechat-cases.tsv",
+ "cases": "formal-cases.tsv",
  "pairs": [
   [
    "base",
