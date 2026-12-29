@@ -2,6 +2,7 @@
 
   写得出      蒙脱石散、板蓝根、碘伏这些词，词组模型认得、按字读的重排模型不认得，写在句子里停一下首选就是它
   不碍事      常说的话照旧
+  两种切法    非常感谢 是一个词，后面的「你所做的一切」却只接得上 感谢：两种切法都要留着（2026-12-29，t9_joint_decoder.cc 的 KeepOtherCut）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/unread_word_check.py 工作目录
@@ -21,6 +22,8 @@ LETTERS, NINE = ("26键", "14键"), ("九键",)
 ALL = LETTERS + NINE
 # 前文（None：什么都没有）、打的拼音、第一个该是、看哪几种键盘。
 CASES = [
+    (None, "feichangganxienisuozuodeyiqie", "非常感谢你所做的一切", ALL), (None, "tajintianwanshangqingwochisifangcai", "他今天晚上请我吃私房菜", ALL),
+    (None, "tiyukeyaopaobabaimi", "体育课要跑八百米", ALL), (None, "wozaigeinikanyiyangdongxi", "我再给你看一样东西", ALL),
     (None, "wozairuixingmenkoudengni", "我在瑞幸门口等你", NINE), (None, "quruixingmaidiandongxi", "去瑞幸买点东西", LETTERS),
     (None, "banlangenyitianchijici", "板蓝根一天吃几次", ALL), (None, "banlangenkuaiyongwanle", "板蓝根快用完了", ALL),
     (None, "lvleitadingkuaiyongwanle", "氯雷他定快用完了", ALL), (None, "erjiashuangguakuaiyongwanle", "二甲双胍快用完了", ALL),
