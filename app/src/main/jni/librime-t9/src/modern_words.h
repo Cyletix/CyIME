@@ -9,6 +9,7 @@
 #ifndef CYIME_MODERN_WORDS_H_
 #define CYIME_MODERN_WORDS_H_
 
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -58,6 +59,23 @@ constexpr char kErrandWords[] =
     "登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 "
     "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 长牙 ";
 
+// Neither new nor rare: what people who know each other send and pay, to whom (2026-12-30). In the public replies nobody sends anybody anything:
+// 发你 stands at -11.5 there (打你 -10.3), 转你 at -15.7, 发我 and 转我 are no words at all, and split they are dearer still. On nine keys 发你 lost
+// to 放 and 当, one character on the same keys (我马上放, 资料都放了), on 14 to 打你. Of 150 such messages, written by one who had seen none of this,
+// 43 were right on nine keys and 71 on 14. Measured at -9.5, -9, -8.3, -8 and -7: what each step wins for 发 it takes from 打 (thing_sent.h).
+constexpr double kSentWord = -9.0, kPaidWord = -11.0;
+constexpr char kSentWords[] = "发你 发我 ";
+constexpr char kPaidWords[] = "转你 转我 ";
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_SENT_WORD=-40 and CYIME_PAID_WORD=-40 are the engine without them.
+inline double ModernLevel(const char* name, double usual) {
+  const char* v = std::getenv(name);
+  return v && *v ? std::atof(v) : usual;
+}
+#else
+inline double ModernLevel(const char*, double usual) { return usual; }
+#endif
+
 // ln P of `word` when it is one of these; -infinity for any other.
 inline double ModernWord(const std::string& word) {
   static const std::unordered_map<std::string, double> words = [] {
@@ -73,6 +91,8 @@ inline double ModernWord(const std::string& word) {
     add(kEverydayWords, kEverydayWord);
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
+    add(kSentWords, ModernLevel("CYIME_SENT_WORD", kSentWord));
+    add(kPaidWords, ModernLevel("CYIME_PAID_WORD", kPaidWord));
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();

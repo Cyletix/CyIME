@@ -89,6 +89,7 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   // 收款码发我, not 收款码打我 (thing_sent.h).
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::SaysThingSent(texts[j])) (*scores)[j] += cyime::ThingSentGain();
+    else if (std::isfinite((*scores)[j]) && cyime::SendsForHits(texts[j])) (*scores)[j] -= cyime::HitLoss();
   // 还差两个人, not 哈哈哈两个人 (still_short.h).
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::SaysStillShort(texts[j])) (*scores)[j] += cyime::StillShortGain();
