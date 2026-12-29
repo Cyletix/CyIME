@@ -86,10 +86,6 @@ double T9UnreadCount();
 // A word the word model has never seen (its corpus ends about 2020: 拼多多, 科目二, 盒马) counts for what the dictionary weighs it at plus
 // T9UncountedToModel(); one below T9UncountedWeight() for nothing.
 double T9UncountedWeight();
-// How much of what the word model lacks of an everyday word (T9NgramModel::Gain) the sentence model lacks too, in its own ln P: of the
-// words of the lists, and of the small words of one character.
-double T9EverydayToModel();
-double T9SmallToModel();
 double T9UncountedToModel();
 double T9ModernToModel();
 // How much each of `words` has to give back in a comparison of sentences, ln: 0 unless it is of one or two characters and the sentence model lacks one. It knows

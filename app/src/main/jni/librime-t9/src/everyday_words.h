@@ -1,7 +1,7 @@
 // What people write to each other about every day, and the word model has too seldom (2026-12-29).
 //
 // Its corpus is the comments under public posts: strangers on films, stars and food. Nobody there writes 货到了吗, 发票开了没 or 妈在
-// 楼下等你了, so 发货 lost to 法国, 收货 to 收获, 妈 to 那 and 呢 to 么 with the same keys, in all their sentences alike. Of 27 thousand
+// 楼下等你了, so 发货 lost to 法国, 收货 to 收获, 妈 to 那 with the same keys, in all their sentences alike. Of 27 thousand
 // spoken sentences on nine keys 104 lost a 妈 and 15 got one they should not have, and so 呢 67 and 2, 咱 58 and 2, 爸 34 and 5; of 795
 // about shopping 发货 13 and 0, 收货 7 and 0, 下单 9 and 0. The words that stood in their place are those of comments.
 //
@@ -9,14 +9,17 @@
 // lists say how common a word is among people who know each other, by hand, by comparison with what the model has right (老板 -9.0, 快递
 // -9.8); the gain is what the model is short of that, kMostGain at most. Of the small words the gain itself is given: it was read off what
 // 1, 1.7 and 2.7 righted and spoilt in sentences not used for the final numbers. Left out because one kind of talk wanted them and another
-// did not: 再 and 在, 又 and 有, 哪 and 那, 坐 and 做, 她俩 (它家 of a restaurant), 啊, 的.
+// did not: 再 and 在, 又 and 有, 哪 and 那, 坐 and 做, 嘛 and 吗 (大家都是朋友嘛), 她俩 (它家 of a restaurant), 啊, 的.
 //
-// Adding a word: it has to be a word of the model (T9NgramModel::Id), and what is on its keys has to be looked at (九键 发货, 法国, 大火).
+// Adding a word: it has to be a word of the model (T9NgramModel::Id), and what is on its keys has to be looked at. Taken out again
+// because something as common is there: 晚饭 (吃完饭), 被子 (杯子), 白班 (白办), 登机 (登记), 人事 (人是), 补发 (不发), 稀饭 (一旦), 豆角 (都叫),
+// 菜刀 (才到), 民宿 (您去), 份量 (分量). Then tools/ime_lab/everyday_check.py.
 // Header only, no Rime types: tested in test/everyday_words_test.cc.
 #ifndef CYIME_EVERYDAY_WORDS_H_
 #define CYIME_EVERYDAY_WORDS_H_
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 namespace cyime {
@@ -84,6 +87,26 @@ inline double EverydayGain(double said, double has) {
   const double gain = std::min(kMostGain, said - has);
   return gain >= kLeastGain ? gain : 0.0;
 }
+
+// The sentence model learnt from the same comments and lacks these words too: so much of the gain it gets as well, in its own ln P
+// (T9HelpEverydayWords in unread_words.h), for the words of the lists and for the small ones of one character. With 0, 0.3, 0.6, 1: 423
+// clauses about shopping right on nine keys 290, 297, 307, 314 (265 without the words), 14 keys 287, 299, 310, 318 (261), 26 keys 356,
+// 362, 360, 367 (354); of 3235 of film dialogue 1 righted 8 and spoilt 8 on nine keys.
+constexpr double kEverydayToModel = 0.7, kSmallToModel = 0.3;
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only.
+inline double EverydayToModel() {
+  static const double share = [] { const char* v = std::getenv("CYIME_EVERYDAY_TO_MODEL"); return v && *v ? std::atof(v) : kEverydayToModel; }();
+  return share;
+}
+inline double SmallToModel() {
+  static const double share = [] { const char* v = std::getenv("CYIME_SMALL_TO_MODEL"); return v && *v ? std::atof(v) : kSmallToModel; }();
+  return share;
+}
+#else
+inline double EverydayToModel() { return kEverydayToModel; }
+inline double SmallToModel() { return kSmallToModel; }
+#endif
 
 // listed(word, how common it is) for the words of the lists, small(word, gain) for the others.
 template <class Listed, class Small>

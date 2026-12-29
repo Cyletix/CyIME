@@ -17,6 +17,7 @@
 #include <vector>
 
 #include <asks_with_ma.h>
+#include <everyday_words.h>
 #include <modern_words.h>
 #include <rime/dict/vocabulary.h>
 #include <person_names.h>
@@ -63,11 +64,11 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
 }
 
 // The sentence model learnt from the same comments as the word model and is as short of what people write to each other every day
-// (everyday_words.h): 明天去山西 stood e^6 before 明天去签字. Each such word in a sentence gets kEverydayToModel of what the word model lacks
+// (everyday_words.h): 明天去山西 stood e^6 before 明天去签字. Each such word in a sentence gets EverydayToModel of what the word model lacks
 // of it, wherever the sentence is cut: 挂号 in 去医院挂号 too, but not 家长 in 大家 长大了.
 template <class EachWord>
 void T9HelpEverydayWords(const T9NgramModel& ngram, const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
-  const double share = T9EverydayToModel(), small_share = T9SmallToModel();
+  const double share = cyime::EverydayToModel(), small_share = cyime::SmallToModel();
   if (share == 0 && small_share == 0) return;
   std::vector<size_t> cuts;     // where the words of the sentence begin, and its end
   std::vector<size_t> letters;  // where its characters begin, and its end
