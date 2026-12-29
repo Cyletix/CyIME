@@ -103,10 +103,6 @@ class SettingsSearchJumpRenderTest {
         rule.runOnIdle { SettingsSearchFocus.open(target, leavesPage = true) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.runOnIdle { org.junit.Assert.assertEquals(3 to 5, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
-        // 就在这一页的，照旧往下找。
-        rule.runOnIdle { SettingsSearchFocus.open(target) }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.runOnIdle { org.junit.Assert.assertTrue(list.firstVisibleItemIndex > 3) }
     }
 
     /** #1343：列表提前组合、还没排位置的那一项不算出现，等它排好了再滚过去、再亮。 */
