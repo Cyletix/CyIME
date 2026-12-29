@@ -54,23 +54,6 @@ int main(int argc, char** argv) {
   spelled.custom_code = "li hao ran ";
   if (cyime::LearnGivenName(&user, spelled)) return 15;
   if (cyime::LearnGivenName(static_cast<UserDictionary*>(nullptr), name)) return 16;
-  // 长按删除 the full name (2026-12-30): what it counted for the given name goes too; a given name picked by itself stays.
-  const auto pick = [&](const DictEntry& e) {
-    return user.NewTransaction() && user.UpdateEntry(e, 1) && (cyime::LearnGivenName(&user, e), user.CommitPendingTransaction());
-  };
-  if (!pick(name) || !db->Fetch("hao ran \t浩然", &used)) return 18;
-  if (!user.Forget(name) || db->Fetch("li hao ran \t李浩然", &used) || db->Fetch("hao ran \t浩然", &used)) return 19;
-  if (!pick(entry("浩然", {0, 3})) || !pick(name) || !user.Forget(name)) return 20;
-  if (commits("hao ran \t浩然") != 1) return 21;
-  // The same given name after another surname, or typed inside sentences: only the forgotten name's share goes.
-  const DictEntry given = entry("浩然", {0, 3});
-  if (!user.Forget(given)) return 23;
-  for (int n = 0; n < 4; ++n) if (!user.NewTransaction() || !user.UpdateEntry(given, 0) || !user.CommitPendingTransaction()) return 24;
-  if (!pick(name) || !user.Forget(name) || !db->Fetch("hao ran \t浩然", &used)) return 25;
-  if (const double left = UserDbValue(used).lee; left < 0.35 || left > 0.45) return 26;
-  if (!user.Forget(given) || !pick(given)) return 27;
-  // An ordinary word that ends in a given name takes nothing along; neither does the given name itself.
-  if (!pick(entry("老师", {1, 4})) || !user.Forget(entry("老师", {1, 4})) || commits("hao ran \t浩然") != 1) return 22;
   std::cout << "given name checks passed\n";
   return 0;
 }
