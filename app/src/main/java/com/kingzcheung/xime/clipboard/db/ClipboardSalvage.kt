@@ -67,7 +67,7 @@ internal object ClipboardSalvage {
             removeAll(ready)
             removeAll(stash)
         } else {
-            restoreStashedSides(file, stash)
+            // 救好的库不在了、暂存的旧日志还在：主库已经换成新的，只是没来得及删暂存。放回去的话旧日志会并进新库，刚救回来的又坏了。
             removeAll(stash)
         }
         if (!file.isFile || !damaged(file)) return null
