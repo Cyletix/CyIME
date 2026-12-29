@@ -66,6 +66,7 @@ import com.kingzcheung.xime.ui.keyboard.handwritingKeyLabel
 import com.kingzcheung.xime.ui.keyboard.numberPadRows
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.strokeMainLabels
+import com.kingzcheung.xime.ui.keyboard.strokeSixKeyMainLabels
 import com.kingzcheung.xime.ui.keyboard.symbolGridGeometry
 
 /** 「按键符号」里一页编辑哪几条栏：手写侧栏和全屏手写那一排同属手写键盘，合成一页「手写」（用户 11-16）。 */
@@ -327,10 +328,14 @@ private fun NineGridSketch(
     cell: @Composable (Int, Modifier) -> Unit,
 ) {
     val stroke = target == SideSymbolTarget.STROKE
+    // 六键布局（GitHub #802）：主键区两行三列，分词挪到底排，示意图跟着变。
+    val sixKey = stroke && rememberKeyboardInputPreferences().strokeSixKeyLayout
     val editableT9 = !stroke && prefs != null && onEditT9Digit != null
     val rowHeight = if (editableT9) 60.dp else SketchRow
-    val mainRows = if (stroke) strokeMainLabels().chunked(3)
-        else listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ"))
+    val mainRows = if (stroke) {
+        if (sixKey) strokeSixKeyMainLabels().chunked(3) else strokeMainLabels().chunked(3)
+    } else listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ"))
+    val mainRowWeight = if (sixKey) NineGridFrame.SIX_KEY_ROW_WEIGHT else 1f
     Row(Modifier.fillMaxWidth().height(rowHeight * 4).testTag("side-symbol-sketch:${target.key}")) {
         Column(Modifier.weight(NineGridFrame.SIDE).fillMaxHeight()) {
             SlotRail(count, canGrow, fillWhenFew = stroke,
@@ -355,13 +360,15 @@ private fun NineGridSketch(
                 }
             } else {
                 mainRows.forEach { row ->
-                    Row(Modifier.fillMaxWidth().weight(1f)) { row.forEach { FixedKey(it, Modifier.weight(1f).fillMaxHeight()) } }
+                    Row(Modifier.fillMaxWidth().weight(mainRowWeight)) { row.forEach { FixedKey(it, Modifier.weight(1f).fillMaxHeight()) } }
                 }
             }
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 FixedKey(modeSlotTarget(KeyboardInputPage.TEXT, 2, LocalTextModeLabel.current).label,
                     Modifier.weight(NineGridFrame.BOTTOM_MODE).fillMaxHeight())
-                FixedKey("空格", Modifier.weight(NineGridFrame.BOTTOM_SPACE).fillMaxHeight())
+                if (sixKey) FixedKey("分词", Modifier.weight(NineGridFrame.BOTTOM_SEPARATOR).fillMaxHeight())
+                FixedKey("空格", Modifier.weight(
+                    if (sixKey) NineGridFrame.BOTTOM_SPACE_SIX_KEY else NineGridFrame.BOTTOM_SPACE).fillMaxHeight())
                 FixedKey("语言", Modifier.weight(NineGridFrame.BOTTOM_LANGUAGE).fillMaxHeight())
             }
         }

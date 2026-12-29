@@ -115,6 +115,7 @@ internal fun LayoutPreviewChoices(
     val inputPreferences = rememberKeyboardInputPreferences()
     val evenMergedKeys = inputPreferences.evenMergedKeys
     val numberPadTop789 = inputPreferences.numberPadTop789
+    val strokeSixKeyLayout = inputPreferences.strokeSixKeyLayout
     val scroll = rememberChoiceRowScroll(layouts.indexOfFirst { it.id == selectedId }, layouts)
     val list = scroll.list
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -141,7 +142,7 @@ internal fun LayoutPreviewChoices(
                 items(layouts, key = { it.id }) { layout ->
                     val chosen = layout.id == selectedId
                     // Custom layouts are observable; do not cache their rows across an edit.
-                    val rows = previewRows(layout, language, revision, numberPadTop789)
+                    val rows = previewRows(layout, language, revision, numberPadTop789, strokeSixKeyLayout)
                     val custom = CustomKeyboardLayouts.find(layout.id)?.takeIf { it.widths.isNotEmpty() }
                     val widthOf = custom?.let { l -> { key: String ->
                         l.widths[key] ?: letterKeySpan(key, true, evenMergedKeys)
@@ -225,11 +226,14 @@ private fun UnavailableNote(note: String, contentColor: Color, modifier: Modifie
 }
 
 private fun previewRows(layout: InputLayout, language: InputLanguage, @Suppress("UNUSED_PARAMETER") revision: Int,
-    numberPadTop789: Boolean): List<List<String>> =
+    numberPadTop789: Boolean, strokeSixKeyLayout: Boolean): List<List<String>> =
     when (layout.kind) {
         LayoutKind.T9 -> listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ"))
         LayoutKind.KANA_KEYPAD -> japaneseKanaKeys.take(9).map { it.center.label }.chunked(3)
-        LayoutKind.STROKE_KEYPAD -> listOf(listOf("一", "丨", "丿"), listOf("丶", "乛", "*"), listOf("分词", "，", "。"))
+        // 笔画六键布局（GitHub #802）：两行三列，第三行撤掉（分词挪到底排，逗号句号在左边符号栏）。
+        LayoutKind.STROKE_KEYPAD -> if (strokeSixKeyLayout)
+            listOf(listOf("一", "丨", "丿"), listOf("丶", "乛", "*"))
+        else listOf(listOf("一", "丨", "丿"), listOf("丶", "乛", "*"), listOf("分词", "，", "。"))
         LayoutKind.NUMBER -> numberPadRows(numberPadTop789)
         else -> KeysConfigHelper.previewKeyRows(layout, language)
     }
