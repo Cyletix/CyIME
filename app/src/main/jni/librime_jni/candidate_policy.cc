@@ -1715,7 +1715,7 @@ class PolicyTranslation : public Translation {
     // Two letters or fewer in full pinyin: only a one-key slip on a whole syllable is corrected (wp → 我, ni typed
     // nu). A correction that reads the letters as a longer syllable invents one (2026-11-11: ok gave 空 kong second,
     // and an emoji for it third, only with 邻键纠错 on). Longer input keeps every correction.
-    if (drop_corrections_) {
+    if (drop_corrections_ && !reading_chosen_) {
       if (const auto p = As<Phrase>(Candidate::GetGenuineCandidate(cand))) {
         const auto marks = p->correction_marks();
         if (marks.find('=') != std::string::npos && !OneKeySubstitution(marks)) return nullptr;
@@ -1730,7 +1730,7 @@ class PolicyTranslation : public Translation {
     // 4,812 one-slip sentences of tune-1127 with the measured keys (together with the corrected sentence kept behind
     // the typed choice, t9_sentence_rescore.cc): target in the first 5 62.7% -> 65.8%; typed right first 74.5%
     // unchanged, first 5 77.8% -> 77.7% (5 of 6,457 moved from 5th to 6th or 7th); cloud per key median +0.1 ms.
-    if (merged_corrections_) {
+    if (merged_corrections_ && !reading_chosen_) {
       if (const auto p = As<Phrase>(Candidate::GetGenuineCandidate(cand))) {
         const auto& marks = p->correction_marks();
         if (marks.find('=') != std::string::npos) {
@@ -1742,9 +1742,28 @@ class PolicyTranslation : public Translation {
           const bool led_before = head_.size() == 1 && As<Sentence>(p) &&
                                   As<Sentence>(Candidate::GetGenuineCandidate(head_.front())) &&
                                   As<Phrase>(Candidate::GetGenuineCandidate(head_.front()))->correction_marks().find('=') != std::string::npos;
-          if (cand->end() != end_ || merged_corrected_whole_ >= kMergedWholeCorrections || (!one_slip && !head_.empty() && !led_before))
+          const bool single_char_whole = cand->start() == 0 && cand->end() == end_ && one_slip &&
+                                         !As<Sentence>(p) && p->code().size() == 1 &&
+                                         HanCharacters(p->text()).size() == 1;
+          if (cand->end() != end_ || (!one_slip && !head_.empty() && !led_before))
             return nullptr;
-          ++merged_corrected_whole_;
+          if (merged_corrected_whole_ >= kMergedWholeCorrections) {
+            if (single_char_whole && admitted_corrected_syllables_.count(p->code().front())) {
+              if (!in_tail_) {
+                if (!hidden.count(cand->text()) && !seen_.count(cand->text()) &&
+                    deferred_seen_.insert(cand->text()).second) {
+                  deferred_corrected_chars_.push_back(cand);
+                }
+                return nullptr;
+              }
+              // Past head_ (expanded / single-char menu): keep all remaining homophones of admitted syllables.
+            } else {
+              return nullptr;
+            }
+          } else {
+            ++merged_corrected_whole_;
+            if (single_char_whole) admitted_corrected_syllables_.insert(p->code().front());
+          }
         }
       }
     }
@@ -1755,6 +1774,13 @@ class PolicyTranslation : public Translation {
   }
   void Advance() {
     if (position_ < head_.size()) { current_ = head_[position_++]; return; }
+    in_tail_ = true;
+    while (deferred_position_ < deferred_corrected_chars_.size()) {
+      auto cand = deferred_corrected_chars_[deferred_position_++];
+      if (!cand || hidden.count(cand->text()) || !seen_.insert(cand->text()).second) continue;
+      current_ = cand;
+      return;
+    }
     while (tail_position_ < tail_.size()) {
       current_ = Prepare(tail_[tail_position_++]);
       if (current_) return;
@@ -1766,12 +1792,16 @@ class PolicyTranslation : public Translation {
     set_exhausted(true);
   }
   an<Translation> source_;
-  size_t end_, position_ = 0, tail_position_ = 0;
+  size_t end_, position_ = 0, tail_position_ = 0, deferred_position_ = 0;
   bool drop_corrections_ = false;
   bool merged_corrections_ = false;
+  bool in_tail_ = false;
   // Corrected readings of all the keys listed so far (merged keys); see Prepare.
   static constexpr int kMergedWholeCorrections = 3;
   int merged_corrected_whole_ = 0;
+  std::set<SyllableId> admitted_corrected_syllables_;
+  std::set<std::string> deferred_seen_;
+  CandidateList deferred_corrected_chars_;
   bool common_english_only_ = false;
   bool capitals_ = false;  // the input has one
   std::string input_;
