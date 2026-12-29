@@ -30,30 +30,33 @@ inline double T9DictionaryWeight(const DictEntry& word) {
   return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
 }
 
-// A character that is a word by itself and that the sentence model does not know gives back what is not its own (T9UnknownCharacterShares).
-// Not one inside a word (囫囵, 趔趄): the word says how common it is. Sentences with letters in them are seen to by the scorer.
+// A word with a character the sentence model does not know gives back what is not its own (T9UnknownWordShares). Sentences with letters in
+// them are seen to by the scorer.
 template <class EachWord>
 void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::string>& texts, EachWord each_word,
                              std::vector<double>* scores) {
-  thread_local std::unordered_set<std::string> known;  // nearly every one there is: asked about once
-  std::vector<std::string> characters;
+  thread_local std::unordered_set<std::string> known;  // characters: nearly every one there is, asked about once
+  std::vector<std::string> words;
   std::vector<size_t> of;
   for (size_t j = 0; j < texts.size(); ++j) {
     if (!std::isfinite((*scores)[j]) ||
         std::any_of(texts[j].begin(), texts[j].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
     each_word(j, [&](const std::string& word, double) {
-      const auto lead = word.empty() ? 0 : static_cast<unsigned char>(word[0]);
-      if (word.size() != (lead >= 0xF0 ? 4u : 3u) || lead < 0xE0 || known.count(word)) return;
-      characters.push_back(word);
-      of.push_back(j);
+      for (size_t at = 0; at < word.size();) {
+        const auto lead = static_cast<unsigned char>(word[at]);
+        const size_t bytes = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (bytes >= 3 && !known.count(word.substr(at, bytes))) {
+          words.push_back(word);
+          of.push_back(j);
+          return;
+        }
+        at += bytes;
+      }
     });
   }
-  if (characters.empty()) return;
-  const auto shares = T9UnknownCharacterShares(model, characters);
-  for (size_t i = 0; i < shares.size(); ++i) {
-    if (shares[i] > 0) (*scores)[of[i]] -= shares[i];
-    else known.insert(characters[i]);
-  }
+  if (words.empty()) return;
+  const auto shares = T9UnknownWordShares(model, words, &known);
+  for (size_t i = 0; i < shares.size(); ++i) (*scores)[of[i]] -= shares[i];
 }
 
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
