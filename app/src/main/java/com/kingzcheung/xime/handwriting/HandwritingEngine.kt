@@ -70,7 +70,7 @@ object HandwritingEngine {
     fun warmUp(context: Context, language: InputLanguage = InputLanguage.CHINESE) {
         if (!HandwritingLanguages.supports(language)) return
         if (language == InputLanguage.CHINESE && CyInkZhRecognizer.isAvailable(context)) {
-            CyInkZhRecognizer.ensureLoaded(context)
+            CyInkZhRecognizer.warmUp(context)
         }
         if (initialized && inferenceClient?.isBound() == true) return
         synchronized(loadLock) {
@@ -219,7 +219,7 @@ object HandwritingEngine {
         // IPC 期间服务进程被回收（客户端已吞 DeadObjectException 并重置绑定）：
         // 重置本地状态，下次 predict 由 ensureEngineReady 自愈重载
         if (!client.isBound()) {
-            release()
+            dropClient()
             return emptyList()
         }
         return candidates
@@ -240,7 +240,7 @@ object HandwritingEngine {
             for (pt in stroke) { points[pi++] = pt.first; points[pi++] = pt.second }
         }
         val raw = runBlocking { client.recognizeHandwritingRaw(points, counts, n) }
-        if (!client.isBound()) { release(); return emptyList() }
+        if (!client.isBound()) { dropClient(); return emptyList() }
         return raw
     }
 
@@ -256,7 +256,7 @@ object HandwritingEngine {
         // 预热正在加载时在这里等它加载完，直接用，不 release 掉它再重来
         synchronized(loadLock) {
             if (initialized && inferenceClient?.isBound() == true) return true
-            release()
+            dropClient()
             val now = SystemClock.elapsedRealtime()
             if (now - lastReinitAttemptMs < REINIT_RETRY_INTERVAL_MS) return false
             lastReinitAttemptMs = now
@@ -265,9 +265,14 @@ object HandwritingEngine {
     }
 
     fun release() {
-        generation++
         CyInkJaRecognizer.release()
         CyInkZhRecognizer.release()
+        dropClient()
+    }
+
+    /** 只放掉和 :inference 的连接。它被系统回收时用这个：主进程里的增强模型没坏，不用跟着重新加载。 */
+    private fun dropClient() {
+        generation++
         if (!initialized && inferenceClient == null) return
         initialized = false
         inferenceClient?.apply {

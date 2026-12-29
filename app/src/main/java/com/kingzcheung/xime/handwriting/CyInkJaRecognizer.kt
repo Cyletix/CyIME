@@ -83,8 +83,13 @@ object CyInkJaRecognizer {
 
     fun isAvailable(context: Context): Boolean = hasMinimumFiles(dir(context))
 
-    @Synchronized
-    fun ensureLoaded(context: Context): Boolean {
+    /** 加载、识别都在这里面；放掉从不等它（见 [ReleaseGate]）。 */
+    internal val gate = ReleaseGate(::closeAll)
+
+    fun ensureLoaded(context: Context): Boolean = gate.use { load(context) }
+
+    /** 只在 [gate] 里调用。 */
+    private fun load(context: Context): Boolean {
         if (session2d != null && meta != null) return true
         if (!isAvailable(context)) return false
         return try {
@@ -109,13 +114,16 @@ object CyInkJaRecognizer {
         } catch (t: Throwable) {
             Log.e(TAG, "load CyInk-Ja failed", t)
             FileLogger.e(TAG, "load CyInk-Ja failed", t)
-            release()
+            closeAll()
             false
         }
     }
 
-    @Synchronized
-    fun release() {
+    /** 放掉模型；正在识别时由识别的线程用完再放，这里不等（主线程会调）。 */
+    fun release() = gate.release()
+
+    /** 只在 [gate] 里调用。 */
+    private fun closeAll() {
         runCatching { session2d?.close() }
         runCatching { session1d?.close() }
         session2d = null
@@ -127,14 +135,19 @@ object CyInkJaRecognizer {
      * 识别单个日语手写字符（假名或漢字），返回按分数降序的前 [topK] 个 `(字, 分数)`。
      * 分数映射到 `[0.5, 1.0]`，与 [HandwritingTemplates] 保持一致，以便叠写切分还原 `(2*score - 1) ∈ [0, 1]`。
      */
-    @Synchronized
     fun recognize(
         context: Context,
         strokes: List<List<Pair<Float, Float>>>,
         topK: Int = 8,
+    ): List<Pair<String, Float>> = gate.use { recognizeLocked(context, strokes, topK) }
+
+    private fun recognizeLocked(
+        context: Context,
+        strokes: List<List<Pair<Float, Float>>>,
+        topK: Int,
     ): List<Pair<String, Float>> {
         if (strokes.isEmpty() || topK <= 0) return emptyList()
-        if (!ensureLoaded(context)) return emptyList()
+        if (!load(context)) return emptyList()
         val e = env ?: return emptyList()
         val s2 = session2d ?: return emptyList()
         val m = meta ?: return emptyList()
