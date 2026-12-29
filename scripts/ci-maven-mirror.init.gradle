@@ -1,0 +1,14 @@
+// 云端跑测试用：先从 Google 办的 Maven Central 官方镜像下依赖，那里没有的再去 Maven Central。
+// Maven Central 对 GitHub 的机器常限流（429），Gradle 碰到就整个失败，一项测试都跑不到（12-26 起一天几次）。
+// 只给跑测试的工作流用（./gradlew -I 本文件），出安装包的不用。
+beforeSettings { settings ->
+    def mirror = { repositories ->
+        repositories.maven {
+            name = 'CentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+            mavenContent { releasesOnly() }
+        }
+    }
+    mirror(settings.pluginManagement.repositories)
+    mirror(settings.dependencyResolutionManagement.repositories)
+}
