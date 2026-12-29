@@ -1450,7 +1450,7 @@ class RimeEngine {
         if (on) recentlyTyped = ""
         if (on && isInitialized && nativeHasSession()) {
             clearSegmentChoices()
-            nativeSetContextChoices(null)
+            nativeSetContextChoices(null, null)
         }
         nativeSetIncognito(on)
     }
@@ -2086,7 +2086,7 @@ class RimeEngine {
     }
 
     private external fun nativeSetSegmentChoices(confirmed: String?, choices: String?)
-    private external fun nativeSetContextChoices(choices: String?)
+    private external fun nativeSetContextChoices(choices: String?, frequent: String?)
     private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeSetTextAfter(text: String?)
@@ -2272,7 +2272,9 @@ class RimeEngine {
         t9LeftContext = text
         val before = text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) }
         clearSegmentChoices()
-        nativeSetContextChoices(continuationChoices(before))
+        val frequent = if (learningOff || before == null) null else
+            com.kingzcheung.xime.association.AssociationManager.frequentSingles()
+        nativeSetContextChoices(continuationChoices(before), frequent)
         nativeSetT9LeftContext(before)
         nativeSetTextAfter(text?.let(CursorText::after)?.let(::readText))
         nativeSetTextRemoved(text?.let(CursorText::removed)?.let(::readText))
