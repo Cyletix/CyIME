@@ -235,6 +235,9 @@ data class KeyboardCallbacks(
     val onToolPanelTextChange: ((String) -> Unit)? get() = toolPanel.onToolPanelTextChange
     val onShowQuickSendForm: (() -> Unit)? get() = toolPanel.onShowQuickSendForm
     val onReviewOcrText: ((String) -> Unit)? get() = toolPanel.onReviewOcrText
+    val onCommitOcrText: ((String) -> Unit)? get() = toolPanel.onCommitOcrText
+    val onCloseOcrReview: (() -> Unit)? get() = toolPanel.onCloseOcrReview
+    val canCommitOcrToHost: (() -> Boolean)? get() = toolPanel.canCommitOcrToHost
     val onHideQuickSendForm: (() -> Unit)? get() = toolPanel.onHideQuickSendForm
     val onQuickSendEditItem: ((Long, String, String) -> Unit)? get() = toolPanel.onQuickSendEditItem
     val onQuickSendFormFocusChange: ((Boolean) -> Unit)? get() = toolPanel.onQuickSendFormFocusChange
@@ -504,6 +507,12 @@ data class ToolPanelCallbacks(
     val onToolPanelTextChange: ((String) -> Unit)? = null,
     val onShowQuickSendForm: (() -> Unit)? = null,
     val onReviewOcrText: ((String) -> Unit)? = null,
+    /** 将拍照识别确认后的文本直接上屏到当前（或返回后的原外部）宿主输入框。 */
+    val onCommitOcrText: ((String) -> Unit)? = null,
+    /** 关闭拍照识别确认浮窗并收尾（不跳转剪贴板面板，同时结束透明宿主）。 */
+    val onCloseOcrReview: (() -> Unit)? = null,
+    /** 当前是否具备可直接上屏的目标宿主输入框。 */
+    val canCommitOcrToHost: (() -> Boolean)? = null,
     val onHideQuickSendForm: (() -> Unit)? = null,
     val onQuickSendEditItem: ((Long, String, String) -> Unit)? = null,
     val onQuickSendFormFocusChange: ((Boolean) -> Unit)? = null,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -682,6 +683,8 @@ fun KeyboardThemeCard(
                         keyColor = globalKeyBgLight,
                         specialKeyColor = com.kingzcheung.xime.ui.theme.resolvedSpecialKeyColor(theme, false, kbColors.specialKeyBgColor?.let(longToColor)),
                         enterKeyColor = KeyboardThemes.getEnterKeyColor(theme.id, false),
+                        deleteKeyColor = KeyboardThemes.getDeleteKeyColor(theme.id, false),
+                        look = theme.look,
                         isLeft = true,
                         single = previewDark != null,
                     )
@@ -698,6 +701,8 @@ fun KeyboardThemeCard(
                         keyColor = globalKeyBgDark,
                         specialKeyColor = com.kingzcheung.xime.ui.theme.resolvedSpecialKeyColor(theme, true, kbColors.specialKeyBgColorDark?.let(longToColor)),
                         enterKeyColor = KeyboardThemes.getEnterKeyColor(theme.id, true),
+                        deleteKeyColor = KeyboardThemes.getDeleteKeyColor(theme.id, true),
+                        look = theme.look,
                         isLeft = false,
                         single = previewDark != null,
                     )
@@ -740,6 +745,8 @@ private fun ThemeHalfPreview(
     keyColor: Color,
     specialKeyColor: Color,
     enterKeyColor: Color,
+    deleteKeyColor: Color = specialKeyColor,
+    look: com.kingzcheung.xime.ui.theme.ThemeLook? = null,
     isLeft: Boolean,
     single: Boolean = false,
 ) {
@@ -748,57 +755,93 @@ private fun ThemeHalfPreview(
         isLeft -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
         else -> RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
     }
+    val miniCorner = when {
+        (look?.cornerRadiusFraction ?: 0f) >= 0.35f -> 3.6.dp
+        (look?.cornerRadiusFraction ?: 0f) >= 0.28f -> 2.6.dp
+        else -> 1.5.dp
+    }
+    val miniGap = if ((look?.visualGapScaleY ?: 1f) > 1.2f) 2.2.dp else 1.5.dp
     Box(
         modifier = modifier
             .clip(shape)
             // 玻璃预览透出同明暗的页面，而不是卡片本身的底色（与键盘实际效果一致）。
             .then(if (glass.enabled) Modifier.background(glassPreviewHost(isDark)) else Modifier)
             .keyboardBackground(keyboardBackground, isDark, fallbackBg, glass)
-            .padding(4.dp)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(12.dp)
-                    .padding(horizontal = 3.dp),
+                    .height(14.dp)
+                    .background(if (!glass.enabled && look?.candidateBarDistinctSurface == true) candidateBarColor else Color.Transparent)
+                    .padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (isLeft) {
+                val leadingDisc = look?.toolbarLeadingDisc(isDark)
+                if (isLeft && leadingDisc != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 6.0.dp, height = 6.4.dp)
+                            .clip(RoundedCornerShape(2.5.dp))
+                            .background(leadingDisc),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(1.9.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.95f)))
+                    }
+                    Spacer(modifier = Modifier.width(3.dp))
+                }
+                if (isLeft || look?.candidatePillShape == true) {
+                    val pillFill = look?.candidateSelectedFill(isDark) ?: accentColor
                     Box(
                         modifier = Modifier
                             .width(16.dp)
                             .height(6.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(accentColor)
+                            .clip(if (look?.candidatePillShape == true) CircleShape else RoundedCornerShape(2.dp))
+                            .background(pillFill)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            repeat(3) { rowIndex ->
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(vertical = 1.dp),
-                    horizontalArrangement = Arrangement.spacedBy(1.5.dp)
-                ) {
-                    val keysInRow = if (rowIndex == 2) 2 else 5
-                    repeat(keysInRow) { keyIndex ->
-                        val isSpecial =
-                            (isLeft && rowIndex == 2 && (keyIndex == 0)) || (!isLeft && rowIndex == 2 && keyIndex == 1)
-                        val isSpace = (rowIndex == 2 && keyIndex == if (isLeft) 1 else 0)
-                        Box(
-                            modifier = Modifier
-                                .weight(if (isSpace) 3f else 1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(1.5.dp))
-                                .background(com.kingzcheung.xime.ui.keyboard.frostedKeyColor(when {
-                                    !isLeft && rowIndex == 2 && keyIndex == 1 -> enterKeyColor
-                                    isSpecial -> specialKeyColor
-                                    else -> keyColor
-                                }, if (isDark) Color.White else Color.Black, glass))
-                        )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 4.dp),
+            ) {
+                repeat(3) { rowIndex ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(vertical = if (miniGap > 2.dp) 1.3.dp else 1.dp),
+                        horizontalArrangement = Arrangement.spacedBy(miniGap)
+                    ) {
+                        val keysInRow = if (rowIndex == 2) 2 else 5
+                        repeat(keysInRow) { keyIndex ->
+                            val isEnter = !isLeft && rowIndex == 2 && keyIndex == 1
+                            val isDelete = !isLeft && rowIndex == 1 && keyIndex == 4
+                            val isSpecial = (isLeft && rowIndex == 2 && keyIndex == 0) || isEnter || isDelete
+                            val isSpace = rowIndex == 2 && keyIndex == if (isLeft) 1 else 0
+                            val useCapsule = (isSpace && look?.spaceStyle != null) ||
+                                (isEnter && look?.enterStyle == com.kingzcheung.xime.ui.theme.ThemeEnterStyle.CAPSULE)
+                            val cellFill = when {
+                                isEnter -> enterKeyColor
+                                isDelete -> deleteKeyColor
+                                isSpecial -> specialKeyColor
+                                else -> look?.varyKeyTone(keyColor, "$rowIndex-$keyIndex") ?: keyColor
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(if (isSpace) 3f else 1f)
+                                    .fillMaxHeight()
+                                    .clip(if (useCapsule) CircleShape else RoundedCornerShape(miniCorner))
+                                    .background(
+                                        com.kingzcheung.xime.ui.keyboard.frostedKeyColor(
+                                            cellFill,
+                                            if (isDark) Color.White else Color.Black,
+                                            glass,
+                                        )
+                                    )
+                            )
+                        }
                     }
                 }
             }

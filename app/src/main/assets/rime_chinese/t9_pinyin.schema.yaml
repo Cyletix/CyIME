@@ -62,6 +62,7 @@ t9:
   sentence_model: t9_rerank
   sentence_weight: 2.05
   sentence_margin: 1.70
+  sentence_skip_margin: 4.50
   # 首选整句不对时，后面那些只读前几个键的词按「常不常用 + 剩下的键还拼不拼得通」排（2026-12-25），不再长的在前：九键打「要依我说」，
   # 「要」以前排在 万一 早已 演绎 燕子 丸子 惋惜 … 后面第 74 个。整句和首选不动。数字见 DEVELOPMENT.md「首选不对时」。false = 照旧。
   pieces_by_rest: true
@@ -88,7 +89,7 @@ t9:
   # （没有前文时模型帮不上忙）。分数 = 词库常用度（含学过的）+ 词组模型说接在前文后多像 + 这个模型的分数 × 0.75，
   # 比原来的首选高出 margin（ln）才换。装了 t9_rerank 才有。公开对话 3000 个词接着前文打：九键首选对 86.9% → 92.9%。0 为不用。
   word_choice_weight: 0.75
-  word_choice_margin: 0.5
+  word_choice_margin: 1.5
   # 词组模型（tools/ime_lab/ngram）：存在 t9_ngram.lm 时，组句每个词的分数统一为
   # ln P(词 | 前面的词)，取代词库权重、语法搭配与每词扣分；文件不存在时保持原算法。
   ngram_model: t9_ngram
@@ -298,6 +299,7 @@ engine:
     - t9_filter
     # 时间、日期、星期后面接当前时间和日期（设置 › 语言与方案 › 中文输出，默认关）。
     - cyime_datetime
+    - simplifier@cyime_emoji_all
     - simplifier@emoji
     # 打符号名出符号（设置 › 语言与方案 › 中文输出，默认关）：加号后面多出 +。
     - simplifier@cyime_symbols
@@ -438,6 +440,11 @@ t9_english:
 emoji:
   option_name: emoji
   opencc_config: emoji.json
+  inherit_comment: false
+
+cyime_emoji_all:
+  option_name: cyime_emoji_all
+  opencc_config: cyime_emoji_all.json
   inherit_comment: false
 
 # 打符号名出符号（默认关）：打「加号」「问号」「括号」时词后面多出 +、？ ?、（） ()；词本身位置不变。

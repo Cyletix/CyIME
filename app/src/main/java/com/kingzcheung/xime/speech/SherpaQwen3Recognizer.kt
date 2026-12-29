@@ -18,6 +18,7 @@ internal class SherpaQwen3Recognizer(
     dir: File,
     hotwords: String = "",
     numThreads: Int = 3,
+    context: Context? = null,
 ) : Closeable {
 
     companion object {
@@ -74,7 +75,7 @@ internal class SherpaQwen3Recognizer(
                     hotwords = hotwords,
                 ),
                 numThreads = numThreads.coerceIn(1, 4),
-                provider = "cpu",
+                provider = SherpaProvider.cpuNoSpin(context),
             ),
         ),
     )

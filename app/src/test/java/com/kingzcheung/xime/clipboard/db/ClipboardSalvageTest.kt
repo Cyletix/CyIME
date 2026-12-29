@@ -213,4 +213,56 @@ class ClipboardSalvageTest {
         assertTrue(dir.list()!!.none { ".damaged-" in it })
         assertArrayEquals(before, file.readBytes())
     }
+
+    @Test
+    fun `wal-only records survive interruption after side files are stashed`() {
+        val base = filled()
+        // 再写入 6 条仅停留在 WAL、未 checkpoint 进主文件的记录，并在关闭连接触发自动 checkpoint 前抓取真实崩溃现场快照
+        val walTexts = (1..6).map { "仅在WAL中_$it" }
+        var uncheckpointedDb = ByteArray(0)
+        var uncheckpointedWal = ByteArray(0)
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            file.path,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE or android.database.sqlite.SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+        ).use { raw ->
+            raw.rawQuery("PRAGMA wal_autocheckpoint=0", null).use { it.moveToFirst() }
+            walTexts.forEachIndexed { idx, txt ->
+                raw.execSQL(
+                    "INSERT INTO clipboard_entries (text, timestamp, isPinned, sensitive, grouped, code) VALUES (?, ?, 0, 0, 0, '')",
+                    arrayOf<Any>(txt, 900_000L + idx),
+                )
+            }
+            uncheckpointedDb = file.readBytes()
+            uncheckpointedWal = File(file.path + "-wal").readBytes()
+        }
+        file.writeBytes(uncheckpointedDb)
+        File(file.path + "-wal").writeBytes(uncheckpointedWal)
+        assertTrue("WAL 文件必须真实存在", File(file.path + "-wal").length() > 0L)
+        // 损坏主库前部一页仅含早期记录、未被本次追加 WAL 覆盖的表叶子页（类型 13）
+        val earlyLeafPage = file.readBytes().let { bytes -> (1 until bytes.size / 4096).first { bytes[it * 4096].toInt() == 13 } }
+        RandomAccessFile(file, "rw").use { it.seek(earlyLeafPage * 4096L); it.write(ByteArray(4096)) }
+
+        try {
+            // 模拟在旧 WAL 已被挪走暂存、主库尚未替换完成的瞬间发生进程中断
+            ClipboardSalvage.beforeReplaceHookForTest = { stage ->
+                if (stage == "after_side_stash") throw RuntimeException("simulated crash right after WAL stash")
+            }
+            val crashed = runCatching { ClipboardSalvage.repair(file) }
+            assertTrue(crashed.isFailure)
+            assertTrue("就绪新库必须保留供下次启动续装", File(file.path + ".rebuilt.ready").isFile)
+        } finally {
+            ClipboardSalvage.beforeReplaceHookForTest = null
+        }
+
+        // 下次启动再次执行 repair：必须无缝完成替换并完整保留全部 6 条 WAL 独有记录及未损坏页的原有记录
+        val recovered = readBack()
+        assertTrue("recovered=${recovered.size}", recovered.size in 300..(base.size + walTexts.size))
+        val recoveredTexts = recovered.values.map { it.text }.toSet()
+        walTexts.forEach { assertTrue("WAL 独有记录不得丢失: $it", it in recoveredTexts) }
+        assertEquals(
+            emptyList<String>(),
+            file.parentFile!!.list()!!.filter { ".salvage" in it || ".rebuilt" in it || ".replacing" in it },
+        )
+    }
 }

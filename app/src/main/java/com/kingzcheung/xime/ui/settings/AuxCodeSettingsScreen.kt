@@ -63,16 +63,20 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
     var showChip by remember(keyboardPrefs.auxCodeShowChip) {
         mutableStateOf(prefs.getBoolean(AuxCodeController.CHIP_KEY, false))
     }
-    var fromFirst by remember(context) {
-        mutableStateOf(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
-    }
     val currentSchemaId = remember(context) { SettingsPreferences.getCurrentSchema(context) }
+    val currentProfile = remember(currentSchemaId) {
+        com.kingzcheung.xime.settings.InputProfiles.describe(currentSchemaId)
+    }
+    var fromFirst by remember(context, currentProfile) {
+        mutableStateOf(AuxCodeController.isFromFirst(prefs, currentProfile))
+    }
     val currentSchemaUsesSemicolon = remember(currentSchemaId) {
         DoublePinyinSchemes.usesSemicolon(currentSchemaId)
     }
     val hasShapeTable = keyboardPrefs.doublePinyinAuxCode
     val hasDirectSource = hasShapeTable || stroke
     val hasGuidedSource = hasShapeTable || stroke || tone
+    val hasAnyFilterSource = hasGuidedSource || keyboardPrefs.keySlideOnAll(com.kingzcheung.xime.ui.keyboard.KeySlide.STROKE)
 
     KeyboardSettingsScaffold("辅助码", back, preview = true, modifier = Modifier.testTag("aux-code-settings")) { modifier ->
         Column(modifier.settingsVerticalScroll().padding(horizontal = 16.dp).padding(bottom = 88.dp),
@@ -190,12 +194,12 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                         showChip = on
                     })
                 HorizontalDivider()
-                // 12-22 他：把 1.15.109 的筛法加回来，两种模式二选一。只管引导后打的码，不用引导的（直接辅助等）照旧管最后一个字。
-                SettingsChoiceRow("引导后筛哪个字",
-                    if (fromFirst) "整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字"
-                    else "筛刚打完的那个字，整句照样出；收起后接着打拼音") {
-                    SettingsSegmented(listOf(false, true), fromFirst, { if (it) "第一个字" else "最后一个字" },
-                        "aux-code-from-first", enabled = hasGuidedSource) { first ->
+                // 统一筛选方式（不新增开关）：同时控制候选页笔画按钮、键盘手势笔画、「辅」键与分号引导及引导式形码/声调筛选。
+                SettingsChoiceRow("筛选方式",
+                    if (fromFirst) "逐字筛选 · 输入完整拼音后，从第一个未确定的字开始筛选。每选定一个字或词，自动清除本次筛选条件，继续筛选后面的字（统一控制笔画按钮、划笔画、分号与「辅」键引导）"
+                    else "末字筛选 · 对刚刚输入的字添加筛选条件，可以继续输入拼音，保留整句候选（统一控制笔画按钮、划笔画、分号与「辅」键引导）") {
+                    SettingsSegmented(listOf(true, false), fromFirst, { if (it) "逐字筛选" else "末字筛选" },
+                        "aux-code-from-first", enabled = hasAnyFilterSource) { first ->
                         prefs.edit().putBoolean(AuxCodeController.FROM_FIRST_KEY, first).apply()
                         fromFirst = first
                     }

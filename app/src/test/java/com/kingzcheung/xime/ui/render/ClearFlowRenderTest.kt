@@ -158,6 +158,97 @@ class ClearFlowRenderTest {
 
     @Test fun renderEnglishLight() = renderBoard("clearflow-en-light", "soft_blue", dark = false, ascii = true)
 
+    @Test fun squareSnapHeightRendersActualSquareCenterKeys() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        KeysConfigHelper.loadConfig(app)
+        KeyboardThemes.reload(app)
+        AppFonts.initialize(app)
+        val vm = KeyboardViewModel(app)
+        vm.resetKeyboard(false, ClearFlowLayout.ID)
+
+        val widthDp = 411f
+        val snap = com.kingzcheung.xime.ui.keyboard.KeyboardSquareSnap.forLayout(
+            com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC,
+            split = false,
+            keyRows = ClearFlowLayout.preset.typingRows(),
+        )!!
+        val spacing = KeysConfigHelper.getKeyboardKeyConfig().spacingFor(snap.section)
+        val squarePanelDp = snap.squareTotalHeightPx(
+            com.kingzcheung.xime.ui.keyboard.ResizeRect(0f, 500f, widthDp, 891f),
+            density = 1f,
+            extra = 0f,
+            floating = false,
+            spacing = spacing,
+        )!!
+        val toolbarDp = com.kingzcheung.xime.ui.keyboard.candidateBarHeightDp(
+            com.kingzcheung.xime.ui.keyboard.candidateBarScale(widthDp, squarePanelDp),
+        )
+        val bodyHeightDp = squarePanelDp - toolbarDp
+        val density = app.resources.displayMetrics.density
+
+        rule.setContent {
+            val palette = resolveKeyboardPalette("transparent_glass", true)
+            XimeTheme(darkTheme = true, themeId = "transparent_glass") {
+                CompositionLocalProvider(
+                    LocalKeyboardExplicitWidth provides true,
+                    LocalKeyboardPalette provides palette,
+                    LocalKeyboardInputPreferences provides KeyboardInputPreferences(spaceNameFade = false),
+                ) {
+                    Box(
+                        Modifier
+                            .requiredSize(widthDp.dp, bodyHeightDp.dp)
+                            .background(palette.surface)
+                            .testTag("clearflow-square-shot"),
+                    ) {
+                        KeyboardLayout(
+                            onKeyPress = {},
+                            viewModel = vm,
+                            callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}),
+                            uiState = KeyboardUiState(
+                                currentSchemaId = ClearFlowLayout.ID,
+                                schemaName = "ClearFlow",
+                                isAsciiMode = false,
+                                themeId = "transparent_glass",
+                                isDarkTheme = true,
+                            ),
+                            isAsciiMode = false,
+                            modifier = Modifier.requiredSize(widthDp.dp, bodyHeightDp.dp),
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val expectedMetrics = com.kingzcheung.xime.ui.keyboard.keyboardGridMetrics(
+            policy = com.kingzcheung.xime.ui.keyboard.KeyVisualPolicy.Qwerty
+                .withSpacing(com.kingzcheung.xime.ui.keyboard.KeySpacings.current)
+                .copy(maxKeyWidth = Float.MAX_VALUE),
+            availableWidthDp = widthDp,
+            availableHeightDp = bodyHeightDp,
+            columns = 8.5f,
+            rows = 5f,
+            horizontalInsetDp = 8f,
+            allowShrink = false,
+            growthSpacing = spacing,
+        )
+        val gapX = com.kingzcheung.xime.ui.keyboard.resolvedVisualGap(spacing.first, expectedMetrics.insetX ?: 0f)
+        val gapY = com.kingzcheung.xime.ui.keyboard.resolvedVisualGap(spacing.second, expectedMetrics.insetY ?: 0f) +
+            2f * expectedMetrics.extraInsetY
+        for (letter in listOf("q", "w", "t", "a", "e", "n", "k")) {
+            val bounds = rule.onNodeWithTag("qwerty-key:$letter", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val cellWidthDp = bounds.width / density
+            val cellHeightDp = bounds.height / density
+            val capWidthDp = cellWidthDp - gapX
+            val capHeightDp = cellHeightDp - gapY
+            assertTrue(
+                "ClearFlow key '$letter' should be visually square at snapped height: cap=${capWidthDp}x${capHeightDp}dp (cell=${cellWidthDp}x${cellHeightDp}dp)",
+                abs(capWidthDp - capHeightDp) < 1.0f,
+            )
+        }
+        saveShot("clearflow-square-snap", "clearflow-square-shot")
+    }
+
     @Test fun renderSettingsMiniature() {
         rule.setContent {
             MaterialTheme {

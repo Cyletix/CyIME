@@ -134,6 +134,10 @@ class GrammarModelImportTest {
 
     /** 引擎映射着旧文件：换上新的以后，已经打开的那份内容不能变，也不能变短（原地改写时会读到文件以外，整个输入法崩溃）。 */
     @Test fun replacingAFileLeavesTheOpenOneIntact() {
+        org.junit.Assume.assumeFalse(
+            "POSIX open-file rename semantics apply on Android/Linux; Windows NTFS blocks replacing an unshared FileInputStream",
+            System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true),
+        )
         val target = File(rime, source.name).apply { writeBytes(model(fill = 7)) }
         FileInputStream(target).use { open ->
             assertNull(SchemaManager.replaceFile(target, model(units = 8, fill = 9).inputStream()))

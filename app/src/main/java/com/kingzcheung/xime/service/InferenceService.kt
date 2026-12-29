@@ -17,6 +17,7 @@ class InferenceService : Service() {
     companion object {
         private const val TAG = "InferenceService"
         private const val MODEL_HANDWRITING = "handwriting"
+        private const val MODEL_HANDWRITING_NO_RARE = "handwriting_no_rare"
         /** ochwpro v1.3：与 v1.2 同为 7185 类字表上的贡献样本微调，新版生僻字模板尚未下完或离线时允许暂用现有同字表模板。 */
         private const val OCHWPRO_V1_3_SHA = "e0250abf61e7efdf9ae0e4abd64ef7d52d86fc412d9f11a7c2615cdd4fca6d2b"
     }
@@ -68,7 +69,11 @@ class InferenceService : Service() {
         override fun predict(modelId: String, text: String, topK: Int): MutableList<String> = mutableListOf()
 
         override fun recognizeHandwriting(modelId: String, points: FloatArray, strokePointCounts: IntArray, topK: Int): MutableList<String> {
-            if (modelId != MODEL_HANDWRITING) return mutableListOf()
+            val includeRare = when (modelId) {
+                MODEL_HANDWRITING -> true
+                MODEL_HANDWRITING_NO_RARE -> false
+                else -> return mutableListOf()
+            }
             // 模型未加载时（如进程重启后客户端状态未同步）直接返回空，
             // 避免在未初始化的 native 引擎上推理导致进程崩溃
             if (!HandwritingNativeEngine.isInitialized()) {
@@ -76,7 +81,7 @@ class InferenceService : Service() {
                 return mutableListOf()
             }
             val strokes = HandwritingInference.decodeStrokes(points, strokePointCounts)
-            val candidates = HandwritingInference.recognize(strokes, topK)
+            val candidates = HandwritingInference.recognize(strokes, topK, includeRare = includeRare)
             val result = mutableListOf<String>()
             for (c in candidates) {
                 result.add(c.char)

@@ -67,6 +67,7 @@ engine:
     - lua_filter@*cyime_rare_order
     # 时间、日期、星期后面接当前时间和日期（设置 › 语言与方案 › 中文输出，默认关）。
     - cyime_datetime
+    - simplifier@cyime_emoji_all
     - simplifier@emoji
     # 打符号名出符号（设置 › 语言与方案 › 中文输出，默认关）：加号后面多出 +。
     - simplifier@cyime_symbols
@@ -322,6 +323,7 @@ t9:
   pause_eos_weight: 1
   sentence_weight: 2.05
   sentence_margin: 1.40
+  sentence_skip_margin: 4.50
   sentence_min_syllables: 4
   sentence_max_candidates: 24
   sentence_use_context: true
@@ -347,7 +349,7 @@ t9:
   last_key_begun: 1
   # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
   word_choice_weight: 0.75
-  word_choice_margin: 0.5
+  word_choice_margin: 1.5
   # model_sentences_fuzzy_penalty（2026-11-24）：开了模糊音时，停手这一步也让词组模型拼经过模糊音读法的句子，另占 model_sentences
   # 个名额（不挤按键拼全的那几句），比的时候每个模糊音节扣这么多分（ln 分）；这种句子排第一时，原来停手后排第一的那句跟在第二。
   # 不写或写负数 = 只收按键拼全的句子（以前的做法）；没开模糊音时没有模糊音读法，结果不变；打字途中每个键的候选也不变。以前开了
@@ -466,6 +468,11 @@ k14_english:
 emoji:
   option_name: emoji
   opencc_config: emoji.json
+  inherit_comment: false
+
+cyime_emoji_all:
+  option_name: cyime_emoji_all
+  opencc_config: cyime_emoji_all.json
   inherit_comment: false
 
 # 打符号名出符号（默认关）：打「加号」「问号」「括号」时词后面多出 +、？ ?、（） ()；词本身位置不变。

@@ -75,6 +75,7 @@ struct T9ScriptOptions {
   double t9_erhua_alone_cost_ = 0;
   double t9_sentence_weight_ = 0.25;
   double t9_sentence_margin_ = 4.605170185988091;  // ln(100) default; configurable via t9/sentence_margin
+  double t9_sentence_skip_margin_ = 0.0;           // configurable via t9/sentence_skip_margin (confidence gate tau; 0 = off)
   int t9_sentence_min_syllables_ = 10;             // configurable via t9/sentence_min_syllables
   int t9_sentence_max_candidates_ = 12;            // configurable via t9/sentence_max_candidates
   bool t9_sentence_reorder_all_ = false;           // configurable via t9/sentence_reorder_all

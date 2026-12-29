@@ -91,14 +91,19 @@ inline int T9SecondLearnedMode() {
 template <class Components>
 void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const vector<string>& texts, size_t win,
                              Components components, vector<double>* gains, vector<char>* learned,
-                             const string& removed = string()) {
+                             const string& removed = string(), bool legacy_learned_out = false) {
   // A sentence just deleted here (T9SetTextRemoved): the user does not hold on to it.
   const int mode = T9SecondLearnedMode();
-  const auto user_has = [](const DictEntry& word) { return word.commit_count > 0 || word.evidence > 0; };
+  // Graded protection (P0-1): a single accidental commit_count > 0 does not grant absolute veto over Second Opinion;
+  // only repeated user choices (choices >= 3.0) or legacy schemas without evidence tracking are protected.
+  const auto user_has = [legacy_learned_out](const DictEntry& word) {
+    return (legacy_learned_out && word.commit_count > 0) || word.choices >= 3.0;
+  };
   if (mode == 0) {
     for (size_t j = 0; j < texts.size(); ++j)
-      for (const auto& word : components(j))
-        if (user_has(word)) (*learned)[j] = 1;
+      if (!T9BeginsWith(texts[j], removed))
+        for (const auto& word : components(j))
+          if (user_has(word)) (*learned)[j] = 1;
     return;
   }
   if (win >= texts.size()) return;
@@ -174,8 +179,9 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
 // T9InitialsOnly: every letter of `input` is a consonant (no key of it can be a whole syllable of pinyin letters).
 struct T9KvRescoreOptions {
   string model;
-  double weight = 1.45;
+  double weight = 2.05;
   double margin = 4.605170185988091;
+  double skip_margin = 0.0;
   int min_syllables = 5;
   int max_candidates = 16;
   bool use_context = false;

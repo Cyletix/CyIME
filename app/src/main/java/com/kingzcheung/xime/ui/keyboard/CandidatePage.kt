@@ -108,6 +108,12 @@ data class CandidatePageState(
     val onStroke: ((Char) -> Unit)? = null,
     /** 已经点了的笔画（h s p n z），这一排右边显示出来，点它清掉。 */
     val strokeCode: String = "",
+    /** 引擎侧辅助码/笔画筛选是否生效（无匹配时同样显示空结果提示，不丢失输入）。 */
+    val auxCodeActive: Boolean = false,
+    /** 当前笔画/引导筛选模式：true = 逐字筛选，false = 末字筛选（与设置页共用同一开关）。 */
+    val strokeFilterFromFirst: Boolean = false,
+    /** 展开页笔画栏旁的「逐字 / 末字」快捷切换回调。 */
+    val onToggleStrokeFilterMode: (() -> Unit)? = null,
     val onClearStrokes: (() -> Unit)? = null,
     /** 候选栏上还有字（列表只放候选栏之后的）：列表空了不算「没有这样起笔的候选」。 */
     val barHasCandidates: Boolean = false,
@@ -443,9 +449,9 @@ private fun CandidatePageContent(
                         flingBehavior = rememberCandidateFlingBehavior(),
                         contentPadding = PaddingValues(vertical = 6.dp)
                     ) {
-                        if (candidateRows.isEmpty() && state.strokeCode.isNotEmpty() && !state.barHasCandidates) {
+                        if (candidateRows.isEmpty() && (state.strokeCode.isNotEmpty() || state.auxCodeActive) && !state.barHasCandidates) {
                             item(contentType = "strokeEmpty") {
-                                Text("没有这样起笔的候选，按退格删掉一笔",
+                                Text("没有匹配的候选，按退格可删去筛选条件",
                                     color = state.textColor.copy(alpha = 0.6f), fontSize = 13.sp,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("stroke-filter-empty"))
                             }
@@ -512,6 +518,9 @@ private fun CandidatePageContent(
                     state.onStroke?.let { onStroke ->
                         StrokeFilterRow(
                             onStroke = onStroke,
+                            fromFirst = state.strokeFilterFromFirst,
+                            onToggleMode = state.onToggleStrokeFilterMode,
+                            accentColor = if (state.railAccentColor != Color.Unspecified) state.railAccentColor else state.textColor,
                             keyBg = keyBg,
                             textColor = state.textColor,
                             matchKeyboard = matchKeyboard,
@@ -608,15 +617,20 @@ private fun CandidatePageContent(
     }
 }
 
-/** 展开页候选区底排五等分笔画键：高度与左右栏底键（单字 / 回车）同占 1/4 键区，已点笔画显示在顶部拼音栏并参与退格删除。 */
+/** 展开页候选区底排五等分笔画键 + 紧凑「逐字 / 末字」切换键：高度与左右栏底键同占 1/4 键区，已点笔画显示在顶部拼音栏并参与退格删除。 */
 @Composable
 private fun StrokeFilterRow(
     onStroke: (Char) -> Unit,
+    fromFirst: Boolean,
+    onToggleMode: (() -> Unit)?,
+    accentColor: Color,
     keyBg: Color,
     textColor: Color,
     matchKeyboard: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val modeLabel = if (fromFirst) "逐字" else "末字"
+    val modeDescription = if (fromFirst) "逐字筛选，点按切换为末字筛选" else "末字筛选，点按切换为逐字筛选"
     if (matchKeyboard) {
         Row(
             modifier.testTag("stroke-filter-row"),
@@ -630,6 +644,18 @@ private fun StrokeFilterRow(
                     textColor = textColor,
                     modifier = Modifier.weight(1f).fillMaxHeight().testTag("stroke-filter:$stroke")
                         .semantics { contentDescription = "笔画 $glyph" },
+                    shadowEnabled = false,
+                )
+            }
+            if (onToggleMode != null) {
+                KeyButton(
+                    text = modeLabel,
+                    onClick = onToggleMode,
+                    backgroundColor = if (fromFirst) accentColor.copy(alpha = 0.14f) else keyBg,
+                    textColor = if (fromFirst) accentColor else textColor.copy(alpha = 0.78f),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1.15f).fillMaxHeight().testTag("stroke-filter-mode")
+                        .semantics { contentDescription = modeDescription },
                     shadowEnabled = false,
                 )
             }
@@ -650,6 +676,23 @@ private fun StrokeFilterRow(
                         .semantics { contentDescription = "笔画 $glyph" },
                 ) {
                     Text(glyph, color = textColor, fontSize = 16.sp, maxLines = 1)
+                }
+            }
+            if (onToggleMode != null) {
+                RailKey(
+                    onClick = onToggleMode,
+                    keyBg = if (fromFirst) accentColor.copy(alpha = 0.16f) else keyBg,
+                    textColor = if (fromFirst) accentColor else textColor.copy(alpha = 0.78f),
+                    cornerRadius = 8.dp,
+                    modifier = Modifier.weight(1.15f).fillMaxHeight().testTag("stroke-filter-mode")
+                        .semantics { contentDescription = modeDescription },
+                ) {
+                    Text(
+                        modeLabel,
+                        color = if (fromFirst) accentColor else textColor.copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -707,6 +750,10 @@ private fun CandidatePageItem(
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
     val currentLongClick by rememberUpdatedState(onLongClick)
     val currentClick by rememberUpdatedState(onClick)
+    val pressCapture by rememberUpdatedState(LocalCandidatePressCapture.current)
+    val currentGlobalIndex by rememberUpdatedState(entry.globalIndex)
+    // A02: 按下瞬间锁定当时的候选点击快照，防止按下至抬起之间异步重排把同一位置换成别的词后误提交新词。
+    var pressedClick by remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
     val candidateSpeech = LocalCandidateSpeech.current
 
     Box(
@@ -722,8 +769,16 @@ private fun CandidatePageItem(
             .tolerantClick(
                 showRipple = false,
                 interactionSource = interactionSource,
-                onLongClick = onLongClick,
-                onClick = onClick
+                onPressDown = {
+                    if (currentGlobalIndex >= 0) pressCapture?.invoke(currentGlobalIndex, true)
+                    pressedClick = currentClick
+                },
+                onLongClick = onLongClick?.let { { pressedClick = null; currentLongClick?.invoke() } },
+                onClick = {
+                    val tap = pressedClick ?: currentClick
+                    pressedClick = null
+                    tap()
+                },
             )
             .padding(horizontal = 4.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -735,6 +790,7 @@ private fun CandidatePageItem(
             modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
             style = TextStyle(fontWeight = FontWeight.Normal, lineHeight = 25.sp,
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)).withInputTextLocale(),
+            inlineContent = ExtHanGlyphs.inlineContent(annotated, textColor),
         )
     }
 }
