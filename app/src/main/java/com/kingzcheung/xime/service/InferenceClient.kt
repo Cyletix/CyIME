@@ -85,6 +85,8 @@ class InferenceClient(context: Context) {
         } catch (_: Exception) {}
         bound = false
         service = null
+        // 解绑以后不会再有「连上了」的回调：正在等的那个（ensureBound）马上返回没连上，不用等满十秒
+        connectLatch.countDown()
     }
 
     private fun requireService(): IInferenceService {
