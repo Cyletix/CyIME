@@ -149,7 +149,9 @@ data class ThemeLook(
     /** 拉丁字母键（单字母及 14 键双字母、九键 ABC）应用主题字母大小倍率；汉字/多位数字功能键保持原比例以防窄键折行。 */
     fun scaleForLabel(text: String): Float {
         if (letterSizeScale == 1f || text.isEmpty()) return 1f
-        val allLatin = text.length <= 3 && text.all { it in 'A'..'Z' || it in 'a'..'z' }
+        // 九键的 PQRS、WXYZ 和 ABC 一样大；别的四字母标签（Ctrl、Send）是功能键，不放大（#1342）。
+        val allLatin = (text.length <= 3 && text.all { it in 'A'..'Z' || it in 'a'..'z' }) ||
+            text.equals("PQRS", ignoreCase = true) || text.equals("WXYZ", ignoreCase = true)
         if (allLatin) {
             // 双字母合并键略收敛倍率，确保宽松字距下绝不贴边裁切
             return if (text.length == 1) letterSizeScale else 1f + (letterSizeScale - 1f) * 0.62f
