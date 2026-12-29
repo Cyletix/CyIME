@@ -101,6 +101,10 @@ internal val JAPANESE_ONLY_SEARCH_TITLES = setOf(
 internal fun withJapaneseState(results: List<SettingsSearchEntry>, japaneseOn: Boolean): List<SettingsSearchEntry> =
     if (japaneseOn) results else results.filterNot { it.title in JAPANESE_ONLY_SEARCH_TITLES }
 
+/** 中文标点停在半角时才有的一行，见「标点与上屏」。全角时页面上没有它，搜索也不列。 */
+internal fun withPunctuationWidthState(results: List<SettingsSearchEntry>, fullWidth: Boolean): List<SettingsSearchEntry> =
+    if (fullWidth) results.filterNot { it.title == "中文标点改回全角" } else results
+
 /** 布局编辑器是独立的 Activity，不在设置的导航图里。 */
 internal const val SEARCH_TARGET_CUSTOM_LAYOUT = "activity:custom_layout"
 /** 「自定义按键」页（原「按键符号」，在布局编辑那个 Activity 里）；12-04 角标的输入方式和显示也搬进这一页。 */
@@ -234,6 +238,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("布局管理", layouts, SEARCH_TARGET_CUSTOM_LAYOUT, "自定义布局 自定义按键布局 切换栏 隐藏布局 布局排序 新建布局 复制 编辑按键排列", anchor = null),
         SettingsSearchEntry("横竖屏分开记布局", layouts, layoutIndex, "横屏 竖屏 转屏 旋转 方向 横屏26键 竖屏九键 不同布局 分别 各自 记住布局"),
         SettingsSearchEntry(KEY_EDITOR_TITLE, layouts, SEARCH_TARGET_KEY_EDITOR, "按键符号 自定义按键 改键 角标 符号编辑 字母键符号 上下角标 下滑符号 14键符号 自定义布局符号 侧栏 笔画 短语 常用符号栏 手写符号 数字行 数字侧栏 数字键盘 滑动动作 zxcv 撤销 剪切 复制 粘贴 全选 段首 段尾 保存符号预设 载入符号预设 符号预设 存为版本 载入版本"),
+        SettingsSearchEntry("中文标点改回全角", layouts, layoutIndex, "中文标点 英文标点 中英文标点 中文逗号 英文逗号 标点变成英文 标点不对 逗号 句号 问号 感叹号 全角 半角 全半角 切换标点"),
         SettingsSearchEntry("标点上屏首选", layouts, layoutIndex, "标点 逗号 句号 问号 首选 第一个候选 上屏 候选上屏 打逗号 选词 搜狗"),
         SettingsSearchEntry("输入成对符号", layouts, layoutIndex, "成对 配对 括号 引号 书名号 自动补全 闭合 光标中间"),
         SettingsSearchEntry("数字后标点自动半角", layouts, layoutIndex, "数字 标点 句号 逗号 冒号 顿号 小数点 千分位 半角 全角 自动半角 日语 退格"),
@@ -845,9 +850,10 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
 internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english),
+    val results = withPunctuationWidthState(withJapaneseState(withCaptionPluginState(searchSettings(query, english = english),
         com.kingzcheung.xime.ui.caption.CaptionPlugin.isActive(context)),
-        com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context))
+        com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context)),
+        com.kingzcheung.xime.settings.SettingsPreferences.punctuationFullWidth(context, true))
     if (results.isEmpty()) {
         Text("没有找到「$query」相关的设置", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
