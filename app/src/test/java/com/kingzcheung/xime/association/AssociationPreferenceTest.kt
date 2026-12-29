@@ -51,6 +51,25 @@ class AssociationPreferenceTest {
         assertEquals(cache.snapshot().selections, restoredCache.snapshot().selections)
     }
 
+    @Test fun explicitChoicesUndoAndForgetOnlyTheMatchingHistory() {
+        val p = AssociationPreferences()
+        repeat(3) {
+            p.record("早上好", "喵")
+            p.record("晚上好", "喵")
+        }
+        val before = p.entries()
+        p.record("晚上好", "妙")
+        assertTrue(p.undo("妙"))
+        assertEquals(before, p.entries())
+        assertFalse(p.undo("妙"))
+        assertTrue(p.forget("喵", "早上好"))
+        assertTrue(p.predict("早上好").isEmpty())
+        assertEquals("喵", p.predict("晚上好").single().text)
+        assertTrue(p.forget("喵"))
+        assertTrue(p.entries().isEmpty())
+        assertFalse(p.undo("喵"))
+    }
+
     @Test fun changingTheSelectionReplacesTheRecentPreferenceWithoutPinning() {
         val (engine, _) = engine()
         repeat(32) { engine.recordSelection("早上好", "喵") }
