@@ -48,7 +48,12 @@ int main() {
   CHECK(Pull("语文就是八分", "yu wen jiu shi ba fen", "语文九十八分") == 3 && Quiet("语文就是八分钟的听力", "yu wen jiu shi ba fen zhong de ting li"));
   CHECK(Quiet("走过去就是六分钟", "zou guo qu jiu shi liu fen zhong") && Quiet("一口价就是五块", "yi kou jia jiu shi wu kuai") && Pull("水温就是五度", "shui wen jiu shi wu du", "水温九十五度") == 3);
   CHECK(Pull("奶奶就十二岁", "nai nai jiu shi er sui", "奶奶九十二岁") == 3 && Quiet("孩子就十二岁", "hai zi jiu shi er sui") && Quiet("奶奶就十二块钱", "nai nai jiu shi er kuai qian"));
-  CHECK(Pull("还有就是五天", "hai you jiu shi wu tian", "还有九十五天") == 3 && Quiet("还有就是明天", "hai you jiu shi ming tian"));
+  // 还有就是 at the beginning says what else there is; behind something it counts what is left.
+  CHECK(Pull("高考还有就是五天", "gao kao hai you jiu shi wu tian", "高考还有九十五天") == 3 && Quiet("还有就是五天", "hai you jiu shi wu tian"));
+  CHECK(Quiet("还有就是三块钱的差价", "hai you jiu shi san kuai qian de cha jia") && Pull("只剩就是八斤", "zhi sheng jiu shi ba jin", "只剩九十八斤") == 3);
+  // Said both ways: the model alone.
+  CHECK(Pull("一共就是三天", "yi gong jiu shi san tian", "一共九十三天") == 0 && Pull("打折后就是五块钱", "da zhe hou jiu shi wu kuai qian", "打折后九十五块钱") == 0);
+  CHECK(Quiet("还有就是明天", "hai you jiu shi ming tian"));
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));
   CHECK(Quiet("就是块石头", "jiu shi kuai shi tou") && Quiet("一共就十块", "yi gong jiu shi kuai") && Quiet("说了就是说了", "shuo le jiu shi shuo le"));
   // A digit behind a round number at the end; 起, 吧, 亿 and 就 with something behind it stay.

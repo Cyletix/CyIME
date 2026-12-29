@@ -56,7 +56,10 @@ ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyid
          # 前面没有要量的东西时，就是八分钟 不再变 九十八分钟（2026-12-29）；整数后面的零头写成数字，八千起、一百吧 照旧
          ("zouguoqujiushiliufenzhong", "走过去就是六分钟", "26键"), ("wodengdejiushibafenzhong", "我等的就是八分钟", "26键"),
          ("yuexinbaqianjiu", "月薪八千九", "26键"), ("nianzhongjiangyousanwansile", "年终奖有三万四了", "26键"), ("gongzicaiwuqianer", "工资才五千二", "26键"),
-         ("geiniyibaiba", "给你一百吧", "26键"), ("baqianqi", "八千起", "26键"), ("bupayiwanjiupawanyi", "不怕一万就怕万一", "26键")]
+         ("geiniyibaiba", "给你一百吧", "26键"), ("baqianqi", "八千起", "26键"), ("bupayiwanjiupawanyi", "不怕一万就怕万一", "26键"),
+         # 一共、打折后 后面 就是 和 九十 都常说，不替他改成更大的数；还有就是… 是接着说别的事（2026-12-29）
+         ("dazhehoujiushiwukuaiqian", "打折后就是五块钱", "26键"), ("haiyoujiushisankuaiqiandechajia", "还有就是三块钱的差价", LETTERS),
+         ("haiyoujiushisantianmeilaile", "还有就是三天没来了", LETTERS), ("ligaokaohaiyoujiushisantian", "离高考还有九十三天", "26键")]
 
 
 def main() -> int:

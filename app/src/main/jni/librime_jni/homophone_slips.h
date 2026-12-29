@@ -159,6 +159,9 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系"})) return false;
     // 找个地方的吃饭, 什么时候的火车.
     if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市"})) return false;
+    // 成功的合作, 正式的邀请, 自然的呼唤 and nothing else: a phrase, 的 as often as 地. With the pull 7 of 30 such became 地, and none of
+    // 20 like 安静地等待 needed it (2026-12-29).
+    if (at == 6 && next + 6 == text.size() && text.compare(0, 3, text, 3, 3) != 0) *pull = 0;
     *after_long = !Adverbial(text, at);
     return true;
   }
@@ -200,7 +203,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
   if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) &&
-      (EndsWithOneOf(text, at, {"打"}) || !CanBeDone(text, next))))) return false;  // 我打的回来的: a taxi
+      (EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next))))) return false;  // 我打的回来的: a taxi; 没写完的起来
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&

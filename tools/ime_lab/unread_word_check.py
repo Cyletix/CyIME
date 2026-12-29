@@ -58,7 +58,9 @@ CASES = [
     (None, "zhuwoshengrikuaile", "祝我生日快乐", ALL),
     # 东西后面的「发我」（thing_sent.h，2026-12-29）：九键、14 键不写成 打我，26 键不写成 罚我；真是 打、罚 的照旧。
     (None, "huiyijiyaofawo", "会议纪要发我", ALL), (None, "shoukuanmafawo", "收款码发我", ALL), (None, "kuaididanhaofawo", "快递单号发我", ALL),
-    (None, "lianjiefanile", "链接发你了", LETTERS), (None, "tadongshoudawo", "他动手打我", ALL), (None, "youshidawodianhua", "有事打我电话", LETTERS), (None, "womadawo", "我妈打我", LETTERS)]
+    (None, "lianjiefanile", "链接发你了", LETTERS), (None, "tadongshoudawo", "他动手打我", ALL), (None, "youshidawodianhua", "有事打我电话", LETTERS), (None, "womadawo", "我妈打我", LETTERS),
+    # 看到消息是叫他打电话，手里拿着的东西是拿来打人的（2026-12-29）
+    (None, "kandaoxinxidawoshouji", "看到信息打我手机", ALL), (None, "shoudaoxiaoxidawoshouji", "收到消息打我手机", ALL), (None, "yanzhengmafawoshouji", "验证码发我手机", ALL)]
 
 
 def main() -> int:

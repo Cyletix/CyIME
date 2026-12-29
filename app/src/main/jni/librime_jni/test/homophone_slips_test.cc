@@ -38,6 +38,7 @@ int main() {
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   CHECK(Pull("最近头发掉的厉害", "最近头发掉得厉害") == 1.5 && Pull("手机卡的厉害", "手机卡得厉害") == 1.5 && Pull("不知道高热的厉害", "不知道高热得厉害") == 0.75 && Pull("知道台风的厉害", "知道台风得厉害") == 0.75);
   // 说的, 有想的那么难: the models alone.
+  CHECK(Pull("没写完的起来", "没写完得起来") == -1 && Pull("我扛的起", "我扛得起") == 0.75);
   CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
   CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
   CHECK(Pull("有你说的那么严重吗", "有你说得那么严重吗") == 0 && Pull("没有想的那么难", "没有想得那么难") == 0);
@@ -46,7 +47,7 @@ int main() {
   // What is 得 or 地 already stays.
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
   // 地, and nouns that are verbs too.
-  CHECK(Pull("认真的听课", "认真地听课") == 1.25 && Pull("快乐的生活", "快乐地生活") == 0);
+  CHECK(Pull("他认真的听课", "他认真地听课") == 1.25 && Pull("认真的听老师讲", "认真地听老师讲") == 1.25 && Pull("慢慢的靠近", "慢慢地靠近") == 1.25 && Pull("成功的合作", "成功地合作") == 0 && Pull("快乐的生活", "快乐地生活") == 0);
   // Only behind what says how something is done, or, where the words are known, a word of four characters or more.
   const auto Asked = [](const std::string& text) {
     for (const auto& slip : Find(text))

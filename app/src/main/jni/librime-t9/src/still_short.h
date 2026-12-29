@@ -35,8 +35,22 @@ inline bool SaysStillShort(std::string_view text) {
   constexpr std::string_view kShort = "还差";
   if (text.substr(0, kShort.size()) != kShort) return false;
   const std::string_view behind = text.substr(kShort.size());
-  for (const std::string_view amount : {"一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十", "几", "半", "好多", "好几", "多少", "最后"})
-    if (behind.substr(0, amount.size()) == amount) return true;
+  bool amount = false;
+  for (const std::string_view word : {"一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十", "几", "半", "好多", "好几", "多少", "最后"})
+    amount = amount || behind.substr(0, word.size()) == word;
+  if (!amount) return false;
+  // 哈哈哈两个人都睡着了, 哈哈哈一只狗在追他: what is missing is said in a few characters, a laugh goes on with a story. Longer ones say
+  // what for: 还差十分钟就下班了, 还差几块钱凑满减, 还差一个快递没拿到.
+  if (behind.find("都") != std::string_view::npos || behind.substr(0, 12) == "几个意思") return false;
+  std::size_t digits = 0;
+  for (bool more = true; more;) {
+    more = false;
+    for (const std::string_view digit : {"一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十", "百", "千", "万", "几", "半", "多", "好"})
+      if (behind.substr(digits, digit.size()) == digit) digits += digit.size(), more = true;
+  }
+  if (behind.size() - digits <= 4 * 3) return true;
+  for (const std::string_view goal : {"就", "才", "没", "凑", "够", "满", "可以"})
+    if (behind.find(goal, digits) != std::string_view::npos) return true;
   return false;
 }
 
