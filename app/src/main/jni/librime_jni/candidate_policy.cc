@@ -57,7 +57,7 @@ std::set<std::string> hidden;
 std::string hidden_path;
 thread_local Context* omission_context = nullptr;
 thread_local bool omission_inserted = false;
-// The refresh after a pause put a completion of the last syllable first (TailCompletion).
+// A pause promoted a last-syllable completion or a boundary swap ahead of the previous first candidate.
 thread_local bool completion_led = false;
 thread_local an<Candidate> pending_digit_edit;
 // How common English and mixed words are in Chinese text (cyime_english_weights.txt, built by prepareChineseDictionaries
@@ -394,6 +394,59 @@ class EditLookup : public Engine {
         neighbor : nullptr;
   }
 
+  // The swap prism only derives variants within one syllable. Check the two
+  // sides of a possible boundary before asking the isolated translator.
+  an<Phrase> BoundarySwap(const string& input) {
+    if (!translator_ || input.size() < 5 || input.size() > 24 ||
+        input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != string::npos) return nullptr;
+    auto* memory = dynamic_cast<Memory*>(translator_.get());
+    auto* dict = memory ? memory->dict() : nullptr;
+    if (!dict || dict->tables().empty() || !dict->primary_table()) return nullptr;
+    if (syllables_.empty() && !dict->primary_table()->GetSyllabary(&syllables_)) return nullptr;
+    const size_t n = input.size();
+    // Mark unchanged prefixes and suffixes that can be fully spelled.
+    vector<bool> left(n + 1), right(n + 1);
+    left[0] = right[n] = true;
+    for (size_t i = 0; i < n; ++i) {
+      for (size_t k = 1; k <= 6 && i + k <= n; ++k) {
+        if (left[i] && syllables_.count(input.substr(i, k))) left[i + k] = true;
+        if (right[n - i] && syllables_.count(input.substr(n - i - k, k))) right[n - i - k] = true;
+      }
+    }
+    an<Phrase> best;
+    size_t probes = 0;
+    string swapped = input;
+    // Stop on the next key, including when the user resumes typing mid-refinement.
+    for (size_t cut = 1; cut < n && probes < 4; ++cut) {
+      if (T9KeyWaitsForRefinement()) return nullptr;
+      if (input[cut - 1] == input[cut]) continue;
+      std::swap(swapped[cut - 1], swapped[cut]);
+      bool a = false, b = false;
+      for (size_t k = 1; k <= 6 && k <= cut && !a; ++k)
+        a = left[cut - k] && syllables_.count(swapped.substr(cut - k, k));
+      for (size_t k = 1; a && k <= 6 && cut + k <= n && !b; ++k)
+        b = right[cut + k] && syllables_.count(swapped.substr(cut, k));
+      if (b) {
+        ++probes;
+        auto word = As<Phrase>(Lookup(swapped));
+        vector<string> codes;
+        if (word && !As<Sentence>(word) && word->is_exact_match() && !hidden.count(word->text()) &&
+            !HanCharacters(word->text()).empty() && dict->Decode(word->code(), &codes)) {
+          string spelling;
+          bool boundary = false;
+          for (const auto& syllable : codes) {
+            spelling += syllable;
+            if (spelling.size() == cut) boundary = true;
+          }
+          // Reject partial readings and combinations with a second spelling edit.
+          if (boundary && spelling == swapped && (!best || word->weight() > best->weight())) best = word;
+        }
+      }
+      std::swap(swapped[cut - 1], swapped[cut]);
+    }
+    return best;
+  }
+
  private:
   an<Candidate> Lookup(const string& input) {
     if (!translator_) return nullptr;
@@ -406,6 +459,7 @@ class EditLookup : public Engine {
   }
 
   string dictionary_, tap_schema_;
+  Syllabary syllables_;
   the<Translator> translator_;
   the<EditLookup> taps_;
 };
@@ -454,6 +508,7 @@ struct PhraseContext {
   bool auto_aux = false;
   // A reading is chosen on the left rail (pinyin_selection::HasActiveSelection): words with Latin letters are dropped.
   bool reading_chosen = false;
+  bool boundary_swap = false;
   // Nine keys, input that reads as one character or as a two-character word: see WordsAmongCharacters.
   const AloneRow* alone = nullptr;
   // t9/menu_by_likelihood (menu_likelihood.h): ln P(text) under the word model; null when off or without a model.
@@ -1156,11 +1211,31 @@ class PolicyTranslation : public Translation {
         }
       }
     }
-    if (edits && head_.size() >= 2) edit = edits->Best(input, false, head_.front()->text());
+    bool boundary_leads = false;
+    if (edits && head_.size() >= 2) {
+      edit = edits->Best(input, false, head_.front()->text());
+      // The joint decoder handles sentences. Fill the gap for a single dictionary
+      // word only, keeping exact, learned and explicitly selected readings intact.
+      const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+      if (context.boundary_swap && first && !completion_led && !(context.user_fuzzy && first->fuzzy_spelling()) &&
+          !Learned(first) && (!context.seen || !Learned(context.seen)) &&
+          !HanCharacters(first->text()).empty() && (Corrected(first) || !WholeAndSpelt(first, end_))) {
+        const auto sentence = As<Sentence>(first);
+        const bool learned_piece = sentence && std::any_of(sentence->components().begin(), sentence->components().end(),
+            [](const auto& item) { return item.commit_count > 0; });
+        const auto word = learned_piece ? nullptr : edits->BoundarySwap(input);
+        if (word && !T9KeyWaitsForRefinement() && (!edit || word->weight() > weight(edit))) {
+          edit = word;
+          boundary_leads = correction_lead_bias < 90 && (sentence || first->end() < end_) &&
+              (completion_leads ? completion_leads(word, first) : Corrected(first));
+        }
+      }
+    }
     if (edit && head_.size() >= 2 && !hidden.count(edit->text()) && !HanCharacters(edit->text()).empty()) {
       auto same = [&](const auto& c) { return c->text() == edit->text(); };
       auto original = std::find_if(head_.begin(), head_.end(), same);
-      if (original >= head_.begin() + std::min<size_t>(5, head_.size())) {
+      if ((boundary_leads && original != head_.begin()) ||
+          original >= head_.begin() + std::min<size_t>(5, head_.size())) {
         if (original != head_.end()) head_.erase(original);
         seen_.insert(edit->text());
         // Among the readings added after a pause and the corrections found while typing, the more common word comes
@@ -1173,6 +1248,20 @@ class PolicyTranslation : public Translation {
         while (at < std::min<size_t>(5 + inserted, head_.size()) &&
                (head_[at]->type() == "cyime_omission" || corrected(head_[at])) && weight(head_[at]) >= own)
           ++at;
+        if (boundary_leads) {
+          // A pause can also rebuild the preceding sentence. Leave the
+          // original full reading directly behind this new first choice.
+          if (context.seen && context.seen->text() != edit->text() && !hidden.count(context.seen->text())) {
+            auto prev = std::find_if(head_.begin(), head_.end(), [&](const auto& c) {
+              return c->text() == context.seen->text();
+            });
+            if (prev != head_.end()) head_.erase(prev);
+            head_.insert(head_.begin(), context.seen);
+            seen_.insert(context.seen->text());
+          }
+          at = 0;
+          completion_led = true;
+        }
         head_.insert(head_.begin() + std::min(at, head_.size()), New<ShadowCandidate>(
             edit, "cyime_spelling_edit", edit->text(), numeric ? edit->comment() : "纠错", false));
         omission_inserted = true;
@@ -1832,6 +1921,7 @@ class CandidatePolicy : public Filter {
     bool swap_enabled = false;
     full_pinyin_ = ticket.schema->config()->GetBool("translator/cyime_transposition_correction", &swap_enabled) &&
                    (swap_enabled || ticket.schema->config()->IsMap("full_pinyin"));
+    boundary_swap_ = swap_enabled && ticket.schema->config()->IsMap("full_pinyin");
     // Double pinyin's mixed-word table (cn_en/dictionary: cyime_cn_en_<scheme>, before 12-04 cn_en/user_dict:
     // en_dicts/cn_en_<scheme>); see PolicyTranslation.
     {
@@ -2117,6 +2207,9 @@ class CandidatePolicy : public Filter {
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
     const auto exact_prop = engine_->context()->get_property(cyime::exact_letter::kProperty);
     const std::string exact_lookup(cyime::exact_letter::Lookup(exact_prop, input));
+    context.boundary_swap = edits && boundary_swap_ && whole && !auto_aux && !context.reading_chosen &&
+        context.chosen.empty() && exact_prop.empty() && !engine_->context()->get_option("ascii_mode") &&
+        !engine_->context()->get_option("_cyime_pause_swap_off");
     return New<PolicyTranslation>(source, input, numeric, omission,
                                   edits, idle && numeric ? pending_digit_edit : nullptr,
                                   whole || tail ? &particles_ : nullptr, tail ? comp.back().start : 0, short_letters,
@@ -2809,6 +2902,7 @@ class CandidatePolicy : public Filter {
   BasicParticleChoices particles_;
   bool selected_tail_ = false;
   bool full_pinyin_ = false;
+  bool boundary_swap_ = false;
   bool mixed_table_ = false;
 };
 
@@ -2930,12 +3024,14 @@ bool RefineOmission(rime::Context* context) {
   }
   // The word model's sentence leads the refreshed menu: pause readings never take the first two places, so a new
   // first candidate is the sentence made in this refresh. The menu is the refreshed one.
-  // A completion of the last syllable leads (TailCompletion): the old first candidate follows it, second.
+  // A completion of the last syllable or a boundary swap can lead if the previous first candidate follows it.
   if (!keep && completion_led) {
     auto before = original.menu->GetCandidateAt(0);
     auto after = menu->GetCandidateAt(0);
     auto second = menu->GetCandidateAt(1);
-    keep = before && after && second && after->type() == "cyime_omission" && second->text() == before->text();
+    keep = before && after && second &&
+        (after->type() == "cyime_omission" || after->type() == "cyime_spelling_edit") &&
+        second->text() == before->text();
   }
   if (!keep && sentences) {
     auto before = original.menu->GetCandidateAt(0);

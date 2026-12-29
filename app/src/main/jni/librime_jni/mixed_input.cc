@@ -1417,6 +1417,10 @@ class MixedOrder : public Filter {
     if (mixed->completion() && first && place == 0) place = 1;
     if (!mixed->completion() && mixed->explicit_word() && genuine && genuine->type() == "sentence" &&
         first->text() != mixed->text()) place = 0;
+    // The pause lookup verified an entire Chinese word after one transposition.
+    // Keep an inferred Latin span behind it, unless English was explicitly selected.
+    if (place == 0 && covers && !keys_merged_ && !mixed->explicit_word() &&
+        first->type() == "cyime_spelling_edit") place = 1;
     if (place == 0 && covers && !corrected) {
       const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
       bool direct_aux_char = false;
