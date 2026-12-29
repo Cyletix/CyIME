@@ -1,5 +1,6 @@
 #include "t9_ngram_model.h"
 
+#include <cstdlib>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -280,17 +281,42 @@ int64_t T9NgramModel::FindTrigram(uint64_t first, uint64_t last, uint32_t word) 
   return first < end && cyime_t9_ngram::ReadId24(tri_next3_ + first * 3) == word ? static_cast<int64_t>(first) : -1;
 }
 
+namespace {  // GAINTMP
+struct WordGains {
+  std::vector<std::pair<int32_t, double>> list;
+  const T9NgramModel* model = nullptr;
+};
+double WordGain(const T9NgramModel* model, int32_t word) {
+  static const std::string spec = [] { const char* v = std::getenv("CYIME_WORD_GAINS"); return std::string(v ? v : ""); }();
+  if (spec.empty() || word < 0) return 0;
+  static thread_local WordGains gains;
+  if (gains.model != model) {
+    gains.model = model;
+    gains.list.clear();
+    for (size_t at = 0; at < spec.size();) {
+      const size_t eq = spec.find('=', at), end = std::min(spec.find(',', at), spec.size());
+      if (eq == std::string::npos) break;
+      const int32_t id = model->Id(spec.substr(at, eq - at));
+      if (id >= 0) gains.list.emplace_back(id, std::atof(spec.substr(eq + 1, end - eq - 1).c_str()));
+      at = end + 1;
+    }
+  }
+  for (const auto& one : gains.list) if (one.first == word) return one.second;
+  return 0;
+}
+}  // namespace
 double T9NgramModel::Start(int32_t word, bool sentence_start) const {
   if (sentence_start) return LogProb(Bos(), word);
   return word == kUnseen ? unseen_ml_ : LnMl(word);
 }
 
 double T9NgramModel::LogProb(int32_t history, int32_t word) const {
-  const double lower = word == kUnseen ? unseen_lower_ : LnLower(word);
+  const double gain = WordGain(this, word);
+  const double lower = (word == kUnseen ? unseen_lower_ : LnLower(word)) + gain;
   if (history == kUnseen) return lower;
   if (word != kUnseen) {
     const int64_t found = FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word));
-    if (found >= 0) return BigramLogp(static_cast<uint64_t>(found));
+    if (found >= 0) return BigramLogp(static_cast<uint64_t>(found)) + gain;
   }
   return LnBackoff(history) + lower;
 }
@@ -317,7 +343,7 @@ double T9NgramModel::LogProb3(int32_t history2, int32_t history, int32_t word) c
   const uint64_t b = static_cast<uint64_t>(pair);
   if (word != kUnseen) {
     const int64_t found = FindTrigram(TriBegin(b), TriBegin(b + 1), static_cast<uint32_t>(word));
-    if (found >= 0) return TriLogp(static_cast<uint64_t>(found));
+    if (found >= 0) return TriLogp(static_cast<uint64_t>(found)) + WordGain(this, word);
   }
   return BigramBackoff(b) + bigram;
 }

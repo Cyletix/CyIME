@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <unistd.h>
 #include <functional>
 #include <limits>
 #include <map>
@@ -2443,6 +2444,20 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  static double StartNumber(const char* name, double usual) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    const char* v = std::getenv(name);
+    return v && *v ? std::atof(v) : usual;
+#else
+    (void)name;
+    return usual;
+#endif
+  }
+  // Pieces of three characters at the start on nine keys too (ChooseWord).
+  static bool NineAtStart() {
+    static const bool on = StartNumber("CYIME_NINE_START", 0) != 0;
+    return on;
+  }
   // Of a piece put together, against a word of the dictionary (ChooseWord): ln of how much commoner the word may be.
   static double PieceWordLead() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -2835,7 +2850,8 @@ class CandidatePolicy : public Filter {
     const bool after_mark = run == left.end();
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
-    if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
+    const bool nine_start = numeric && at_start && NineAtStart();
+    if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric && !(at_start && NineAtStart())) ||
                                  (!at_start && !NewClause(typed_before)))) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
@@ -2990,7 +3006,7 @@ class CandidatePolicy : public Filter {
       if (one_word(p)) listed.emplace(p->text(), T9DictionaryWeight(sentence ? sentence->components().front() : p->entry()));
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
-      by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
+      by_place_too = !(after_mark && ((numeric && !nine_start) || characters < 3 || !PiecesAtStart()));
       const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
       const double part = by_initials ? initials->cost : 0.0;
       values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy - part);
@@ -3098,14 +3114,35 @@ class CandidatePolicy : public Filter {
     }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
-      values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
+      static const double nine_w = StartNumber("CYIME_NINE_START_WEIGHT", 1.0);
+      values[i] += (nine_start ? nine_w : after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);
       turns.push_back(!pronoun.empty() && cyime::PronounIn(words[i], true) != pronoun
                           ? kWordPronoun * PronounShare(false) * pull : 0.0);
       values[i] -= turns.back();
     }
-    double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    if (static const char* dump = std::getenv("CYIME_NINE_DUMP"); dump && *dump) {  // DUMPTMP
+      static std::ofstream out(string(dump) + "." + std::to_string(getpid()));
+      for (size_t i = 0; i < words.size(); ++i) {
+        vector<int32_t> units;
+        model.Decompose(words[i], &units);
+        double here = 0, anywhere = 0;
+        int32_t last2 = prev2, last = prev, before = unseen;
+        for (const auto unit : units) {
+          here += model.LogProb3(last2, last, unit);
+          anywhere += model.LogProb(before, unit);
+          last2 = last; last = before = unit;
+        }
+        out << context->input() << '\t' << i << '\t' << words[i] << '\t' << int(made[i]) << '\t' << alone[i] << '\t' << here << '\t'
+            << anywhere << '\t' << model.LogProb3(last2, last, model.Eos()) << '\t' << scores[i] << '\t' << int(i < from_menu) << '\n';
+      }
+      out.flush();
+    }
+#endif
+    static const double nine_margin = StartNumber("CYIME_NINE_START_MARGIN", kStartMargin);
+    double margin = nine_start ? nine_margin : at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit * picks.front() : 0.0);
     values.front() += margin;
     // Where a sentence begins, against a word of the dictionary: the sentence model hardly knows the names of things (回民街,
@@ -3115,7 +3152,7 @@ class CandidatePolicy : public Filter {
     // mark, where the text before says what comes (2,500 pieces: 26 keys 3 righted, 6 lost).
     // Nor against a name of a person (李玉英), nor one put together by hand here before (accepting its first word alone, as it
     // stood, is no such thing).
-    if (at_start && !numeric && !made.front())
+    if (at_start && (!numeric || nine_start) && !made.front())
       for (size_t i = 1; i < values.size(); ++i)
         if (made[i] && picks[i] < kByHand && !hand[i] && alone.front() - alone[i] > PieceWordLead() &&
             !(model.Names() && model.Names()->SurnameOf(words[i]) != unseen))
@@ -3148,7 +3185,7 @@ class CandidatePolicy : public Filter {
     };
     ask_second();
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
-    bool starts = after_mark && !numeric && characters == 3 && PiecesAtStart();
+    bool starts = after_mark && (!numeric || nine_start) && characters == 3 && PiecesAtStart();
     if (starts && !made.front() && (!made[winner] || picked_first)) {
       starts = false;
       // One word against another: 不一定 and 你一定, 以外的 and 意外的. How a sentence begins does not tell them apart (the
