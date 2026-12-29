@@ -1710,6 +1710,18 @@ bool T9KeyCame() {
 T9WholePause::T9WholePause() { ++whole_pause; }
 T9WholePause::~T9WholePause() { --whole_pause; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
+namespace { int puts_back = 0; }
+// Asked by ScriptTranslation::PrepareForMakingSentence (rime/gear/script_translator.h), through a pointer: builds of librime
+// without this layer (the engine tests) leave it null.
+extern bool (*sentence_look_up_stops)();
+T9PutsBack::T9PutsBack() {
+  ++puts_back;
+  sentence_look_up_stops = &T9LookUpMayStop;
+}
+T9PutsBack::~T9PutsBack() {
+  if (--puts_back == 0) sentence_look_up_stops = nullptr;
+}
+bool T9LookUpMayStop() { return refining && puts_back > 0 && KeyWaits(); }
 bool T9RefinementGaveWay() { return gave_way; }
 void T9SetRefiningSentences(bool active) {
   refining = active;

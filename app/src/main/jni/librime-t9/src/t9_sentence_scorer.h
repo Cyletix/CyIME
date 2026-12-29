@@ -205,6 +205,16 @@ struct T9AsTyped {
 // During a refinement (T9SetRefiningSentences) somebody's key waits, and this candidate list is gone in a moment: what has
 // not begun need not begin. False for a commit, which takes what the refinement makes.
 bool T9KeyWaitsForRefinement();
+// A refinement that puts back the candidates it showed when it gives way to a key (cyime::RefineOmission with its sentences,
+// cyime::TakeFurtherLook): in it, the look-ups that make the words of a sentence (ScriptTranslation::PrepareForMakingSentence)
+// may stop half way once a key waits, which T9LookUpMayStop says. Not elsewhere: the nine keys' first step keeps what it made.
+struct T9PutsBack {
+  T9PutsBack();
+  ~T9PutsBack();
+  T9PutsBack(const T9PutsBack&) = delete;
+  T9PutsBack& operator=(const T9PutsBack&) = delete;
+};
+bool T9LookUpMayStop();
 // The refinement that ended last left something out for a key. What it made is half done: not shown, and to be made again
 // when the key turns out to change nothing, or when a space queued before that key wants it.
 bool T9RefinementGaveWay();
