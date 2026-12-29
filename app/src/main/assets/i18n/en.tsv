@@ -2385,6 +2385,7 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 额外抬高 0 dp	Extra lift 0 dp
 额外抬高 {0} dp	Extra lift {0} dp
 键盘已自动避让系统导航栏与手势条；仅在习惯更高按键位时可额外抬高	Keyboard automatically avoids system bars and gesture hints; add extra lift only if you prefer higher keys
+键盘按以前选的「{0}」停放；点「恢复默认」改成自动避让	Keyboard sits where you set it before (“{0}”); tap “Restore defaults” to avoid system bars automatically
 降低	Lower
 调低	Lower
 抬高	Raise
