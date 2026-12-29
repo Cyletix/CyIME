@@ -11,7 +11,7 @@
       上传名和本地文件名不同时写成 本地路径=上传名，例如 ch_PP-OCRv5_det_mobile.onnx=ocr-ppocr-v5-det-mobile.onnx
   py -3 -B scripts\\store\\sync_modelscope.py app [版本]        # 已公开的 GitHub Release 安装包 → 魔搭 app/<版本>/，再写 app/releases.json
       版本默认取 app/build.gradle.kts；优先用本机 app/build/outputs 里哈希相同的包，没有再从 GitHub 下载。打包器发布后自动运行。
-  py -3 -B scripts\\store\\sync_modelscope.py legacy [版本]...  # 文件挪过位置以后，把老版本写死的老位置补回来（默认 1.16.10 到 1.16.13）。
+  py -3 -B scripts\\store\\sync_modelscope.py legacy [版本]...  # 文件挪过位置以后，把老版本写死的老位置补回来（默认 1.16.8 到 1.16.13）。
       只在魔搭仓库里多加几个指向同一份内容的文件名，不重传、不动新位置；要装 git。先加 --dry-run 看清单
   py -3 -B scripts\\store\\sync_modelscope.py check            # 逐个下载魔搭上的副本，核对 sha256
   加 --dry-run 只列出要传的文件，不上传。
@@ -493,7 +493,7 @@ def main() -> None:
     a.add_argument("--force", action="store_true", help="魔搭上已有更新的版本时仍写这一版的清单")
     a.set_defaults(fn=cmd_app)
     old = sub.add_parser("legacy")
-    old.add_argument("versions", nargs="*", default=["1.16.10", "1.16.11", "1.16.12", "1.16.13"])
+    old.add_argument("versions", nargs="*", default=["1.16.8", "1.16.9", "1.16.11", "1.16.12", "1.16.13"])
     old.add_argument("--remote", default=f"https://www.modelscope.cn/{REPO_ID}.git", help=argparse.SUPPRESS)
     old.set_defaults(fn=cmd_legacy)
     sub.add_parser("check").set_defaults(fn=cmd_check)

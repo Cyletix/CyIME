@@ -23,7 +23,7 @@ jobs:
       # 老位置能不能补回来：只试到提交为止，不推。
       - run: python3 -B scripts/store/sync_modelscope.py --dry-run legacy
         if: always()
-      - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.13 1.16.14} HEAD --list
+      - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.11 1.16.13 1.16.14} HEAD --list
         env:
           VERSIONS: ${{ github.event.inputs.versions }}
           GITHUB_TOKEN: ${{ github.token }}
