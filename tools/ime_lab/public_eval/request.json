@@ -4,20 +4,22 @@
  "list": 80,
  "cases": "everyday-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "every": 8,
+ "every": 6,
  "runs": [
   {
    "tag": "base",
-   "ref": "e1fccf0ab8ff8029ed1b6d46e464de1fba87eb26",
+   "ref": "6df7984740800422e49f9811689e514f375c5b61",
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   },
   {
    "tag": "new",
-   "ref": "55e0661fd9f5fe359db3b3b36132ba77aa52cc52",
+   "ref": "c1cea5a09de00f0e0d02dc9cd7026583293c26d1",
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   }
  ]
