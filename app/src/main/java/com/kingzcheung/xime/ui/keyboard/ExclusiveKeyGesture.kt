@@ -464,6 +464,9 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
             KeyPressOrder.end(press)
             longPressJob?.cancel()
             if (slid) actions.slideCancel()
+            // 没成点按的，给按偏纠错记的落点不会有人来取。
+            if (outcome != Outcome.TAP && outcome != Outcome.TAP_EARLY && outcome != Outcome.TAP_HANDOVER)
+                com.kingzcheung.xime.keyboard.LiveTouch.forget(down.id.value)
             TouchStats.finish(touch, outcome, lastX - down.position.x, lastY - down.position.y, density, lastAt)
             actions.onRelease()
             actions.onPreview(SwipeState())

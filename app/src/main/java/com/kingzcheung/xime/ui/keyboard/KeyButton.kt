@@ -881,7 +881,7 @@ fun SwipeableKeyButton(
                 awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
                     if (change.changedToDownIgnoreConsumed())
                         com.kingzcheung.xime.keyboard.LiveTouch.record(touchLetter, touchOrigin[0] + change.position.x,
-                            touchOrigin[1] + change.position.y)
+                            touchOrigin[1] + change.position.y, change.id.value)
                 }
             } else Modifier)
             .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys) {

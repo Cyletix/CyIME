@@ -1263,7 +1263,7 @@ internal fun T9DigitKey(
             awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
                 if (change.changedToDownIgnoreConsumed())
                     com.kingzcheung.xime.keyboard.LiveTouch.record(code, touchOrigin[0] + change.position.x,
-                        touchOrigin[1] + change.position.y)
+                        touchOrigin[1] + change.position.y, change.id.value)
             }
         }),
         onPress = { currentOnPress?.invoke() },
