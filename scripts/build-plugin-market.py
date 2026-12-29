@@ -18,15 +18,28 @@ PUBLIC = "https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/pac
 PLUGINS = ("ai-reply", "ai-rewrite", "translate", "caption", "transcribe")
 
 
+# 宿主自带的 Lua 模块。安卓 1.16.12 起内置，有它就不看包里的；电脑版的插件宿主只认包里的 libs/，
+# 不带的话 AI 回复装到电脑上一打开就报「包里没有模块」。所以用到的一起放进包。
+SHARED = {"cyime_ai": ROOT / "plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/cyime_ai.lua"}
+
+
+def sources(name):
+    """包里的路径 → 文件。"""
+    source = ROOT / "plugins" / name
+    files = {f.relative_to(source).as_posix(): f for f in source.rglob("*") if f.is_file() and not f.name.startswith(".")}
+    script = (source / "main.lua").read_text(encoding="utf-8")
+    for module, file in SHARED.items():
+        if f'require("{module}")' in script:
+            files[f"libs/{module}.lua"] = file
+    return dict(sorted(files.items()))
+
+
 def archive(name):
     """源码打成的 xipk：条目时间、权限固定，同样的源码每次打出来的内容一样。"""
-    source = ROOT / "plugins" / name
     out = io.BytesIO()
     with ZipFile(out, "w") as zipped:
-        for file in sorted(source.rglob("*")):
-            if not file.is_file() or file.name.startswith("."):
-                continue
-            entry = ZipInfo(file.relative_to(source).as_posix())
+        for path, file in sources(name).items():
+            entry = ZipInfo(path)
             entry.create_system = 3
             data = file.read_bytes()
             if file.suffix in {".lua", ".yaml"}:

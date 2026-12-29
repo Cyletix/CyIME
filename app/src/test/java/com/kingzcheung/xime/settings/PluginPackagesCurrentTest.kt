@@ -45,7 +45,10 @@ class PluginPackagesCurrentTest {
                     .associate { it.name to zip.getInputStream(it).use { input -> input.readBytes() } }
             }
             val files = source.dir.walkTopDown().filter { it.isFile && !it.name.startsWith(".") }
-                .associateBy { it.relativeTo(source.dir).invariantSeparatorsPath }
+                .associateBy { it.relativeTo(source.dir).invariantSeparatorsPath }.toMutableMap()
+            // 用到宿主自带模块的，包里也带一份：电脑版的插件宿主只认包里的 libs/（安卓有内置的，不看这份）。
+            if ("require(\"cyime_ai\")" in File(source.dir, "main.lua").readText())
+                files["libs/cyime_ai.lua"] = repoFile("plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/cyime_ai.lua")
             assertEquals("${source.dir.name} 包里的文件", files.keys, packed.keys)
             for ((path, file) in files) {
                 assertTrue("$name 里的 $path 和源码不一样：升版本号后重新打包", normalized(path, file.readBytes()).contentEquals(packed.getValue(path)))
