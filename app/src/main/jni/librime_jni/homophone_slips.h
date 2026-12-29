@@ -27,10 +27,12 @@ constexpr double kWords = 0.15;
 // (build_particle_set.py there), and phrases in which the 的 is right though the other reads as well (静静的顿河, 打的电话, 他送的
 // 真贵). Fifty more pairs (在再, 做作, 那哪, 坐座, 吗嘛, 是事, 有又 ...) were tried: the models are not off there, and asked about
 // the first sentence once more they righted 1 and spoilt 8 of 2160. Nor is 得 or 地 taken back for 的: 时不时地, 说得有道理.
+// 2026-12-29, r7-pro, 26 keys, clauses nothing was tuned on: of 149 written with 的 for 得 or 地 62 were put right, now 89; of 249 with 的 as it
+// should be 4 were spoilt, now 6.
 inline const std::vector<Pair>& Pairs() {
   static const std::vector<Pair> pairs = {
-      {"的", "得", "de", 0.75},
-      {"的", "地", "de", 1.25},
+      {"的", "得", "de", 1.5},
+      {"的", "地", "de", 2.0},
       {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
       {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
       {"帐", "账", "zhang", 1.0},
@@ -177,11 +179,12 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵",
                                                                        "掉", "涨", "跌", "卡", "漏", "胖", "瘦", "酸", "裂", "冷",
                                                                        "亏", "输", "褪", "颠", "喘", "晃"})) {
-    *pull = 1.5;
+    *pull = 2.25;
     return true;
   }
-  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) With more than
-  // 1.5 我买的很便宜 and 他送的真贵 are lost, without it 0.75, or 打的电话 and 穿的衣服 are.
+  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) 我买的很便宜 and
+  // 他送的真贵 are seen to below. The pulls of 得 and 地 were set again on 2026-12-29 for t9_rerank-r7-pro, which 1.16.14 comes with: it is
+  // further off than the models before it. See Pairs().
   const bool how = OneOf(text, next, {"很", "太", "真", "挺", "更", "怎么", "这么", "那么", "有点", "比较", "越", "非常", "特别", "像",
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
                                       "睁不开", "合不拢", "团团转", "直发", "直冒", "直跳", "直哆嗦",
@@ -213,7 +216,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // 该说的我都说了, 干什么吃的你.
   if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲", "吃", "喝"})) ||
       EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租"})) *pull = 0;
-  else if (how) *pull = 1.5;
+  else if (how) *pull = 2.25;
   return true;
 }
 

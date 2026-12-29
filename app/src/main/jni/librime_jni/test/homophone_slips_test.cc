@@ -21,33 +21,33 @@ static double Pull(const std::string& text, const std::string& to) {
 int main() {
   for (const auto& pair : Pairs()) CHECK(std::string(pair.from).size() == std::string(pair.to).size() && pair.reading[0]);
   // Before 很, 太, 怎么样 a 的 is less often one; before a noun it is not asked about at all.
-  CHECK(Pull("写的太潦草了", "写得太潦草了") == 1.5);
-  CHECK(Pull("累的走不动了", "累得走不动了") == 1.5);
-  CHECK(Pull("你打的电话", "你打得电话") == -1 && Pull("今天的菜做的好吃吗", "今天的菜做得好吃吗") == 0.75 && Pull("我跑的快", "我跑得快") == 0.75 && Pull("玩的高兴吗", "玩得高兴吗") == 0.75);
-  CHECK(Pull("气的我睡不着", "气得我睡不着") == 0.75 && Pull("考的不错", "考得不错") == 0.75 && Pull("玩的又开心又累", "玩得又开心又累") == 0.75);
+  CHECK(Pull("写的太潦草了", "写得太潦草了") == 2.25);
+  CHECK(Pull("累的走不动了", "累得走不动了") == 2.25);
+  CHECK(Pull("你打的电话", "你打得电话") == -1 && Pull("今天的菜做的好吃吗", "今天的菜做得好吃吗") == 1.5 && Pull("我跑的快", "我跑得快") == 1.5 && Pull("玩的高兴吗", "玩得高兴吗") == 1.5);
+  CHECK(Pull("气的我睡不着", "气得我睡不着") == 1.5 && Pull("考的不错", "考得不错") == 1.5 && Pull("玩的又开心又累", "玩得又开心又累") == 1.5);
   for (const char* text : {"餐馆的营业时间", "这家餐馆的评分多少", "很多的名演员", "他们的分手", "要的强迫症", "开的快车", "买的漂亮衣服"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   CHECK(Pull("好的很", "好得很") == 4 && Pull("心里闷的慌", "心里闷得慌") == 4 && Pull("他的慌张", "他得慌张") == -1);
   // Four characters that say how, up to the end; whether it can be done; what it made of somebody; what it is like (2026-12-28).
   for (const char* text : {"路上堵的一动不动", "字写的歪歪扭扭的", "这雨下的没完没了", "屋里收拾的干干净净", "我憋的住", "你也做的出来", "我扛的起吗", "弄的我很烦躁",
                            "搞的人家措手不及", "整的跟真的一样", "瘦的跟猴似的", "拍照把我拍的好胖", "日子过的踏实", "她长的可漂亮了", "时间过的还行", "破的不能再破了"})
-    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == 0.75);
-  CHECK(Pull("头晕的厉害想吐", "头晕得厉害想吐") == 1.5 && Pull("太阳晒的头疼", "太阳晒得头疼") == 0.75 && Pull("她长的还挺漂亮", "她长得还挺漂亮") == 0.75);
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == 1.5);
+  CHECK(Pull("头晕的厉害想吐", "头晕得厉害想吐") == 2.25 && Pull("太阳晒的头疼", "太阳晒得头疼") == 1.5 && Pull("她长的还挺漂亮", "她长得还挺漂亮") == 1.5);
   CHECK(Pull("该说的我都说了", "该说得我都说了") == 0 && Pull("干什么吃的你", "干什么吃得你") == 0);
   for (const char* text : {"我的也很好", "别人的一模一样", "真的跟新的一样", "买的一模一样的手链", "这么多的男男女女", "你的下来了", "磕磕绊绊的也很正常", "他的厉害之处", "做的可以了", "都是你害的你逼的", "那你说的跟财政大权有什么关系", "电话铃铃铃的响了起来", "我打的回来的", "买的到了"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
-  CHECK(Pull("最近头发掉的厉害", "最近头发掉得厉害") == 1.5 && Pull("手机卡的厉害", "手机卡得厉害") == 1.5 && Pull("不知道高热的厉害", "不知道高热得厉害") == 0.75 && Pull("知道台风的厉害", "知道台风得厉害") == 0.75);
+  CHECK(Pull("最近头发掉的厉害", "最近头发掉得厉害") == 2.25 && Pull("手机卡的厉害", "手机卡得厉害") == 2.25 && Pull("不知道高热的厉害", "不知道高热得厉害") == 1.5 && Pull("知道台风的厉害", "知道台风得厉害") == 1.5);
   // 说的, 有想的那么难: the models alone.
-  CHECK(Pull("没写完的起来", "没写完得起来") == -1 && Pull("我扛的起", "我扛得起") == 0.75);
+  CHECK(Pull("没写完的起来", "没写完得起来") == -1 && Pull("我扛的起", "我扛得起") == 1.5);
   CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
-  CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
+  CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 2.25);
   CHECK(Pull("有你说的那么严重吗", "有你说得那么严重吗") == 0 && Pull("没有想的那么难", "没有想得那么难") == 0);
-  CHECK(Pull("穿的那么漂亮", "穿得那么漂亮") == 1.5);
-  CHECK(Pull("你选的挺好看", "你选得挺好看") == 0 && Pull("我带的不够", "我带得不够") == 0 && Pull("他拍的挺好看", "他拍得挺好看") == 1.5);
+  CHECK(Pull("穿的那么漂亮", "穿得那么漂亮") == 2.25);
+  CHECK(Pull("你选的挺好看", "你选得挺好看") == 0 && Pull("我带的不够", "我带得不够") == 0 && Pull("他拍的挺好看", "他拍得挺好看") == 2.25);
   // What is 得 or 地 already stays.
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
   // 地, and nouns that are verbs too.
-  CHECK(Pull("他认真的听课", "他认真地听课") == 1.25 && Pull("认真的听老师讲", "认真地听老师讲") == 1.25 && Pull("慢慢的靠近", "慢慢地靠近") == 1.25 && Pull("成功的合作", "成功地合作") == 0 && Pull("快乐的生活", "快乐地生活") == 0);
+  CHECK(Pull("他认真的听课", "他认真地听课") == 2.0 && Pull("认真的听老师讲", "认真地听老师讲") == 2.0 && Pull("慢慢的靠近", "慢慢地靠近") == 2.0 && Pull("成功的合作", "成功地合作") == 0 && Pull("快乐的生活", "快乐地生活") == 0);
   // Only behind what says how something is done, or, where the words are known, a word of four characters or more.
   const auto Asked = [](const std::string& text) {
     for (const auto& slip : Find(text))
