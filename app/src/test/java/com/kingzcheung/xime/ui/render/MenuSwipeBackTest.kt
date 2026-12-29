@@ -28,6 +28,7 @@ import com.kingzcheung.xime.ui.settings.SettingsScreen
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.viewmodel.KeyboardViewModel
+import androidx.compose.ui.test.printToString
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -65,7 +66,9 @@ class MenuSwipeBackTest {
         rule.onRoot().performTouchInput { edgeSwipe() }
         rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
         shot("settings-returned")
+        println("SWIPE-BEFORE " + rule.onRoot().printToString(40).lines().filter { "Text" in it || "Role" in it || "Range" in it || "Node" in it }.joinToString("~").take(6000))
         rule.onRoot().performTouchInput { edgeSwipe() }
+        println("SWIPE-AFTER " + rule.onRoot().printToString(40).lines().filter { "Text" in it || "Node" in it }.joinToString("~").take(5000))
         rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
     }
 
