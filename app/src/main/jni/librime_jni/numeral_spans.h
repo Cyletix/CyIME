@@ -110,11 +110,14 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
     // meant: 走过去就是六分钟, 我等的就是八分钟, 一口价就是五块 came out as ninety when the model was left to choose (35 made-up sentences: 8
     // wrong, for 4 of 26 with a ninety put right), so only what is measured before it counts. Without a digit hardly anything else
     // can stand there.
-    if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒")) {
+    // 奶奶就十二岁: nor is an old man twelve.
+    const bool old = AnyEnd(before, {"爷爷", "奶奶", "外公", "外婆", "姥姥", "姥爷", "太爷", "太奶", "老人", "老太太", "老爷子"});
+    const bool only_ten = old && between(at, at + 2) == "就十";
+    if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒" || only_ten)) {
       const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
       // 数学就是三分, 体重就是八斤, 爷爷就是一岁了: somebody who says so means the larger number.
       const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均", "平均分", "总分", "最高", "最低", "体重",
-                                            "一共", "总共", "打折后", "这件", "时速", "全程", "水温", "气温", "室温", "倒计时", "爷爷", "奶奶", "外公", "外婆", "姥姥", "姥爷", "老人", "老太太"});
+                                            "一共", "总共", "打折后", "这件", "时速", "全程", "水温", "气温", "室温", "倒计时", "还有", "还剩", "只剩"}) || old;
       for (const std::size_t digits : {1, 0}) {
         const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
         if (digits && !digit) continue;
@@ -126,6 +129,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           bool same = true;
           for (const char* reading : unit.readings)
             if (*reading) same = same && reads(end, reading), ++end;
+          if (only_ten && std::strcmp(unit.text, "岁")) continue;
           if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
           if (!unit.clear && std::strcmp(unit.text, "块") && AnyOf(between(end, count), {"钱"})) continue;  // 就是金钱
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.

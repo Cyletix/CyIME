@@ -47,6 +47,8 @@ int main() {
   CHECK(Pull("一杯酒十毫升", "yi bei jiu shi hao sheng", "一杯九十毫升") == 3 && Pull("奶奶就是碎了", "nai nai jiu shi sui le", "奶奶九十岁了") == 1);
   CHECK(Pull("语文就是八分", "yu wen jiu shi ba fen", "语文九十八分") == 3 && Quiet("语文就是八分钟的听力", "yu wen jiu shi ba fen zhong de ting li"));
   CHECK(Quiet("走过去就是六分钟", "zou guo qu jiu shi liu fen zhong") && Quiet("一口价就是五块", "yi kou jia jiu shi wu kuai") && Pull("水温就是五度", "shui wen jiu shi wu du", "水温九十五度") == 3);
+  CHECK(Pull("奶奶就十二岁", "nai nai jiu shi er sui", "奶奶九十二岁") == 3 && Quiet("孩子就十二岁", "hai zi jiu shi er sui") && Quiet("奶奶就十二块钱", "nai nai jiu shi er kuai qian"));
+  CHECK(Pull("还有就是五天", "hai you jiu shi wu tian", "还有九十五天") == 3 && Quiet("还有就是明天", "hai you jiu shi ming tian"));
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));
   CHECK(Quiet("就是块石头", "jiu shi kuai shi tou") && Quiet("一共就十块", "yi gong jiu shi kuai") && Quiet("说了就是说了", "shuo le jiu shi shuo le"));
   // A digit behind a round number at the end; 起, 吧, 亿 and 就 with something behind it stay.
