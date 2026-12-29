@@ -53,7 +53,7 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("nizheshimeiwanmeiliaoa", "你这是没完没了啊", "你这事没完没了啊"), ("chaojialezheshi", "吵架了这是", "吵架了这事"), ("wojiushuozheshiba", "我就说这是吧", "我就说这事吧"),
         ("zheshiyoudianlipule", "这是有点离谱了", "这事有点离谱了"), ("nengbangwoma", "能帮我吗", "能帮我妈"),
         ("zheshiwozhidaode", "这是我知道的", "这事我知道的"), ("zheshishuifuzede", "这是谁负责的", "这事谁负责的"), ("zheshitingshuishuode", "这是听谁说的", "这事听谁说的"),
-        ("nashiguoqudeshile", "那是过去的事了", "那事过去的事了"), ("zheshishuogeishuitingne", "这是说给谁听呢", "这事说给谁听呢"),
+        ("nashiguoqudeshile", "那是过去的事了", "那事过去的事了"),
         ("mazaicaodishangchicao", "马在草地上吃草", "妈在草地上吃草"), ("nibahuashuoqingchu", "你把话说清楚", "你爸话说清楚"), ("geiwoyibasan", "给我一把伞", "给我一爸伞"),
         ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 

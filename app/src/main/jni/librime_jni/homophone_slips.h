@@ -316,6 +316,7 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
 // 爸 and 妈 as people say them at home: 只要爸高兴, 你爸这个签证的事情, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
 // 把 at the end goes on more often than not (然后他把); 是你把 does not. Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
 inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
+  if (OneOf(text, at + 3, {"爸", "妈"})) return false;  // 我把爸爸送给我的手表弄丢了
   if (std::string(pair.from) == "马" || at + 3 < text.size()) return true;
   *pull = 3;
   return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});
