@@ -164,7 +164,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     // 感谢你们一如既往的支持, 设计更改的批准: a noun, whatever stands in front.
     if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系"})) return false;
     // 找个地方的吃饭, 什么时候的火车.
-    if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市"})) return false;
+    if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市",
+                                  "有头有脸", "有血有肉", "有钱有势", "有权有势", "有情有义", "有名有姓"})) return false;
     // 成功的合作, 正式的邀请, 自然的呼唤 and nothing else: a phrase, 的 as often as 地. With the pull 7 of 30 such became 地, and none of
     // 20 like 安静地等待 needed it (2026-12-29).
     if (at == 6 && next + 6 == text.size() && text.compare(0, 3, text, 3, 3) != 0) *pull = 0;
