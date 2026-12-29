@@ -89,7 +89,35 @@ struct T9Line {
   bool searched = false;  // one of the sentences found that way
   bool shorthand = false;  // a word of it is typed by its initials (T9ShorthandSentences)
   double paid = 0;  // what those words cost it, part of score
+  // The same text and spelling cut into other words (KeepOtherCut), for the next word only: 非常感谢 is one word of the
+  // model and the likelier one, but 你所做的一切 is known to follow 感谢.
+  an<T9Line> other_cut;
 };
+
+// How far behind the other cut may be. (Host comparisons: CYIME_OTHER_CUT, 0 off.)
+double OtherCutMargin() {
+  static const double margin = [] { const char* v = std::getenv("CYIME_OTHER_CUT"); return v && *v ? std::atof(v) : 12.0; }();
+  return margin;
+}
+
+// `line` stands for its text, `other` reads the same through other words. Of all the cuts known the best one that leaves
+// the word model with other words to go on from stays beside the line. It takes no place in the beam.
+void KeepOtherCut(const an<T9Line>& line, const an<T9Line>& other) {
+  if (OtherCutMargin() <= 0) return;
+  const auto usable = [&](const an<T9Line>& cut) {
+    return cut && cut != line && !cut->corrected && !line->corrected && !cut->halfway && !line->halfway && !cut->shorthand && !line->shorthand &&
+           (cut->lm_id != line->lm_id || cut->lm_prev != line->lm_prev) && line->score - cut->score < OtherCutMargin();
+  };
+  an<T9Line> best;
+  for (const auto& cut : {line->other_cut, other, other->other_cut})
+    if (usable(cut) && (!best || cut->score > best->score)) best = cut;
+  if (best && best->other_cut) {  // one other cut is enough: no chains of them
+    auto alone = New<T9Line>(*best);
+    alone->other_cut.reset();
+    best = alone;
+  }
+  line->other_cut = best;
+}
 
 // The same observed pairs supply post-commit predictions. During typing,
 // require two real, fully spelled edges. Match every newly decoded end so
@@ -2129,11 +2157,19 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               ++kept > (slips ? kSearchedWordsPerSpan : kCorrectedWordsPerSpan)) corrected[i] = 2;
       }
       size_t used = 0, used_corrected = 0;
-      for (const auto& previous : found->second) {
+      for (const auto& standing : found->second) {
         if (tail) {
-          if (!previous->corrected && used++ >= tail_lines) { if (correction_quota) continue; break; }
-          if (previous->corrected && used_corrected++ >= std::min(tail_lines, kCorrectedLines)) continue;
+          if (!standing->corrected && used++ >= tail_lines) { if (correction_quota) continue; break; }
+          if (standing->corrected && used_corrected++ >= std::min(tail_lines, kCorrectedLines)) continue;
         }
+        if (standing->other_cut && search) {  // the sentence model reads the text, not the cut
+          standing->other_cut->neural = standing->neural;
+          standing->other_cut->ahead = standing->ahead;
+        }
+        const an<T9Line>* const ways[] = {&standing, &standing->other_cut};
+        for (const auto* way : ways) {
+        const auto& previous = *way;
+        if (!previous) break;
         // The places a word after this line stands at, the same for every word tried after it.
         const auto learned_at = learned_context ? learned_context->At(learned_before + previous->text)
                                                 : cyime::LearnedContext::Where();
@@ -2368,6 +2404,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             const bool leads = better(line, other);
             const double free = line->score - line->picked, other_free = other->score - other->picked;
             const bool words = cuts_as_new && uncorrected && free != other_free ? free > other_free : leads;
+            const an<T9Line> arrived = line;
             // A segmentation through a correction is not another way to have typed the text: it does not add to it.
             if (o.t9_ngram_ && o.t9_ngram_merge_segmentations_ && uncorrected) {
               // P(text) sums its segmentations. The words that stand are the history of what follows; lines ending
@@ -2379,7 +2416,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               line->picked += sum - line->score;
               line->score = sum;
             } else {
-              if (!leads && !words) continue;
+              if (!leads && !words) {
+                if (o.t9_joint_) KeepOtherCut(other, arrived);
+                continue;
+              }
               if (leads != words) {
                 const double score = std::max(line->score, other->score);
                 if (!words) line = other;
@@ -2387,6 +2427,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 line->score = score;
               }
               target.erase(duplicate);
+              if (o.t9_joint_) KeepOtherCut(line, line == arrived ? other : arrived);
             }
           }
           const auto pos = std::lower_bound(target.begin(), target.end(), line, better);
@@ -2416,6 +2457,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               }
             }
           }
+        }
         }
       }
     }
@@ -2455,7 +2497,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
     }
     for (const auto& state : states) for (const auto& line : state.second)
-      bytes += sizeof(T9Line) + 128 + line->text.capacity() + line->code.capacity() * sizeof(SyllableId);
+      for (const auto* cut : {line.get(), line->other_cut.get()})
+        if (cut) bytes += sizeof(T9Line) + 128 + cut->text.capacity() + cut->code.capacity() * sizeof(SyllableId);
     for (const auto& row : syllables.edges) for (const auto& end : row.second) bytes += 128 + end.second.size() * 256;
     // Frames are kept for any input length; the byte limits below bound the memory. A 128-key cap made
     // every key past it (about 45 syllables) decode the whole input again: 150 syllables took 90 ms a key.
@@ -3389,21 +3432,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     };
     const auto first = words_of(*final.front().second);
     if (!first.empty() && as_typed(*final.front().second)) {
-      const size_t none = first.size();
-      vector<vector<size_t>> others(first.size());  // by the word changed: the lines that change it
+      // By the word changed: the lines that change it, and to what. The words around it may be cut in another way (KeepOtherCut).
+      vector<vector<std::pair<size_t, string>>> others(first.size());
       for (size_t i = 1; i < std::min<size_t>(16, final.size()); ++i) {
         if (!as_typed(*final[i].second)) continue;
         const auto words = words_of(*final[i].second);
-        if (words.size() != first.size()) continue;
-        size_t changed = none;
-        bool same = true;
-        for (size_t k = 0; k < words.size() && same; ++k) {
-          if (words[k]->end != first[k]->end) same = false;
-          else if (words[k]->entry->text == first[k]->entry->text) continue;
-          else if (changed != none) same = false;
-          else changed = k;
-        }
-        if (same && changed != none) others[changed].push_back(i);
+        const string &text = final[i].second->text, &lead = final.front().second->text;
+        const auto change = [&](size_t k) -> const T9Line* {
+          if (!first[k]->previous) return nullptr;
+          for (const T9Line* word : words)
+            if (word->end == first[k]->end && word->previous && word->previous->end == first[k]->previous->end &&
+                word->entry->text != first[k]->entry->text && word->previous->text == first[k]->previous->text &&
+                text.compare(word->text.size(), string::npos, lead, first[k]->text.size(), string::npos) == 0)
+              return word;
+          return nullptr;
+        };
+        for (size_t k = 0; k < first.size(); ++k)
+          if (const T9Line* word = change(k)) { others[k].emplace_back(i, word->entry->text); break; }
       }
       for (size_t k = first.size(); k-- > 0;) {
         if (others[k].empty() || !first[k]->previous) continue;
@@ -3413,9 +3458,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         vector<string> words{first[k]->entry->text};
         vector<double> shares{1.0};
         const double top = final.front().first - final.front().second->placed;
-        for (const size_t i : others[k]) {
+        for (const auto& [i, word] : others[k]) {
           at.push_back(i);
-          words.push_back(words_of(*final[i].second)[k]->entry->text);
+          words.push_back(word);
           shares.push_back(std::exp(final[i].first - final[i].second->placed - top));
         }
         // Which line the scores alone put first among these. For Leads the first line's share is not below any

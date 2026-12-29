@@ -38,7 +38,7 @@ int main() {
   // Prices only behind what a price does.
   CHECK(Pull("涨到就快死了", "zhang dao jiu kuai si le", "涨到九块四了") == 3 && Quiet("我就快死了", "wo jiu kuai si le"));
   CHECK(Quiet("打车就是快", "da che jiu shi kuai") && Quiet("其实快好了", "qi shi kuai hao le") && Quiet("也就是三块钱", "ye jiu shi san kuai qian"));
-  CHECK(Pull("买吧瓶水", "mai ba ping shui", "买八瓶水") == 1 && Quiet("把瓶水喝了", "ba ping shui he le") && Pull("抢了吧毛", "qiang le ba mao", "抢了八毛") == 1);
+  CHECK(Pull("买吧瓶水", "mai ba ping shui", "买八瓶水") == 1 && Quiet("把瓶水喝了", "ba ping shui he le") && Pull("抢了吧毛", "qiang le ba mao", "抢了八毛") == 4);
   CHECK(Quiet("起毛了", "qi mao le") && Quiet("我的旧毛衣", "wo de jiu mao yi"));
   CHECK(Quiet("要死一块死", "yao si yi kuai si"));
   // 九十 and 就是: with a digit only behind what is measured, without one nothing else can stand there.

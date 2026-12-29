@@ -183,6 +183,11 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     *pull = 4;
     return true;
   }
+  // 整得跟真的一样, 说得跟真的似的 (2026-12-29: r7-pro writes 的).
+  if (OneOf(text, next, {"跟真的一样", "跟真的似的"}) && EndsWithOneOf(text, at, {"整", "弄", "搞", "说", "讲", "演", "装", "编", "吹", "写", "画", "做"})) {
+    *pull = 3;
+    return true;
+  }
   // 我的, 这的: nothing was done there.
   const bool whose = EndsWithOneOf(text, at, {"我", "你", "您", "他", "她", "它", "们", "谁", "这", "那", "里", "上", "下", "天", "人", "家", "真", "多", "男", "女", "别", "目"}) &&
                      !EndsWithOneOf(text, at, {"雨下", "雪下"});
