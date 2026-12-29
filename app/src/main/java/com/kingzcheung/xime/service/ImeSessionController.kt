@@ -15,6 +15,7 @@ import com.kingzcheung.xime.ui.keyboard.isT9Schema
 import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -207,6 +208,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             var waitedMs = 0L
             var gaveWay = false
             var scored = false
+            // 先放拼好的整句，剩下的一半紧接着补。空格等着的一次做完：上屏的就是这一版。展开页开着时也一次做完：
+            // 每换一版候选它就从头读一遍，读的时候后一半要让路。
+            val inTwo = !forSpace && !waiting.wordsOnly && !waiting.t9 &&
+                !service.keyboardViewModel.candidatePageExpanded.value
+            var restLeft = false
             // 上面看过没有排着的键；手指也都抬了的话，还挂着的先算键就是滑开取消了的，撤掉它再整理（2026-12-26，以前这一句不再整理）。
             val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
             // 整理完那一刻引擎的版本，在按键线程上紧接着读：回到主线程时后面的键可能已经又换了一版。
@@ -224,7 +230,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 // 等分时来了键：和整理到一半让路一样，那个键没改编码的话停一下再来。引擎里的标记是上一次整理留下的，这里没整理就不能看。
                 val scoresGaveWay = revision == null && service.inputCommands.hasPendingCommands
                 val started = android.os.SystemClock.uptimeMillis()
-                ((revision != null && refine(waiting, revision = revision)) || scored).also {
+                ((revision != null && refine(waiting, revision = revision, first = inTwo)) || scored).also {
+                    restLeft = inTwo && service.rimeEngine.omissionRestLeft
                     if (waiting.t9) refinedRevision = service.rimeEngine.currentCandidateRevision()
                     gaveWay = if (revision == null) scoresGaveWay else service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
@@ -234,7 +241,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                     waitedMs = if (service.expandedCandidatesLoading) elapsedMs
                         else (service.inputCommands.pendingForMillis ?: 0L).coerceAtMost(elapsedMs)
                 }
-            } } finally { if (t9Refining === waiting) t9Refining = null }
+            } } finally {
+                if (t9Refining === waiting) t9Refining = null
+                // 刚整理完第一步就来了键：剩下的一半不做了。
+                if (restLeft && !isActive) dropRest()
+            }
             noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace)
             // 做到一半给按键让了路：这一版仍算没整理。排在那个键前面的空格会接着整理再上屏（[refineForSpace]，它排在这一步
             // 后面）；那个键没改编码（滑开取消了）的，停一下再来一次。编码变了，[scheduleOmission] 会取消。
@@ -250,7 +261,57 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 if (!(scored && gaveWay)) omissionRevision = refinedRevision
                 service.updateUI()
             }
+            if (restLeft && !gaveWay) takeRest(waiting, if (changed) refinedRevision else state.engineRevision)
         }
+    }
+
+    /**
+     * 停顿整理的后一半：接在第一步后面做，有变化再换一次候选。中途来了键、空格马上放手，空格上屏的就是第一步放上来的那一版：
+     * [unrefined] 空着，[refineForSpace] 不再从头整理（等着上屏的整理时间短，从头来反而可能比第一步差）。
+     */
+    private suspend fun takeRest(waiting: Unrefined, revision: Long) {
+        var taken = false
+        var gaveWay = false
+        var elapsedMs = -1L
+        var waitedMs = 0L
+        var refinedRevision = revision + 1
+        try {
+            val changed = withContext(service.keyProcessingDispatcher) {
+                if (service.inputCommands.hasPendingCommands) { gaveWay = true; return@withContext false }
+                val started = android.os.SystemClock.uptimeMillis()
+                taken = true
+                service.rimeEngine.takeOmissionRest(revision).also { changed ->
+                    if (changed) service.keyRouter.onRefined(revision)
+                    refinedRevision = service.rimeEngine.currentCandidateRevision()
+                    gaveWay = service.rimeEngine.refinementGaveWay
+                    elapsedMs = android.os.SystemClock.uptimeMillis() - started
+                    waitedMs = if (service.expandedCandidatesLoading) elapsedMs
+                        else (service.inputCommands.pendingForMillis ?: 0L).coerceAtMost(elapsedMs)
+                }
+            }
+            noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace = false)
+            val shown = service.candidateState.value
+            val ours = service.uiState.value.inputSessionId == waiting.session &&
+                (shown.engineRevision == revision || shown.engineRevision == waiting.state.engineRevision)
+            if (gaveWay && ours) {
+                // 第一步的候选还没画出来：等它画的时候 [scheduleOmission] 照新的一版重新排。
+                if (shown.engineRevision != revision) { omissionRevision = shown.engineRevision; return }
+                // 那个键没改编码（滑开取消了）的，停一下从头再来一次；改了的，[scheduleOmission] 会取消。
+                launchOmission(Unrefined(shown, waiting.session, wordsOnly = false), omissionPause.delayMs())
+                return
+            }
+            if (changed && ours) {
+                omissionRevision = refinedRevision
+                service.updateUI()
+            }
+        } finally {
+            // 换了输入框、来了键把这一步取消了：为它留着的内存还掉（不在主线程等引擎锁）。
+            if (!taken) dropRest()
+        }
+    }
+
+    private fun dropRest() {
+        service.serviceScope.launch(service.keyProcessingDispatcher) { service.rimeEngine.dropT9FurtherLook() }
     }
 
     private fun pauseOf(waiting: Unrefined, forSpace: Boolean) =
@@ -258,8 +319,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private fun withinBudget(waiting: Unrefined, now: Long, forSpace: Boolean) =
         pauseOf(waiting, forSpace).withinBudget(waiting.state.inputText.length, now)
 
-    private fun refine(waiting: Unrefined, awaited: Boolean = false, revision: Long = waiting.state.engineRevision): Boolean =
+    private fun refine(waiting: Unrefined, awaited: Boolean = false, revision: Long = waiting.state.engineRevision,
+                       first: Boolean = false): Boolean =
         (if (waiting.wordsOnly) service.rimeEngine.refineWords(revision)
+        else if (first) service.rimeEngine.refineOmissionFirst(revision)
         else service.rimeEngine.refineOmission(revision, awaited)).also { changed ->
             if (changed) service.keyRouter.onRefined(revision)
         }

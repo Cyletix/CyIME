@@ -187,10 +187,12 @@ class LiveMergedKeys private constructor(private val codes: () -> Set<Char>) {
 object LiveTouch {
     private const val MAX_AGE_MS = 2000L
     private const val MAX_PENDING_PER_KEY = 4
-    private class Down(val x: Float, val y: Float, val at: Long)
+    private const val NO_POINTER = Long.MIN_VALUE
+    private class Down(val x: Float, val y: Float, val at: Long, val pointer: Long)
     private val downs = HashMap<Char, ArrayDeque<Down>>()
 
-    fun record(letter: Char, x: Float, y: Float) {
+    /** [pointer]：哪根手指（PointerId），这一下没成点按时按它找回来（[forget]）；不知道时不给。 */
+    fun record(letter: Char, x: Float, y: Float, pointer: Long = NO_POINTER) {
         if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) {
             val now = SystemClock.uptimeMillis()
             synchronized(downs) {
@@ -201,7 +203,21 @@ object LiveTouch {
                     queue.removeFirstOrNull()
                 }
                 while (queue.size >= MAX_PENDING_PER_KEY) queue.removeFirstOrNull()
-                queue.addLast(Down(x, y, now))
+                queue.addLast(Down(x, y, now, pointer))
+            }
+        }
+    }
+
+    /**
+     * 这根手指按下去没有成点按（上滑出角标、长按、滑到别的键、被滑行拿走）：它的落点不会有人来取，拿掉。
+     * 不拿掉的话，两秒内再点这个键取到的是它，自己那一下又留给再下一次，按偏纠错看的一直是上一下的位置（2026-12-29）。
+     */
+    fun forget(pointer: Long) {
+        synchronized(downs) {
+            val each = downs.values.iterator()
+            while (each.hasNext()) {
+                val queue = each.next()
+                if (queue.removeAll { it.pointer == pointer } && queue.isEmpty()) each.remove()
             }
         }
     }

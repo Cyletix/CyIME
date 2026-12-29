@@ -2836,13 +2836,13 @@ class RimeEngine {
     }
 
     /**
-     * 换上后台给整句打的分。[leaveLook]：最后找一遍夹简拼的句子留到 [takeT9FurtherLook]，拼好的整句先给人看
-     * （那一遍占停顿的三成左右，全拼打的句子几乎从不因它换首选）；有没有留下看 [t9FurtherLookLeft]。
+     * 换上后台给整句打的分。[leaveLook]：拼好的整句先给人看，剩下的留到 [takeT9FurtherLook]：最后找一遍夹简拼的句子；整句读得通时
+     * 连放宽再拼、找按偏漏打的也留下（一共占停顿的一半以上，打对的句子几乎从不因它们换首选）。有没有留下看 [t9FurtherLookLeft]。
      */
     internal fun refineQueuedT9Result(revision: Long, awaited: Boolean = false, leaveLook: Boolean = false): RimeProcessResult? =
         refineT9(revision) { awaiting(awaited) { if (leaveLook) nativeLeaveFurtherLook(); nativeRefineT9Sentences() } }
 
-    /** 上一次 [refineQueuedT9Result] 把夹简拼的那一遍留下了，还没做。在按键线程上紧接着问。 */
+    /** 上一次 [refineQueuedT9Result] 留下了一部分，还没做。在按键线程上紧接着问。 */
     internal fun t9FurtherLookLeft(): Boolean = locked(keepSpeculation = true) { isInitialized && nativeFurtherLookLeft() }
 
     /** 补做留下的那一遍。编码变了、没留下、来了按键（候选还是原来的）、候选没有变时返回 null。 */
@@ -2876,6 +2876,7 @@ class RimeEngine {
     private external fun nativeFurtherLookLeft(): Boolean
     private external fun nativeTakeFurtherLook(): Boolean
     private external fun nativeDropFurtherLook()
+    private external fun nativeTakeOmissionRest(): Boolean
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)
@@ -2927,6 +2928,35 @@ class RimeEngine {
         return refine(revision) {
             awaiting(awaited) { nativeRefineOmission() }.also { refinementGaveWay = nativeRefinementGaveWay() }
         }
+    }
+
+    /**
+     * 字母键盘分两步的 [refineOmission]：照着打的键拼好的整句读得通，就先回来给人看，放宽再拼、找按偏漏打的那些留到
+     * [takeOmissionRest]（占停顿一半上下，打对的句子首选几乎不因它们变）。有没有留下看 [omissionRestLeft]。
+     */
+    internal fun refineOmissionFirst(revision: Long): Boolean {
+        refinementGaveWay = false
+        omissionRestLeft = false
+        return refine(revision) {
+            nativeLeaveFurtherLook()
+            nativeRefineOmission().also {
+                refinementGaveWay = nativeRefinementGaveWay()
+                omissionRestLeft = nativeFurtherLookLeft()
+            }
+        }
+    }
+
+    /** 上一次 [refineOmissionFirst] 留了一半没做。在按键线程上紧接着读；留下的不是做掉就是 [dropT9FurtherLook]。 */
+    @Volatile internal var omissionRestLeft = false
+        private set
+
+    /** 补做 [refineOmissionFirst] 留下的。来了键就放手，候选还是第一步的，[refinementGaveWay] 是 true。 */
+    internal fun takeOmissionRest(revision: Long): Boolean {
+        refinementGaveWay = false
+        omissionRestLeft = false
+        // 版本已经变了、下一个键正按着，都走不到引擎那一步，留着的内存照样要还。
+        try { return refine(revision) { nativeTakeOmissionRest().also { refinementGaveWay = nativeRefinementGaveWay() } } }
+        finally { dropT9FurtherLook() }
     }
 
     /**

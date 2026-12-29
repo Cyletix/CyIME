@@ -2053,9 +2053,11 @@ public:
     }
 
     bool refineOmission() {
+        look_left_for_.clear();
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
+        rime::T9LeaveOnlyRest();
         // A key that comes meanwhile makes this list one of the past: nothing more is read for it (and the pause that gave way
         // to it has to find the list as it was, RimeEngine.refinementGaveWay).
         const unsigned queued = rime::T9LettersQueued();
@@ -2064,6 +2066,9 @@ public:
         const bool chosen = cyime::RefineWordChoice(session->context());
         // CandidatePolicy 已按自身是否启用了纠错或停顿整句重排自主注册；不再用 cyime_omission_schema 哨兵挡门（F3）。
         const bool refined = cyime::RefineOmission(session->context());
+        // (Not for a key that came: that pause is taken again from the start.)
+        if (rime::T9RefinementGaveWay()) rime::T9DropFurtherLook();
+        else if (rime::T9FurtherLookLeft()) look_left_for_ = session->context()->input();
         const bool pronoun = cyime::RefinePronoun(session->context());
         return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
     }
@@ -2075,6 +2080,18 @@ public:
         if (!rime || !session_id_ || input.empty()) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         return session && session->context()->input() == input && cyime::TakeFurtherLook(session->context());
+    }
+
+    // The same for the letter layouts, after refineOmission: the whole of it once more, now with what it left out.
+    bool takeOmissionRest() {
+        const std::string input = std::exchange(look_left_for_, std::string());
+        struct Drop { ~Drop() { rime::T9DropFurtherLook(); } } drop;
+        if (!rime || !session_id_ || input.empty()) return false;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        if (!session || session->context()->input() != input) return false;
+        // Something was queued since the first step: the rest is not lost, the pause is to be taken again.
+        if (!rime::T9GoOnToLook()) { cyime::NoteRefineOmissionGaveWay(); return false; }
+        return refineOmission();
     }
 
     void dropFurtherLook() {
@@ -4475,7 +4492,9 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9RefinementState(JNIEnv*, jobje
 }
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineOmission(JNIEnv*, jobject) {
-    return Rime::Instance().refineOmission() ? JNI_TRUE : JNI_FALSE;
+    const bool refined = Rime::Instance().refineOmission();
+    rime::T9LeaveFurtherLook(false);  // for this one only
+    return refined ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -4544,6 +4563,13 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeLeaveFurtherLook(JNIEnv*, jobjec
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeTakeFurtherLook(JNIEnv*, jobject) {
     return Rime::Instance().takeFurtherLook() ? JNI_TRUE : JNI_FALSE;
+}
+
+// The letter layouts: nativeLeaveFurtherLook before nativeRefineOmission leaves the wider search and the look-up of slips out where the
+// sentence found reads well, and this, called right after, is that refinement with them.
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeTakeOmissionRest(JNIEnv*, jobject) {
+    return Rime::Instance().takeOmissionRest() ? JNI_TRUE : JNI_FALSE;
 }
 
 // Nothing is left out any more, made or not (the input changed hands in between).
