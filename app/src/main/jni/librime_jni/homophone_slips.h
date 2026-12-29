@@ -317,8 +317,8 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
 }
 
 // 爸 and 妈 as people say them at home: 怎么给爸养老, 然后爸也没说什么, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
-// 把 only where it cannot be one, something has to be done behind it. (2026-12-29: asked about everywhere with 1.75, the 34 MB model of 1.16.13
-// righted 7 sentences of 636 and spoilt none, the one of 1.16.14 righted 13 and spoilt 4: 把结婚告诉他, 你把这路线你跟我说一遍.)
+// 把 only where it cannot be one, something has to be done behind it. (2026-12-29: asked about everywhere with 1.75, t9_rerank-r6-pt1
+// righted 7 sentences of 636 and spoilt none, r7-pro of 1.16.14 righted 13 and spoilt 4: 把结婚告诉他, 你把这路线你跟我说一遍.)
 // Not at the end, 是他把 goes on (杯子打碎的). Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
 inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
   const std::size_t next = at + 3;
