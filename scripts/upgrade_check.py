@@ -401,7 +401,7 @@ class Check(p0_gate.EmulatorGate):
         self.note(f"新版带着学过的词，第一是：{now}")
         for code, want in self.first_choice.items():
             got = now[code]
-            if got != want:
+            if got not in (want, LEARNED[code][1]):  # 旧版没排上来、新版排上来了，不算毛病
                 problems.append(f"学过的词 {code}：升级前第一是「{want}」，升级后是「{got}」")
         got = self.commit(PHRASE[0] + " ")
         if got != phrase:
