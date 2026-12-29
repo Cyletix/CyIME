@@ -283,7 +283,7 @@ int64_t T9NgramModel::FindTrigram(uint64_t first, uint64_t last, uint32_t word) 
 
 namespace {  // GAINTMP
 struct WordGains {
-  std::vector<std::pair<int32_t, double>> list;
+  std::vector<float> list;
   const T9NgramModel* model = nullptr;
 };
 double WordGain(const T9NgramModel* model, int32_t word) {
@@ -292,17 +292,16 @@ double WordGain(const T9NgramModel* model, int32_t word) {
   static thread_local WordGains gains;
   if (gains.model != model) {
     gains.model = model;
-    gains.list.clear();
+    gains.list.assign(model->Words() + 2, 0.0f);
     for (size_t at = 0; at < spec.size();) {
       const size_t eq = spec.find('=', at), end = std::min(spec.find(',', at), spec.size());
       if (eq == std::string::npos) break;
       const int32_t id = model->Id(spec.substr(at, eq - at));
-      if (id >= 0) gains.list.emplace_back(id, std::atof(spec.substr(eq + 1, end - eq - 1).c_str()));
+      if (id >= 0 && static_cast<size_t>(id) < gains.list.size()) gains.list[id] = static_cast<float>(std::atof(spec.substr(eq + 1, end - eq - 1).c_str()));
       at = end + 1;
     }
   }
-  for (const auto& one : gains.list) if (one.first == word) return one.second;
-  return 0;
+  return static_cast<size_t>(word) < gains.list.size() ? gains.list[word] : 0;
 }
 }  // namespace
 double T9NgramModel::Start(int32_t word, bool sentence_start) const {
