@@ -138,6 +138,9 @@ internal fun CandidateState.sentenceToCommit(index: Int): String? = wholeSentenc
  * A02: 手指按下候选槽位（ACTION_DOWN）瞬间锁定当时渲染的 [CandidateState] 快照。
  * 若 ACTION_DOWN 与 ACTION_UP 之间异步停顿重排把 0 号「书后面」换成了「树后面」，抬手触发选词时
  * 仍取按下瞬间快照交由 [updatedTapIndex] 精准重定位到「书后面」，原词消失时取消而非误上屏「树后面」。
+ *
+ * 只存按下那一刻栏上的这一版。「刚换上、还没看清就按下」的由 [candidateAim] 按手指底下的词认，不在这里换成旧的一版：
+ * 旧的一版配上新的一版的序号会点到旁边的词；选掉前半句以后编码不变，旧的一版也不是被整理换掉的，接着点的词会作废（1.16.14）。
  */
 internal object CandidatePressSnapshot {
     private const val MAX_HOLD_MS = 1_500L
@@ -179,21 +182,4 @@ internal object CandidatePressSnapshot {
         capturedState = null
         capturedAtMs = 0L
     }
-}
-
-/**
- * 防「伸手点第一个候选瞬间被异步停顿重排偷换」：
- * 若旧候选帧已在屏幕上稳定显示 >= [ShownFrame.SEEN_MS]（250 ms，眼睛已看清并瞄准），
- * 而手指落点（ACTION_DOWN）前不足 250 ms 内刚被同一编码的异步重排替换掉，则按用户真正看见并瞄准的旧帧解析选词，
- * 由 [updatedTapIndex] / [refinedTapGlobalIndex] 自动在重排后列表中重定位原词（与空格 [ShownFrame.seenBeforeReplaced] 同源）。
- */
-internal fun resolveTappedCandidateSnapshot(
-    current: CandidateState,
-    shownFrame: ShownFrame,
-    global: Boolean,
-    nowMs: Long = android.os.SystemClock.uptimeMillis(),
-): CandidateState {
-    if (global) return current
-    val seen = shownFrame.seenBeforeReplaced(nowMs) ?: return current
-    return if (seen.isComposing && seen.candidates.isNotEmpty() && seen.sameKeysAs(current)) seen else current
 }

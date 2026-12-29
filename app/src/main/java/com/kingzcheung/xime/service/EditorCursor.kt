@@ -172,8 +172,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
      * 按整段定，不按光标旁边那个字定：夹着数字、英文时逐字判断会在交界处来回跳，走不过去。
      */
     private fun rightToLeftAt(text: CharSequence, position: Int): Boolean {
-        var index = position.coerceIn(0, text.length)
-        while (index > 0 && !isParagraphSeparator(text[index - 1])) index--
+        var index = paragraphBoundary(text, position, toEnd = false)
         while (index < text.length && !isParagraphSeparator(text[index])) {
             val code = Character.codePointAt(text, index)
             when (Character.getDirectionality(code)) {
@@ -253,12 +252,13 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
             val start = extracted.selectionStart
             val end = extracted.selectionEnd
             if (selecting) syncSelection(extracted)
-            lastReversed = reversedAt(text, if (selecting) active!! - extracted.startOffset else end)
+            val caret = if (selecting) active!! - extracted.startOffset else end
+            lastReversed = reversedAt(text, caret)
             val steps = if (lastReversed) -visualSteps else visualSteps
             val collapsed = !selecting && start != end
             val from = if (collapsed) {
                 if (steps < 0) minOf(start, end) else maxOf(start, end)
-            } else if (selecting) active!! - extracted.startOffset else end
+            } else caret
             val remaining = if (collapsed) steps - steps.compareTo(0) else steps
             val next = offsetByCharacters(text, from, remaining)
             val moved = Character.codePointCount(text, minOf(from, next), maxOf(from, next))

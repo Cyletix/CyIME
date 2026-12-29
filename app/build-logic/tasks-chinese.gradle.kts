@@ -1976,7 +1976,7 @@ val prepareChineseDictionaries by tasks.registering {
             cachedBuiltin.parentFile.mkdirs()
             val pending = File(cachedBuiltin.parentFile, "${cachedBuiltin.name}.download")
             val urls = listOf(
-                "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/$builtinNgramFile",
+                "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/models/sentence/$builtinNgramFile",
                 "https://github.com/Cyletix/CyIME/releases/download/models/$builtinNgramFile",
             )
             var fetched = false
