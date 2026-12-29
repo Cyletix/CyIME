@@ -332,13 +332,31 @@ class LearnedContext {
     return changed;
   }
 
-  // The word is forgotten (the user's "forget this word"): gone from every place, and so is what picking it a character at
-  // a time counted inside it (紫 after 刘, 陌 after 刘紫, 2026-12-30 as in CyIME-iOS): those built 刘紫陌 again at once, first as
-  // before, and forgetting it once more found nothing. Returns the keys changed.
+  // The word is forgotten (the user's "forget this word"): gone from every place. Returns the keys changed.
   std::vector<std::string> Forget(const std::string& word) {
     std::vector<std::string> changed;
-    if (word.empty()) return changed;
     stale_ = true;
+    for (auto& place : places_) {
+      auto& words = place.second.words;
+      const auto size = words.size();
+      words.erase(std::remove_if(words.begin(), words.end(),
+                                 [&](const std::pair<std::string, double>& entry) { return entry.first == word; }),
+                  words.end());
+      if (words.size() != size) changed.push_back(place.first);
+    }
+    for (const auto& key : changed) EraseIfEmpty(key);
+    return changed;
+  }
+
+  // What picking `word` a piece at a time counted inside it (紫 after 刘, 陌 after 刘紫) is taken back when the word is
+  // forgotten: those built 刘紫陌 again at once, first as before, and forgetting it once more found nothing. `uses`: how often
+  // the word was committed. No piece loses more than that, nor more than kPieceUses: 明天 after 我们 was typed in many other
+  // sentences too and stays when 我们明天下午一起 is forgotten. Returns the keys changed.
+  static constexpr double kPieceUses = 3.0;
+  std::vector<std::string> ForgetPieces(const std::string& word, double uses) {
+    std::vector<std::string> changed;
+    const double amount = std::min(uses, kPieceUses);
+    if (word.empty() || !(amount > 0)) return changed;
     for (auto& place : places_) {
       // A key is the number of characters, then the characters ("^": the start of a text).
       const std::string& key = place.first;
@@ -346,19 +364,20 @@ class LearnedContext {
       bool at_start = false;
       while (p < key.size() && key[p] == '^') { at_start = true; ++p; }
       const std::string before = key.substr(p);
-      auto& words = place.second.words;
-      const auto size = words.size();
-      words.erase(std::remove_if(words.begin(), words.end(),
-                                 [&](const std::pair<std::string, double>& entry) {
-                                   if (entry.first == word) return true;
-                                   if (before.empty()) return false;
-                                   const std::string span = before + entry.first;
-                                   return at_start ? word.rfind(span, 0) == 0 : word.find(span) != std::string::npos;
-                                 }),
-                  words.end());
-      if (words.size() != size) changed.push_back(key);
+      if (before.empty()) continue;
+      bool any = false;
+      for (auto& entry : place.second.words) {
+        const std::string span = before + entry.first;
+        if (at_start ? word.rfind(span, 0) != 0 : word.find(span) == std::string::npos) continue;
+        entry.second = std::max(0.0, entry.second - amount);
+        any = true;
+      }
+      if (!any) continue;
+      Trim(&place.second, std::string());
+      changed.push_back(key);
     }
     for (const auto& key : changed) EraseIfEmpty(key);
+    if (!changed.empty()) stale_ = true;
     return changed;
   }
 

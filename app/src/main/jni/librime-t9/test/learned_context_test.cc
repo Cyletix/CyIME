@@ -196,16 +196,20 @@ TEST(LearnedContext, AForgottenWordTakesItsPiecesAlong) {
     return false;
   };
   ASSERT_TRUE(has("1刘", "紫") && has("2是刘", "紫") && has("1紫", "陌") && has("2刘紫", "陌"));
-  learned.Forget("刘紫陌");
+  learned.ForgetPieces("刘紫陌", 1);
   EXPECT_FALSE(has("1刘", "紫") || has("1紫", "陌") || has("2刘紫", "陌"));
   EXPECT_TRUE(has("1刘", "先生") && has("1紫", "薯") && has("1是", "刘")) << "what goes on otherwise stays";
-  EXPECT_TRUE(learned.Forget("").empty());
+  EXPECT_TRUE(learned.ForgetPieces("", 1).empty() && learned.ForgetPieces("刘先生", 0).empty());
+  // A habit from other sentences gives back a few uses at most, however often the word was committed.
+  for (int i = 0; i < 12; ++i) learned.Add("我们", "明天", 1.0, 10 + i);
+  learned.ForgetPieces("我们明天下午一起", 50);
+  EXPECT_TRUE(has("2我们", "明天") && has("1们", "明天"));
   EXPECT_TRUE(has("1刘", "先生"));
   // The first words of a text: 刘 at the start goes with 刘紫陌 only when the word begins there.
   LearnedContext start;
   start.Add("", "刘", 1.0, 1);
   start.Add("", "紫", 1.0, 2);
-  start.Forget("刘紫陌");
+  start.ForgetPieces("刘紫陌", 1);
   const auto* place = start.Find("1^");
   ASSERT_NE(place, nullptr) << "a single character at the start of a text is no piece of the word";
   EXPECT_EQ(place->words.size(), 2u);

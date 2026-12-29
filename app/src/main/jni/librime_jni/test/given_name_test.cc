@@ -62,6 +62,13 @@ int main(int argc, char** argv) {
   if (!user.Forget(name) || db->Fetch("li hao ran \t李浩然", &used) || db->Fetch("hao ran \t浩然", &used)) return 19;
   if (!pick(entry("浩然", {0, 3})) || !pick(name) || !user.Forget(name)) return 20;
   if (commits("hao ran \t浩然") != 1) return 21;
+  // The same given name after another surname, or typed inside sentences: only the forgotten name's share goes.
+  const DictEntry given = entry("浩然", {0, 3});
+  if (!user.Forget(given)) return 23;
+  for (int n = 0; n < 4; ++n) if (!user.NewTransaction() || !user.UpdateEntry(given, 0) || !user.CommitPendingTransaction()) return 24;
+  if (!pick(name) || !user.Forget(name) || !db->Fetch("hao ran \t浩然", &used)) return 25;
+  if (const double left = UserDbValue(used).lee; left < 0.35 || left > 0.45) return 26;
+  if (!user.Forget(given) || !pick(given)) return 27;
   // An ordinary word that ends in a given name takes nothing along; neither does the given name itself.
   if (!pick(entry("老师", {1, 4})) || !user.Forget(entry("老师", {1, 4})) || commits("hao ran \t浩然") != 1) return 22;
   std::cout << "given name checks passed\n";
