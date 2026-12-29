@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.compose.material.icons.twotone.Translate
 import androidx.compose.material.icons.twotone.Gesture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -159,6 +160,16 @@ private fun LayoutDisplayPage(
             // 标点怎么上屏、回车和表情页按完以后怎样，是打字时的行为，不和布局放一组（12-20 排查设置排布）。
             if (page == null) item {
                 SettingsSection(title = "标点与上屏", content = {
+                    // 中文标点停在半角时才有这一行：开关只在键盘菜单里（写作「全角」「半角」），误点过的人在设置里找不到（#1187、#1329）。
+                    val cameHalfWidth = remember { !SettingsPreferences.punctuationFullWidth(context, true) }
+                    if (cameHalfWidth) {
+                        var fullWidth by remember { mutableStateOf(false) }
+                        SettingsItem(Icons.TwoTone.Translate, "中文标点改回全角",
+                            if (fullWidth) "已改回，中文键盘打出来是 ，。？！"
+                            else "现在打出来是半角的 , . ? !，点一下改回 ，。？！。键盘菜单里的「全角」「半角」也能换",
+                            onClick = { SettingsPreferences.setPunctuationFullWidth(context, true); fullWidth = true })
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    }
                     var punctuationCandidate by remember {
                         mutableStateOf(SettingsPreferences.isPunctuationCommitsCandidateEnabled(context))
                     }
