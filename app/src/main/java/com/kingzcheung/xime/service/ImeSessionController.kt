@@ -415,13 +415,6 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     /** 这一版候选在 [pressedAt] 时已经看清了没有。 */
     internal fun wasSeen(state: CandidateState, pressedAt: Long) = shownFrame.wasSeen(state.engineRevision, pressedAt)
 
-    /** 候选栏点击按下的那一刻，若刚在 <250 ms 内被停顿整理顶替了已看清（>=250 ms）的首选，取换掉前看见的那一版。 */
-    internal fun candidateSnapshotAtPress(
-        global: Boolean,
-        current: CandidateState = service.candidateState.value,
-        nowMs: Long = android.os.SystemClock.uptimeMillis(),
-    ): CandidateState = resolveTappedCandidateSnapshot(current, shownFrame, global, nowMs)
-
     /**
      * 空格要上屏的那一版候选（[index] 是空格指着的位置）。在按键线程上调用，后面的键都排在它后面。
      *

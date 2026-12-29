@@ -242,17 +242,54 @@ class P0InputCorrectnessRegressionTest {
         frame.onShown(20L, now = 0L, state = seenState)
         frame.onShown(21L, now = 310L, state = swappedState)
 
-        // Finger touches Slot #0 at t=365 ms (55 ms after sudden swap) -> locks onto seenState ("尝试")
-        CandidatePressSnapshot.clear()
-        val effectiveAtDown = resolveTappedCandidateSnapshot(swappedState, frame, global = false, nowMs = 365L)
-        CandidatePressSnapshot.capture(index = 0, global = false, state = effectiveAtDown, nowMs = 365L)
-        val consumed = CandidatePressSnapshot.consume(index = 0, global = false, fallback = swappedState, nowMs = 410L)
-        assertEquals(20L, consumed.engineRevision)
-        assertEquals("尝试", consumed.candidates[0])
-        assertEquals(1, consumed.updatedTapIndex(swappedState, index = 0, global = false, refinedRevision = 21L))
+        fun drawn(state: CandidateState, index: Int) =
+            com.kingzcheung.xime.ui.keyboard.BarWord(index, state.candidates[index], state.candidates)
+
+        // Finger touches Slot #0 at t=365 ms (55 ms after sudden swap) -> aims at seenState ("尝试")
+        val aim = candidateAim(swappedState, frame.recentlyReplaced(), drawn(swappedState, 0), drawn(seenState, 0))!!
+        assertEquals(20L, aim.state.engineRevision)
+        assertEquals("尝试", aim.state.candidates[aim.index])
+        assertEquals(1, aim.state.aimedIndexIn(swappedState, aim.index))
 
         // Once the new frame has been stably visible >= 250 ms (t=600 ms), tapping Slot #0 selects the new frame normally
-        val settledAtDown = resolveTappedCandidateSnapshot(swappedState, frame, global = false, nowMs = 600L)
-        assertEquals(21L, settledAtDown.engineRevision)
+        val settled = candidateAim(swappedState, frame.recentlyReplaced(), drawn(swappedState, 0), null)!!
+        assertEquals(21L, settled.state.engineRevision)
+    }
+
+    /**
+     * 整理在前面插进一个词，手指底下换之前、换之后都是同一个词：上屏的就是它。1.16.14 把旧的一版配上新的一版的序号，
+     * 上屏的是它后面那个。
+     */
+    @Test fun aWordInsertedBeforeTheAimedOneDoesNotShiftTheTapToItsNeighbour() {
+        val before = CandidateState(
+            candidates = listOf("明天下午", "明天", "明天小屋", "名田"),
+            candidateComments = listOf("ming tian xia wu", "ming tian", "ming tian xiao wu", "ming tian"),
+            inputText = "mingtianxiaw", engineInput = "mingtianxiaw", isComposing = true, engineRevision = 30L)
+        val after = before.copy(
+            candidates = listOf("明天下午", "明天", "鸣天", "明天小屋", "名田"),
+            candidateComments = listOf("ming tian xia wu", "ming tian", "ming tian", "ming tian xiao wu", "ming tian"),
+            engineRevision = 31L)
+        CandidatePressSnapshot.clear()
+        CandidatePressSnapshot.capture(index = 3, global = false, state = after, nowMs = 100L)
+        val pressed = CandidatePressSnapshot.consume(index = 3, global = false, fallback = after, nowMs = 160L)
+        val index = pressed.updatedTapIndex(after, index = 3, global = false, refinedRevision = null)!!
+        assertEquals("明天小屋", after.candidates[index])
+        // 旧的一版和新的序号配不到一起，按词找才对。
+        assertEquals("名田", before.candidates[3])
+        assertEquals(3, before.aimedIndexIn(after, 2))
+    }
+
+    /** 连着点词：选掉「我是」以后编码不变，剩下那段的候选刚出来就点「中国人」，照现在这一版选，不作废。 */
+    @Test fun aSecondTapRightAfterChoosingTheFirstWordIsNotDropped() {
+        val whole = CandidateState(candidates = listOf("我是中国人", "我是"), candidateComments = listOf("wo shi zhong guo ren", "wo shi"),
+            inputText = "woshizhongguoren", engineInput = "woshizhongguoren", isComposing = true, engineRevision = 40L)
+        val rest = whole.copy(candidates = listOf("中国人", "中国"), candidateComments = listOf("zhong guo ren", "zhong guo"), engineRevision = 41L)
+        val frame = ShownFrame().apply { onShown(40L, now = 0L, state = whole); onShown(41L, now = 1_000L, state = rest) }
+        assertTrue("旧的一版编码相同，单看编码分不出是不是整理换掉的", frame.seenBeforeReplaced(1_120L) === whole)
+        CandidatePressSnapshot.clear()
+        CandidatePressSnapshot.capture(index = 0, global = false, state = rest, nowMs = 1_120L)
+        val pressed = CandidatePressSnapshot.consume(index = 0, global = false, fallback = rest, nowMs = 1_180L)
+        assertEquals(0, pressed.updatedTapIndex(rest, index = 0, global = false, refinedRevision = null))
+        assertEquals("中国人", pressed.candidates[0])
     }
 }

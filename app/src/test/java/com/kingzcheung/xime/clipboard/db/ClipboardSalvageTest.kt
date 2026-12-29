@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -212,6 +213,32 @@ class ClipboardSalvageTest {
         ClipboardSalvage.forgetAsides(file)
         assertTrue(dir.list()!!.none { ".damaged-" in it })
         assertArrayEquals(before, file.readBytes())
+    }
+
+    /** 新库已经换上、暂存的旧日志还没删时进程没了：下次启动只删旧日志，放回新库旁边会被并进去。 */
+    @Test
+    fun `an old log left over after the swap is not put back beside the new database`() {
+        val base = filled()
+        val database = file.readBytes()
+        val side = File(file.path + "-wal")
+        var log = ByteArray(0)
+        android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE or android.database.sqlite.SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { raw ->
+            raw.rawQuery("PRAGMA wal_autocheckpoint=0", null).use { it.moveToFirst() }
+            raw.execSQL("INSERT INTO clipboard_entries (text, timestamp, isPinned, sensitive, grouped, code) VALUES (?, ?, 0, 0, 0, '')",
+                arrayOf<Any>("只在旧日志里", 900_000L))
+            log = side.readBytes()
+        }
+        assertTrue("旧日志里真有东西", log.isNotEmpty())
+        file.writeBytes(database)
+        side.delete()
+        File(file.path + "-shm").delete()
+        File(file.path + ".replacing-wal").writeBytes(log)
+        assertNull("新库是好的，不用再救", ClipboardSalvage.repair(file))
+        assertTrue(file.parentFile!!.list()!!.none { ".replacing" in it })
+        val after = readBack()
+        assertEquals(base.size, after.size)
+        assertFalse("旧日志不能并进新库", after.values.any { it.text == "只在旧日志里" })
     }
 
     @Test
