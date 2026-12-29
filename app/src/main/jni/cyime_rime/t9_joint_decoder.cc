@@ -2036,7 +2036,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
     T9HelpUnreadWords(o.t9_sentence_model_, kv_ctx, o.t9_ngram_.get(), texts, [&](size_t j, const auto& use) {
       for (const T9Line* line = lines[j].get(); line; line = line->previous.get())
-        if (line->entry) use(line->entry->text, T9DictionaryWeight(*line->entry));
+        if (line->entry) use(line->entry->text, T9DictionaryWeight(*line->entry), line->entry->evidence > 0);
     }, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {

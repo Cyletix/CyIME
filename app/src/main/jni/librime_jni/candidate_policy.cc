@@ -3064,7 +3064,7 @@ class CandidatePolicy : public Filter {
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     T9HelpUnreadWords(word_model_, after_mark ? left : string(run, left.end()), edit_model_.get(), words, [&](size_t j, const auto& use) {
       const auto at = listed.find(words[j]);
-      use(words[j], at == listed.end() ? -std::numeric_limits<double>::infinity() : at->second);
+      use(words[j], at == listed.end() ? -std::numeric_limits<double>::infinity() : at->second, true);  // whether picked is not known here
     }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};

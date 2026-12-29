@@ -41,7 +41,8 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
   for (size_t j = 0; j < texts.size(); ++j) {
     if (!std::isfinite((*scores)[j]) ||
         std::any_of(texts[j].begin(), texts[j].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
-    each_word(j, [&](const std::string& word, double) {
+    each_word(j, [&](const std::string& word, double, bool learned = false) {
+      if (learned) return;  // 婳婳, a name the user has picked: as likely as his picks make it
       for (size_t at = 0; at < word.size();) {
         const auto lead = static_cast<unsigned char>(word[at]);
         const size_t bytes = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
@@ -60,7 +61,7 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
 }
 
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
-// use(word, its T9DictionaryWeight) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
+// use(word, its T9DictionaryWeight, whether the user has picked it) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
@@ -72,7 +73,7 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
     if (std::isfinite((*scores)[j]) && cyime::SaysThingSent(texts[j])) (*scores)[j] += cyime::ThingSentGain();
   if (!ngram) return;
   std::map<std::string, double> counted;
-  const auto note = [&](const std::string& word, double weight) {
+  const auto note = [&](const std::string& word, double weight, bool = false) {
     // Two to eight Han characters.
     if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
     // 二〇二三年 (2026-12-29): no word new to it but another way to write 二零二三年, which is how people write it.
@@ -136,7 +137,7 @@ template <class SentenceOf>
 void T9HelpUnreadSentences(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                            const std::vector<std::string>& texts, SentenceOf sentence, std::vector<double>* scores) {
   T9HelpUnreadWords(model, left_context, ngram, texts, [&](size_t j, const auto& use) {
-    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word));
+    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word), word.evidence > 0);
   }, scores);
 }
 
