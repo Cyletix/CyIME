@@ -49,6 +49,7 @@ import com.kingzcheung.xime.viewmodel.KeyboardViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +73,13 @@ class KeyboardAndSettingsTraversalTest {
 
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
+
+    // 设置首页一打开就去找整句模型（SentenceModelGuarantee，全进程一份）：没有就一直等着重试，后面别的测试的首页会多一行、
+    // 横滑落点全错开（2026-12-29，MenuSwipeBackTest 因此失败）。先放一份，它查到就收工。
+    @Before
+    fun sentenceModelIsThere() {
+        java.io.File(context.filesDir, "rime/t9_ngram.lm").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(1)) }
+    }
 
     @After
     fun tearDown() {
