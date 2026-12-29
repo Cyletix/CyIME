@@ -11,6 +11,8 @@
       上传名和本地文件名不同时写成 本地路径=上传名，例如 ch_PP-OCRv5_det_mobile.onnx=ocr-ppocr-v5-det-mobile.onnx
   py -3 -B scripts\\store\\sync_modelscope.py app [版本]        # 已公开的 GitHub Release 安装包 → 魔搭 app/<版本>/，再写 app/releases.json
       版本默认取 app/build.gradle.kts；优先用本机 app/build/outputs 里哈希相同的包，没有再从 GitHub 下载。打包器发布后自动运行。
+  py -3 -B scripts\\store\\sync_modelscope.py legacy [版本]...  # 文件挪过位置以后，把老版本写死的老位置补回来（默认 1.16.10 到 1.16.13）。
+      只在魔搭仓库里多加几个指向同一份内容的文件名，不重传、不动新位置；要装 git。先加 --dry-run 看清单
   py -3 -B scripts\\store\\sync_modelscope.py check            # 逐个下载魔搭上的副本，核对 sha256
   加 --dry-run 只列出要传的文件，不上传。
 
@@ -24,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -368,6 +371,45 @@ def active_catalog_expectations() -> tuple[dict[str, str], dict[str, str]]:
     return gh_expected, ms_expected
 
 
+def cmd_legacy(args) -> None:
+    """用 git 加文件名：大文件在仓库里只是一小段指针，照抄指针就指向同一份内容，几百 MB 不用下、不用传。"""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import check_downloads
+    copies, lost = check_downloads.legacy_copies(args.versions, check_downloads.hosted())
+    for path in lost:
+        print("魔搭上已经没有这份内容，要从 Release 重新传：", path)
+    if not copies:
+        print("老位置都在，不用补")
+        return
+    token = os.environ.get("MODELSCOPE_API_TOKEN", "").strip()
+    if not token and not args.dry_run:
+        sys.exit("缺少环境变量 MODELSCOPE_API_TOKEN（魔搭 → 账号设置 → 访问令牌）")
+    env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
+    # 令牌只从环境变量给 git，不写进地址和配置文件。
+    git = ["git", "-c", "credential.helper=", "-c",
+           "credential.helper=!f() { echo username=oauth2; echo password=$MODELSCOPE_API_TOKEN; }; f"]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        def run(*command: str) -> None:
+            subprocess.run([*git, *command], check=True, env=env, cwd=repo if repo.is_dir() else None)
+        run("clone", "-q", "--depth", "1", args.remote, str(repo))
+        for path, source in copies.items():
+            target = repo / path
+            if target.exists():
+                sys.exit(f"老位置上已经有文件，停止：{path}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(repo / source, target)
+            print("  ", path, "→ 同", source, f"（{target.stat().st_size} B）")
+        run("add", "--", *copies)
+        run("-c", "user.name=CyIME", "-c", "user.email=cyime@localhost", "commit", "-q", "-m", "keep the old file names for released versions")
+        run("show", "--stat", "--format=%s", "HEAD")
+        if args.dry_run:
+            print(f"--dry-run：{len(copies)} 个老位置没有推上去")
+            return
+        run("push", "-q", "origin", "HEAD")
+    print(f"补好 {len(copies)} 个老位置")
+
+
 def cmd_check(args) -> None:
     bad = 0
     pairs = [(RESOLVE + "store/mirror/" + mirror_path(u), s) for u, s in external_files()]
@@ -450,6 +492,10 @@ def main() -> None:
     a.add_argument("version", nargs="?")
     a.add_argument("--force", action="store_true", help="魔搭上已有更新的版本时仍写这一版的清单")
     a.set_defaults(fn=cmd_app)
+    old = sub.add_parser("legacy")
+    old.add_argument("versions", nargs="*", default=["1.16.10", "1.16.11", "1.16.12", "1.16.13"])
+    old.add_argument("--remote", default=f"https://www.modelscope.cn/{REPO_ID}.git", help=argparse.SUPPRESS)
+    old.set_defaults(fn=cmd_legacy)
     sub.add_parser("check").set_defaults(fn=cmd_check)
     args = parser.parse_args()
     args.fn(args)

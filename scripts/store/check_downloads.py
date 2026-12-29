@@ -8,6 +8,7 @@
   - 魔搭 Cyletix/cyime-model、GitHub Release `models`：和线上文件清单比名字、大小、sha256；
   - 别的站点：只请求开头一个字节，看状态和总长度。
 一个文件的全部线路都断了 → 「下不到」，退出码 1。只断了一部分 → 「少一条线路」，国内线路断了另外写明。
+国内线路断了的，sync_modelscope.py legacy 能把老位置补回来。
 """
 from __future__ import annotations
 
@@ -61,10 +62,20 @@ def catalog_files(text: str) -> list[dict]:
     """Kotlin 模型目录里的每个文件：名字、sha256、大小、全部线路。"""
     text = re.sub(r"(?m)^\s*//.*$", "", text)
     names = {"DownloadMirrors.CYIME_MODELSCOPE": SPACE}
-    names.update(re.findall(r'const val (\w+)\s*=\s*"([^"]+)"', text))
+    names.update(re.findall(r'\bval (\w+)\s*=\s*"([^"]+)"', text))
+    # "$base/文件名" 这种写法。
+    text = re.sub(r"\$\{?(\w+)\}?", lambda m: names.get(m.group(1), m.group()), text)
     def plain(match):
         return '"' + names[match.group(1)] + match.group(2) + '"' if match.group(1) in names else match.group()
     text = re.sub(r'([A-Za-z_][\w.]*)\s*\+\s*"([^"]*)"', plain, text)
+    # 停用的版本（retired = true）不再给人下载，地址断了不算；它们只用来认出手机上已有的文件。
+    kept, at = "", 0
+    for call in re.finditer(r"\bModelVersion\(", text):
+        body = balanced(text, call.end() - 1)
+        if re.search(r"\bretired\s*=\s*true\b", body.split("files =", 1)[0]):
+            kept += text[at:call.end()]
+            at = call.end() + len(body)
+    text = kept + text[at:]
     found = []
     for call in re.finditer(r"\bModelFile\(", text):
         body = balanced(text, call.end() - 1)
@@ -105,6 +116,35 @@ def store_files(text: str) -> list[dict]:
                 walk(value)
     walk(yaml.safe_load(text) if text else None)
     return found
+
+
+def shipped(ref: str) -> list[dict]:
+    """这个版本写死的全部文件。"""
+    files = [f for path in SOURCES for f in catalog_files(show(ref, path))]
+    files += [f for path in STORES for f in store_files(show(ref, path))]
+    if len(files) < 50:
+        sys.exit(f"{ref} 只读出 {len(files)} 个文件，多半是没有这个版本，或者目录的写法变了")
+    return files
+
+
+def legacy_copies(refs: list[str], space: dict[str, tuple[int, str | None]]) -> tuple[dict[str, str], list[str]]:
+    """老版本要、魔搭上没有的位置 → 现在放着同一份内容的位置；内容也找不到的另列。"""
+    where: dict[str, str] = {}
+    for path, (_size, sha) in sorted(space.items(), key=lambda x: (x[0].startswith("store/"), x[0])):
+        if sha:
+            where.setdefault(sha.lower(), path)
+    copies, lost = {}, []
+    for f in (f for ref in refs for f in shipped(ref)):
+        for url in f["urls"]:
+            path = url[len(SPACE):]
+            if not url.startswith(SPACE) or path in space or path in copies or path in lost:
+                continue
+            source = where.get((f["sha"] or "").lower())
+            if source:
+                copies[path] = source
+            else:
+                lost.append(path)
+    return copies, lost
 
 
 def fetch(url: str, **headers) -> tuple[int, dict, bytes]:
@@ -156,11 +196,8 @@ def main() -> int:
         sys.exit("线上文件清单是空的，查不了")
     probes: dict[str, tuple[bool, int | None, str]] = {}
     versions = {}
-    for ref in sys.argv[1:]:
-        files = [f for path in SOURCES for f in catalog_files(show(ref, path))]
-        files += [f for path in STORES for f in store_files(show(ref, path))]
-        if len(files) < 50:
-            sys.exit(f"{ref} 只读出 {len(files)} 个文件，多半是目录的写法变了")
+    for ref in (a for a in sys.argv[1:] if not a.startswith("--")):
+        files = shipped(ref)
         for f in files:
             f["urls"] = [u for url in f["urls"] for u in
                          ([url, url.replace("https://huggingface.co/", "https://hf-mirror.com/", 1)]
@@ -195,6 +232,9 @@ def main() -> int:
     for url in [SPACE + p for p in space if p.endswith("t9_rerank-v1.vocab")]:
         print("清单里有，实际请求：", url[len(SPACE):], probe(url)[2])
 
+    if "--list" in sys.argv:
+        for path, (size, sha) in sorted(space.items()):
+            print("魔搭上有：", path, size, (sha or "")[:12])
     gone = 0
     for ref, files in versions.items():
         seen, dead, fewer, no_domestic, blank = set(), [], [], [], []

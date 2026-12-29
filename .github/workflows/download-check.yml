@@ -7,7 +7,7 @@ on:
       versions: { description: '查哪些版本（标签，空格隔开）', default: '1.16.13 1.16.14', type: string }
   push:
     branches: [ "claude/autodev-*" ]
-    paths: [ "scripts/store/check_downloads.py", ".github/workflows/download-check.yml" ]
+    paths: [ "scripts/store/*.py", ".github/workflows/download-check.yml" ]
 
 permissions:
   contents: read
@@ -20,7 +20,10 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: pip install --break-system-packages pyyaml
-      - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.13 1.16.14} HEAD
+      # 老位置能不能补回来：只试到提交为止，不推。
+      - run: python3 -B scripts/store/sync_modelscope.py --dry-run legacy
+        if: always()
+      - run: python3 scripts/store/check_downloads.py ${VERSIONS:-1.16.13 1.16.14} HEAD --list
         env:
           VERSIONS: ${{ github.event.inputs.versions }}
           GITHUB_TOKEN: ${{ github.token }}
