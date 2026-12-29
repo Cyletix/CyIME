@@ -4732,7 +4732,12 @@ index 953c59c..2650282 100644
  struct DfsState {
    size_t depth_limit;
    size_t predict_word_from_depth;
-@@ -35,14 +104,19 @@ struct DfsState {
+@@ -31,18 +100,24 @@ struct DfsState {
+   // 0 = no lower bound; otherwise only collect entries ending at or beyond
+   // it (T9 incremental compose). DFS recursion is unaffected.
+   size_t min_end_pos = 0;
++  int corrections = 0;
+   Code code;
    vector<double> credibility;
    vector<double> quality_len;
    hash_map<int, DictEntryList> query_result;
@@ -4753,7 +4758,7 @@ index 953c59c..2650282 100644
    }
    bool IsPrefixMatch(const string& prefix) {
      return boost::starts_with(key, prefix);
-@@ -58,11 +132,24 @@ struct DfsState {
+@@ -58,11 +133,24 @@ struct DfsState {
      return true;
    }
    bool ForwardScan(const string& prefix) {
@@ -4778,7 +4783,7 @@ index 953c59c..2650282 100644
    bool Backdate(const string& prefix) {
      DLOG(INFO) << "backdate; prefix: " << prefix;
      if (!accessor->Reset()) {
-@@ -74,7 +161,7 @@ struct DfsState {
+@@ -74,7 +162,7 @@ struct DfsState {
  };
  
  void DfsState::RecruitEntry(size_t pos,
@@ -4787,7 +4792,7 @@ index 953c59c..2650282 100644
    string full_code;
    auto e = UserDictionary::CreateDictEntry(
        key, value, present_tick, credibility.back(), quality_len.back(),
-@@ -98,6 +185,8 @@ void DfsState::RecruitEntry(size_t pos,
+@@ -98,6 +186,8 @@ void DfsState::RecruitEntry(size_t pos,
      } else {
        e->code = code;
      }
@@ -4796,7 +4801,7 @@ index 953c59c..2650282 100644
      DLOG(INFO) << "add entry at pos " << pos;
      query_result[pos].push_back(e);
    }
-@@ -117,6 +206,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
+@@ -117,6 +207,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
    cache_.SortRange(start, count);
  }
  
@@ -4821,7 +4826,7 @@ index 953c59c..2650282 100644
  void UserDictEntryIterator::AddFilter(DictEntryFilter filter) {
    DictEntryFilterBinder::AddFilter(filter);
    // the introduced filter could invalidate the current or even all the
-@@ -169,8 +276,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
+@@ -169,8 +277,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
    prism_ = prism;
  }
  
@@ -4900,7 +4905,7 @@ index 953c59c..2650282 100644
      return false;
    if (!db_->loaded() && !db_->Open()) {
      // try to recover managed db in available work thread
-@@ -182,10 +358,92 @@ bool UserDictionary::Load() {
+@@ -182,10 +359,92 @@ bool UserDictionary::Load() {
      }
      return false;
    }
@@ -4994,7 +4999,7 @@ index 953c59c..2650282 100644
    return db_ && !db_->disabled() && db_->loaded();
  }
  
-@@ -216,17 +474,37 @@ bool UserDictionary::readonly() const {
+@@ -216,17 +475,37 @@ bool UserDictionary::readonly() const {
  // note that backdating works only for normal or fuzzy spellings, but not for
  // abbreviations such as 'shsh' in the previous example.
  
@@ -5033,7 +5038,7 @@ index 953c59c..2650282 100644
      DLOG(INFO) << "prefix: '" << current_prefix << "'"
                 << ", syll_id: " << spelling.first
                 << ", num_spellings: " << spelling.second.size();
-@@ -235,17 +513,80 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -235,39 +514,112 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -5095,6 +5100,9 @@ index 953c59c..2650282 100644
 +      // (Not where only words typed one way are followed: there the initial is another way, and there are few.)
 +      if (i > 0 && props->type >= kAbbreviation && typed_taken && !unmixed)
          continue;
++      if (props->is_correction && syll_graph.cyime_max_word_corrections >= 0 &&
++          state->corrections >= syll_graph.cyime_max_word_corrections)
++        continue;
 +      if (props->is_correction && ((props->cyime_edit && !syll_graph.cyime_edits) ||
 +                                   (syll_graph.cyime_word_correction_most >= 0 &&
 +                                    props->cyime_touch_cost > syll_graph.cyime_word_correction_most)))
@@ -5108,6 +5116,8 @@ index 953c59c..2650282 100644
 +      }
 +      if (!props->is_correction)
 +        typed_taken = true;
++      const int edge_correction = props->is_correction ? 1 : 0;
++      state->corrections += edge_correction;
        state->credibility.push_back(state->credibility.back() +
                                     props->credibility);
        size_t end_pos = props->end_pos;
@@ -5117,7 +5127,12 @@ index 953c59c..2650282 100644
        double delta_quality_len =
            (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
        state->quality_len.push_back(state->quality_len.back() +
-@@ -256,18 +597,20 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+                                    delta_quality_len);
+-      BOOST_SCOPE_EXIT((&state)) {
++      BOOST_SCOPE_EXIT((&state)(edge_correction)) {
++        state->corrections -= edge_correction;
+         state->credibility.pop_back();
+         state->quality_len.pop_back();
        }
        BOOST_SCOPE_EXIT_END
        DLOG(INFO) << "edge: [" << current_pos << ", " << end_pos << ")";
@@ -5129,8 +5144,11 @@ index 953c59c..2650282 100644
        }
 -      while (state->IsExactMatch(prefix)) {  // 'b |e ' vs. 'b e \tBe'
 +      scanned = false;
++      const bool too_short = state->corrections > 0 && syll_graph.cyime_corrected_word_min_syllables > 0 &&
++                             static_cast<int>(state->depth()) < syll_graph.cyime_corrected_word_min_syllables;
 +      while (!lone_initial && state->IsExactMatch(prefix)) {  // 'b |e ' vs. 'b e \tBe'
-         if (state->min_end_pos == 0 || end_pos >= state->min_end_pos) {
+-        if (state->min_end_pos == 0 || end_pos >= state->min_end_pos) {
++        if (!too_short && (state->min_end_pos == 0 || end_pos >= state->min_end_pos)) {
            state->RecruitEntry(end_pos);
          }
          if (!state->NextEntry())  // reached the end of db
@@ -5140,7 +5158,7 @@ index 953c59c..2650282 100644
        auto next_index = syll_graph.indices.find(end_pos);
        if (next_index == syll_graph.indices.end()) {
          // reached the end of input, predict word if requested
-@@ -302,12 +645,71 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -302,12 +654,71 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
          }
        }
      }
@@ -5212,7 +5230,7 @@ index 953c59c..2650282 100644
  static an<UserDictEntryCollector> collect(
      hash_map<int, DictEntryList>* source) {
    auto result = New<UserDictEntryCollector>();
-@@ -317,6 +719,21 @@ static an<UserDictEntryCollector> collect(
+@@ -317,6 +728,21 @@ static an<UserDictEntryCollector> collect(
    return result;
  }
  
@@ -5234,7 +5252,7 @@ index 953c59c..2650282 100644
  an<UserDictEntryCollector> UserDictionary::Lookup(
      const SyllableGraph& syll_graph,
      size_t start_pos,
-@@ -327,21 +744,47 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
+@@ -327,21 +753,47 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
    if (!table_ || !prism_ || !loaded() ||
        start_pos >= syll_graph.interpreted_length)
      return nullptr;
@@ -5287,7 +5305,7 @@ index 953c59c..2650282 100644
    for (auto& v : state.query_result) {
      auto& entries = v.second;
      entries.Sort();
-@@ -368,6 +811,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
+@@ -368,6 +820,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                     bool predictive,
                                     size_t limit,
                                     string* resume_key) {
@@ -5297,7 +5315,7 @@ index 953c59c..2650282 100644
    TickCount present_tick = tick_ + 1;
    size_t len = input.length();
    size_t start = result->cache_size();
-@@ -430,9 +876,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
+@@ -430,9 +885,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
    return UpdateEntry(entry, commits, "");
  }
  
@@ -5552,7 +5570,7 @@ index 953c59c..2650282 100644
    string code_str(entry.custom_code);
    if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
      return false;
-@@ -448,23 +1139,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
+@@ -448,23 +1148,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
      key.insert(0, new_entry_prefix);
    }
    if (commits > 0) {
@@ -5659,7 +5677,7 @@ index 953c59c..2650282 100644
    tick_ += increment;
    try {
      return db_->MetaUpdate("/tick", std::to_string(tick_));
-@@ -496,6 +1268,18 @@ bool UserDictionary::NewTransaction() {
+@@ -496,6 +1277,18 @@ bool UserDictionary::NewTransaction() {
    if (!db)
      return false;
    CommitPendingTransaction();
@@ -5678,7 +5696,7 @@ index 953c59c..2650282 100644
    transaction_time_ = time(NULL);
    return db->BeginTransaction();
  }
-@@ -506,7 +1290,26 @@ bool UserDictionary::RevertRecentTransaction() {
+@@ -506,7 +1299,26 @@ bool UserDictionary::RevertRecentTransaction() {
      return false;
    if (time(NULL) - transaction_time_ > 3 /*seconds*/)
      return false;
@@ -5706,7 +5724,7 @@ index 953c59c..2650282 100644
  }
  
  bool UserDictionary::CommitPendingTransaction() {
-@@ -522,10 +1325,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
+@@ -522,10 +1334,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
      return false;
    result->clear();
    for (const SyllableId& syllable_id : code) {
@@ -5718,7 +5736,7 @@ index 953c59c..2650282 100644
      if (spelling.empty()) {
        LOG(ERROR) << "Error translating syllable_id '" << syllable_id << "'.";
        result->clear();
-@@ -565,6 +1365,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
+@@ -565,6 +1374,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
    e = New<DictEntry>();
    e->text = key.substr(separator_pos + 1);
    e->commit_count = v.commits;
