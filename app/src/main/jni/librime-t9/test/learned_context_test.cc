@@ -182,6 +182,35 @@ TEST(LearnedContext, ForgottenAndPutBack) {
   EXPECT_EQ(learned.Bonus("很有", "异议", 5e-5), 0.0);
 }
 
+// Picked a character at a time, a word leaves what followed what inside it: forgotten with the word, or it is built again.
+TEST(LearnedContext, AForgottenWordTakesItsPiecesAlong) {
+  LearnedContext learned;
+  learned.Add("我是", "刘", 1.0, 1);
+  learned.Add("我是刘", "紫", 1.0, 2);
+  learned.Add("我是刘紫", "陌", 1.0, 3);
+  learned.Add("我姓刘", "先生", 1.0, 4);
+  learned.Add("买了紫", "薯", 1.0, 5);
+  const auto has = [&](const char* key, const char* word) {
+    const auto* place = learned.Find(key);
+    if (place) for (const auto& entry : place->words) if (entry.first == word) return true;
+    return false;
+  };
+  ASSERT_TRUE(has("1刘", "紫") && has("2是刘", "紫") && has("1紫", "陌") && has("2刘紫", "陌"));
+  learned.Forget("刘紫陌");
+  EXPECT_FALSE(has("1刘", "紫") || has("1紫", "陌") || has("2刘紫", "陌"));
+  EXPECT_TRUE(has("1刘", "先生") && has("1紫", "薯") && has("1是", "刘")) << "what goes on otherwise stays";
+  EXPECT_TRUE(learned.Forget("").empty());
+  EXPECT_TRUE(has("1刘", "先生"));
+  // The first words of a text: 刘 at the start goes with 刘紫陌 only when the word begins there.
+  LearnedContext start;
+  start.Add("", "刘", 1.0, 1);
+  start.Add("", "紫", 1.0, 2);
+  start.Forget("刘紫陌");
+  const auto* place = start.Find("1^");
+  ASSERT_NE(place, nullptr) << "a single character at the start of a text is no piece of the word";
+  EXPECT_EQ(place->words.size(), 2u);
+}
+
 TEST(LearnedContext, TwoDevicesMergeWordByWord) {
   LearnedContext here, there;
   for (int i = 0; i < 3; ++i) here.Add("没有", "异议", 1.0, 10 + i);
