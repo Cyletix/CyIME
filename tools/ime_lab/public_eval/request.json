@@ -1,20 +1,12 @@
 {
  "half": "tune",
- "every": 2,
- "shards": 6,
+ "every": 3,
+ "shards": 4,
  "list": 5,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "pool": true,
  "dump": true,
  "runs": [
-  {
-   "tag": "base",
-   "ref": "b905a626230ccbd312c39bc1a42de106482190ba",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   }
-  }
+  {"tag": "base", "ref": "b905a626230ccbd312c39bc1a42de106482190ba", "files": {"t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm", "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"}}
  ],
- "cases": "spoken-cases.tsv"
+ "cases": "everyday-cases.tsv"
 }
