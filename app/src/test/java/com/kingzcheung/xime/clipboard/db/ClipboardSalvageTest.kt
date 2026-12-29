@@ -203,60 +203,33 @@ class ClipboardSalvageTest {
         assertEquals(listOf("${file.name}.damaged-${35 * day}.kept"), dir.list()!!.filter { it.endsWith(".kept") || it.endsWith(".salvage") })
     }
 
+    /** 新库已经换上、暂存的旧日志还没删时进程没了：下次启动只删旧日志，放回新库旁边会被并进去。 */
     @Test
-<<<<<<< ours
-||||||| base
-    fun `clearing the history forgets the damaged copies and nothing else`() {
-        filled()
-        val dir = file.parentFile!!
-        File(dir, "${file.name}.damaged-1.kept").writeText("text")
-        File(dir, "${file.name}.damaged-1.kept-wal").writeText("text")
-        val before = file.readBytes()
-        ClipboardSalvage.forgetAsides(file)
-        assertTrue(dir.list()!!.none { ".damaged-" in it })
-        assertArrayEquals(before, file.readBytes())
-    }
-
-    @Test
-=======
-    fun `clearing the history forgets the damaged copies and nothing else`() {
-        filled()
-        val dir = file.parentFile!!
-        File(dir, "${file.name}.damaged-1.kept").writeText("text")
-        File(dir, "${file.name}.damaged-1.kept-wal").writeText("text")
-        val before = file.readBytes()
-        ClipboardSalvage.forgetAsides(file)
-        assertTrue(dir.list()!!.none { ".damaged-" in it })
-        assertArrayEquals(before, file.readBytes())
-    }
-
-    /** 新库已经换上、旧日志还没删时进程没了：下次启动只删旧日志，不能放回新库旁边。 */
-    @Test
-    fun `an interruption right after the swap keeps the rebuilt database`() {
-        filled()
-        val wal = File(file.path + "-wal")
-        if (!wal.isFile || wal.length() == 0L) wal.writeBytes(ByteArray(4152) { 7 })
-        val leaf = file.readBytes().let { bytes -> (1 until bytes.size / 4096).first { bytes[it * 4096].toInt() == 13 } }
-        RandomAccessFile(file, "rw").use { it.seek(leaf * 4096L); it.write(ByteArray(4096)) }
-        try {
-            ClipboardSalvage.beforeReplaceHookForTest = { stage ->
-                if (stage == "after_replace") throw RuntimeException("simulated crash right after the swap")
-            }
-            assertTrue(runCatching { ClipboardSalvage.repair(file) }.isFailure)
-        } finally {
-            ClipboardSalvage.beforeReplaceHookForTest = null
+    fun `an old log left over after the swap is not put back beside the new database`() {
+        val base = filled()
+        val database = file.readBytes()
+        val side = File(file.path + "-wal")
+        var log = ByteArray(0)
+        android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE or android.database.sqlite.SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { raw ->
+            raw.rawQuery("PRAGMA wal_autocheckpoint=0", null).use { it.moveToFirst() }
+            raw.execSQL("INSERT INTO clipboard_entries (text, timestamp, isPinned, sensitive, grouped, code) VALUES (?, ?, 0, 0, 0, '')",
+                arrayOf<Any>("只在旧日志里", 900_000L))
+            log = side.readBytes()
         }
-        val rebuilt = file.readBytes()
-        assertTrue("旧日志还暂存着", file.parentFile!!.list()!!.any { ".replacing" in it })
+        assertTrue("旧日志里真有东西", log.isNotEmpty())
+        file.writeBytes(database)
+        side.delete()
+        File(file.path + "-shm").delete()
+        File(file.path + ".replacing-wal").writeBytes(log)
         assertNull("新库是好的，不用再救", ClipboardSalvage.repair(file))
-        assertArrayEquals(rebuilt, file.readBytes())
-        assertFalse("旧日志不能回到新库旁边", wal.isFile)
-        assertTrue(file.parentFile!!.list()!!.none { ".replacing" in it || ".rebuilt" in it })
-        assertTrue(readBack().size >= 300)
+        assertTrue(file.parentFile!!.list()!!.none { ".replacing" in it })
+        val after = readBack()
+        assertEquals(base.size, after.size)
+        assertFalse("旧日志不能并进新库", after.values.any { it.text == "只在旧日志里" })
     }
 
     @Test
->>>>>>> theirs
     fun `wal-only records survive interruption after side files are stashed`() {
         val base = filled()
         // 再写入 6 条仅停留在 WAL、未 checkpoint 进主文件的记录，并在关闭连接触发自动 checkpoint 前抓取真实崩溃现场快照

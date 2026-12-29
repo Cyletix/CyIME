@@ -105,7 +105,6 @@ internal object ClipboardSalvage {
         }
         beforeReplaceHookForTest?.invoke("after_side_stash")
         return if (replaceFile(ready, file)) {
-            beforeReplaceHookForTest?.invoke("after_replace")
             removeAll(stash)
             removeAll(ready)
             true
