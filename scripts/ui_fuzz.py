@@ -213,6 +213,7 @@ class Fuzz:
         if "Error" in started:
             self.log("打不开", " ".join(self.target), started.strip()[-200:])
         time.sleep(1.5)
+        self.field, dump = None, ""  # 不拿上一局的位置去点
         for _ in range(6):
             dump = d.sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
             # 「给旧版安卓做的」「不是正式安装包」这类弹窗挡着输入框
@@ -228,7 +229,14 @@ class Fuzz:
                 break
             time.sleep(1)
         self.tap_field()
-        return self.wait_keyboard(12)
+        if self.wait_keyboard(12):
+            return True
+        # 是测试没点到输入框，还是真的弹不出来：当时在前面的窗口、屏幕上的字、系统记的输入法状态。
+        self.log("没弹出来时", " ".join(d.sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -3; dumpsys input_method | "
+                 "grep -E 'mInputShown|mServedView|mCurMethodId|mCurId|mShowRequested|mLastBindTime|mHaveConnection|mBoundToMethod' | head -9; "
+                 f"settings get secure default_input_method; pidof {PACKAGE}", timeout=30).split())[:900])
+        print("屏幕上", re.findall(r'(?:text|content-desc)="([^"]{1,40})"', dump)[:25], flush=True)
+        return False
 
     def tap_field(self):
         if self.field:
