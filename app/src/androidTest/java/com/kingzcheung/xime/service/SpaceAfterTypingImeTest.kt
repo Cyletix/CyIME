@@ -252,8 +252,10 @@ class SpaceAfterTypingImeTest {
         var tested = false
         beforeKeyboard = { context ->
             val rime = java.io.File(context.filesDir, "rime")
-            val files = listOf("t9_ngram.lm", "t9_rerank.onnx").map { java.io.File(rime, it) }
-            if (files.all { it.isFile }) {
+            val needed = listOf("t9_ngram.lm", "t9_rerank.onnx").map { java.io.File(rime, it) }
+            if (needed.all { it.isFile }) {
+                // 没有下载的词组模型时引擎退到安装包自带的那份（1.16.14 起），一起拿走才是「没有」。
+                val files = needed + listOf(java.io.File(rime, "t9_ngram_builtin.lm")).filter { it.isFile }
                 val engine = com.kingzcheung.xime.rime.RimeEngine.getInstance()
                 val away = files.map { java.io.File(rime, it.name + ".away") }
                 files.zip(away).forEach { (from, to) -> assertTrue(from.renameTo(to)) }

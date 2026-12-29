@@ -2614,6 +2614,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // 1247 sentences less (51775954350), for the average hides the one place that is wrong.
     static const double wide_below = knob("CYIME_WIDE_BELOW", -11);
     bool widen = true;
+    // Where they read better than this a pause in two steps (T9LeaveRest) shows what this pass found and leaves the rest for
+    // the second: what a slip has spoilt mostly reads worse, and is not worth showing.
+    static const double leaves_above = knob("CYIME_LEAVES_ABOVE", -13);
+    bool leaves = false, rest_left = false;
     // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
     // than the wider pass, and cut short it leaves what there was.
     const auto has_time = [&] { return poor ? T9SearchHasTime() : T9SearchMayGoOn(); };
@@ -2883,7 +2887,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
           constexpr double kShare = 2.05;
           const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
-          widen = (best->score + ahead) / static_cast<double>(best->code.size()) < wide_below;
+          const double each = (best->score + ahead) / static_cast<double>(best->code.size());
+          widen = each < wide_below;
+          leaves = !before_last_key && each > leaves_above &&
+                   (widen || ((wide_slips || slip_sentences) && T9HasTouchCosts(q.syllables)));
         }
       }
       auto& finished = states[total];
@@ -2901,9 +2908,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
       found_by_search = true;
       if (pass) search_partial = false;
+      if (leaves && T9LeaveRest()) { rest_left = slips_searched = slips_partial = true; break; }
     }
     if (!slips_searched && found_by_search && !search_failed) search_slips();
-    if (!search_failed) search_edits();
+    if (!search_failed && !rest_left) search_edits();
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
   }

@@ -304,6 +304,7 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
             },
             onRightCommitUndone = { currentKeyboardCallbacks?.onT9RightCommitUndone?.invoke(it) },
             candidateTransform = { currentKeyboardCallbacks?.onTCandidateTransform?.invoke(it) },
+            pageOpen = { candidatePageExpanded.value },
             listWaiting = { currentKeyboardCallbacks?.t9ListWaiting?.invoke() == true },
         ).also {
             retainedT9Controller = it
