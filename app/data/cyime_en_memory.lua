@@ -144,7 +144,9 @@ local function init(env)
         local text, input = ctx:get_commit_text(), ctx.input
         if text:match("^%a+$") then undemote(text) end
         if #text >= 2 and #text <= 40 and text:match("^%a+$") and text:find("%u") and text:lower() == input:lower() then
-            remember(text)
+            -- 大写字母已经直接上屏、这里只是后半截（P 后面的 ayPal，after_capital.h）：不是一个词，不记。
+            local before = ctx:get_property("cyime_left_context") or ""
+            if not (before:match("%u$") and not before:match("%w%u$") and text:match("^%l")) then remember(text) end
         elseif #text <= 52 and text:match("^%a+%d+$") and text:lower():sub(1, #input) == input:lower() then
             -- A remembered word with digits (Abc123) picked again moves to the newest.
             for _, w in ipairs(load_words()) do
