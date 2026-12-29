@@ -6,6 +6,7 @@
   剩  点前 0～2 个字的读音，再点一个只盖住一部分的候选，剩下的键一个不多一个不少（2026-12-27，RailPickProbe.java）
   读  点前 1～3 个字的读音，前 30 个候选没有停在点过的读音中间的，点停在前面某个读音末尾的，后面点过的读音都还在（2026-12-27，RailMatchProbe.java）
   改  光标移回编码中间改过一个键，再点前一截的候选，后面的键都在，退格一次撤得回来（同一个程序）
+  列  左栏列的读音，按着的键拼得出来；开着「九键打字时纠错」时只许差按偏的那一个键，而且按偏的词的读音要在（2026-12-29，RailListProbe.java）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/rail_check.py 工作目录
@@ -47,6 +48,13 @@ LEFT = ["can guan ping fen k yi da dao", "tui jian yi jia ren j xiao fei shi", "
 # 读音对得上：以前点了 gan、jue 还列「柑橘 gan ju」，点 que、shi、hen 后选「去恶 qu e」把 shi 也吃掉。
 MATCH = ["gan jue fen shu you dian di", "que shi hen duo", "ting shuo guo de", "bu yuan de di fang", "liao jie ta de fen si",
          "wo song ni hui jia"]
+
+# 左栏列什么。1.16.14 把每个候选的第一个音节都放上来：打「我们」最上面是 yong、zong，打 smshi 最上面是 shen，点下去吃掉后面的键。
+LIST = ["wo men|我们", "tu dou|土豆", "zhu dong|主动", "gu ding|固定", "hu die|蝴蝶", "ao men|澳门", "ni hao|你好", "jin tian|今天",
+        "s m s hi|什么时候", "s bu s|是不是", "z h r m g h g|中华人民共和国", "w z bu zhi dao|我真不知道", "x z q na li|现在去哪里"]
+# 开着打字时纠错：按偏一个键打出来、首选就是那个词的，它的读音要在左栏。
+SLIPPED = [("95424", "我还", "wo|2"), ("733546", "森林", "sen|3"), ("466558", "工具", "gong|4"), ("845634", "天地", "tian|4"),
+           ("976934", "因为", "yin|3"), ("866558", "痛苦", "tong|4"), ("29649426", "从小", "cong|4")]
 
 
 def main() -> int:
@@ -114,6 +122,22 @@ def main() -> int:
               f"候选停在读音中间：{total[4]} / {total[2]}；点前面的读音，剩下的不对：{total[10]} / {total[8]}", sep="\n")
         print(*[row for row in rows if row.startswith(("SHORT ", "FLICK ", "EDITED "))], f"编码中间改过再选前一截，后面的键不对：{total[16]} / {total[14]}", sep="\n")
         left_wrong += int(total[4]) + int(total[10]) + int(total[12]) + int(total[16])
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-cp", str(classes), "-d", str(classes), str(lab / "host_replay/RailListProbe.java")],
+                       check=True, stderr=subprocess.DEVNULL)
+        typed = [(digits(letters.replace(" ", "")), word, "-") for letters, word in (case.split("|") for case in LIST)]
+        for neighbor, cases in (("false", typed), ("true", typed + SLIPPED)):
+            shutil.rmtree(user)
+            shutil.copytree(work / "tpl", user, symlinks=True)
+            (run / "list.tsv").write_text("".join("\t".join(case) + "\n" for case in cases), encoding="utf-8")
+            result = subprocess.run(["java", f"-Dneighbor={neighbor}", "-Dfile.encoding=UTF-8", "-cp", str(classes), "RailListProbe", libraries["engine"],
+                                     str(user), str(run / "list.tsv")], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            rows = result.stdout.decode("utf-8", "replace").splitlines()
+            total = next((row.split() for row in rows if row.startswith("TOTAL ")), None)
+            if not total or int(total[1]) != len(cases):
+                raise SystemExit("左栏列的读音那几条没跑完")
+            print(*[row for row in rows if row.startswith(("ODD ", "MISS "))],
+                  f"左栏的读音（打字时纠错{'开' if neighbor == 'true' else '关'}）：对不上的 {total[3]}，该有没有的 {total[5]} / {total[1]}", sep="\n")
+            left_wrong += int(total[3]) + int(total[5])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
     bad += left_wrong
     return 1 if bad else 0

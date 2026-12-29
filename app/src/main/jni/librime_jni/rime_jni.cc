@@ -421,8 +421,28 @@ public:
                 }
             }
             result.t9SyllableOptions = t9FirstSyllableOptionsJoined(
-                t9proc, panelDigits, 20, result.t9PanelState, &result.candidates);
+                t9proc, panelDigits, 20, result.t9PanelState, &result.candidates, &result.corrections);
         }
+    }
+
+    // The first syllable (code) of a corrected candidate stands on as many keys as it is spelt with, one of them another:
+    // so says its own mark (typed=read), or the whole reading is the keys typed but for that one.
+    static bool OneKeySlip(const std::string& code, const std::string& marks, const std::string& reading, const std::string& digits) {
+        const auto other_keys = [&digits](const std::string& keys) {
+            size_t changed = 0;
+            for (size_t i = 0; i < keys.size(); ++i) changed += keys[i] != digits[i];
+            return changed;
+        };
+        if (code.size() > digits.size() || other_keys(code) != 1) return false;
+        if (marks.find('=') == code.size() && digits.compare(0, code.size(), marks, 0, code.size()) == 0) return true;
+        std::string whole;
+        std::istringstream syllables(reading);
+        for (std::string syllable; syllables >> syllable;) {
+            const auto keys = rime::T9PinyinMap::Instance().PinyinToDigitCode(syllable);
+            if (!keys) return false;
+            whole += *keys;
+        }
+        return whole.size() == digits.size() && other_keys(whole) == 1;
     }
 
     std::string t9FirstSyllableOptionsJoined(
@@ -430,14 +450,17 @@ public:
         const std::string& panelDigits,
         int maxResults,
         const std::string& panelState,
-        const std::vector<std::pair<std::string, std::string>>* knownCandidates
+        const std::vector<std::pair<std::string, std::string>>* knownCandidates,
+        const std::vector<std::string>* knownMarks
     ) {
         if (!t9proc) return "";
         std::vector<std::string> options;
         t9proc->GetFirstSyllableOptions(panelDigits, maxResults, options);
         if (!panelDigits.empty() && panelState.rfind("INPUT;", 0) == 0) {
             std::vector<std::pair<std::string, std::string>> fetched;
+            std::vector<std::string> fetchedMarks;
             const auto* cands = knownCandidates;
+            const auto* marks = knownMarks;
             if (!cands && rime && session_id_) {
                 RIME_STRUCT(RimeContext, ctx);
                 if (rime->get_context(session_id_, &ctx)) {
@@ -446,11 +469,13 @@ public:
                             ctx.menu.candidates[i].text ? ctx.menu.candidates[i].text : "",
                             ctx.menu.candidates[i].comment ? ctx.menu.candidates[i].comment : "");
                     }
+                    fetchedMarks = correctionMarks(ctx.menu.page_no * ctx.menu.page_size, ctx.menu.num_candidates);
                     rime->free_context(&ctx);
                 }
                 cands = &fetched;
+                marks = &fetchedMarks;
             }
-            if (cands && !cands->empty()) {
+            if (cands && marks && !cands->empty()) {
                 static const std::set<std::string> kValidSyllables(
                     rime::T9PinyinMap::PinyinList().begin(), rime::T9PinyinMap::PinyinList().end());
                 auto option_len = [](const std::string& item) -> size_t {
@@ -463,15 +488,19 @@ public:
                         return item.compare(0, prefix.size(), prefix) == 0;
                     });
                 };
-                const size_t limit = std::min<size_t>(cands->size(), 10);
+                const size_t limit = std::min<size_t>({cands->size(), marks->size(), 10});
                 for (size_t ci = 0; ci < limit; ++ci) {
+                    if ((*marks)[ci].find('=') == std::string::npos) continue;
                     const std::string norm = rime::NormalizePinyinComment((*cands)[ci].second);
                     if (norm.empty()) continue;
                     const size_t sp = norm.find(' ');
                     const std::string first_py = sp == std::string::npos ? norm : norm.substr(0, sp);
                     if (first_py.empty() || !kValidSyllables.count(first_py) || has_pinyin(first_py)) continue;
                     const auto code = rime::T9PinyinMap::Instance().PinyinToDigitCode(first_py);
-                    if (!code || code->empty() || code->size() > panelDigits.size()) continue;
+                    // Only a first syllable read off one slipped key (huan for 4825): tapping it takes as many keys as it is
+                    // spelt with. The first syllable of any other candidate may stand for fewer (什么时候 for smshi: shen
+                    // would swallow "smsh"; 永恩 for 96636 put yong above wo, 1.16.14).
+                    if (!code || code->empty() || !OneKeySlip(*code, (*marks)[ci], norm, panelDigits)) continue;
                     const std::string entry = first_py + "|" + std::to_string(code->size());
                     auto pos = ci == 0 ? options.begin()
                         : std::find_if(options.begin(), options.end(), [&](const std::string& item) {
@@ -4981,7 +5010,7 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9GetFirstSyllableOptions(
     std::string digit_str(digits);
     env->ReleaseStringUTFChars(j_digits, digits);
     std::string result = Rime::Instance().t9FirstSyllableOptionsJoined(
-        proc, digit_str, j_max_results, proc->GetLeftPanelState(), nullptr);
+        proc, digit_str, j_max_results, proc->GetLeftPanelState(), nullptr, nullptr);
     return env->NewStringUTF(result.c_str());
 }
 

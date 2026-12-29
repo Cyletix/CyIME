@@ -58,6 +58,7 @@ public final class RimeEngine {
     public native void nativeT9FlushRimeInput();
     public native void nativeT9ClearComposition(int mode);
     public native boolean nativeT9SelectPinyinDirect(String pinyin, int digitLength);
+    public native String nativeT9GetFirstSyllableOptions(String digits, int maxResults);
     public native boolean nativeT9SelectCandidate(String pinyin, String text, int textLength);
     public native boolean nativeT9LeavesDigits(String text);
     public native boolean nativeT9FixLetter(String letter);
