@@ -40,7 +40,13 @@ class SettingsJumpScrollTest {
     private lateinit var to: LazyListState
     private lateinit var nav: NavHostController
 
-    private fun jumpTo(key: String) = SettingsSearchFocus.open(SettingsSearchEntry(key, "测试", "to", anchor = key))
+    /** 测试钟自己走时，改过的状态要先通知出去，不然钟走完了才重组。 */
+    private fun change(block: () -> Unit) {
+        rule.runOnIdle { block(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+    }
+
+    private fun jumpTo(key: String, leavesPage: Boolean = false) =
+        SettingsSearchFocus.open(SettingsSearchEntry(key, "测试", "to", anchor = key))
 
     @Composable
     private fun Page(state: LazyListState, target: Int, name: String, itemHeight: Int = 90) =
@@ -64,18 +70,18 @@ class SettingsJumpScrollTest {
         }
         rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
-        rule.runOnIdle { from.dispatchRawDelta(500f) }
+        change { from.dispatchRawDelta(500f) }
         rule.mainClock.advanceTimeBy(500)
         val before = rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset }
         assertTrue("先往下翻了一截", before.first > 0)
 
-        rule.runOnIdle { jumpTo("别页的一项"); nav.navigate("to") }
+        change { jumpTo("别页的一项", leavesPage = true); nav.navigate("to") }
         rule.mainClock.advanceTimeBy(3_000)
         rule.waitForIdle()
         rule.onNodeWithTag("settings-search-anchor:别页的一项").assertIsDisplayed()
         assertNull(SettingsSearchFocus.request)
 
-        rule.runOnIdle { nav.popBackStack() }
+        change { nav.popBackStack() }
         rule.mainClock.advanceTimeBy(3_000)
         rule.waitForIdle()
         assertEquals("返回后还在点的地方", before, rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset })
@@ -86,11 +92,56 @@ class SettingsJumpScrollTest {
         rule.setContent { MaterialTheme { from = rememberSettingsSearchListState(); Page(from, 50, "本页的一项") } }
         rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
-        rule.runOnIdle { jumpTo("本页的一项") }
+        change { jumpTo("本页的一项") }
         rule.mainClock.advanceTimeBy(3_000)
         rule.waitForIdle()
         rule.onNodeWithTag("settings-search-anchor:本页的一项").assertIsDisplayed()
         assertNull(SettingsSearchFocus.request)
+    }
+
+    /** 要找的那一项在上面、已经滚出去了：不能一路翻到底停住。 */
+    @Test fun aJumpUpwardsWithinThePageFindsIt() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { MaterialTheme { from = rememberSettingsSearchListState(); Page(from, 5, "本页的一项") } }
+        rule.mainClock.advanceTimeBy(500)
+        change { from.dispatchRawDelta(3_000f) }
+        rule.mainClock.advanceTimeBy(500)
+        assertTrue(rule.runOnIdle { from.firstVisibleItemIndex } > 20)
+        change { jumpTo("本页的一项") }
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-search-anchor:本页的一项").assertIsDisplayed()
+        // 这一页没有的：翻完放回原处。
+        val before = rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset }
+        change { jumpTo("哪里都没有的一项") }
+        rule.mainClock.advanceTimeBy(4_000)
+        assertEquals(before, rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset })
+    }
+
+    /** 跳过去还没找到就返回：原来那一页重新出来，不能接着替别的页往下翻。 */
+    @Test fun comingBackBeforeTheItemWasFoundKeepsThePlace() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            MaterialTheme {
+                nav = rememberNavController()
+                NavHost(nav, "from") {
+                    composable("from") { from = rememberSettingsSearchListState(); Page(from, 50, "本页的一项") }
+                    composable("to") { to = rememberSettingsSearchListState(); Page(to, 40, "别的一项") }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        change { from.dispatchRawDelta(500f) }
+        rule.mainClock.advanceTimeBy(500)
+        val before = rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset }
+        Thread.sleep(5)
+        change { jumpTo("没有的一项", leavesPage = true); nav.navigate("to") }
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        change { nav.popBackStack() }
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        assertEquals(before, rule.runOnIdle { from.firstVisibleItemIndex to from.firstVisibleItemScrollOffset })
     }
 
     /** 每翻一屏的八成；要找的那一项在哪个位置，都不能停在它上面。 */
@@ -104,7 +155,7 @@ class SettingsJumpScrollTest {
             }
         }
         for (index in 1..24) {
-            rule.runOnIdle { jumpTo("第几项"); target.intValue = index }
+            change { jumpTo("第几项"); target.intValue = index }
             rule.mainClock.advanceTimeBy(3_000)
             rule.waitForIdle()
             rule.onNodeWithTag("settings-search-anchor:第几项").assertIsDisplayed()
