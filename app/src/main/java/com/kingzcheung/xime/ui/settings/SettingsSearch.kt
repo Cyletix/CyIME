@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -23,10 +24,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -933,14 +937,17 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     val scope = rememberCoroutineScope()
     var size by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    DisposableEffect(key) {
-        SettingsSearchFocus.register(key)
-        onDispose { SettingsSearchFocus.unregister(key) }
+    // 摆到列表里才算「在页面上」：懒加载列表会把屏幕外的下一项先组合好、还没摆，那时就算找到的话，
+    // 列表停在它上面、滚也滚不过去（#1343：跳过去停在要找的那一项上方）。
+    var placed by remember { mutableStateOf(false) }
+    DisposableEffect(key, placed) {
+        if (placed) SettingsSearchFocus.register(key)
+        onDispose { if (placed) SettingsSearchFocus.unregister(key) }
     }
     val request = SettingsSearchFocus.request
-    LaunchedEffect(request, key) {
+    LaunchedEffect(request, key, placed) {
         val r = request ?: return@LaunchedEffect
-        if (key !in r.keys) return@LaunchedEffect
+        if (!placed || key !in r.keys) return@LaunchedEffect
         val wait = r.at + SEARCH_SETTLE_MS - nowMs()
         if (wait > 0) delay(wait)
         withFrameNanos { }
@@ -958,6 +965,7 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     Modifier
         .bringIntoViewRequester(requester)
         .onSizeChanged { size = it }
+        .onPlaced { placed = true }
         .drawWithContent {
             drawContent()
             val a = glow.value
@@ -983,10 +991,22 @@ internal fun rememberSettingsSearchListState(): LazyListState = rememberLazyList
 @Composable
 internal fun SettingsSearchAutoScroll(state: LazyListState) {
     TypingTrialKeepsPosition(state)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val opened = rememberSaveable { nowMs() }  // 这一页第一次打开的时候；从别的页返回时不变
+    val composed = remember { nowMs() }
     val request = SettingsSearchFocus.request
     LaunchedEffect(request) {
         val r = request ?: return@LaunchedEffect
         withFrameNanos { }
+        if (opened < r.at) {
+            // 跳转前就开着的页：要找的多半在正要打开的那一页，这一页不能跟着往下翻，不然返回时停在别处（#1343）。
+            // 等切页动画完了它还在最前面，才是跳到本页里的某一项。返回到这一页时也不翻。
+            if (composed > r.at) return@LaunchedEffect
+            val wait = r.at + SEARCH_SETTLE_MS - nowMs()
+            if (wait > 0) delay(wait)
+            withFrameNanos { }
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+        }
         while (SettingsSearchFocus.isLive(r) && !SettingsSearchFocus.anyShown(r) && state.canScrollForward) {
             state.scrollBy(state.layoutInfo.viewportSize.height * 0.8f)
             withFrameNanos { }
