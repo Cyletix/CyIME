@@ -1,7 +1,7 @@
 {
  "half": "tune",
- "every": 1,
- "shards": 4,
+ "every": 2,
+ "shards": 2,
  "list": 5,
  "dump": true,
  "schemas": "rime_ice",
@@ -15,5 +15,5 @@
    }
   }
  ],
- "cases": "spoken-cases.tsv"
+ "cases": "everyday-cases.tsv"
 }
