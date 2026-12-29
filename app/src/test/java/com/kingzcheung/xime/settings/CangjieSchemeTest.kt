@@ -126,7 +126,7 @@ class CangjieSchemeTest {
             // 12-13 起中文输出的时间日期、表情、符号名、化学式也接到仓颉（放在单字提前之后、去重之前）。
             // 速成两码以内只出单字，不用单字提前；用了会把开头的单字提到词前面（#1199）。
             assertEquals(file, listOfNotNull("lua_filter@*cyime_char_lists", "simplifier", "single_char_filter".takeIf { file == "cyime_cangjie" },
-                "cyime_datetime", "simplifier@emoji", "simplifier@cyime_symbols", "simplifier@cyime_chemistry", "uniquifier"), filters)
+                "cyime_datetime", "simplifier@cyime_emoji_all", "simplifier@emoji", "simplifier@cyime_symbols", "simplifier@cyime_chemistry", "uniquifier"), filters)
         }
     }
 }

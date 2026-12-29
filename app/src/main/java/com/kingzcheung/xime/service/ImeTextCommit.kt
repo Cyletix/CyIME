@@ -225,12 +225,18 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         // 终端不认光标回退：补上的结尾会留在光标前面。
         // 不认光标位置的编辑框（#489 NotallyX、#436 浏览器）也补结尾，上屏后等它处理完再把光标挪回中间。
         // 符号面板的成对键（「（）」）不看开关，整对上屏、光标放中间；终端里光标退不回去，就整对照原样上屏。
-        val wholePair = if (hardware) null else PairedSymbols.wholePairCaret(literal)
-        val (paired, caret) = if (wholePair != null) {
-            literal to (if (service.hostSwallowsText()) CommitCaret.NONE else wholePair)
-        } else if (!hardware && !service.hostSwallowsText() &&
-            com.kingzcheung.xime.settings.SettingsPreferences.isPairedSymbolsEnabled(service))
-            PairedSymbols.commitFor(literal) else literal to CommitCaret.NONE
+        // 符号面板已并排提供双括号「（）」与单括号「（」「）」，在符号面板点单括号只出单边，点双括号整对上屏且光标放中间。
+        val fromSymbolPanel = !hardware && service.keyboardViewModel.page.value.let { page ->
+            page is com.kingzcheung.xime.keyboard.KeyboardPage.Overlay &&
+                page.route == com.kingzcheung.xime.keyboard.OverlayRoute.Symbol
+        }
+        val (paired, caret) = PairedSymbols.resolveLiteralCommit(
+            literal = literal,
+            hardware = hardware,
+            hostSwallowsText = service.hostSwallowsText(),
+            pairedSymbolsEnabled = com.kingzcheung.xime.settings.SettingsPreferences.isPairedSymbolsEnabled(service),
+            fromSymbolPanel = fromSymbolPanel,
+        )
         service.voiceRecognitionHandler.abandonPendingOnManualInput()
         val owner = service.uiState.value.inputSessionId
         // 「标点上屏首选」（默认关）只管屏幕键盘上的断句标点；实体键盘的逗号句号另有翻页规则，不变。

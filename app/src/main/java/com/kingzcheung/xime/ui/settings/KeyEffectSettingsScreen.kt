@@ -1,6 +1,10 @@
 package com.kingzcheung.xime.ui.settings
 
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import com.kingzcheung.xime.ui.theme.keyboardBackground
 import com.kingzcheung.xime.settings.KeyFaceLight
 import com.kingzcheung.xime.settings.PerformanceCosts
 import com.kingzcheung.xime.viewmodel.KeyEffectUiState
@@ -36,6 +40,7 @@ import com.kingzcheung.xime.ui.keyboard.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -294,32 +299,124 @@ internal fun KeyVisualEffectSettings(
             Spacer(Modifier.height(12.dp))
             CandidateMotionToggle()
             Spacer(Modifier.height(12.dp))
-            Text("点按下方按键预览。",
+            Text("点按或长按下方按键预览当前主题效果。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            val preview = rememberKeyboardInputPreferences().copy(
-                keyHighlightEnabled = state.keyHighlightEnabled, keyGlowEnabled = state.keyGlowEnabled,
-                keyAnimationEnabled = state.keyAnimationEnabled, gapLight = gapLight)
-            CompositionLocalProvider(LocalKeyboardInputPreferences provides preview,
-                LocalKeyCornerRadius provides KeysConfigHelper.getKeyboardKeyConfig().cornerRadius.dp) {
-                // 预览也带键缝光层：和键盘上一样画在键帽底下，从这四个键的键缝里露出来。
-                val gapLightField = rememberKeyGapLight()
-                CompositionLocalProvider(LocalKeyGapLight provides gapLightField) {
-                    Box(Modifier.fillMaxWidth().height(56.dp)) {
-                        KeyGapLightLayer(gapLightField, Modifier.matchParentSize())
-                        Row(Modifier.fillMaxSize()) {
-                            listOf("A", "あ", "123").forEach { label ->
-                                KeyButton(label, {}, MaterialTheme.colorScheme.secondaryContainer,
-                                    MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f))
-                            }
-                            ActionKeyButton("删除", {}, MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.onPrimaryContainer, Modifier.weight(1f))
+            KeyEffectThemedMiniPreview(state)
+        }
+    })
+}
+
+/**
+ * 按键效果实时迷你键盘预览：套用当前所选键盘主题（含柔光·鼠尾草、几何·琥珀等设计主题的独立字体、胶囊造型与圆角）、
+ * 四周留出真实键缝边距，并同时覆盖打字键长按、删除收缩长按、空格上屏与回车发送，使点按与长按均能真实预览全部动效。
+ */
+@Composable
+internal fun KeyEffectThemedMiniPreview(state: KeyEffectUiState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val themeId = androidx.compose.runtime.remember {
+        com.kingzcheung.xime.settings.SettingsPreferences.getKeyboardTheme(context)
+    }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scheme = com.kingzcheung.xime.ui.theme.KeyboardThemes.getRenderingScheme(themeId)
+    val themeLook = scheme.look
+    val palette = androidx.compose.runtime.remember(themeId, isDark) {
+        com.kingzcheung.xime.ui.theme.resolveKeyboardPalette(themeId, isDark)
+    }
+    val basePrefs = rememberKeyboardInputPreferences()
+    val effectiveGlass = if (themeLook?.glass == false) basePrefs.frostedGlass.copy(enabled = false) else basePrefs.frostedGlass
+    val preview = basePrefs.copy(
+        keyHighlightEnabled = state.keyHighlightEnabled,
+        keyGlowEnabled = state.keyGlowEnabled,
+        keyAnimationEnabled = state.keyAnimationEnabled,
+        gapLight = state.gapLight,
+        frostedGlass = effectiveGlass,
+    )
+    val baseCorner = KeysConfigHelper.getKeyboardKeyConfig().cornerRadius.dp
+    val resolvedCorner = themeLook?.resolveCornerRadius(baseCorner, 44f)
+        ?: com.kingzcheung.xime.ui.theme.KeyShapes.current.radius(baseCorner)
+    val deleteBg = com.kingzcheung.xime.ui.theme.KeyboardThemes.getDeleteKeyColor(themeId, isDark)
+    val deleteFg = com.kingzcheung.xime.ui.theme.KeyboardThemes.getDeleteKeyTextColor(themeId, isDark)
+    val enterBg = com.kingzcheung.xime.ui.theme.KeyboardThemes.getEnterKeyColor(themeId, isDark)
+    val enterFg = com.kingzcheung.xime.ui.theme.KeyboardThemes.getEnterKeyTextColor(themeId, isDark)
+
+    CompositionLocalProvider(
+        LocalKeyboardInputPreferences provides preview,
+        com.kingzcheung.xime.ui.theme.LocalKeyboardPalette provides palette,
+        com.kingzcheung.xime.ui.theme.LocalThemeLook provides themeLook,
+        LocalKeyCornerRadius provides resolvedCorner,
+        LocalKeyVisualPadding provides androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 3.5.dp),
+        LocalDeleteKeyColors provides KeyboardKeyColors(deleteBg, deleteFg),
+        LocalEnterKeyColors provides KeyboardKeyColors(enterBg, enterFg),
+        LocalFunctionKeyColors provides KeyboardKeyColors(palette.function, palette.functionText),
+    ) {
+        val gapLightField = rememberKeyGapLight()
+        CompositionLocalProvider(LocalKeyGapLight provides gapLightField) {
+            Box(
+                Modifier
+                    .testTag("key-effect-mini-preview")
+                    .fillMaxWidth()
+                    .height(114.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .keyboardBackground(
+                        scheme.keyboardBackground,
+                        isDark,
+                        palette.surface,
+                        effectiveGlass,
+                    ),
+            ) {
+                KeyGapLightLayer(gapLightField, Modifier.matchParentSize())
+                Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 5.dp)) {
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        listOf("Q", "W", "E").forEach { label ->
+                            KeyButton(
+                                text = label,
+                                onClick = {},
+                                onLongClick = {},
+                                backgroundColor = palette.key,
+                                textColor = palette.text,
+                                isTypingKey = true,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
+                        ActionKeyButton(
+                            text = "删除",
+                            onClick = {},
+                            onLongClick = {},
+                            backgroundColor = deleteBg,
+                            textColor = deleteFg,
+                            modifier = Modifier.weight(1.1f),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        KeyButton(
+                            text = "!@#",
+                            onClick = {},
+                            onLongClick = {},
+                            backgroundColor = palette.function,
+                            textColor = palette.functionText,
+                            modifier = Modifier.weight(1.05f),
+                        )
+                        SpaceKeyButton(
+                            onClick = {},
+                            backgroundColor = palette.key,
+                            textColor = palette.text,
+                            schemaName = "中文",
+                            modifier = Modifier.weight(1.9f),
+                        )
+                        ActionKeyButton(
+                            text = "回车",
+                            onClick = {},
+                            onLongClick = {},
+                            backgroundColor = enterBg,
+                            textColor = enterFg,
+                            modifier = Modifier.weight(1.15f),
+                        )
                     }
                 }
             }
         }
-    })
+    }
 }
 
 /** 候选出现动效（默认关）：开始打字、候选换一批时候选从下方滑上来淡入。所有布局和实体键盘候选条共用这一个开关。 */
@@ -414,7 +511,7 @@ private fun KeyGapLightDetailSettings(
         KeyGapLightEventToggle("删除", "删除时光线往回收。", config.delete, PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE) { onChange(config.copy(delete = it)) }
         KeyGapLightEventToggle("上屏和发送", "点空格、回车时的光效", config.commit, PerformanceCosts.Item.KEY_GAP_LIGHT_COMMIT) { onChange(config.copy(commit = it)) }
         KeyGapLightEventToggle("切换大小写", "切换大小写、中英、语言和符号页时整块键盘的光效", config.switch, PerformanceCosts.Item.KEY_GAP_LIGHT_SWITCH) { onChange(config.copy(switch = it)) }
-        KeyGapLightEventToggle("长按进度", "按住时沿键边显示进度", config.hold, PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD) { onChange(config.copy(hold = it)) }
+        KeyGapLightEventToggle("长按进度", "按住时键边轮廓由内向外增宽显示进度", config.hold, PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD) { onChange(config.copy(hold = it)) }
         KeyGapLightEventToggle("空格移光标", "滑动空格移动光标时的光效", config.space, PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE) { onChange(config.copy(space = it)) }
         KeyGapLightEventToggle("语音音量", "说话时键缝显示音量", config.voice, PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE) { onChange(config.copy(voice = it)) }
     }

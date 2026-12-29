@@ -28,6 +28,11 @@ internal const val FULL_SHAPE_ASCII_OPTION = "cyime_full_shape_ascii"
  * 内置 17/18 键和导入的合并键布局用的是别的方案，没有整句模型，仍不整理。
  * 注音（2026-12-27）：以前从来不整理，整句只在 Rime 拼的四句里挑；现在同样整理，按打的声调拼（引擎 cyime_rime/tone_table.h），不补查。
  */
+/**
+ * 停一下以后要不要整理（整句重排、第二模型、双模型搜索、单词前文、他/她/它，及已开启布局的停顿纠错补查）：
+ * 所有中文拼音/双拼非九键键盘布局（26 键、14 键、17/18 键、自建单字母与自建合并键全拼/双拼）均放行；
+ * 没做停顿纠错的布局由引擎侧按自身配置只跑整句重排、不查纠错索引（F1/F3）。
+ */
 internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.settings.InputScheme,
                           traits: com.kingzcheung.xime.settings.LayoutTraits): Boolean =
     lookups || scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN || when (traits.tap) {
@@ -51,9 +56,16 @@ internal const val MAX_PAUSE_KEYS = 240
  * 26 键按 Shift 打的大写（woshiTom、kanMTV）也整理：以前整句有一个大写就从来不整理（2026-12-27）。
  * 注音的输入是大千键码：字母、数字、- , . / ; 和空格（第一声）都是拼写。
  */
-internal fun pauseInputLetters(input: String, merged14: Boolean, zhuyin: Boolean = false): Boolean =
-    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all {
-        it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' || it in 'A'..'Z' }
+internal fun pauseInputLetters(
+    input: String,
+    merged14: Boolean,
+    zhuyin: Boolean = false,
+    allowSemicolon: Boolean = true,
+): Boolean =
+    if (zhuyin) input.all(ZhuyinKeys::isCode)
+    else input.all {
+        it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else (allowSemicolon && it == ';') || it in 'A'..'Z'
+    }
 
 /**
  * 九键一整句都用拂动打出来的字母（数字串是空的，字母照普通字母进了引擎，T9InputController 不经手），可以分词键隔开。
@@ -200,6 +212,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             // 整理完那一刻引擎的版本，在按键线程上紧接着读：回到主线程时后面的键可能已经又换了一版。
             var refinedRevision = state.engineRevision + 1
             val changed = try { withContext(service.keyProcessingDispatcher) {
+                // A04: 若输入队列此时有在途按键/退格/选词事务（含在 withEditor 挂起者），让位不插队篡改候选。
+                if (service.inputCommands.hasPendingCommands) {
+                    gaveWay = true
+                    return@withContext false
+                }
                 if (fingersUp) service.rimeEngine.settleAbandonedKey()
                 // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。来了键就不再整理，那个键自己会排。
                 val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
@@ -397,6 +414,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
 
     /** 这一版候选在 [pressedAt] 时已经看清了没有。 */
     internal fun wasSeen(state: CandidateState, pressedAt: Long) = shownFrame.wasSeen(state.engineRevision, pressedAt)
+
+    /** 候选栏点击按下的那一刻，若刚在 <250 ms 内被停顿整理顶替了已看清（>=250 ms）的首选，取换掉前看见的那一版。 */
+    internal fun candidateSnapshotAtPress(
+        global: Boolean,
+        current: CandidateState = service.candidateState.value,
+        nowMs: Long = android.os.SystemClock.uptimeMillis(),
+    ): CandidateState = resolveTappedCandidateSnapshot(current, shownFrame, global, nowMs)
 
     /**
      * 空格要上屏的那一版候选（[index] 是空格指着的位置）。在按键线程上调用，后面的键都排在它后面。
@@ -1135,10 +1159,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 add("zhuyin_simplified" to !traditional) // 注音也跟「繁体输出」：关时转简体。
             }
             add("_cyime_datetime_off" to !prefs.getBoolean(KeyboardInputPreferences.DATETIME_CANDIDATES_KEY, false))
-            add("emoji" to prefs.getBoolean(KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true))
+            val showEmoji = prefs.getBoolean(KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true)
+            add("emoji" to showEmoji)
+            add("cyime_emoji_all" to (showEmoji && SettingsPreferences.isCandidateAllEmojiEnabled(service)))
             add("cyime_symbol_names" to prefs.getBoolean(KeyboardInputPreferences.SYMBOL_NAMES_KEY, true))
             add("cyime_chemical_formulas" to prefs.getBoolean(KeyboardInputPreferences.CHEMICAL_FORMULAS_KEY, false))
-            add("cyime_greek_letters" to prefs.getBoolean(KeyboardInputPreferences.GREEK_LETTERS_KEY, false))
+            add("cyime_greek_letters" to prefs.getBoolean(KeyboardInputPreferences.GREEK_LETTERS_KEY, true))
             val cylmAlternative = prefs.getBoolean(KeyboardInputPreferences.CYLM_LONG_ALTERNATIVE_KEY, false)
             if (persist || cylmAlternative) add("cyime_cylm_alternative" to cylmAlternative)
             add("cyime_rare_chars" to prefs.getBoolean(KeyboardInputPreferences.RARE_CHARACTERS_KEY, false))
@@ -1211,9 +1237,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             if (def.name.isNotEmpty()) {
                 // 导入的方案用户没切过（user.yaml 里没有这一项）就按方案写的默认值（reset），不能一律当成关：
                 // 导入的声笔 sbxm 写 pro_char reset: 1（单字），原来被改成 0（词组）（GitHub #105）。
+                // 内置五笔繁体方案（wubi86_trad / wubi86_trad_pinyin）显式声明 zh_trad reset: 1，同样必须尊重其默认值（F7）。
                 val key = "var/option/${def.name}"
+                val honorDeclaredDefault = useDeclaredDefault || def.name == "zh_trad"
                 val value = if (service.rimeEngine.getUserConfigString(key) != null) service.rimeEngine.getUserConfigBool(key)
-                    else useDeclaredDefault && def.reset == 1
+                    else honorDeclaredDefault && def.reset == 1
                 service.rimeEngine.setOption(def.name, value)
             } else if (def.options.isNotEmpty()) {
                 val activeIndex = def.options.indexOfFirst { service.rimeEngine.getUserConfigBool("var/option/$it") }

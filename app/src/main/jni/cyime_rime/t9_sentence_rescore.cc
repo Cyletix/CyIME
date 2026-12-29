@@ -1143,7 +1143,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         for (size_t i = 0; i < others.size() && cands.size() < cap; ++i) {
           cands.push_back(std::move(others[i]));
         }
-        if (cands.size() >= 2) {
+        const bool skip_by_confidence =
+            kv_opts->skip_margin > 0.0 && (!built || searched.empty()) &&
+            cands.size() >= 2 && (cands[0].eng_score - cands[1].eng_score) >= kv_opts->skip_margin;
+        if (cands.size() >= 2 && !skip_by_confidence) {
           vector<string> texts;
           texts.reserve(cands.size());
           for (const auto& c : cands) texts.push_back(c.sent->text());
@@ -1186,13 +1189,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               vector<double> gains(cands.size(), std::numeric_limits<double>::quiet_NaN());
               vector<char> learned(cands.size(), 0);
               gains[0] = kv_opts->margin;
+              const bool legacy_learned_out = !(q.translator && q.translator->learned_evidence());
               for (size_t j = 1; j < cands.size(); ++j)
                 if (std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]) - held_back(j);
               if (T9SecondWanted(kv_opts->model))
                 T9KeepLearnedFromSecond(learned_context, texts, win,
                                         [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },
-                                        &gains, &learned, T9TextRemovedAt(kv_ctx));
+                                        &gains, &learned, T9TextRemovedAt(kv_ctx), legacy_learned_out);
               const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win, &last_key);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }

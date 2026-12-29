@@ -195,7 +195,7 @@ class GlassThemePreviewTest {
             KeyboardThemes.themes.take(4).map { it.id })
         val gradient = KeyboardThemes.getThemeById(TransparentGlassTheme.ID)
         assertEquals(TransparentGlassTheme.ID, gradient.id)
-        assertEquals("iOS 渐变", gradient.name)
+        assertEquals("iOS", gradient.name)
         assertEquals(BackgroundConfig(type = "gradient", angle = 135,
             colors = listOf(0xD7DAE1L, 0xD1D5DCL, 0xCBD0D8L),
             colorsDark = listOf(0x1F2229L, 0x2B2628L, 0x1B2626L)), gradient.keyboardBackground)

@@ -28,7 +28,11 @@ internal object LegacySuppression {
         // 先把留底写完整，再撤掉原名单：中途断电最多是下次再放回一遍，不会两份都没有。
         val pending = File(rimeDir, "$RELEASED_NAME.tmp")
         pending.writeText(all.joinToString("\n", postfix = "\n"))
-        if (!pending.renameTo(released)) { pending.delete(); return 0 }
+        val moved = runCatching {
+            java.nio.file.Files.move(pending.toPath(), released.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            true
+        }.getOrDefault(false)
+        if (!moved) { pending.delete(); return 0 }
         return if (list.delete()) words.size else 0
     }
 

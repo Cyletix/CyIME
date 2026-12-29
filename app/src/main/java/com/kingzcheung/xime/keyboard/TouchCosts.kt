@@ -186,11 +186,34 @@ class LiveMergedKeys private constructor(private val codes: () -> Set<Char>) {
  */
 object LiveTouch {
     private const val MAX_AGE_MS = 2000L
+    private const val MAX_PENDING_PER_KEY = 4
     private class Down(val x: Float, val y: Float, val at: Long)
-    private val downs = java.util.concurrent.ConcurrentHashMap<Char, Down>()
+    private val downs = HashMap<Char, ArrayDeque<Down>>()
 
     fun record(letter: Char, x: Float, y: Float) {
-        if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) downs[letter] = Down(x, y, SystemClock.uptimeMillis())
+        if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) {
+            val now = SystemClock.uptimeMillis()
+            synchronized(downs) {
+                val queue = downs.getOrPut(letter) { ArrayDeque(2) }
+                while (true) {
+                    val head = queue.firstOrNull() ?: break
+                    if (now - head.at <= MAX_AGE_MS) break
+                    queue.removeFirstOrNull()
+                }
+                while (queue.size >= MAX_PENDING_PER_KEY) queue.removeFirstOrNull()
+                queue.addLast(Down(x, y, now))
+            }
+        }
+    }
+
+    internal fun clearForTest() {
+        synchronized(downs) { downs.clear() }
+    }
+
+    fun clearDigits() {
+        synchronized(downs) {
+            for (d in '2'..'9') downs.remove(d)
+        }
     }
 
     /** 这种打法的落点交不交给引擎：拼音、双拼（12-25，方案写了只在停一下时用）；五笔、注音这些没有按落点纠错。 */
@@ -198,12 +221,22 @@ object LiveTouch {
         scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN || scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
 
     /**
-     * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点用掉，
-     * 下一键没有自己的落点（读屏点按、分体键盘右边那个 g）时不会拿到它；按下时先算的那一次只看不用掉。
+     * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点按 FIFO 弹出，
+     * 避免同键两指交接（如九键 6→3 擦边落到 6 上沿）把前指落点覆盖、导致后指失去边缘落点代价（A01）；按下时先算的那一次只看不弹出。
      */
     fun entryFor(letter: Char, use: Boolean, merged: LiveMergedKeys? = null): String? {
-        val down = (if (use) downs.remove(letter) else downs[letter]) ?: return null
-        if (SystemClock.uptimeMillis() - down.at > MAX_AGE_MS) return null
+        val now = SystemClock.uptimeMillis()
+        val down = synchronized(downs) {
+            val queue = downs[letter] ?: return null
+            while (true) {
+                val head = queue.firstOrNull() ?: break
+                if (now - head.at <= MAX_AGE_MS) break
+                queue.removeFirstOrNull()
+            }
+            val chosen = if (use) queue.removeFirstOrNull() else queue.firstOrNull()
+            if (queue.isEmpty()) downs.remove(letter)
+            chosen
+        } ?: return null
         return if (merged != null) merged.touchEntry(letter, down.x, down.y, use)
         else LiveLetterKeys.touchEntry(letter, down.x, down.y, use)
     }

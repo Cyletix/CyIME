@@ -254,6 +254,9 @@ fun HandwritingKeyboardLayout(
     var formulaPreview by remember { mutableStateOf("") }
     // 英文：停顿后接着写的新词前补空格、一段里写了几个词时分开认（整词模型不出空格）
     val wordSpacing = remember(sessionKey, language) { EnglishWordSpacing() }
+    val chineseRecognizer = remember(sessionKey, language) {
+        OverlappedHandwritingRecognizer(hanWideRatio = OverlappedHandwritingRecognizer.HAN_WIDE_RATIO)
+    }
     fun spaced(segments: List<OverlappedHandwritingRecognizer.Segment>, startsWord: Boolean) =
         if (!startsWord || segments.isEmpty()) segments
         else listOf(segments[0].copy(candidates = segments[0].candidates.map { it.copy(char = " " + it.char) })) + segments.drop(1)
@@ -335,24 +338,37 @@ fun HandwritingKeyboardLayout(
                                     com.kingzcheung.xime.settings.CharacterSwitchLists.withoutHidden(context, cands) { it.char }
                                 },
                                 checkActive = { ensureActive() },
+                                gaps = gaps,
                             )
+                        } else if (recognitionLanguage == InputLanguage.CHINESE) {
+                            chineseRecognizer.recognizeDeferred(
+                                points,
+                                gaps,
+                                fastPredictFn = { seg, topK ->
+                                    ensureActive()
+                                    val candidates = HandwritingEngine.predict(seg, topK, InputLanguage.CHINESE, includeRare = false)
+                                    com.kingzcheung.xime.settings.CharacterSwitchLists.withoutHidden(context, candidates) { it.char }
+                                },
+                                finalPredictFn = { seg, topK ->
+                                    ensureActive()
+                                    val candidates = HandwritingEngine.predict(seg, topK, InputLanguage.CHINESE, includeRare = true)
+                                    com.kingzcheung.xime.settings.CharacterSwitchLists.withoutHidden(context, candidates) { it.char }
+                                },
+                            ).segments
                         } else {
-                            (if (recognitionLanguage == InputLanguage.CHINESE)
-                                OverlappedHandwritingRecognizer(hanWideRatio = OverlappedHandwritingRecognizer.HAN_WIDE_RATIO)
-                            else OverlappedHandwritingRecognizer(maxSegments = SIDE_BY_SIDE_MAX_CHARS, sideBySide = true,
+                            OverlappedHandwritingRecognizer(
+                                maxSegments = SIDE_BY_SIDE_MAX_CHARS,
+                                sideBySide = true,
                                 maxStrokesPerSegment = if (recognitionLanguage == InputLanguage.ENGLISH) 4
-                                    else OverlappedHandwritingRecognizer.DEFAULT_MAX_STROKES_PER_SEGMENT,
+                                else OverlappedHandwritingRecognizer.DEFAULT_MAX_STROKES_PER_SEGMENT,
                                 lettersApart = recognitionLanguage == InputLanguage.ENGLISH,
-                                letterCost = OverlappedHandwritingRecognizer.MODEL_LETTER_COST)).recognize(
-                                points, gaps,
-                                // 作废的识别在下一段推理前就停（见上），不会跑完整个切分再放锁
+                                letterCost = OverlappedHandwritingRecognizer.MODEL_LETTER_COST,
+                            ).recognize(
+                                points,
+                                gaps,
                                 predictFn = { seg, topK ->
                                     ensureActive()
-                                    val candidates = HandwritingEngine.predict(seg, topK, recognitionLanguage)
-                                    // 中文：日文汉字、韩文汉字、粤语字按各自的开关（默认关时不出，11-20）
-                                    if (recognitionLanguage == InputLanguage.CHINESE)
-                                        com.kingzcheung.xime.settings.CharacterSwitchLists.withoutHidden(context, candidates) { it.char }
-                                    else candidates
+                                    HandwritingEngine.predict(seg, topK, recognitionLanguage)
                                 },
                             ).segments
                         }
@@ -406,8 +422,16 @@ fun HandwritingKeyboardLayout(
             HandwritingEngine.initialize(context, recognitionLanguage)
         }
     }
-    LaunchedEffect(clearSignal, session) { session.clear() }
-    DisposableEffect(session) { onDispose { session.clear() } }
+    LaunchedEffect(clearSignal, session) {
+        session.clear()
+        chineseRecognizer.reset()
+    }
+    DisposableEffect(session) {
+        onDispose {
+            session.clear()
+            chineseRecognizer.reset()
+        }
+    }
 
     fun press(action: String) {
         // 写字时碰到旁边的键（刚抬笔、手指还在画板上）：不响不震，也不把写了一半的字认出来上屏（见 HandwritingTouchGuard）

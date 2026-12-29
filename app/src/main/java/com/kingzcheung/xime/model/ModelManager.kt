@@ -77,6 +77,8 @@ object ModelManager {
                 check(guard.install(generation, staging, ModelStorage.getModelDir(context, model.id)) {
                     if (model.category == ModelCategory.CANDIDATE)
                         CandidateModelAssets.installDownloaded(context, model, version, replaceUnknown)
+                    if (model.id == com.kingzcheung.xime.handwriting.CyInkZhRecognizer.MODEL_ID)
+                        com.kingzcheung.xime.handwriting.CyInkZhRecognizer.release()
                     MarketVersionStore.setModelVersion(context, model.id, version.version)
                 }) { "模型导入已取消：${model.id}" }
                 _downloadStates.update { it + (model.id to ModelDownloadState.Complete) }
@@ -307,6 +309,9 @@ object ModelManager {
                         com.kingzcheung.xime.settings.JapanesePack.afterInstall(context, model.id)
                         // 轻量版下好汉字手写模型时，生僻字模板一起下。
                         com.kingzcheung.xime.handwriting.HandwritingRarePack.afterInstall(context, model)
+                        if (model.id == com.kingzcheung.xime.handwriting.CyInkZhRecognizer.MODEL_ID) {
+                            com.kingzcheung.xime.handwriting.CyInkZhRecognizer.release()
+                        }
                         notifyInstalledModelsChanged()
                     }
                     onProgress(state)
@@ -379,6 +384,12 @@ object ModelManager {
                 dir.listFiles().orEmpty().filter(::isRuntimeLink).forEach { if (!it.delete()) success = false }
             if (success) {
                 if (model.category == ModelCategory.ASR) com.kingzcheung.xime.speech.OptimizedEncoder.forget(context, model.id)
+                if (model.id == BuiltinModelCatalog.HANDWRITING_RARE || model.id == "ochwpro") {
+                    com.kingzcheung.xime.handwriting.CyInkZhRecognizer.invalidateRareTemplates()
+                }
+                if (model.id == com.kingzcheung.xime.handwriting.CyInkZhRecognizer.MODEL_ID) {
+                    com.kingzcheung.xime.handwriting.CyInkZhRecognizer.release()
+                }
                 MarketVersionStore.removeModelVersion(context, model.id)
                 DefaultModelInstaller.markHandled(context, model.id)
                 notifyInstalledModelsChanged()

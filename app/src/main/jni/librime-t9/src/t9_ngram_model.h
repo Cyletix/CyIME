@@ -45,6 +45,7 @@ class T9NgramModel {
   int32_t Eos() const { return eos_; }
   uint32_t Words() const { return words_count_; }
   uint32_t Version() const { return version_; }
+  bool IsBuiltin() const { return is_builtin_; }
   // First word of a composition: corpus frequency, or P(word | <s>) if sentence_start.
   double Start(int32_t word, bool sentence_start) const;
   // ln P(word | history). An unseen history backs off to the lower order.
@@ -154,6 +155,7 @@ class T9NgramModel {
   mutable std::shared_ptr<const cyime::PersonNames> names_kept_;
   mutable std::atomic<bool> names_read_{false};
   bool compact_ = false;
+  bool is_builtin_ = false;
   uint32_t version_ = 0;
   uint32_t words_count_ = 0;
   int32_t eos_ = kUnseen;

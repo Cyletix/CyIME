@@ -273,18 +273,25 @@ object ClipboardRelayChannel {
                 current.pollWithBlob { entry ->
                     val item = entry.item
                     if (item.type == "image" && entry.blobBytes != null) {
-                        val accepted = ClipboardClock.receive(item.hash, item.stamp) {
-                            val dataName = when (item.mime) {
-                                "image/jpeg" -> "clipboard.jpg"
-                                "image/webp" -> "clipboard.webp"
-                                else -> "clipboard.png"
-                            }
-                            clipboard?.receiveSyncedImage(entry.blobBytes, dataName, item.hash)
+                        val dataName = when (item.mime) {
+                            "image/jpeg" -> "clipboard.jpg"
+                            "image/webp" -> "clipboard.webp"
+                            else -> "clipboard.png"
                         }
-                        if (accepted) receivedKind = "image"
+                        val outcome = ClipboardClock.receiveChecked(item.hash, item.stamp) {
+                            val mgr = clipboard ?: return@receiveChecked false
+                            mgr.receiveSyncedImage(entry.blobBytes, dataName, item.hash)
+                        }
+                        when (outcome) {
+                            ClipboardClock.ReceiveOutcome.ACCEPTED -> receivedKind = "image"
+                            ClipboardClock.ReceiveOutcome.IGNORED_STALE -> Unit
+                            ClipboardClock.ReceiveOutcome.WRITE_FAILED ->
+                                throw IllegalStateException("synced image receive failed")
+                        }
                     } else if (item.type == "text") {
                         val accepted = ClipboardClock.receive(item.hash, item.stamp) {
-                            clipboard?.copyReceivedToSystemClipboard(item.text)
+                            val mgr = clipboard ?: throw IllegalStateException("clipboard manager unavailable")
+                            mgr.copyReceivedToSystemClipboard(item.text)
                         }
                         if (accepted) receivedKind = "text"
                     }

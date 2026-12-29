@@ -271,9 +271,11 @@ fun SymbolKeyboardLayout(
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     modifier = cell,
                 )
+                val iconStyle = com.kingzcheung.xime.ui.theme.currentThemeLook()?.iconStyle
                 IconKeyButton(
                     icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(
-                        if (returnAfterPick) Icons.Filled.LockOpen else Icons.Filled.Lock),
+                        com.kingzcheung.xime.ui.theme.ThemeIcons.lock(returnAfterPick, iconStyle)
+                            ?: if (returnAfterPick) Icons.Filled.LockOpen else Icons.Filled.Lock),
                     onClick = {
                         returnAfterPick = !returnAfterPick
                         SettingsPreferences.setSymbolReturnAfterPickEnabled(context, returnAfterPick)
@@ -287,7 +289,8 @@ fun SymbolKeyboardLayout(
                     modifier = cell.testTag("symbol-lock"),
                 )
                 IconKeyButton(
-                    icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.SpaceBar),
+                    icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(
+                        com.kingzcheung.xime.ui.theme.ThemeIcons.spaceBar(iconStyle) ?: Icons.Filled.SpaceBar),
                     onClick = { onSelect("space") },
                     onPress = { if (onKeyPressDown != null) onKeyPressDown("space") else onHapticFeedback?.invoke() },
                     backgroundColor = specialKeyBackgroundColor,

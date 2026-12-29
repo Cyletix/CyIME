@@ -300,6 +300,15 @@ internal fun InputExperienceSettings(
                             onCheckedChange = { settings = settings.copy(voiceSwipeCancel = it); settings.save(context) })
                     }
                 }
+                Row(Modifier.settingsSearchAnchor("光标调整遮罩").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("光标调整遮罩", style = MaterialTheme.typography.titleSmall)
+                        Text("移动光标时压淡按键并显示光标调整图标，关闭后仅在空格键上提示", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = settings.spaceCursorOverlay, colors = settingsSwitchColors(),
+                        modifier = Modifier.testTag("space-cursor-overlay-switch"),
+                        onCheckedChange = { settings = settings.withSpaceCursorOverlay(it); settings.save(context) })
+                }
             }
             HorizontalDivider()
             run {

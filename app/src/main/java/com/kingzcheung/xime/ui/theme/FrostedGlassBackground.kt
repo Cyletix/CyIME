@@ -58,11 +58,10 @@ import kotlinx.coroutines.withContext
  */
 /**
  * 「我的图片」开着玻璃时，背景图不模糊、不变淡：用户自己选的图要看得见（用户 10-31：被模糊掉了，什么都看不到）。
- * 「iOS 渐变」同样：开着玻璃（液态玻璃会把玻璃一起打开）时三色渐变照样看得见，不按「背景不透明度」变淡
- * （用户 11-26：彩色背景在液态玻璃上不生效——浅色默认 20% 时渐变几乎看不出来）。按键、候选栏照旧按玻璃透明；内置图片主题不变。
+ * 「iOS 渐变」等内置配色方案照常遵守「透明度与模糊」设置（12-25 群友反馈 1.16.13 起默认 iOS 皮肤透明度失效、锁死不透明）。
  */
 internal fun FrostedGlassConfig.forBackground(background: BackgroundConfig?): FrostedGlassConfig =
-    if (CustomImageTheme.isCustomImage(background) || TransparentGlassTheme.isItsBackground(background))
+    if (CustomImageTheme.isCustomImage(background))
         copy(blurRadiusDp = 0f, backgroundOpacity = 1f) else this
 
 @Composable
