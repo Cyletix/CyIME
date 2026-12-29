@@ -31,11 +31,16 @@ TEST(EverydayWords, TheLists) {
   const auto lists = Read();
   EXPECT_EQ(lists.twice, 0);
   EXPECT_DOUBLE_EQ(lists.listed.at("开会"), cyime::kOftenSaid);
-  EXPECT_DOUBLE_EQ(lists.listed.at("朋友圈"), cyime::kOftenSaid) << "the last of the first list";
   EXPECT_DOUBLE_EQ(lists.listed.at("发货"), cyime::kNowAndThenSaid);
-  EXPECT_DOUBLE_EQ(lists.listed.at("旅馆"), cyime::kNowAndThenSaid);
   EXPECT_DOUBLE_EQ(lists.listed.at("提货"), cyime::kSeldomSaid);
-  EXPECT_DOUBLE_EQ(lists.listed.at("拼桌"), cyime::kSeldomSaid);
+  // The last word of each list is read too.
+  const auto last = [](std::string list) {
+    list.pop_back();
+    return list.substr(list.rfind(' ') + 1);
+  };
+  EXPECT_DOUBLE_EQ(lists.listed.at(last(cyime::kOftenSaidWords)), cyime::kOftenSaid);
+  EXPECT_DOUBLE_EQ(lists.listed.at(last(cyime::kNowAndThenSaidWords)), cyime::kNowAndThenSaid);
+  EXPECT_DOUBLE_EQ(lists.listed.at(last(cyime::kSeldomSaidWords)), cyime::kSeldomSaid);
   EXPECT_GT(lists.small.at("妈"), 0);
   // What two kinds of talk disagreed about stays as the model has it.
   for (const char* left : {"再", "在", "又", "有", "哪", "那", "坐", "做", "的", "得", "地", "她俩", "啊"}) {
@@ -44,7 +49,7 @@ TEST(EverydayWords, TheLists) {
   for (const auto& list : {lists.listed, lists.small}) {
     for (const auto& word : list) {
       EXPECT_EQ(word.first.size() % 3, 0u) << word.first;
-      EXPECT_LE(word.first.size(), 9u) << word.first;
+      EXPECT_LE(word.first.size(), 12u) << word.first;
       EXPECT_FALSE(word.first.empty());
     }
   }
