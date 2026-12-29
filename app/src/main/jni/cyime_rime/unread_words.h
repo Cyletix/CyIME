@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include <asks_with_ma.h>
 #include <modern_words.h>
 #include <rime/dict/vocabulary.h>
 #include <person_names.h>
@@ -75,6 +76,9 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   // 还差两个人, not 哈哈哈两个人 (still_short.h).
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j]) && cyime::SaysStillShort(texts[j])) (*scores)[j] += cyime::StillShortGain();
+  // 这不是挺干净的吗, not …嘛 (asks_with_ma.h).
+  for (size_t j = 0; j < texts.size(); ++j)
+    if (std::isfinite((*scores)[j]) && cyime::AsksWithTheOtherMa(texts[j])) (*scores)[j] -= cyime::MaAskedLoss();
   if (!ngram) return;
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word, double weight, bool = false) {
