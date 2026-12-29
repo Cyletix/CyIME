@@ -23,7 +23,7 @@ from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
 ALL = "26键 14键 九键"
-# 一步一步：打 = 打出并上屏；看 = 接着前文打，停一下排第几（应排第一）；次 = 应排第二；换 = 换了应用；选 = 从候选里点它上屏。
+# 一步一步：打 = 打出并上屏；看 = 接着前文打，停一下排第几（应排第一）；次 = 应排第二；无 = 不该有；换 = 换了应用；选 = 从候选里点它上屏。
 STEPS = [
     ("看", "你知道", "tade", "他的", ALL), ("看", "", "tahenhao", "他很好", "26键 九键"),
     ("打", "", "wozuotianjiandaotale", "我昨天见到她了", ALL),
@@ -46,6 +46,11 @@ STEPS = [
     ("次", "", "woyeshizhemegentashuode", "我也是这么跟她说的", "26键 14键"),
     ("打", "", "taweishenmebujiedianhua", "她为什么不接电话", "26键 14键"), ("看", "", "nigaosutale", "你告诉她了", "26键 14键"),
     ("次", "", "tashiyigepengyouma", "他是一个朋友吗", "26键"),
+    # 「得」改对了的，另一种写法也跟着对；自己打过的先于没打过的；译名里的「他」不是代词，不列。
+    ("换", "", "", "", ALL), ("次", "", "tachangdehenhaoting", "她唱得很好听", "26键"),
+    ("无", "", "woyaoqumaerta", "我要去马耳她", "26键 14键"), ("无", "", "aositawei", "奥司她韦", "26键 14键"),
+    ("打", "", "tashishenmedongxi", "她是什么东西", "26键"), ("打", "", "tashishenmedongxi", "她是什么东西", "26键"),
+    *[("打", "", "tashishenmedongxi", "他是什么东西", "26键")] * 4, ("次", "", "tashishenmedongxi", "她是什么东西", "26键"),
 ]
 
 
@@ -68,13 +73,13 @@ def main() -> int:
                     rows.append("N\t1")
                     continue
                 rows.append(f"C\t{left}")
-                if what in "看选次":
+                if what in "看选次无":
                     rows.append(f"M\t{n}\t{keys(reading)}\t{text}")
                 if what in "打选":
                     rows.append(f"T\t{keys(reading)}\t{text}")
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
-                place = "2" if STEPS[int(row[1])][0] == "次" else "1"
+                place = {"次": "2", "无": "0"}.get(STEPS[int(row[1])][0], "1")
                 if row[4] != place:
                     bad += 1
                     print(f"{name} 第 {row[1]} 步 {STEPS[int(row[1])][1]}｜{row[2]} 的「{row[3]}」排第 {row[4]}，应排第 {place}：{row[5]}")
