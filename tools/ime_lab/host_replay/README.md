@@ -113,6 +113,13 @@ exactly the digits a choice did not use, no candidate appears twice. USER is a d
 2026-12-21: 6000 steps on eleven layouts take under two minutes; the engine before 7c2f7c0 gives 1969 repeated candidates on four of them.
 Also caught there: picking an emoji that stands for the first part of a nine-key code dropped the digits behind it.
 
+`GoalTypingProbe.java LIB USER KEYS.tsv SEED SENTENCES SCHEMA...` knows the sentence it wants (rows of `../public_eval/keys.py`) and types
+it the way people do: some syllables by their initial, a flicked letter, separators, readings chosen on the rail, the first half chosen
+early, pauses, backspaces, a choice taken back. After every step the digits left must be the ones it typed, the next character must be
+on some page, a backspace takes back one choice at most. Compile with `RimeEngine.java`, `T9MixedLearnProbe.java` and
+`../public_eval/SentenceEvalProbe.java`; USER is a disposable deployed copy with `double_pinyin_flypy` in it. Kinds marked （提示） do not
+fail. 2026-12-27, seed 11, 400 nine-key sentences: 17 wrong before that day's fixes, 0 after.
+
 `com.cyime.audit.WeightExperiment LIB USER CASES OUTPUT SETTINGS [SCHEMA]` accepts an already
 deployed, isolated nine-key scheme. The default is `t9_pinyin`. Use an empty JSON object for
 `SETTINGS` when no numerical schema overrides are expected. The [phrase recall cases](../fixtures/phrase_recall_20261101.json)

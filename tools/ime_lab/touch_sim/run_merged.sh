@@ -13,6 +13,8 @@ tpl=$work/tpl; [ "${schema#double}" = "$schema" ] || tpl=$work/tpl4; tpl=${TPL:-
 case $schema in
   pinyin_14jian|double_pinyin_flypy_14jian) near=$(python3 -I "$here/gen_merged.py" neighbors k14);;
   t9_pinyin) near=${NEAR:-$(python3 -I "$here/gen_merged.py" neighbors t9)};;
+  # 双拼默认关着「双拼邻键纠错」，键盘交的键位表前面带 "~;"；PREFIX= 量开着的人。12-28 以前这里没带，双拼的数都是开着那个开关的。
+  double_pinyin*) near=${PREFIX-"~;"}$(python3 -I "$here/sim.py" neighbors "$here/geom.json");;
   *) near=${PREFIX:-}$(python3 -I "$here/sim.py" neighbors "$here/geom.json");;
 esac
 mkdir -p "$work/touch"; u=$(mktemp -d); rm -rf "$u"; cp -a "$tpl" "$u"

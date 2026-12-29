@@ -9,11 +9,14 @@ WORK 是 host_replay/cloud_setup.sh 备好的工作目录。每 --block 个名�
   again   每个名字打一遍、挑对上屏（整个在候选里就选整个，不在就从左往右一段段挑）以后，再单打一遍
   line    带名字的句子（挑过名字，没打过这句）
   given   只打名、不带姓（三个字的）
+  other   （--others 平常说话的题，public_eval/build_spoken_set.py）挑过这些名字以后，平常的话变不变：每个名字最多 --collide 句
+          带着和它同一串数字键的话（赵明 / 小明、李宁 / 历经），另加 --plain 句随便抽的
 结果一行：阶段、名字编号、种类、要的字、排第几（0 = 前 200 个里没有）、前五个。
 """
 import argparse
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -31,6 +34,40 @@ def read(path):
     return [line.split("\t") for line in Path(path).read_text(encoding="utf-8").splitlines()]
 
 
+def digits(code):
+    return "".join("22233344455566677778889999"[ord(c) - 97] for c in code if c.isalpha())
+
+
+def ordinary(a, block, index, names):
+    """平常的话里带着和这些名字同键的字的，和随便抽的。没有哪句本来就带着这个名字。"""
+    if not a.others:
+        return []
+    rng, wanted, out, seen = random.Random(index), {digits(r[4]): r for r in block}, [], set()
+    count = defaultdict(int)
+    rows = names["others"]
+    order = list(range(len(rows)))
+    rng.shuffle(order)
+    plain = 0
+    for i in order:
+        text, code = rows[i]
+        part = code.split("'")
+        spelt, hit = [digits(p) for p in part], None
+        for at in range(len(part)):
+            for n in (2, 3, 4):
+                key = "".join(spelt[at:at + n]) if at + n <= len(part) else ""
+                if key in wanted and wanted[key][3] != text[at:at + n]:
+                    hit = key
+        if any(r[3] in text for r in block):
+            continue
+        if hit and count[hit] < a.collide:
+            count[hit] += 1
+            out.append(("same", text, code))
+        elif not hit and plain < a.plain:
+            plain += 1
+            out.append(("plain", text, code))
+    return out
+
+
 def run(a):
     work, cases, out = (Path(x).resolve() for x in (a.work, a.cases, a.out))
     out.mkdir(parents=True, exist_ok=True)
@@ -38,6 +75,7 @@ def run(a):
     lines = defaultdict(list)
     for r in read(cases / "lines.tsv"):
         lines[r[1]].append(r)
+    names_and = {"others": [(r[3], r[4]) for r in read(a.others)[1:] if r[1] == a.half and 4 <= len(r[3]) <= 14] if a.others else []}
     paths = json.loads((work / "paths.json").read_text(encoding="utf-8"))
     if a.engine:
         paths["engine"] = str(Path(a.engine).resolve())
@@ -53,7 +91,7 @@ def run(a):
         look = lambda stage, r, text, code: script.append(f"M\t{stage}:{r[0]}:{r[2]}\t{keys(code)}\t{text}")
         given = lambda r: "'".join(r[4].split("'")[-len(r[5]):])
         script.append("C\t")
-        for r in block:
+        for r in () if a.only_others or a.no_fresh else block:
             look("fresh", r, r[3], r[4])
             for line in lines[r[0]]:
                 look("fresh-line", r, line[2], line[3])
@@ -61,12 +99,14 @@ def run(a):
                 look("fresh-given", r, r[5], given(r))
         for r in block:
             script.append(f"T\t{keys(r[4])}\t{r[3]}")
-        for r in block:
+        for r in () if a.only_others else block:
             look("again", r, r[3], r[4])
             for line in lines[r[0]]:
                 look("line", r, line[2], line[3])
             if r[2] == "three":
                 look("given", r, r[5], given(r))
+        for n, (kind, text, code) in enumerate(ordinary(a, block, index, names_and)):
+            script.append(f"M\tother:{index}x{n}:{kind}\t{keys(code)}\t{text}")
         with tempfile.TemporaryDirectory(dir=work) as d:
             d = Path(d)
             shutil.copytree(work / a.template, d / "user", symlinks=True)
@@ -99,8 +139,8 @@ def show(a):
     for file in sorted(Path(a.outs[0]).glob("*.tsv")):
         sets = [read(Path(o) / file.name) for o in a.outs if (Path(o) / file.name).is_file()]
         print(f"== {file.stem}")
-        for stage in ("fresh", "again", "fresh-given", "given", "fresh-line", "line"):
-            for kind in ("three", "two", "called"):
+        for stage in ("fresh", "again", "fresh-given", "given", "fresh-line", "line", "other"):
+            for kind in ("three", "rare", "two", "called", "same", "plain"):
                 cells = []
                 for rows in sets:
                     at = [int(r[4]) for r in rows if r[0] == stage and r[2] == kind]
@@ -130,6 +170,11 @@ if __name__ == "__main__":
     r.add_argument("--template", default="tpl")
     r.add_argument("--procs", type=int, default=2)
     r.add_argument("--block", type=int, default=60)
+    r.add_argument("--others", default="")
+    r.add_argument("--collide", type=int, default=6)
+    r.add_argument("--plain", type=int, default=60)
+    r.add_argument("--only-others", action="store_true", help="名字挑完只打平常的话")
+    r.add_argument("--no-fresh", action="store_true", help="刚装上那一遍不打")
     r.set_defaults(go=run)
     w = s.add_parser("show")
     w.add_argument("outs", nargs="+")

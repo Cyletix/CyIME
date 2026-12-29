@@ -15,6 +15,7 @@ import java.util.TreeMap;
  * ChaosInputProbe 只有三种拼音键盘，查的是清空和异常；这里补上双拼、五笔、仓颉、速成、注音、笔画，查的是文字。
  * -Dpause=true：再加上「光标前有字」和「停一下」。随机给前文（汉字、数字、标点、上一条消息、表情、被切成一半的表情），
  * 随机停下来整理候选（键盘停手后做的那几步），看住：编码不变，候选不重复，打字时看见的首选还翻得到。
+ * -Dhide=true：随机收起键盘、熄屏（nativeSaveLearning），打到一半也收，编码和候选不许变。
  * 参数：引擎库目录、部署用的用户目录（专用的拷贝，会写进学习记录）、种子、每种键盘的步数、方案……
  */
 public final class RandomTypingProbe {
@@ -28,7 +29,7 @@ public final class RandomTypingProbe {
   static final String[] BEFORE = {"我们去", "这家店的", "好的，", "周边有什么酒店呢？", "3", "下午 3:", "25", "2.5", "一共10", "星期2",
       "\n", "。", "她说", "123456789012", "abc", "v2", "😀", "好😀", "\uDE00好", "好\uD83D", "妈妈来了\u001d", "周边有景点吗？\u001d",
       "😀\u001d", "\u001d", "１２", "①", "\u200d", " ", "你好 ", "龘", "𠮷", "𠮷3", "\u001d3", "好的，\u001d，"};
-  static final boolean PAUSE = Boolean.getBoolean("pause");
+  static final boolean PAUSE = Boolean.getBoolean("pause"), HIDE = Boolean.getBoolean("hide");
   static int pauses, changed;
   static RimeEngine e;
   static String schema;
@@ -73,6 +74,12 @@ public final class RandomTypingProbe {
   }
 
   static void step() {
+    if (HIDE && r.nextInt(8) == 0) {
+      String input = e.nativeGetInput(), left = digits(), first = head();
+      log("收起");
+      e.nativeSaveLearning();
+      if (!e.nativeGetInput().equals(input) || !digits().equals(left) || !head().equals(first)) report("收起键盘，编码或候选变了", input + " → " + e.nativeGetInput());
+    }
     if (PAUSE && r.nextInt(5) == 0 && !e.nativeGetInput().isEmpty()) { pause(); look(); return; }
     if (PAUSE && e.nativeGetInput().isEmpty() && digits().isEmpty() && r.nextInt(3) == 0) before();
     int pick = r.nextInt(100);
@@ -101,6 +108,12 @@ public final class RandomTypingProbe {
     look();
   }
 
+  static String head() {
+    StringBuilder all = new StringBuilder();
+    for (String[] row : e.nativeInspectCandidates(20)) all.append(row[0]).append(' ');
+    return all.toString();
+  }
+
   static final String[] AROUND = {"吃饭然后回家看电视吧", "的", "，好", "", "参观", "你", "是我们", "不😀", "\ud83d", "时间"};
 
   static void before() {
@@ -121,7 +134,7 @@ public final class RandomTypingProbe {
   static void pause() {
     String input = e.nativeGetInput(), left = digits();
     String[][] rows = e.nativeInspectCandidates(60);
-    String first = rows.length == 0 ? null : rows[0][0];
+    String first = rows.length == 0 ? null : rows[0][0], kind = rows.length == 0 ? "" : rows[0][2];
     log("停");
     pauses++;
     long until = System.currentTimeMillis() + 5000;
@@ -138,7 +151,7 @@ public final class RandomTypingProbe {
     if (rows.length == 0) { report("停一下候选没了", input + " 原首选 " + first); return; }
     if (!rows[0][0].equals(first)) changed++;
     for (String[] row : rows) if (row[0].equals(first)) return;
-    report("停一下原首选翻不到了", input + " 原首选 " + first + " 现首选 " + rows[0][0]);
+    report("停一下原首选翻不到了", input + " 原首选 " + first + "（" + kind + "）现首选 " + rows[0][0] + "（" + rows[0][2] + "）");
   }
 
   static char letter() {

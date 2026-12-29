@@ -101,3 +101,12 @@ LD_LIBRARY_PATH=<同源引擎库目录> java -cp <class目录> PinyinCorrectionP
 ```
 
 资源目录须包含同源 `rime_ice` 及生成资源，可复用本机测试准备的隔离目录，**不能指向个人实际使用的词库**。未指定共享目录时从用户目录读取资源；指定共享目录后可用空白用户目录检查全新学习状态。`learn` 会模拟提交 30 次 `bawentishi`，以重现个人学习与纠错的竞争；`check` 或省略时只回放/取消，不提交学习。应先在空白学习状态运行，再在合成学习状态运行；比较旧/新引擎时须使用相同的合成学习快照，不能把重新学习产生的权重变化混进算法对照。扩展句子检查只约束开启纠错不能破坏这些准确拼音的首选，不证明任意句子的语言质量合格。
+
+## 固定检查差几条时先看模型（2026-12-28）
+
+`host_replay/cloud_setup.sh` 备的是 17 MB 的重排模型，手机默认下载的是 34 MB（r6-pro）。17 MB 上 `misread_check`（不敢接是吧）、`name_check`（和老板谈涨薪，26 键、14 键）、`swap_check`（啊你可以让朋友住进，14 键）一直差这几条，不是哪一批带来的。换上 34 MB 再跑，三套都该全过：
+
+```
+curl -fL -o 工作目录/models/t9_rerank-r6-pro.onnx https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-r6-pro.onnx
+ln -sfn 工作目录/models/t9_rerank-r6-pro.onnx 工作目录/tpl/t9_rerank.onnx    # 工作目录写绝对路径
+```

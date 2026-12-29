@@ -16,6 +16,9 @@ import java.util.List;
  * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took;
  * column 8 is the first candidate right after the last key (what was seen while typing), column 9 its rank after the pause,
  * column 12 the microseconds all the keys took, column 13 each key's.
+ * -Dlook.later=true: the pause in two steps, as the keyboard takes it (nativeLeaveFurtherLook); column 14 the microseconds until the
+ * first of them was there (all of it when nothing was left for a second), column 15 its first candidate (- : one step),
+ * column 16 the microseconds the queued scores took.
  */
 public final class MergedTouchProbe {
   static int rank(String[][] rows, String text) {
@@ -82,9 +85,33 @@ public final class MergedTouchProbe {
         long w0 = System.nanoTime();
         int state = e.nativeT9RefinementState();
         while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < 3000) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
-        if (state == 2) e.nativeRefineT9Sentences();
-        if (idle && state != 1) e.nativeRefineOmission();
+        long scored = (System.nanoTime() - w0) / 1000, shown = -1;
+        String shownFirst = "";
+        boolean later = Boolean.getBoolean("look.later"), inTwo = false;
+        if (state == 2) {
+          if (later) e.nativeLeaveFurtherLook();
+          e.nativeRefineT9Sentences();
+          if (later && e.nativeFurtherLookLeft()) {
+            shown = (System.nanoTime() - w0) / 1000; inTwo = true;
+            String[][] now = e.nativeInspectCandidates(1);
+            shownFirst = now.length > 0 ? now[0][0] : "";
+            e.nativeTakeFurtherLook();
+          }
+          if (later) e.nativeDropFurtherLook();
+        }
+        if (idle && state != 1) {
+          if (later && !nine) e.nativeLeaveFurtherLook();
+          e.nativeRefineOmission();
+          if (later && !nine && e.nativeFurtherLookLeft()) {
+            shown = (System.nanoTime() - w0) / 1000; inTwo = true;
+            String[][] now = e.nativeInspectCandidates(1);
+            shownFirst = now.length > 0 ? now[0][0] : "";
+            e.nativeTakeOmissionRest();
+          }
+          if (later) e.nativeDropFurtherLook();
+        }
         long waited = (System.nanoTime() - w0) / 1000;
+        if (!inTwo) shown = waited;
         if (first != null) {
           String reading = first.get(f[0]);
           int used = reading == null ? 0 : reading.length();
@@ -110,7 +137,8 @@ public final class MergedTouchProbe {
         StringBuilder top = new StringBuilder();
         for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
         out.println(String.join("\t", f[0], f[1], f[2], String.valueOf(rank(rows, f[2])), rows.length > 0 ? rows[0][0] : "",
-            String.valueOf(immediate), String.valueOf(waited), typingFirst.replace('\t', ' '), String.valueOf(rank(rows, typingFirst)), e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us), each.toString()));
+            String.valueOf(immediate), String.valueOf(waited), typingFirst.replace('\t', ' '), String.valueOf(rank(rows, typingFirst)), e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us), each.toString(),
+            String.valueOf(shown), inTwo ? shownFirst.replace('\t', ' ') : "-", String.valueOf(scored)));
         if (touch) e.nativeSetTouchCosts("");
       }
     } finally { e.nativeDestroy(); }

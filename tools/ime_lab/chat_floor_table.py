@@ -22,6 +22,13 @@
      不补就整个打不出来。照第 3 条补，最多 3000。同音词更常说的（多半是错别字）、人名、作者删掉的词不补；
      九键本来就拼得出来排第一的（天了、个赞、得瑟、起的）不补，补进词典反而靠后。
 
+  6. 动词 + 我 / 你 / 他 / 她 / 它 / 个 / 张（发我、回我、喊我、放个、来张，2026-12-29）：做次数表时分词总是切开，一样掉到底；整条消息
+     很少只有这两个字，第 1 条也没提到，结果打 fawo 先出「罚我」。权重不到 n 的二十分之一的，提到 n 的一半。
+     只加这一条、别的行不动：最后多写一个参数 verbs，和现在的表合在一起写回去（rime_ice 目录这时是带着表生成的）。
+
+不提的还有两个音节都只有一个字母的词（啊啊，2026-12-29）：九键上只有两下，和「把、吧」是同一串。提到 49 万以后，配现在默认的、
+轻量的整句模型，空框打 22 先出「啊啊」，把、吧 退到后面。26 键、14 键打 aa 本来就先出它，不用提。
+
 不越过更常说的：同一串九键数字、字数相同的词里，谁的 n 不比它小，就排在谁后面。三个字以上的词在 14 键、26 键上还常打首字母，
 首字母在 14 键上按同样几个键的也这样比（不然 起来时 会被 浅蓝色、快去吧 被 狂犬病 顶掉）。
 不提的（照旧打得出，只是不主动往前放）：骂人、粗俗和身体部位的、自杀自残的、的/了/吗 开头的碎片、「…得/地/着」（另有规则，见 particle_weights.py），还有雾凇里权重明显
@@ -68,6 +75,7 @@ VULGAR = re.compile("[屄肏屌艹婊]|[傻煞牛装苦撕逗懵二沙]逼|逼[�
                     "|[轮鸡通]奸|贱[货人种]|[下犯]贱|妓|智障|白痴|脑残|基佬|鬼子|裸[体照]|赤裸|全裸|毒龙|自杀|自残|跳楼|割腕|上吊")
 FRAGMENT = re.compile("^[的了啊吗呢吧嘛啦呀着地得]")
 OWN_RULE = re.compile("[得地着]$")
+TWO_LETTERS = re.compile("[a-z] [a-z]")  # 啊啊: two digits on nine keys, the same two as 把 and 吧
 HAN = re.compile("[\u4e00-\u9fff]{2,4}")
 KEYS = {c: str(d) for d, letters in enumerate(("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"), 2) for c in letters}
 KEYS14 = {c: group for group in ("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "l", "zx", "cv", "bn", "m") for c in group}
@@ -169,7 +177,7 @@ def floors(original, current, usage, is_word, added=()):
         for code, weight in codes:
             n = used * total * weight / whole
             chat[text, code] = n
-            if VULGAR.search(text) or weight >= NOT_A_COUNT:
+            if VULGAR.search(text) or weight >= NOT_A_COUNT or TWO_LETTERS.fullmatch(code):
                 continue
             now, goal, known = current[text, code], 0, is_word(text)
             fragment = FRAGMENT.search(text) and len(set(text)) > 1 or OWN_RULE.search(text) or code.endswith(" yo")
@@ -211,6 +219,35 @@ def floors(original, current, usage, is_word, added=()):
     return result
 
 
+OBJECTS, ALSO_VERB, SPLIT, SHARE_SPLIT = set("我你他她它个张"), set("点占够"), 20, 0.5
+NOT_SAID = set("赞我 射我 显你 知我 无他".split())  # 赞我: rule 5 has it; the others are parts of longer words
+
+
+def verb_objects(original, current, usage, tag):
+    """Rule 6: {(text, code): weight}. original: rime-ice's base weights; current: the built ones, this table's raises in them."""
+    total, most, same_keys = sum(original.values()), {}, collections.defaultdict(list)
+    for (text, code), weight in sorted(current.items(), key=lambda item: -item[1]):
+        if len(text) == 2:
+            most.setdefault(text, code)
+            for keys in (KEYS, KEYS14):
+                same_keys[group(keys, code)].append((text, weight))
+    result = {}
+    for text, code in most.items():
+        now, used = current[text, code], 0
+        if text[1] in OBJECTS and (tag(text[0]).startswith("v") or text[0] in ALSO_VERB) and text not in NOT_SAID \
+                and not VULGAR.search(text) and not FRAGMENT.search(text):
+            used = usage.of(text)
+        n = used * total
+        if used < MIN_WORD or n < SPLIT * now:
+            continue
+        rivals = [weight for keys in (KEYS, KEYS14) for rival, weight in same_keys[group(keys, code)]
+                  if rival != text and weight > now and usage.of(rival) >= used]
+        goal = min([int(SHARE_SPLIT * n)] + [weight - 1 for weight in rivals])
+        if goal > max(3 * now, 100):
+            result[text, code] = goal
+    return result
+
+
 SAYINGS = """年了 nian le|生快 sheng kuai|年的 nian de|好赞 hao zan|换吗 huan ma|赞我 zan wo|晚好 wan hao
 为毛 wei mao|破音 po yin|孩纸 hai zhi|已赞 yi zan|啊呸 a pei|啊哦 a o|哦豁 o huo|秒赞 miao zan|岁的 sui de
 天呢 tian ne|好牛 hao niu|哦吼 o hou|分的 fen de|债见 zhai jian|哦对 o dui|号去 hao qu|哇偶 wa ou|我快 wo kuai|年啊 nian a|哟呵 yo he
@@ -244,7 +281,7 @@ def clearer(original, current, usage, is_word, books, is_name):
         text, code = key
         if chat[key] < MIN_CHAT * total or key not in original or VULGAR.search(text) or NOT_FIRST.search(text) \
                 or original[key] >= NOT_A_COUNT or FRAGMENT.search(text) and len(set(text)) > 1 or OWN_RULE.search(text) \
-                or code.endswith(" yo") or is_name(text) or not is_word(text) and usage.alone(text) < MESSAGE * usage.of(text):
+                or code.endswith(" yo") or TWO_LETTERS.fullmatch(code) or is_name(text) or not is_word(text) and usage.alone(text) < MESSAGE * usage.of(text):
             continue
         now, goal = current[key], int(LEVEL * max(original[key], 1) ** (1 - CHAT) * chat[key] ** CHAT)
         rivals = {rival for keys in (KEYS, KEYS14) for rival in same_keys[group(keys, code)] if rival[0] != text}
@@ -263,6 +300,13 @@ def group(keys, code):
     return "".join(keys.get(c, "") for c in code)
 
 
+def write(output, result):
+    with open(output, "w", encoding="utf-8", newline="\n") as f:
+        f.write(HEADER)
+        for (text, code), weight in sorted(result.items(), key=lambda item: (-item[1], item[0])):
+            f.write(f"{text}\t{code}\t{weight}\n")
+
+
 def main():
     model, archive, built, output = map(Path, sys.argv[1:5])
     with zipfile.ZipFile(archive) as z:
@@ -270,6 +314,22 @@ def main():
         original = {(t, c): w for t, c, w in rows(io.TextIOWrapper(z.open(name), "utf-8"))}
     with open(built / "cn_dicts/base.dict.yaml", encoding="utf-8") as f:
         current = {(t, c): w for t, c, w in rows(f)}
+    if sys.argv[5:] == ["verbs"]:
+        for name in ("ext", "../cyime_terms"):
+            with open(built / f"cn_dicts/{name}.dict.yaml", encoding="utf-8") as f:
+                for text, code, weight in rows(f):
+                    current.setdefault((text, code), weight)
+        jieba.posseg.initialize()
+        added = verb_objects(original, current, Usage(model), lambda c: jieba.posseg.dt.word_tag_tab.get(c, "-"))
+        table = {}
+        for line in output.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("#"):
+                text, code, weight = line.split("\t")
+                table[text, code] = int(weight)
+        table.update({key: max(weight, table.get(key, 0)) for key, weight in added.items()})
+        write(output, table)
+        print("rule 6", len(added), "->", output)
+        return
     characters, texts = {}, {text for text, _ in current}
     for name in ("8105", "ext", "tencent"):
         with open(built / f"cn_dicts/{name}.dict.yaml", encoding="utf-8") as f:
@@ -290,10 +350,10 @@ def main():
     swaps = clearer(original, first, usage, lambda text: jieba.dt.FREQ.get(text, 0) > 0, lambda text: jieba.dt.FREQ.get(text) or 0,
                     lambda text: tags.get(text, "").startswith(("nr", "nz")))
     result.update(swaps)
-    with open(output, "w", encoding="utf-8", newline="\n") as f:
-        f.write(HEADER)
-        for (text, code), weight in sorted(result.items(), key=lambda item: (-item[1], item[0])):
-            f.write(f"{text}\t{code}\t{weight}\n")
+    after = {key: max(weight, result.get(key, 0)) for key, weight in current.items()}
+    for key, weight in verb_objects(original, after, usage, lambda c: tags.get(c, "-")).items():
+        result[key] = max(weight, result.get(key, 0))
+    write(output, result)
     print(len(result), "of them new", sum(key in result for key in added), "rule 4", len(swaps), "->", output)
 
 
