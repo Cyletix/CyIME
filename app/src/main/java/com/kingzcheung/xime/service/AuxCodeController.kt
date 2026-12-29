@@ -677,10 +677,16 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
 
     /**
      * 选了候选、编码还没选完（选词事务里、刷新候选之前调用）：筛第一个字时清掉用过的辅助码，剩下的按没筛的重算一遍，
-     * 引导开着就接着筛下一个字。没这样筛时只看一个字段。
+     * 引导开着就接着筛下一个字。
+     *
+     * 末字模式（`isFromFirst` 为 false，双拼和自建合并键默认走这里）的笔画挂在位置偏移上，不是 [AuxCodeSession.isLeading]，
+     * 以前这里直接 return，条件就留在引擎里继续筛下一段（#1272：ii 筛完上屏后笔画还作用在 ui 上）。这种模式整条清掉。
      */
     fun onPartialChoice() {
-        if (!session.isLeading) return
+        if (!session.isLeading) {
+            reset()
+            return
+        }
         service.rimeEngine.editAuxCode { input ->
             session.chosen(input)
             session.spec(::allowed)
