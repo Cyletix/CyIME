@@ -240,6 +240,28 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
       typed = input.size() >= keys && T9KeysSpell(prism, input.substr(input.size() - keys), words.back().code.back()) == 1;
     if (typed) polite.insert(T9WithoutLast(texts[i], 1));
   }
+  // 推荐一家吧 with all of ba typed reads the same 14 keys as 推荐一款啊, whose 啊 was heard as any character that begins with
+  // that key (是, 上, 所) and went before it (2026-12-29). A sentence that closes with 吧, 吗, 呢 typed in full is over: where
+  // the sentence model likes it at least as well as the one in 啊, that 啊 stands for itself alone.
+  bool particles = asked;
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double particle = setting("CYIME_LAST_KEY_PARTICLE", 1);
+  particles = particles && particle > 0;
+#endif
+  double closed = -std::numeric_limits<double>::infinity();
+  if (particles)
+  for (size_t i = 0; i < texts.size(); ++i) {
+    if (!endings[i].keys.empty() || !std::isfinite((*scores)[i])) continue;
+    static const std::set<string> kClosing = {"吧", "吗", "嘛", "啦", "呀", "呢", "哈"};
+    const auto& words = sentence(i).components();
+    const auto& lengths = sentence(i).word_lengths();
+    if (words.empty() || lengths.size() != words.size() || !kClosing.count(words.back().text) || words.back().code.size() != 1 ||
+        lengths.back() < 2 || lengths.back() > input.size() || sentence(i).end() != start + input.size()) continue;
+    if (T9KeysSpell(prism, input.substr(input.size() - lengths.back()), words.back().code.back()) == 1)
+      closed = std::max(closed, (*scores)[i]);
+  }
+  for (size_t i = 0; i < texts.size(); ++i)
+    if (!endings[i].keys.empty() && !endings[i].begun && endings[i].alone && closed >= (*scores)[i]) endings[i] = T9Ending();
   for (size_t i = 0; i < texts.size(); ++i) {
     if (endings[i].begun && !polite.empty() && EndsIn(T9WithoutLast(texts[i], 1), "你") && polite.count(T9WithoutLast(texts[i], 2)))
       endings[i] = T9Ending();
