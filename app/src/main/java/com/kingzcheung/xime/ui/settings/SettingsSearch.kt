@@ -941,8 +941,9 @@ internal fun Modifier.settingsSearchAnchor(key: String, bleed: Dp = 0.dp, bleedV
     // 列表停在它上面、滚也滚不过去（#1343：跳过去停在要找的那一项上方）。
     var placed by remember { mutableStateOf(false) }
     DisposableEffect(key, placed) {
-        if (placed) SettingsSearchFocus.register(key)
-        onDispose { if (placed) SettingsSearchFocus.unregister(key) }
+        val counted = placed  // 收拾时按登记时的算，不读那时的值
+        if (counted) SettingsSearchFocus.register(key)
+        onDispose { if (counted) SettingsSearchFocus.unregister(key) }
     }
     val request = SettingsSearchFocus.request
     LaunchedEffect(request, key, placed) {
