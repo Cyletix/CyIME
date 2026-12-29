@@ -48,7 +48,7 @@
    }
   }
  ],
- "cases": "shop-cases.tsv",
+ "cases": "wechat-cases.tsv",
  "pairs": [
   [
    "base",
