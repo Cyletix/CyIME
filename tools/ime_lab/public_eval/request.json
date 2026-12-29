@@ -1,6 +1,6 @@
 {
  "half": "tune",
- "every": 5,
+ "every": 10,
  "shards": 3,
  "list": 4,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
@@ -48,7 +48,7 @@
    }
   }
  ],
- "cases": "cases.tsv",
+ "cases": "everyday-cases.tsv",
  "pairs": [
   [
    "base",
