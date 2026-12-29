@@ -125,12 +125,13 @@ class CutoutStripRenderTest {
         val background = KeyboardThemes.getRenderingScheme(case.themeId).keyboardBackground
         val palette = resolveKeyboardPalette(case.themeId, case.dark)
         val glass = FrostedGlassConfig.defaults(case.dark, enabled = true)
-        val paint = Modifier.keyboardBackgroundOf(case, glass)
         val cardWidth = if (case.oneHanded) HOST_W - 80 else HOST_W
         Box(Modifier.width(HOST_W.dp).height(HOST_H.dp).background(Color(HOST_ARGB))) {
             KeyboardBackdropHost(enabled = true, background = background, isDark = case.dark,
                 fallback = palette.background, glass = glass, backdropHeight = (KB_H + NAV_H).dp,
                 modifier = Modifier.fillMaxWidth().height((KB_H + NAV_H).dp).align(Alignment.BottomCenter)) {
+                // 和服务里一样在共用底色里面建：在外面建拿不到共用的那张图，渐变主题会各铺各的。
+                val paint = Modifier.keyboardBackgroundOf(case, glass)
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxWidth().height(KB_H.dp)) {
                         CompositionLocalProvider(LocalKeyboardInputPreferences provides KeyboardInputPreferences(frostedGlass = glass)) {
