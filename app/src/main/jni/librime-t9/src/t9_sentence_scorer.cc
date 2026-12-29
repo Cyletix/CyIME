@@ -1711,7 +1711,6 @@ T9WholePause::T9WholePause() { ++whole_pause; }
 T9WholePause::~T9WholePause() { --whole_pause; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
 bool T9RefinementGaveWay() { return gave_way; }
-void T9NoteGaveWay() { gave_way = true; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {

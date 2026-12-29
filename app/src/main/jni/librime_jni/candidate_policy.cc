@@ -1192,7 +1192,8 @@ class PolicyTranslation : public Translation {
       return p && p->correction_marks().find('=') != std::string::npos;
     };
     size_t inserted = 0;
-    if (omission && head_.size() >= 2 && !T9RestLeft()) {
+    // (Not once a key waits: it takes some 30 ms on 14 keys and cannot be stopped.)
+    if (omission && head_.size() >= 2 && !T9RestLeft() && !T9KeyWaitsForRefinement()) {
       Segment segment(0, input.size());
       segment.tags.insert("abc");
       auto alternatives = omission->Query(input, segment);
@@ -3392,6 +3393,7 @@ bool StoreHidden(const std::set<std::string>& next) {
 
 namespace { bool omission_gave_way = false; }
 bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
+void NoteRefineOmissionGaveWay() { omission_gave_way = true; }
 
 // Letters a pause looks at: more than sentences of kT9MostCharacters take (some 3 a character, at most 6), so that their own
 // limit decides. ImeSessionController.MAX_PAUSE_KEYS is the same.

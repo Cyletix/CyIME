@@ -2090,7 +2090,7 @@ public:
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || session->context()->input() != input) return false;
         // Something was queued since the first step: the rest is not lost, the pause is to be taken again.
-        if (!rime::T9GoOnToLook()) { rime::T9NoteGaveWay(); return false; }
+        if (!rime::T9GoOnToLook()) { cyime::NoteRefineOmissionGaveWay(); return false; }
         return refineOmission();
     }
 

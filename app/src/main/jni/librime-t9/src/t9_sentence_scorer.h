@@ -208,7 +208,6 @@ bool T9KeyWaitsForRefinement();
 // The refinement that ended last left something out for a key. What it made is half done: not shown, and to be made again
 // when the key turns out to change nothing, or when a space queued before that key wants it.
 bool T9RefinementGaveWay();
-void T9NoteGaveWay();  // the same for a second step that was not begun
 void T9SetRefiningSentences(bool active);
 void T9ReleaseSentenceScorer();
 void T9SetGrammarStatus(bool loaded);

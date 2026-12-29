@@ -126,8 +126,6 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
      */
     private class Unrefined(val state: CandidateState, val session: Long, val wordsOnly: Boolean, val t9: Boolean = false)
     private var unrefined: Unrefined? = null
-    /** 停顿整理的第一步已经放上来，留下的一半（[com.kingzcheung.xime.rime.RimeEngine.refineOmissionFirst]）还没做完。只在主线程读写。 */
-    private var restPending = false
     /** 正在整理的九键拂动整句（已开始等整句打分）。空格要上屏时取消它。只在主线程读写。 */
     private var t9Refining: Unrefined? = null
     private val shownFrame = ShownFrame()
@@ -148,15 +146,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val state = service.candidateState.value
         val now = android.os.SystemClock.uptimeMillis()
         shownFrame.onShown(state.engineRevision, now, state)
-        if (state.engineRevision == omissionRevision) {
-            // 整理的第一步刚放上来，还有一半：这时按空格，照没整理完的算，和一次做完时一样等它（[refineForSpace]）。
-            if (restPending) unrefined = Unrefined(state, service.uiState.value.inputSessionId, wordsOnly = false)
-            return
-        }
+        if (state.engineRevision == omissionRevision) return
         omissionRevision = state.engineRevision
         omissionJob?.cancel()
         unrefined = null
-        restPending = false
         omissionPause.onComposition(state.inputText.length, now)
         // 选了前半句：编码一个没变，候选换成了剩下那段的。
         val picked = state.inputText == omissionInput
@@ -215,8 +208,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             var waitedMs = 0L
             var gaveWay = false
             var scored = false
-            // 先放拼好的整句，剩下的一半紧接着补。空格等着的一次做完：上屏的就是这一版。
-            val inTwo = !forSpace && !waiting.wordsOnly && !waiting.t9
+            // 先放拼好的整句，剩下的一半紧接着补。空格等着的一次做完：上屏的就是这一版。展开页开着时也一次做完：
+            // 每换一版候选它就从头读一遍，读的时候后一半要让路。
+            val inTwo = !forSpace && !waiting.wordsOnly && !waiting.t9 &&
+                !service.keyboardViewModel.candidatePageExpanded.value
             var restLeft = false
             // 上面看过没有排着的键；手指也都抬了的话，还挂着的先算键就是滑开取消了的，撤掉它再整理（2026-12-26，以前这一句不再整理）。
             val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
@@ -264,17 +259,17 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 service.candidateState.value.engineRevision == state.engineRevision) {
                 // 九键先用上整句打分、再整理，一次停顿可能换两版。
                 if (!(scored && gaveWay)) omissionRevision = refinedRevision
-                restPending = restLeft
                 service.updateUI()
             }
             if (restLeft && !gaveWay) takeRest(waiting, if (changed) refinedRevision else state.engineRevision)
         }
     }
 
-    /** 停顿整理的后一半：接在第一步后面做，有变化再换一次候选。中途来了键马上放手。 */
+    /**
+     * 停顿整理的后一半：接在第一步后面做，有变化再换一次候选。中途来了键、空格马上放手，空格上屏的就是第一步放上来的那一版：
+     * [unrefined] 空着，[refineForSpace] 不再从头整理（等着上屏的整理时间短，从头来反而可能比第一步差）。
+     */
     private suspend fun takeRest(waiting: Unrefined, revision: Long) {
-        restPending = true
-        if (revision == waiting.state.engineRevision) unrefined = waiting
         var taken = false
         var gaveWay = false
         var elapsedMs = -1L
@@ -294,7 +289,6 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                         else (service.inputCommands.pendingForMillis ?: 0L).coerceAtMost(elapsedMs)
                 }
             }
-            restPending = false
             noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace = false)
             val shown = service.candidateState.value
             val ours = service.uiState.value.inputSessionId == waiting.session &&
@@ -303,18 +297,14 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 // 第一步的候选还没画出来：等它画的时候 [scheduleOmission] 照新的一版重新排。
                 if (shown.engineRevision != revision) { omissionRevision = shown.engineRevision; return }
                 // 那个键没改编码（滑开取消了）的，停一下从头再来一次；改了的，[scheduleOmission] 会取消。
-                val again = Unrefined(shown, waiting.session, wordsOnly = false)
-                unrefined = again
-                launchOmission(again, omissionPause.delayMs())
+                launchOmission(Unrefined(shown, waiting.session, wordsOnly = false), omissionPause.delayMs())
                 return
             }
-            if (unrefined?.state?.engineRevision == revision) unrefined = null
             if (changed && ours) {
                 omissionRevision = refinedRevision
                 service.updateUI()
             }
         } finally {
-            restPending = false
             // 换了输入框、来了键把这一步取消了：为它留着的内存还掉（不在主线程等引擎锁）。
             if (!taken) dropRest()
         }
@@ -389,7 +379,6 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         // 九键（拂动整句）的空格照旧在 [refineT9ForSpace] 里挑，不在按下时先整理。
         if (waiting.t9 || seenAtSpaceDown != null || !withinBudget(waiting, now, forSpace = true)) return
         omissionJob?.cancel()
-        restPending = false
         launchOmission(waiting, 0L, forSpace = true)
     }
 
@@ -544,7 +533,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 unrefined?.takeIf {
                     it.session == session && it.state.engineRevision == revision &&
                         withinBudget(it, android.os.SystemClock.uptimeMillis(), forSpace = true)
-                }?.also { unrefined = null; restPending = false; omissionJob?.cancel() }
+                }?.also { unrefined = null; omissionJob?.cancel() }
             }
             if (waiting != null) {
                 val started = android.os.SystemClock.uptimeMillis()

@@ -48,6 +48,8 @@ class T9InputController(
     private val candidateTransform: ((RimeProcessResult) -> List<com.kingzcheung.xime.service.T9CandidateInjection>?)? = null,
     /** 展开页正在读候选：它不走按键队列，停顿整理慢了它也在等（同 ImeSessionController 那边）。 */
     private val listWaiting: () -> Boolean = { false },
+    /** 候选展开页开着：每换一版候选它就从头读一遍，停一下的整理不分两步。 */
+    private val pageOpen: () -> Boolean = { false },
 ) {
     companion object {
         private const val TAG = "T9InputController"
@@ -398,7 +400,7 @@ class T9InputController(
                     var ranked: RimeProcessResult? = null
                     var latest: RimeProcessResult? = null
                     if (state == 2) try {
-                        ranked = rimeEngine.refineQueuedT9Result(revision, leaveLook = true)
+                        ranked = rimeEngine.refineQueuedT9Result(revision, leaveLook = !pageOpen())
                         latest = ranked
                         // 已经有键在等就不补了：和以前做到一半来了键一样，那个键自己会排。
                         if (rimeEngine.t9FurtherLookLeft() && commands.queuedBehindForMillis == null) {
