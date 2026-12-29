@@ -40,6 +40,8 @@ OUT = ROOT / "app/build/reports/upgrade-check"
 # 同音、第二个候选也常用的编码；连选八次之后它应当排到第一。
 LEARN = ("shishi", "jiaoyi", "yishi", "gongshi")
 LEARN_TIMES = 8
+# 直接写进选词记录的几个：1.16.13 上照上面那样按数字键选八次，首选也不变（没查清），升级前后两边都是默认的词，等于没查。
+LEARNED = {"shishi": ("shi shi", "事实"), "jiaoyi": ("jiao yi", "教义"), "yishi": ("yi shi", "一时"), "gongshi": ("gong shi", "公示")}
 PHRASE = ("cysjcs", "升级测试短语")
 # 换版本本来就要变、不是用户设的。
 VOLATILE_PREFS = {
@@ -329,6 +331,8 @@ class Check(p0_gate.EmulatorGate):
             # 编码随便给一个合法的音节串：这里只查记录在不在，不查排序。
             code = " ".join(("ce", "shi", "ku")[: len(word)])
             db.put(f"{code} \t{word}".encode(), f"c={i % 9 + 1} d={1 + i % 5} t={i + 1}".encode())
+        for code, word in LEARNED.values():
+            db.put(f"{code} \t{word}".encode(), b"c=12 d=9 t=1")
         db.close()
         self.push(snap / "files/rime/rime_ice.userdb", "files/rime/rime_ice.userdb")
         clip = sqlite3.connect(snap / "databases/clipboard_history.db")
@@ -381,6 +385,11 @@ class Check(p0_gate.EmulatorGate):
         self.ready()
         phrase = self.commit(PHRASE[0] + " ")
         self.note(f"旧版 我的短语 {PHRASE[0]} → 「{phrase}」")
+        self.first_choice = {code: self.commit(code + " ") for code in LEARN}
+        led = sum(self.first_choice[code] == word for code, (_, word) in LEARNED.items())
+        self.note(f"旧版带着学过的词，第一是：{self.first_choice}")
+        if led < 3:
+            raise GateError(f"旧版没把学过的词排第一（{led} / {len(LEARNED)}），升级前后比首选什么也查不出来")
         before = self.pull("before")
         since = self.now()
         self.adb_run("install", "-r", str(self.new), timeout=600)
