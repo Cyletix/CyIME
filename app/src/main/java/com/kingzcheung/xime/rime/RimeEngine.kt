@@ -1022,7 +1022,7 @@ class RimeEngine {
     fun selectCandidateByGlobalIndex(index: Int): Boolean {
         return tryMutating(false) {
             if (!nativeHasSession()) return@tryMutating false
-            pickCandidate(index, true)
+            pickCandidate(index, true, "")
         }
     }
 
@@ -1431,6 +1431,7 @@ class RimeEngine {
      */
     internal fun noteTypedText(text: String) {
         // 和交给引擎的前文同一个写法（[setLeftContext]），对得上才认得出是在这里打的。
+        recentlyTyped = if (isInitialized && !learningOff) text.takeLast(24) else ""
         if (isInitialized && !learningOff) nativeNoteTypedText(readText(text))
     }
 
@@ -1439,12 +1440,14 @@ class RimeEngine {
      * 少听一半，换了应用（[forget]）不再听。
      */
     internal fun noteOtherField(forget: Boolean) {
+        recentlyTyped = ""
         if (isInitialized) nativeNoteOtherField(forget)
     }
 
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
         learningOff = on
+        if (on) recentlyTyped = ""
         if (on && isInitialized && nativeHasSession()) {
             clearSegmentChoices()
             nativeSetContextChoices(null)
@@ -2010,9 +2013,17 @@ class RimeEngine {
     private external fun nativeGetInput(): String?
     private external fun nativeGetComposition(): RimeComposition
     private external fun nativeSelectCandidate(index: Int): Boolean
-    private fun pickCandidate(index: Int, global: Boolean) = nativePickCandidate(index, global,
-        !learningOff && !t9LeftContext.isNullOrEmpty() &&
-            com.kingzcheung.xime.association.AssociationManager.selectionLearningEnabled())
+    // Low-level callers can prove the preceding commit with noteTypedText.
+    // The keyboard passes LearningHistory's stricter uninterrupted input tail.
+    @Volatile private var recentlyTyped = ""
+
+    private fun pickCandidate(index: Int, global: Boolean, typed: String): Boolean {
+        val before = t9LeftContext?.let(CursorText::before).orEmpty()
+        val trusted = !learningOff && typed.codePointCount(0, typed.length) >= 2 && before.endsWith(typed) &&
+            com.kingzcheung.xime.association.AssociationManager.selectionLearningEnabled()
+        recentlyTyped = ""
+        return nativePickCandidate(index, global, trusted)
+    }
 
     private external fun nativePickCandidate(index: Int, global: Boolean, localChoices: Boolean): Boolean
     private external fun nativeSelectCandidateByGlobalIndex(index: Int): Boolean
@@ -2362,10 +2373,15 @@ class RimeEngine {
     /** Validate identity and consume this selection's commit while holding the same lock. */
     @androidx.annotation.WorkerThread
     internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false,
-                                           explicitChoice: Boolean = true): RimeProcessResult? = locked {
+                                           explicitChoice: Boolean = true): RimeProcessResult? =
+        selectCandidateAtRevision(index, revision, global, explicitChoice, recentlyTyped)
+
+    @androidx.annotation.WorkerThread
+    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean,
+                                           explicitChoice: Boolean, typedTail: String): RimeProcessResult? = locked {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         val selected = when {
-            explicitChoice && !learningOff -> pickCandidate(index, global)
+            explicitChoice && !learningOff -> pickCandidate(index, global, typedTail)
             global -> nativeSelectCandidateByGlobalIndex(index)
             else -> nativeSelectCandidate(index)
         }

@@ -167,6 +167,12 @@ class AssociationPreferenceTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val prediction = PredictionManager(app, scope, {})
+            prediction.committedToEditor("草稿前文", "草稿前文") // paste, no matching recordInput
+            prediction.committedToEditor("字", "草稿前文字")
+            prediction.recordInput("字")
+            assertNull(prediction.recordAssociationSelection("草稿前文", "字"))
+            assertTrue(AssociationManager.learningData(app).selections.isEmpty())
+            prediction.clearCommittedText()
             prediction.committedToEditor("早上好", "早上好")
             prediction.recordInput("早上好")
             prediction.recordAssociationSelection("早上好", "喵")

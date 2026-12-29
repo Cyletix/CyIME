@@ -248,9 +248,16 @@ class PredictionManager(
     fun recordAssociationSelection(prefix: String, text: String): String? {
         if (com.kingzcheung.xime.settings.IncognitoState.active || !SettingsPreferences.isSmartPredictionEnabled(context) ||
             prefix.isEmpty() || _lastCommittedText != (prefix + text).takeLast(MAX_CONTEXT_LENGTH)) return null
-        rememberSelection(prefix, text)
-        return learningHistory.takePrevious(text)?.takeIf { prefix.endsWith(it) }
+        // Host text is only a position check. A pasted draft may end with exactly
+        // the same characters as the last word, without being typed in this field.
+        val trusted = learningHistory.choicePrefix.takeIf { it.isNotEmpty() && prefix.endsWith(it) }
+            ?: AssociationManager.compositionChoices(prefix, repeatedOnly = false).firstOrNull()?.context
+            ?: return null
+        rememberSelection(trusted, text)
+        return learningHistory.takePrevious(text)?.takeIf { trusted.endsWith(it) }
     }
+
+    internal val typedSelectionTail: String get() = learningHistory.acceptedTail
 
     internal fun recordPinyinSelection(text: String) {
         if (com.kingzcheung.xime.settings.IncognitoState.active || !SettingsPreferences.isSmartPredictionEnabled(context) ||
@@ -415,6 +422,10 @@ internal data class LearningNeighbours(val preceding: String, val previous: Stri
  */
 internal class LearningHistory {
     private var pairPrefix = ""
+    // Read on the candidate selection queue. A cursor move or paste invalidates
+    // the proof immediately, until the next corresponding accepted input.
+    @Volatile var acceptedTail = ""
+        private set
     private var typedTail = ""
     var choicePrefix = ""
         private set
@@ -425,6 +436,7 @@ internal class LearningHistory {
 
     fun clear() {
         pairPrefix = ""
+        acceptedTail = ""
         typedTail = ""
         choicePrefix = ""
         tail = ""
@@ -434,6 +446,7 @@ internal class LearningHistory {
     }
 
     fun contextUpdated() {
+        acceptedTail = ""
         pairPrefix = ""
         if (pending) clear()
         pending = true
@@ -453,6 +466,7 @@ internal class LearningHistory {
         val known = typedTail.takeLast(start.coerceAtLeast(0))
         choicePrefix = if (matches && context.regionMatches(start - known.length, known, 0, known.length)) known else ""
         typedTail = (choicePrefix + text.takeLast(24)).takeLast(24)
+        acceptedTail = typedTail
         val previous = if (matches && context.regionMatches(start - previousWord.length, previousWord, 0,
                 previousWord.length)) previousWord else ""
         val wordContext = if (previous.isNotEmpty() &&
