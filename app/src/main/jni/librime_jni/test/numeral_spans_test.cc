@@ -54,7 +54,8 @@ int main() {
   CHECK(Pull("彩礼要留万一", "cai li yao liu wan yi", "彩礼要六万一") == 1 && Quiet("不怕一万就怕万一", "bu pa yi wan jiu pa wan yi") && Quiet("以防万一", "yi fang wan yi"));
   CHECK(Quiet("八千起", "ba qian qi") && Quiet("给你一百吧", "gei ni yi bai ba") && Quiet("一百就一百", "yi bai jiu yi bai") && Quiet("我出一千就行", "wo chu yi qian jiu xing") && Quiet("投资一百亿", "tou zi yi bai yi") && Quiet("第一百期", "di yi bai qi"));
   // Digits read one by one.
-  CHECK(Pull("尾号三五七吧", "wei hao san wu qi ba", "尾号三五七八") == 2 && Pull("尾号七七就", "wei hao qi qi jiu", "尾号七七九") == 4 && Pull("工号零零无", "gong hao ling ling wu", "工号零零五") == 4 && Quiet("二零吧", "er ling ba"));
+  CHECK(Pull("尾号三五七吧", "wei hao san wu qi ba", "尾号三五七八") == 2 && Pull("尾号七七就", "wei hao qi qi jiu", "尾号七七九") == 4 && Pull("工号零零无", "gong hao ling ling wu", "工号零零五") == 4 && Quiet("二零吧", "er ling ba") && Quiet("三五七吧", "san wu qi ba"));
+  CHECK(Quiet("就是金钱崇拜", "jiu shi jin qian chong bai") && Pull("打车就是块钱", "da che jiu shi kuai qian", "打车九十块钱") == 3);
   // A number already, readings that do not go with the characters, nothing at all.
   CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
   if (!failures) std::puts("numeral_spans_test passed");

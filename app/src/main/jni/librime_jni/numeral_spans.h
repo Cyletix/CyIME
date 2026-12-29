@@ -127,6 +127,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           for (const char* reading : unit.readings)
             if (*reading) same = same && reads(end, reading), ++end;
           if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
+          if (!unit.clear && std::strcmp(unit.text, "块") && AnyOf(between(end, count), {"钱"})) continue;  // 就是金钱
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
           if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
           if (meant && std::strcmp(unit.text, "分钟") == 0) continue;  // 语文就是八分钟的听力
@@ -145,11 +146,11 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
       if (!number && count_of && characters[at] == "万" && AnyOf(round, {"留", "流", "就", "久"}))
         add(at - 1, count_of + characters[at] + digit, 1);
     }
-    // 尾号三五七吧, 二零五无: digits read one by one.
+    // 尾号三五七吧, 工号零零无: digits read one by one. 一三五七吧 may be the days somebody comes.
     if (at >= 2 && ends(at + 1) && Digit(readings[at])) {
       std::size_t run = 0;
       while (run < at && (characters[at - run - 1] == "零" || (Digit(readings[at - run - 1]) && characters[at - run - 1] == Digit(readings[at - run - 1])))) ++run;
-      if ((run >= 2 && AnyOf(characters[at], {"无", "物", "务", "而", "死", "似", "就", "久", "酒", "其", "气"})) || (run >= 3 && characters[at] == "吧"))
+      if ((run >= 2 && AnyOf(characters[at], {"无", "物", "务", "而", "死", "似", "就", "久", "酒", "其", "气"})) || (run >= 3 && characters[at] == "吧" && AnyEnd(between(0, at - run), {"号", "号是", "码", "码是"})))
         add(at, Digit(readings[at]), characters[at] == "吧" ? 2 : 4);
     }
     for (const auto& number : Numbers(readings, at)) {
