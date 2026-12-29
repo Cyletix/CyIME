@@ -365,13 +365,13 @@ class ClipboardImages internal constructor(
         expectedHash: String,
         timestamp: Long = now(),
     ): ClipboardImage? = withContext(Dispatchers.IO) {
-        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return@withContext null
+        if (bytes.isEmpty()) return@withContext null
         if (mimeType != "image/png" && mimeType != "image/jpeg" && mimeType != "image/webp") return@withContext null
         val actualHash = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
         if (actualHash != expectedHash) return@withContext null
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth !in 1..16384 || bounds.outHeight !in 1..16384) return@withContext null
+        if (!syncedImageFits(bytes.size, bounds.outWidth, bounds.outHeight)) return@withContext null
 
         mutex.withLock {
             directory.mkdirs()
@@ -401,6 +401,17 @@ class ClipboardImages internal constructor(
                 null
             }
         }
+    }
+
+    /**
+     * [saveReceivedImage] 没存成，而且再收多少遍都存不成：内容没传坏（哈希对得上），是图片太大或系统解不开。
+     * 这种要当成收过，不然会一直重下同一张，还挡着这台设备往外发（1.16.14）。
+     */
+    suspend fun neverStorable(bytes: ByteArray, expectedHash: String): Boolean = withContext(Dispatchers.IO) {
+        if (bytes.isEmpty() || MessageDigest.getInstance("SHA-256").digest(bytes).toHex() != expectedHash) return@withContext false
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        !syncedImageFits(bytes.size, bounds.outWidth, bounds.outHeight)
     }
 
     /** A history copy with the same bytes. Old records without a hash are hashed only when the size matches. */
@@ -733,3 +744,7 @@ private fun File.sha256(): String {
     }
     return digest.digest().toHex()
 }
+
+/** 别的设备同步来的图片收不收：最大 8 MB、每边 16384 像素；解不开的宽高是 -1。 */
+internal fun syncedImageFits(bytes: Int, width: Int, height: Int): Boolean =
+    bytes in 1..8 * 1024 * 1024 && width in 1..16384 && height in 1..16384

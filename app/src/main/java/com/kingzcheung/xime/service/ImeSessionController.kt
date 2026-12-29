@@ -342,6 +342,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         current: CandidateState = service.candidateState.value,
         nowMs: Long = android.os.SystemClock.uptimeMillis(),
     ): CandidateState = resolveTappedCandidateSnapshot(current, shownFrame, global, nowMs)
+        // 只认整理换掉的：选掉前半句、加了笔画筛选，编码也不变，旧的一版却不是被整理换掉的，拿它去选会作废（连着点词第二下没反应）。
+        .takeIf { it === current || service.rimeEngine.refinedRevision(it.engineRevision) != null } ?: current
 
     /**
      * 空格要上屏的那一版候选（[index] 是空格指着的位置）。在按键线程上调用，后面的键都排在它后面。

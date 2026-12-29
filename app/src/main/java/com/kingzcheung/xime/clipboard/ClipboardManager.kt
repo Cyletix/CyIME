@@ -1152,7 +1152,8 @@ class ClipboardManager private constructor(private val context: Context) {
             "clipboard.webp" -> "image/webp"
             else -> "image/png"
         }
-        val saved = images.saveReceivedImage(bytes, mime, expectedHash, timestamp) ?: return false
+        // 永远存不了的（太大、解不开）算收过，返回 true：对方和网盘不再一遍遍发来。写盘失败才是 false，下一轮再收。
+        val saved = images.saveReceivedImage(bytes, mime, expectedHash, timestamp) ?: return images.neverStorable(bytes, expectedHash)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             runCatching { copyImageUriToSystemClipboard(saved) }
         }

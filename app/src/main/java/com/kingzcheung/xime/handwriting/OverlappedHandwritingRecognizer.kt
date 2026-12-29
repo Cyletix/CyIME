@@ -91,6 +91,9 @@ class OverlappedHandwritingRecognizer(
     private val segCache = HashMap<Long, List<HandwritingCandidate>>()
     private val finalSegCache = HashMap<Long, List<HandwritingCandidate>>()
     private var cachedStrokeHashes: LongArray = LongArray(0)
+    /** [reset] 要求清过几次（主线程加）、缓存照第几次清的（识别线程写）。 */
+    private val resets = java.util.concurrent.atomic.AtomicInteger()
+    private var clearedAt = 0
 
     private fun strokeFingerprint(stroke: List<Pair<Float, Float>>): Long {
         if (stroke.isEmpty()) return 0L
@@ -106,6 +109,13 @@ class OverlappedHandwritingRecognizer(
 
     /** 校验前缀指纹：仅保留未变更前缀内的段缓存，新写一字或删笔时自动失效旧尾段，支持跨笔画复用。 */
     private fun syncPrefixCache(bounded: List<List<Pair<Float, Float>>>) {
+        val asked = resets.get()
+        if (asked != clearedAt) {
+            segCache.clear()
+            finalSegCache.clear()
+            cachedStrokeHashes = LongArray(0)
+            clearedAt = asked
+        }
         val hashes = LongArray(bounded.size) { strokeFingerprint(bounded[it]) }
         var common = 0
         val lim = minOf(cachedStrokeHashes.size, hashes.size)
@@ -416,12 +426,11 @@ class OverlappedHandwritingRecognizer(
         return candidates
     }
 
-    /** 笔画缓冲被裁剪或清空时调用，使段缓存失效。 */
-    fun reset() {
-        segCache.clear()
-        finalSegCache.clear()
-        cachedStrokeHashes = LongArray(0)
-    }
+    /**
+     * 笔画缓冲被裁剪或清空时调用，使段缓存失效。可以在别的线程调用：只记下要清，下一次识别开头再清。
+     * 直接清的话，正在认的上一个字认完会把结果写回来，下一个笔画数相同的字就认成上一个（1.16.14）。
+     */
+    fun reset() { resets.incrementAndGet() }
 
     private fun segmentCandidates(
         j: Int,
