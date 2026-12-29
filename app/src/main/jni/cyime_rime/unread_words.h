@@ -74,7 +74,7 @@ void T9HelpEverydayWords(const T9NgramModel& ngram, const std::vector<std::strin
     const std::string& text = texts[j];
     if (!std::isfinite((*scores)[j])) continue;
     cuts.assign(1, 0);
-    each_word(j, [&](const std::string& word, double, bool = false) { cuts.push_back(cuts.back() + word.size()); });
+    each_word(j, [&](const std::string& word, auto&&...) { cuts.push_back(cuts.back() + word.size()); });
     if (cuts.back() != text.size()) continue;
     letters.clear();
     for (size_t at = 0; at < text.size(); ++at)
