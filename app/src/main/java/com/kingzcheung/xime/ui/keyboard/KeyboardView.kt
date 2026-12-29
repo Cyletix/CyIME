@@ -2273,6 +2273,9 @@ fun KeyboardView(
                     SentenceCandidateHighlight(owner.sentence(replacement), owner.start, owner.start + replacement.length)
                 },
                 LocalCorrectionFullScheme provides correctionScheme.takeIf { !doublePinyinKeysShown }) {
+            val snapshotTap = callbacks.candidateMenu.onSnapshotCandidateSelect != null &&
+                cs.isComposing && !cs.showsCalculator && !cs.isShowingRecentClipboard &&
+                cs.pendingEnglishText.isEmpty() && !showHandwritingCandidates && sentenceEdit == null
             val selectCandidateFromBar: (Int) -> Unit = select@{ index ->
                 if (sentenceEdit != null) {
                     if (index == 0) applySentenceEdit(true)
@@ -2287,8 +2290,7 @@ fun KeyboardView(
                     else if (barStrokeIndices != null) (barStrokeIndices.getOrNull(index) ?: return@select)
                     else index
                 val snapshotSelect = callbacks.candidateMenu.onSnapshotCandidateSelect
-                if (!showHandwritingCandidates && cs.isComposing && !cs.showsCalculator &&
-                    !cs.isShowingRecentClipboard && cs.pendingEnglishText.isEmpty() && snapshotSelect != null) {
+                if (snapshotTap && snapshotSelect != null) {
                     closePreeditEditor()
                     clearCandidateStroke()
                     snapshotSelect(cs, original, global)
@@ -2433,7 +2435,7 @@ fun KeyboardView(
                     onClipboardImageSelect = callbacks.onClipboardImageSelect,
                     onExpandClipboardImages = callbacks.onExpandClipboardImages,
                     onCandidateSelect = selectCandidateFromBar,
-                    onCandidatePressSelect = selectCandidateFromBar,
+                    onCandidatePressSelect = selectCandidateFromBar.takeIf { snapshotTap },
                     onCandidateStripScrolled = {
                         if (sentenceEdit != null) return@CandidateBarCallbacks
                         // 展开着滑候选栏：收起展开页，候选栏接着用展开列表滑下去，同一个候选不出现两次。
@@ -2748,8 +2750,9 @@ fun KeyboardView(
                         remainingCandidates(entries, visibleBarCandidates, expandedOnlyIndices)
                     }
                 }
-                val pageOwner = listOf(state.inputSessionId, state.currentSchemaId, cs.inputText,
-                    singleCharFilter, strokeCode, sentenceEdit, showHandwritingCandidates)
+                val controls = listOf(state.inputSessionId, state.currentSchemaId, singleCharFilter, strokeCode,
+                    sentenceEdit, showHandwritingCandidates, glossSwap)
+                val pageOwner = if (snapshotTap) PageSelectionOwner(controls, cs.inputText) else controls to cs.inputText
                 var lastExpandedFrame by remember(candidatePageOpening, pageOwner) {
                     mutableStateOf<Pair<CandidateState, List<CandidateEntry>>?>(null)
                 }
