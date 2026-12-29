@@ -1132,7 +1132,8 @@ std::vector<double> T9UnknownWordShares(const std::string& model, const std::vec
                                         std::unordered_set<std::string>* known) {
   // The word counts have all of <unk> at e^-9 and most of its characters at e^-14 to e^-18. 27307 sentences people say (CPED, tune half),
   // first choice righted / lost by 7 for the characters that are words: nine keys 95 / 0, 14 keys 35 / 0, 26 keys 44 / 1; by 4 80 / 0,
-  // 30 / 0, 32 / 1; by 10 as by 7.
+  // 30 / 0, 32 / 1; by 10 as by 7. For words of two of them (蒟蒻, 姽婳) another 11 / 0 on nine keys. Not for longer ones: 皮肤皲裂, 耄耋高龄 say
+  // themselves what is meant, and typed alone 51 of 160 such lost their place on nine keys.
 #if defined(CYIME_T9_WORK_COUNTERS)
   static const double alone = Setting("CYIME_UNKNOWN_CHARACTER", 7.0), within = Setting("CYIME_UNKNOWN_WITHIN", 7.0);  // host comparisons, 0: off
 #else
@@ -1154,7 +1155,7 @@ std::vector<double> T9UnknownWordShares(const std::string& model, const std::vec
         if (s->vocabulary.count(character)) known->insert(std::move(character));
         else unknown = true;
       }
-      shares.push_back(!unknown ? 0.0 : characters == 1 ? alone : within);
+      shares.push_back(!unknown || characters > 2 ? 0.0 : characters == 1 ? alone : within);
     }
     return shares;
   } catch (const std::exception& error) {

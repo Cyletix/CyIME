@@ -88,7 +88,7 @@ double T9UnreadCount();
 double T9UncountedWeight();
 double T9UncountedToModel();
 double T9ModernToModel();
-// How much each of `words` has to give back in a comparison of sentences, ln: 0 unless the sentence model lacks one of its characters. It knows
+// How much each of `words` has to give back in a comparison of sentences, ln: 0 unless it is of one or two characters and the sentence model lacks one. It knows
 // 8000; the other fifteen hundred of the dictionary (𪨊, 鳎, 婳, 覅) are all one <unk> to it, and each got what they have
 // together: 𪨊站长说的 went before 宋站长说的, 蒟蒻 before 律所 (2026-12-29). `known`: gets the characters of `words` it does know.
 // Empty: the model is not there.

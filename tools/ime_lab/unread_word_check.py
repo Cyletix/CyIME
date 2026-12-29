@@ -37,7 +37,7 @@ CASES = [
     (None, "wozaihemamailezhipangxie", "我在盒马买了只螃蟹", ("14键", "九键")),
     (None, "pinglunqudouzaichaojia", "评论区都在吵架", ALL), (None, "wotoulejifenjianlidouyaobeidiao", "我投了几份简历都要背调", LETTERS),
     # 模型不认识的字不占平常字的位置（2026-12-29）；自己成词的还打得出。
-    (None, "songquxile", "送去洗了", ALL), (None, "womenlvsuochengliyigegongyizhongxin", "我们律所成立了一个公益中心", NINE),
+    (None, "songquxile", "送去洗了", ALL), (None, "pifujunlie", "皮肤皲裂", ALL),
     (None, "guihuadouyourenxin", "鬼话都有人信", ALL), (None, "huluntunzao", "囫囵吞枣", ALL), (None, "niunizuotai", "忸怩作态", ALL),
     (None, "qishouhaimeilai", "骑手还没来", ALL),
     # 照旧的：同音、同键的常用说法不让给它们。
