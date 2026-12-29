@@ -51,6 +51,7 @@ python3 "$java/public_eval/build_thing_set.py" "$work/eval"
 python3 "$java/public_eval/build_newword_set.py" "$work/eval"
 python3 "$java/public_eval/build_wechat_set.py" "$work/eval"
 python3 "$java/public_eval/build_number_talk_set.py" "$work/eval"
+python3 "$java/public_eval/build_counter_set.py" "$work/eval"
 python3 "$java/names/build_titles.py" "$work/eval/title-cases.tsv"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")

@@ -166,9 +166,12 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     // 找个地方的吃饭, 什么时候的火车.
     if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市",
                                   "有头有脸", "有血有肉", "有钱有势", "有权有势", "有情有义", "有名有姓"})) return false;
-    // 成功的合作, 正式的邀请, 自然的呼唤 and nothing else: a phrase, 的 as often as 地. With the pull 7 of 30 such became 地, and none of
-    // 20 like 安静地等待 needed it (2026-12-29).
-    if (at == 6 && next + 6 == text.size() && text.compare(0, 3, text, 3, 3) != 0) *pull = 0;
+    // 成功的合作, 正式的邀请, 自然的呼唤 and nothing else: a phrase, and with what is rather a quality than a manner 的 is as good. With the pull
+    // 7 of 30 such became 地 (2026-12-29). Not for the others: 拼命的赚钱, 认真的听讲, 大声的朗读 want it.
+    if (at == 6 && next + 6 == text.size() &&
+        OneOf(text, 0, {"成功", "正式", "温柔", "真诚", "自然", "全面", "完美", "幸福", "健康", "深刻", "明显", "自由", "友好", "热情", "简单", "合理",
+                        "公平", "系统", "完整", "优雅", "深情", "亲切", "秘密", "公开", "意外", "惊喜", "痛苦", "愉快", "快乐", "紧张", "严格", "强烈",
+                        "清晰", "明确", "详细", "具体", "有效", "无聊", "长久", "持续", "频繁", "默契", "郑重", "隆重", "突然"})) *pull = 0;
     *after_long = !Adverbial(text, at);
     return true;
   }

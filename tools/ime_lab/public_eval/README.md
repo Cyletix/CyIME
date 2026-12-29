@@ -18,6 +18,8 @@
 
 - `number-talk-cases.tsv`（2026-12-29，`build_number_talk_set.py`）：平常说话里用拼音打的数（价钱零头、工资、身高体重、打折、楼层、日期、比分）和听着像数其实不是的，自己写的。`"cases": "number-talk-cases.tsv"`，`"half": "all"`。`tune` 半照着定过规则，`final` 半只记数
 
+- `counter-cases.tsv`（2026-12-29，`build_counter_set.py`）：照每条规则的条件**反着写**的平常话，规则不该动它们，自己写的。公开语料「一句没变」看不出误伤，**新加或放宽规则先往这里加几十句再量**。`"cases": "counter-cases.tsv"`，`"half": "all"`
+
 - `long-cases.tsv`（2026-12-23）：一整句话去掉句中标点连着打，15–28 字，两半共 5519 句，挨着店名、价格空缺的半截话不要。`request.json` 里写 `"cases": "long-cases.tsv"`。4–14 字的分句看不出「好句子半路被丢掉」，长句才看得出。
 
 ## 怎么跑

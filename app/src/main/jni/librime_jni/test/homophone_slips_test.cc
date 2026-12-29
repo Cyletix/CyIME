@@ -48,7 +48,7 @@ int main() {
   // What is 得 or 地 already stays.
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
   // 地, and nouns that are verbs too.
-  CHECK(Pull("他认真的听课", "他认真地听课") == 2.0 && Pull("认真的听老师讲", "认真地听老师讲") == 2.0 && Pull("慢慢的靠近", "慢慢地靠近") == 2.0 && Pull("成功的合作", "成功地合作") == 0 && Pull("快乐的生活", "快乐地生活") == 0);
+  CHECK(Pull("他认真的听课", "他认真地听课") == 2.0 && Pull("认真的听老师讲", "认真地听老师讲") == 2.0 && Pull("慢慢的靠近", "慢慢地靠近") == 2.0 && Pull("成功的合作", "成功地合作") == 0 && Pull("拼命的赚钱", "拼命地赚钱") == 2.0 && Pull("快乐的生活", "快乐地生活") == 0);
   // Only behind what says how something is done, or, where the words are known, a word of four characters or more.
   const auto Asked = [](const std::string& text) {
     for (const auto& slip : Find(text))
