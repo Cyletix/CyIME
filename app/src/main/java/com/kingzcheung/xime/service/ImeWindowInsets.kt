@@ -479,10 +479,11 @@ internal fun clipboardPreExpandedTopPx(
 
 /**
  * 固定键盘底部安全下限（px）：统一按当帧真实窗口几何 [computeFixedSafeBottomPx] 计算。
- * 旧的「贴到最底 / 留出导航按钮」枚举仅保留迁移兼容，默认与主路径全走统一自动算法。
+ * 「贴到最底 / 留出导航按钮」1.16.14 起从设置里拿掉了，没选过的人一律走自动；以前选过的照旧生效（#1354：不认的话，
+ * 选过「贴到最底」的人升级后底下多出系统按钮条那一截，设置里又调不回去），「恢复默认」回到自动。
  */
 internal fun fixedKeyboardMinimumInsetPx(insets: WindowInsets, window: Window, normalPx: Int,
-    position: SettingsPreferences.KeyboardBottomPosition = SettingsPreferences.KeyboardBottomPosition.AUTO,
+    position: SettingsPreferences.KeyboardBottomPosition = SettingsPreferences.keyboardBottomPosition(window.context),
     reading: BottomNavReading = readBottomNav(insets, window.context, window)): Int {
     if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.displayCutout?.safeInsetBottom ?: 0)
     val r = reading

@@ -1040,6 +1040,7 @@ private fun FixedBottomCalibrationSettings() {
                 SettingsPreferences.getKeyboardBottomAdjustmentDp(context) != extraRaise
         )
     }
+    var savedPosition by remember(context) { mutableStateOf(SettingsPreferences.keyboardBottomPosition(context)) }
     var diagnostic by remember(context) { mutableStateOf(SettingsPreferences.getKeyboardBottomDiagnostic(context)) }
     DisposableEffect(context) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
@@ -1049,6 +1050,7 @@ private fun FixedBottomCalibrationSettings() {
                 extraRaise = SettingsPreferences.getKeyboardBottomPaddingDp(context)
                 hasLegacyOverride = SettingsPreferences.keyboardBottomPosition(context) != SettingsPreferences.KeyboardBottomPosition.AUTO ||
                     SettingsPreferences.getKeyboardBottomAdjustmentDp(context) != extraRaise
+                savedPosition = SettingsPreferences.keyboardBottomPosition(context)
                 diagnostic = SettingsPreferences.getKeyboardBottomDiagnostic(context)
             }
         }
@@ -1064,7 +1066,9 @@ private fun FixedBottomCalibrationSettings() {
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                "键盘已自动避让系统导航栏与手势条；仅在习惯更高按键位时可额外抬高",
+                if (savedPosition == SettingsPreferences.KeyboardBottomPosition.AUTO)
+                    "键盘已自动避让系统导航栏与手势条；仅在习惯更高按键位时可额外抬高"
+                else "键盘按以前选的「${savedPosition.label}」停放；点「恢复默认」改成自动避让",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -394,6 +394,30 @@ class FixedKeyboardBottomInsetTest {
         assertEquals(48, fixedKeyboardMinimumInsetPx(insets, activity.window, 48, SettingsPreferences.KeyboardBottomPosition.KEEP_BUTTONS))
     }
 
+    /**
+     * #1354（一加，ColorOS 17，Android 17）实测读数：手势导航，导航栏 0，系统按钮条、可点区、手势区都是 16。
+     * 没选过「底部位置」的人和 1.16.13 一样留 16；以前选过「贴到最底」的升级后照旧贴底，点「恢复默认」回到自动。
+     */
+    @Test fun upgradedUsersKeepTheBottomPositionTheyPickedBefore() {
+        ShadowBuild.setManufacturer("OnePlus")
+        mode(2)
+        val insets = WindowInsets.Builder()
+            .setInsets(WindowInsets.Type.tappableElement(), Insets.of(0, 0, 0, 16))
+            .setInsets(WindowInsets.Type.captionBar(), Insets.of(0, 0, 0, 16))
+            .setInsets(WindowInsets.Type.mandatorySystemGestures(), Insets.of(0, 0, 0, 16)).build()
+        fun kept() = fixedKeyboardBottomInsetPx(insets, activity.window, extractBottomInset(insets, activity.window))
+        assertEquals(16, kept())
+        SettingsPreferences.setKeyboardBottomPosition(activity, SettingsPreferences.KeyboardBottomPosition.FLUSH)
+        assertEquals(0, kept())
+        SettingsPreferences.resetKeyboardBottomCalibration(activity)
+        assertEquals(16, kept())
+        // 「留出导航按钮」：手势导航也留整条，和 1.16.13 一样。
+        val bar = WindowInsets.Builder().setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 24)).build()
+        assertEquals(0, fixedKeyboardBottomInsetPx(bar, activity.window, 24))
+        SettingsPreferences.setKeyboardBottomPosition(activity, SettingsPreferences.KeyboardBottomPosition.KEEP_BUTTONS)
+        assertEquals(24, fixedKeyboardBottomInsetPx(bar, activity.window, 24))
+    }
+
     /** 键盘调节的底边把手要放在系统画的「切换输入法 / 收起键盘」那条上面（11-10 用户截图）：量出那条的上沿。 */
     @Test fun resizeHandleKnowsWhereTheSystemImeButtonsStart() {
         val decor = activity.window.decorView as android.widget.FrameLayout
