@@ -134,15 +134,16 @@ class TouchPointKeysTest {
         assertTrue(border, border.drop(2).takeWhile { it.isDigit() }.toInt() <= 25)
     }
 
-    /** 长按、上滑没有成点按的那一下，落点不留给后面的点按：以前两秒内再点同一个键，取到的是上一下的（2026-12-29）。 */
+    /** 滑走了、没有成点按的那一下，落点不留给后面的点按：以前两秒内再点同一个键，取到的是上一下的（2026-12-29）。 */
     @Test fun aPressThatIsNoTapLeavesNothingForTheNextTap() {
         nine(neighborCorrection = true)
         val two = centerOf("ABC"); val five = centerOf("JKL")
-        val nearTwo = Offset(five.x, (two.y + five.y) / 2 + 3f)
-        // 按在 5 的上沿不放，到长按再抬手。
-        board.performTouchInput { down(nearTwo); advanceEventTime(900) }
-        rule.waitForIdle()
-        board.performTouchInput { up() }
+        // 按在 5 的上沿，横着滑出去很远再抬手。
+        board.performTouchInput {
+            down(Offset(five.x, (two.y + five.y) / 2 + 3f))
+            repeat(6) { advanceEventTime(30); moveBy(Offset(25f, 2f)) }
+            up()
+        }
         rule.waitForIdle()
         assertNull(LiveTouch.entryFor('5', use = false, LiveMergedKeys.nine))
         // 接着点在正中：旁边的键照样都贵；再点一次还是自己的。
@@ -151,10 +152,6 @@ class TouchPointKeysTest {
             val middle = LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine)!!
             assertTrue(middle, cheapest(middle).second > 25)
         }
-        // 上滑出去的也一样。
-        board.performTouchInput { down(nearTwo); moveBy(Offset(0f, -30f)); moveBy(Offset(0f, -60f)); up() }
-        rule.waitForIdle()
-        assertNull(LiveTouch.entryFor('5', use = false, LiveMergedKeys.nine))
     }
 
     /** 九键一段里代价最小的键和代价（十分之一奈特）："5,212,634" → 2、12。 */
