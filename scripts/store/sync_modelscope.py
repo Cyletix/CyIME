@@ -392,9 +392,12 @@ def cmd_legacy(args) -> None:
     if not token and not args.dry_run:
         sys.exit("缺少环境变量 MODELSCOPE_API_TOKEN（魔搭 → 账号设置 → 访问令牌）")
     env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
-    # 令牌只从环境变量给 git，不写进地址和配置文件。
-    git = ["git", "-c", "credential.helper=", "-c",
-           "credential.helper=!f() { echo username=oauth2; echo password=$MODELSCOPE_API_TOKEN; }; f"]
+    if not args.dry_run:
+        # git 用的令牌要拿访问令牌换。只从环境变量给 git，不写进地址和配置文件。
+        from modelscope.hub.api import HubApi
+        env["CYIME_GIT_TOKEN"] = HubApi().login(token)[0]
+    git = ["git", "-c", "core.autocrlf=false", "-c", "credential.helper=", "-c",
+           "credential.helper=!f() { echo username=oauth2; echo password=$CYIME_GIT_TOKEN; }; f"]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         def run(*command: str) -> None:
