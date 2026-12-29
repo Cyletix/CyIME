@@ -130,8 +130,9 @@ class CutoutStripRenderTest {
             KeyboardBackdropHost(enabled = true, background = background, isDark = case.dark,
                 fallback = palette.background, glass = glass, backdropHeight = (KB_H + NAV_H).dp,
                 modifier = Modifier.fillMaxWidth().height((KB_H + NAV_H).dp).align(Alignment.BottomCenter)) {
-                // 和服务里一样在共用底色里面建：在外面建拿不到共用的那张图，渐变主题会各铺各的。
-                val paint = Modifier.keyboardBackgroundOf(case, glass)
+                // 和服务里一样在共用底色里面建、每处各建一份：在外面建拿不到共用的那张图；几处用同一份，
+                // 只记得住一个位置，渐变会画错段。
+                val sides = Modifier.keyboardBackgroundOf(case, glass)
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxWidth().height(KB_H.dp)) {
                         CompositionLocalProvider(LocalKeyboardInputPreferences provides KeyboardInputPreferences(frostedGlass = glass)) {
@@ -142,15 +143,15 @@ class CutoutStripRenderTest {
                                 backgroundColor = palette.background,
                                 onOneHandedSwitchSide = {}.takeIf { case.oneHanded },
                                 onOneHandedExpand = {}.takeIf { case.oneHanded },
-                                unifiedSideBackdrop = paint,
+                                unifiedSideBackdrop = sides,
                                 fixedCutout = WindowInsets(case.left, 0, case.right, 0)) {
                                 Box(Modifier.fillMaxSize().onGloballyPositioned { case.keys.value = it.boundsInWindow() }
-                                    .then(if (LocalUnifiedSideBackdropActive.current) Modifier else paint))
+                                    .then(if (LocalUnifiedSideBackdropActive.current) Modifier else Modifier.keyboardBackgroundOf(case, glass)))
                             }
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(NAV_H.dp)
-                        .onGloballyPositioned { case.strip.value = it.boundsInWindow() }.then(paint))
+                        .onGloballyPositioned { case.strip.value = it.boundsInWindow() }.then(Modifier.keyboardBackgroundOf(case, glass)))
                 }
             }
         }
