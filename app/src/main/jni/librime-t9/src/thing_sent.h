@@ -127,10 +127,24 @@ inline bool SendsForHits(std::string_view text) {
       if (before.size() >= say.size() && before.substr(before.size() - say.size()) == say) return true;
     for (const std::string_view say : {"没接", "不接", "没人接", "关机", "占线", "屁股", "头上", "疼", "干啥", "干吗", "一拳", "两拳", "一巴掌", "骂我", "骂你", "还手"})
       if (behind.find(say) != std::string_view::npos) return true;
-    for (const std::string_view say : {"试试", "不通", "两下", "几下"})  // right behind it
+    // Right behind it; 收集 and the like are 手机, 座机 on the same keys, where the call itself has lost its place: 看到信息发我收集.
+    for (const std::string_view say : {"试试", "不通", "两下", "几下", "收集", "受理", "坐几", "做几", "做记"})
       if (behind.substr(0, say.size()) == say) return true;
   }
   return false;
+}
+
+// `text` with the 发 of its first 发你, 发我, 发他, 发她 turned into 打, or the 打 of 打你 … into 发; empty: it says neither.
+inline std::string OtherVerb(std::string_view text) {
+  constexpr std::size_t kOne = 3;
+  for (std::size_t at = 0; at + 2 * kOne <= text.size(); ++at) {
+    const std::string_view verb = text.substr(at, kOne), whom = text.substr(at + kOne, kOne);
+    if ((verb != "发" && verb != "打") || (whom != "你" && whom != "我" && whom != "他" && whom != "她")) continue;
+    std::string other(text);
+    other.replace(at, kOne, verb == "发" ? "打" : "发");
+    return other;
+  }
+  return std::string();
 }
 
 }  // namespace cyime
