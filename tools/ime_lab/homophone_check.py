@@ -33,7 +33,10 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("womaduinibuhaoma", "我妈对你不好吗", "我吗对你不好吗"), ("nimashengrikuaidaole", "你妈生日快到了", "你吗生日快到了"), ("nimashentizenmeyang", "你妈身体怎么样", "你吗身体怎么样"),
            ("zuijindiaotoufadiaodelihai", "最近掉头发掉得厉害", "最近掉头发掉的厉害"),
            ("nashijiusuanleba", "那事就算了吧", "那是就算了吧"), ("zheshizenmegentashuo", "这事怎么跟他说", "这是怎么跟他说"), ("wozaozhidaozheshi", "我早知道这事", "我早知道这是"),
-           ("doushiwodeshi", "都是我的事", "都是我的是")]
+           ("doushiwodeshi", "都是我的事", "都是我的是"),
+           ("zheshimeinamejiandan", "这事没那么简单", "这是没那么简单"), ("zheshishuishuolesuan", "这事谁说了算", "这是谁说了算"), ("zheshiwozhidao", "这事我知道", "这是我知道"),
+           ("nashidouguoqule", "那事都过去了", "那是都过去了"), ("zheshitingwode", "这事听我的", "这是听我的"),
+           ("zhiyaobagaoxingjiuhao", "只要爸高兴就好", "只要把高兴就好"), ("genmahuijia", "跟妈回家", "跟马回家")]
 KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdejiaobu", "匆匆的脚步", "匆匆地脚步"), ("jingjingdeyewan", "静静的夜晚", "静静地夜晚"),
         ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
         ("tashuodehenduohua", "他说的很多话", "他说得很多话"),
@@ -49,6 +52,9 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("nijuedezheshihaoshima", "你觉得这是好事吗", "你觉得这事好事吗"), ("nizheshiyoudianshangtoule", "你这是有点上头了", "你这事有点上头了"),
         ("nizheshimeiwanmeiliaoa", "你这是没完没了啊", "你这事没完没了啊"), ("chaojialezheshi", "吵架了这是", "吵架了这事"), ("wojiushuozheshiba", "我就说这是吧", "我就说这事吧"),
         ("zheshiyoudianlipule", "这是有点离谱了", "这事有点离谱了"), ("nengbangwoma", "能帮我吗", "能帮我妈"),
+        ("zheshiwozhidaode", "这是我知道的", "这事我知道的"), ("zheshishuifuzede", "这是谁负责的", "这事谁负责的"), ("zheshitingshuishuode", "这是听谁说的", "这事听谁说的"),
+        ("nashiguoqudeshile", "那是过去的事了", "那事过去的事了"),
+        ("mazaicaodishangchicao", "马在草地上吃草", "妈在草地上吃草"), ("nibahuashuoqingchu", "你把话说清楚", "你爸话说清楚"), ("geiwoyibasan", "给我一把伞", "给我一爸伞"),
         ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 
 # 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。

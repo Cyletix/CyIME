@@ -2665,7 +2665,8 @@ class CandidatePolicy : public Filter {
         if (to == slip.at) after_long = word.code.size() >= 4;
         if (slip.at >= from && end <= to)
           whole = word.text.size() == end - slip.at ||
-                  ((!particle || end == to) && !ChosenHere(first, i, before, particle));
+                  ((slip.alone ? end == to && cyime::homophone::WhoseWord(word.text) : !particle || end == to) &&
+                   !ChosenHere(first, i, before, particle));
         from = to;
       }
       string text = cyime::homophone::Written(was, slip);
@@ -3093,7 +3094,7 @@ class CandidatePolicy : public Filter {
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     T9HelpUnreadWords(word_model_, after_mark ? left : string(run, left.end()), edit_model_.get(), words, [&](size_t j, const auto& use) {
       const auto at = listed.find(words[j]);
-      use(words[j], at == listed.end() ? -std::numeric_limits<double>::infinity() : at->second);
+      use(words[j], at == listed.end() ? -std::numeric_limits<double>::infinity() : at->second, true);  // whether picked is not known here
     }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
