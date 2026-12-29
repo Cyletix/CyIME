@@ -81,6 +81,8 @@ object ModelManager {
                         com.kingzcheung.xime.handwriting.CyInkZhRecognizer.release()
                     MarketVersionStore.setModelVersion(context, model.id, version.version)
                 }) { "模型导入已取消：${model.id}" }
+                if (model.id == BuiltinModelCatalog.HANDWRITING_RARE || model.id == "ochwpro")
+                    com.kingzcheung.xime.handwriting.CyInkZhRecognizer.invalidateRareTemplates()
                 _downloadStates.update { it + (model.id to ModelDownloadState.Complete) }
                 notifyInstalledModelsChanged()
             } finally { if (staging.exists()) staging.deleteRecursively() }

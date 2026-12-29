@@ -89,4 +89,12 @@ class ModelImporterArchiveTest {
         assertEquals(setOf(10L, 20L), ModelImporter.knownLooseSizes(listOf(model(ModelFile("a", "u", "aa", 10L), ModelFile("b", "u", "bb", 20L), archiveOnly))))
         assertNull(ModelImporter.knownLooseSizes(listOf(model(ModelFile("a", "u", "aa", 10L), ModelFile("b", "u", "bb", 0L)))))
     }
+
+    /** #1350：别家的模型（TinyASR）导不进来时说明白只能导入哪些；同时导入成功的不多说。 */
+    @Test fun saysWhichModelsCanBeImportedWhenNothingMatched() {
+        assertEquals("1 个文件不属于任何已知模型(zh.tzf.gz)；只能导入 CyIME 里能下载的模型",
+            ModelImporter.Report(emptyList(), listOf("zh.tzf.gz"), emptyList()).message())
+        assertEquals("已导入：X-ASR；1 个文件不属于任何已知模型(README.md)",
+            ModelImporter.Report(listOf("X-ASR"), listOf("README.md"), emptyList()).message())
+    }
 }

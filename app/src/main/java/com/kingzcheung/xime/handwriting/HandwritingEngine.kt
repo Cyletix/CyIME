@@ -36,6 +36,7 @@ object HandwritingEngine {
 
     @Volatile
     private var initialized = false
+    @Volatile
     private var inferenceClient: InferenceClient? = null
     private var appContext: Context? = null
 
@@ -70,7 +71,7 @@ object HandwritingEngine {
     fun warmUp(context: Context, language: InputLanguage = InputLanguage.CHINESE) {
         if (!HandwritingLanguages.supports(language)) return
         if (language == InputLanguage.CHINESE && CyInkZhRecognizer.isAvailable(context)) {
-            CyInkZhRecognizer.ensureLoaded(context)
+            CyInkZhRecognizer.warmUp(context)
         }
         if (initialized && inferenceClient?.isBound() == true) return
         synchronized(loadLock) {
@@ -82,6 +83,8 @@ object HandwritingEngine {
     private fun initializeLocked(context: Context, language: InputLanguage): Boolean {
         if (initialized && inferenceClient?.isBound() == true) return true
         val startedAt = SystemClock.elapsedRealtime()
+        // 上一个连接还在卸载模型：等它做完再加载，不然刚加载好的又被它卸掉（这里都在后台线程）
+        runCatching { closing?.get(10, java.util.concurrent.TimeUnit.SECONDS) }
         val token = generation
 
         val ctx = context.applicationContext
@@ -219,7 +222,7 @@ object HandwritingEngine {
         // IPC 期间服务进程被回收（客户端已吞 DeadObjectException 并重置绑定）：
         // 重置本地状态，下次 predict 由 ensureEngineReady 自愈重载
         if (!client.isBound()) {
-            release()
+            dropClient(client)
             return emptyList()
         }
         return candidates
@@ -240,7 +243,7 @@ object HandwritingEngine {
             for (pt in stroke) { points[pi++] = pt.first; points[pi++] = pt.second }
         }
         val raw = runBlocking { client.recognizeHandwritingRaw(points, counts, n) }
-        if (!client.isBound()) { release(); return emptyList() }
+        if (!client.isBound()) { dropClient(client); return emptyList() }
         return raw
     }
 
@@ -256,7 +259,7 @@ object HandwritingEngine {
         // 预热正在加载时在这里等它加载完，直接用，不 release 掉它再重来
         synchronized(loadLock) {
             if (initialized && inferenceClient?.isBound() == true) return true
-            release()
+            dropClient()
             val now = SystemClock.elapsedRealtime()
             if (now - lastReinitAttemptMs < REINIT_RETRY_INTERVAL_MS) return false
             lastReinitAttemptMs = now
@@ -265,18 +268,36 @@ object HandwritingEngine {
     }
 
     fun release() {
-        generation++
         CyInkJaRecognizer.release()
-        CyInkZhRecognizer.release()
-        if (!initialized && inferenceClient == null) return
+        // 增强模型正在识别时，那个线程可能又把连接接回来：等它用完，连接一起再放一次
+        CyInkZhRecognizer.release(alsoClient = true)
+        dropClient()
+    }
+
+    /** 卸载、解绑在这个线程上做：:inference 正在读模型时卸载要等它读完，不能让主线程等。 */
+    private val closer = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "handwriting-close").apply { isDaemon = true }
+    }
+    @Volatile private var closing: java.util.concurrent.Future<*>? = null
+
+    /**
+     * 只放掉和 :inference 的连接，不等它放完。它被系统回收时用这个：主进程里的增强模型没坏，不用跟着重新加载。
+     * [expected]：发现断开的是这一个；这期间已经换了新连接就不动。
+     */
+    internal fun dropClient(expected: InferenceClient? = null) {
+        val client = inferenceClient
+        if (expected != null && client !== expected) return
+        generation++
+        if (!initialized && client == null) return
         initialized = false
-        inferenceClient?.apply {
+        inferenceClient = null
+        if (client == null) return
+        closing = closer.submit {
             try {
-                runBlocking { unloadModel(InferenceClient.MODEL_HANDWRITING) }
+                runBlocking { client.unloadModel(InferenceClient.MODEL_HANDWRITING) }
             } catch (_: Exception) {
             }
-            unbind()
+            client.unbind()
         }
-        inferenceClient = null
     }
 }
