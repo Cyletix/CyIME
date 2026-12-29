@@ -162,7 +162,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"}))
       *pull = 0;
     // 感谢你们一如既往的支持, 设计更改的批准: a noun, whatever stands in front.
-    if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系"})) return false;
+    if (OneOf(text, next, {"支持", "批准", "帮助", "关心", "照顾", "信任", "陪伴", "鼓励", "理解", "回答", "表现", "表演", "感觉", "态度", "关系",
+                           "历史", "事实", "现实", "原因", "结果", "条件", "环境", "问题"})) return false;  // 客观的历史存在吗
     // 找个地方的吃饭, 什么时候的火车.
     if (EndsWithOneOf(text, at, {"地方", "时候", "东西", "事情", "问题", "朋友", "公司", "部门", "学校", "人民", "中心", "国家", "城市",
                                   "有头有脸", "有血有肉", "有钱有势", "有权有势", "有情有义", "有名有姓"})) return false;
@@ -175,6 +176,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     *after_long = !Adverbial(text, at);
     return true;
   }
+  // 孩子们笑的声音, 他哭的样子.
+  if (OneOf(text, next, {"声音", "样子", "时候", "表情", "原因", "地方", "次数", "日子", "程度", "感觉", "理由", "方式", "速度"})) return false;
   // 好得很, 闷得慌: a sentence does not end in 的很, nor in 的慌.
   if (OneOf(text, next, {"慌了", "慌啊", "慌吗", "慌呢"}) || (next + 3 == text.size() && OneOf(text, next, {"很", "慌"}))) {
     *pull = 4;
@@ -220,6 +223,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     if (whose || EndsWithOneOf(text, at, {"打", "完", "过"}) || !CanBeDone(text, next)) return false;  // 我打的回来的: a taxi; 没写完的起来
     if (!OneOf(text, 0, {"我", "你", "您", "他", "她", "咱", "谁"})) *pull = 0.75;  // 排队的进去吧, 迟到的出来 are as good as 扛得起
   }
+  if (whose && !how && !struck && !made) *pull = 0.75;  // 你们的高多了
   if (like && !made && OneOf(text, next, {"跟我", "跟你", "跟他", "跟她"})) *pull = 0.75;  // 我用的跟你一样
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
