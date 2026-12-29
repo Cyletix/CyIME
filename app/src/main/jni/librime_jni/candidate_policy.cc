@@ -47,6 +47,7 @@
 #include <t9_ngram_model.h>
 #include <t9_pinyin_map.h>
 #include <t9_sentence_scorer.h>
+#include <optional>
 #include <text_before.h>
 #include "../cyime_rime/t9_unlisted.h"
 #include "../cyime_rime/rest_of_keys.h"
@@ -3420,6 +3421,7 @@ bool TakeFurtherLook(rime::Context* context) {
       Scope() { rime::T9SetRefiningSentences(true); }
       ~Scope() { rime::T9SetRefiningSentences(false); }
     } scope;
+    const rime::T9PutsBack puts_back;  // what was found before is put back below when a key came
     context->RefreshNonConfirmedComposition();
     stopped = rime::T9KeyCame();
   }
@@ -3497,6 +3499,9 @@ bool RefineOmission(rime::Context* context) {
     }
     const bool sentences;
   } scope(context, digit_edit, sentences);
+  // Given way to a key, the menu is put back below (put_back): the look-ups for its sentences may stop half way.
+  std::optional<rime::T9PutsBack> puts_back;
+  if (sentences) puts_back.emplace();
   const auto listed = registered != spelling_policies.end() ? registered->second->PiecesInMenu() : std::set<string>();
   const auto beginnings = registered != spelling_policies.end() ? registered->second->BeginningsInMenu() : std::set<string>();
   const auto put_back = [&] {
@@ -3508,7 +3513,13 @@ bool RefineOmission(rime::Context* context) {
   };
   if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return false;
   auto menu = context->composition().back().menu;
-  if (!menu) return false;
+  if (!menu) {
+    if (sentences && rime::T9RefinementGaveWay()) {
+      omission_gave_way = true;
+      put_back();
+    }
+    return false;
+  }
   menu->Prepare(5);
   if (sentences && rime::T9RefinementGaveWay()) {
     omission_gave_way = true;
