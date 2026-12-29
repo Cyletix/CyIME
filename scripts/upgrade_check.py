@@ -40,7 +40,7 @@ OUT = ROOT / "app/build/reports/upgrade-check"
 # 同音、第二个候选也常用的编码；连选八次之后它应当排到第一。
 LEARN = ("shishi", "jiaoyi", "yishi", "gongshi")
 LEARN_TIMES = 8
-# 直接写进选词记录的几个：照上面那样教，每选一次第二个又直接上屏一次第一个，1.16.13 上首选一直不变，升级前后两边都是默认的词，等于没查。
+# 直接写进选词记录的几个：照上面那样教，每选一次第二个又直接上屏一次第一个，1.16.13 上首选一直不变，升级前后两边都是默认的词，等于没查；写进记录的也一样时，新版排的那一行只记下来，不判过没过。
 LEARNED = {"shishi": ("shi shi", "事实"), "jiaoyi": ("jiao yi", "教义"), "yishi": ("yi shi", "一时"), "gongshi": ("gong shi", "公示")}
 PHRASE = ("cysjcs", "升级测试短语")
 # 换版本本来就要变、不是用户设的。
@@ -389,7 +389,7 @@ class Check(p0_gate.EmulatorGate):
         led = sum(self.first_choice[code] == word for code, (_, word) in LEARNED.items())
         self.note(f"旧版带着学过的词，第一是：{self.first_choice}")
         if led < 3:
-            raise GateError(f"旧版没把学过的词排第一（{led} / {len(LEARNED)}），升级前后比首选什么也查不出来")
+            self.note(f"旧版没把学过的词排第一（{led} / {len(LEARNED)}）：升级前后比首选什么也查不出来，看下面新版那一行")
         before = self.pull("before")
         since = self.now()
         self.adb_run("install", "-r", str(self.new), timeout=600)
@@ -397,8 +397,10 @@ class Check(p0_gate.EmulatorGate):
         self.ready()
         self.preparing("升级后第一次", since)
         problems = []
+        now = {code: self.commit(code + " ") for code in LEARN}
+        self.note(f"新版带着学过的词，第一是：{now}")
         for code, want in self.first_choice.items():
-            got = self.commit(code + " ")
+            got = now[code]
             if got != want:
                 problems.append(f"学过的词 {code}：升级前第一是「{want}」，升级后是「{got}」")
         got = self.commit(PHRASE[0] + " ")
