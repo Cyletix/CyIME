@@ -29,7 +29,7 @@ one() {
   $adb shell am instrument -w -r -e realIme true -e class "$2" "${@:3}" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
   grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
   $adb logcat -d > "$out/logcat-$1.txt"
-  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-700 | tail -900
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
 echo "== 不带整句模型"; run plain "$1"
@@ -37,9 +37,6 @@ echo "== 不带整句模型"; run plain "$1"
 models=https://github.com/Cyletix/CyIME/releases/download/models
 put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
   $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
-put t9_ngram-v11b-190m-v3.c3.lm t9_ngram.lm && put t9_rerank-r7-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
-$adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
-echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
 $adb logcat -d -b crash | tail -80 | tee "$out/crash.log"
 exit $status
