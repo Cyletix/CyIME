@@ -37,9 +37,9 @@ inline const std::vector<Pair>& Pairs() {
       // 你吗身体怎么样: 你妈, if it is one sentence (Slip::one). 我吧, 他吧 are how people begin (我吧反正没事), so not 爸.
       {"吗", "妈", "ma", 1.0},
       // 只要把高兴, 当时把没去成, 跟马回家: 爸, 妈 as a word by itself, see Family. 636 sentences of CPED with either in them (tune half, 26 keys):
-      // all 7 and 11 that these right are above the nearest of 553 that have 把, 马 rightly.
-      {"把", "爸", "ba", 1.75},
-      {"马", "妈", "ma", 1.5},
+      // of 23 that should change 17 do, of 553 that have 把, 马 rightly none. More for 马 and 马在草地上吃草 becomes 妈.
+      {"把", "爸", "ba", 1.95},
+      {"马", "妈", "ma", 0.6},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
   };
   return pairs;
@@ -51,7 +51,7 @@ struct Slip {
   double pull;
   bool after_long = false;  // only where the word in front has four characters or more (名正言顺, 鞍前马后)
   bool one = false;         // only where it reads better as one sentence than as two (IsOne)
-  bool alone = false;       // only where it is a word by itself or stands behind 你, 我 (not 罗马, 一把)
+  bool alone = false;       // only where it is a word by itself or stands behind 你, 我 (not 罗马, 老马)
 };
 
 inline bool OneOf(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
@@ -314,12 +314,13 @@ inline bool WhoseMother(const std::string& text, std::size_t at) {
 
 // 爸 and 妈 as people say them at home: 只要爸高兴, 你爸这个签证的事情, 跟妈回家. The models learnt from posts, where 把 and 马 stand there.
 // 把 at the end goes on more often than not (然后他把); 是你把 does not. Not 吧: 我去送你吧, 你没见过我吧 are as good as 爸.
-inline bool Family(const std::string& text, std::size_t at, const Pair& pair) {
+inline bool Family(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
   if (std::string(pair.from) == "马" || at + 3 < text.size()) return true;
+  *pull = 3;
   return EndsWithOneOf(text, at, {"是我", "是你", "是您", "是他", "是她", "是咱"});
 }
 
-// 你把, 他马 are words of the dictionary as well.
+// 你马, 他马 are words of the dictionary as well. (So are 只要把 and 一把: 把 is asked about at the end of any word, and 一爸 is far off.)
 inline bool WhoseWord(const std::string& word) { return word.size() == 6 && OneOf(word, 0, {"我", "你", "您", "他", "她", "咱"}); }
 
 // Every place of `text` where the other one of a pair may be meant.
@@ -337,7 +338,7 @@ inline std::vector<Slip> Find(const std::string& text) {
         continue;
       }
       if (from == "把" || from == "马") {
-        if (Family(text, at, pair)) found.push_back({at, &pair, pull, false, false, true});
+        if (Family(text, at, pair, &pull)) found.push_back({at, &pair, pull, false, false, from == "马"});
         continue;
       }
       if (from == "是" && !MatterPull(text, at, &pull)) continue;
