@@ -48,7 +48,7 @@ inline bool MaMayAsk(std::string_view text) {
       if (in.find(word) != std::string_view::npos) return true;
     return false;
   };
-  if (ends(said, "干")) return false;  // 你干嘛
+  if (ends(said, "干") || ends(said, "喇")) return false;  // 你干嘛, 小喇嘛
   // 这不是挺好的吗, 你不就想要钱吗, 就不能想我点好吗: asked, whatever else is in it.
   if (has(said, {"不是", "不就", "不也", "不都", "不还", "这不", "那不", "难道", "不能", "不会", "不觉得", "至于"})) return true;
   // 他怎么这样嘛, 这算什么嘛. But 你知道他在哪吗.

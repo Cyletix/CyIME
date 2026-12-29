@@ -11,7 +11,7 @@ TEST(AsksWithMa, QuestionsWrittenWithTheOtherMa) {
 
 TEST(AsksWithMa, PleasAndReasonsAreLeftAlone) {
   for (const char* text : {"你陪陪我嘛", "你就去嘛", "大家都是朋友嘛", "你在干嘛", "他怎么这样嘛", "这算什么嘛", "毕竟有过感情嘛", "别这样嘛", "快点嘛", "让我试试嘛",
-                           "我再看看嘛", "洗一个嘛", "只是开玩笑而已嘛"})
+                           "我再看看嘛", "洗一个嘛", "只是开玩笑而已嘛", "他是个喇嘛"})
     EXPECT_FALSE(cyime::MaMayAsk(text)) << text;
 }
 
