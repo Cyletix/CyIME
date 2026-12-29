@@ -1386,7 +1386,9 @@ class MixedTranslator : public Translator {
     const std::string cache_key = has_offset_aux ? (std::to_string(seg_start) + ":" + piece) : piece;
     auto known = pieces_.find(cache_key);
     if (known != pieces_.end()) return known->second.empty() ? nullptr : &known->second;
-    if (*converted >= kMaxNewPieces) return nullptr;
+    // A key waits in a pause: the menu is going (put back or made again), and what the look-ups give now may be cut short
+    // (T9LookUpMayStop), not to be kept until a commit.
+    if (*converted >= kMaxNewPieces || T9KeyWaitsForRefinement()) return nullptr;
     ++*converted;
     if (pieces_.size() >= 256) pieces_.clear();
     auto& readings = pieces_[cache_key];
@@ -1934,7 +1936,8 @@ class MixedOrder : public Filter {
       readings.push_back({text, phrase && phrase->spelt_in_full(), c->preedit(), ExtractWholeSpans(Model(), c),
                           HoldsLearned(Model(), c)});
     }
-    if (readings.empty()) return;
+    // Nor a menu made while a key waits in a pause: it is put back, and its sentences may have been cut short (Convert).
+    if (readings.empty() || T9KeyWaitsForRefinement()) return;
     auto& firsts = MenuFirsts()[engine_];
     if (firsts.size() >= 256) firsts.clear();
     const auto exact = keys_merged_ ? engine_->context()->get_property(exact_letter::kProperty) : std::string();
