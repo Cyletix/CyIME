@@ -1387,6 +1387,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
+    ListOtherPronoun(context, numeric);
     PutReadRightNext(context, numeric);
     ListPieces(context);
     ListBeginnings(context);
@@ -1425,6 +1426,55 @@ class PolicyTranslation : public Translation {
                                     (place < SeenPlace() && head_[place]->end() == seen->end()))) ++place;
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
+  }
+  // 他, 她 and 它 sound alike and mostly fit the same places, so whoever is meant the first candidate has one of them by
+  // chance, and the same sentence with another was listed nowhere on letters: of 7376 everyday clauses (2026-12-30, 26 keys)
+  // the first candidate had one of them in 1517 and was wrong in nothing else in 450, where the one meant stood second 60
+  // times and on no page 378 times. So the same one with the likelier of the other two stands right behind a first
+  // candidate that reads all the keys and is longer than a word (the words themselves, 她的 and 她家, are in the
+  // dictionary; 他们 is left alone: 她们 is meant there one time in thirty, less often than something else is wrong).
+  // While typing the word model tells which of the other two; once the pause has weighed both, the sentence model, which hears that
+  // 它的门票 is of a place. Nine keys list a second sentence of their own, mostly this one: nothing is added there.
+  void ListOtherPronoun(const PhraseContext& context, bool nine_keys) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_OTHER_PRONOUN=0 lists none, as before 2026-12-30.
+    static const bool on = [] { const char* v = std::getenv("CYIME_OTHER_PRONOUN"); return !v || std::atoi(v) > 0; }();
+    if (!on) return;
+#endif
+    if (nine_keys || !context.piece_worth || head_.empty() || head_.front()->end() != end_ ||
+        head_.front()->type() == "cyime_omission" || head_.front()->type() == "cyime_spelling_edit") return;
+    const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+    if (!first || !first->is_exact_match()) return;
+    const size_t characters = HanCharacters(first->text()).size(), at = cyime::PronounAt(first->text(), true);
+    if (characters < 4 || first->code().size() != characters || at == string::npos || cyime::PronounOfMany(first->text(), at)) return;
+    vector<an<Phrase>> others;
+    for (const char* pronoun : {"她", "它", "他"}) {
+      const auto made = WithPronoun(first, pronoun);
+      if (made && !hidden.count(made->text())) others.push_back(made);
+    }
+    if (others.empty()) return;
+    auto other = others.front();
+    if (others.size() > 1) {
+      const auto weighed = context.weighed ? context.weighed() : nullptr;
+      const auto by_pause = [&](const an<Phrase>& one) {
+        if (weighed)
+          for (const auto& item : weighed->sentences)
+            if (item.first->text() == one->text()) return item.second;
+        return std::numeric_limits<double>::quiet_NaN();
+      };
+      double here = by_pause(others[0]), there = by_pause(others[1]);
+      if (!std::isfinite(here) || !std::isfinite(there))
+        here = context.piece_worth(others[0]->text()), there = context.piece_worth(others[1]->text());
+      if (there > here) other = others[1];
+    }
+    const string& text = other->text();
+    const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
+    if (old == head_.end()) {
+      seen_.insert(text);
+      head_.insert(head_.begin() + 1, other);
+    } else if ((*old)->end() == end_ && old > head_.begin() + 1) {
+      std::rotate(head_.begin() + 1, old, old + 1);
+    }
   }
   // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
   // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.

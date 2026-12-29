@@ -6,6 +6,7 @@
   改得回来    打一次「他」，马上又都是他；换了应用就忘掉
   复数        打过「她」，「他们」还是他们；打过「她们」才跟着她们
   上得了屏    补出来的那一个能选、能学，选过以后接着打不出错
+  另一种写法  26 键、14 键整句的首选是「他」，换成「她」或「它」的那句紧跟在后面
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/pronoun_check.py 工作目录 [-v]
@@ -22,7 +23,7 @@ from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
 ALL = "26键 14键 九键"
-# 一步一步：打 = 打出并上屏；看 = 接着前文打，停一下排第几（应排第一）；换 = 换了应用；选 = 从候选里点它上屏。
+# 一步一步：打 = 打出并上屏；看 = 接着前文打，停一下排第几（应排第一）；次 = 应排第二；换 = 换了应用；选 = 从候选里点它上屏。
 STEPS = [
     ("看", "你知道", "tade", "他的", ALL), ("看", "", "tahenhao", "他很好", "26键 九键"),
     ("打", "", "wozuotianjiandaotale", "我昨天见到她了", ALL),
@@ -39,6 +40,12 @@ STEPS = [
     ("看", "你帮我查一下", "tajiade", "它家的", ALL), ("看", "周末去", "tajia", "它家", ALL),
     ("打", "", "tamendouhenhao", "她们都很好", ALL), ("看", "", "tamenmingtianlaima", "她们明天来吗", ALL),
     ("换", "", "", "", ALL), ("看", "你知道", "tade", "他的", ALL), ("看", "", "tahenhao", "他很好", "26键 九键"),
+    # 首选是他，要的是她、它：另一种写法排第二，点一下就行（2026-12-30，以前 26 键、14 键哪一页都没有；九键照旧两句整句）。
+    ("换", "", "", "", ALL), ("次", "", "tashiyigepengyouma", "她是一个朋友吗", "26键 14键"),
+    ("次", "", "nigaosutale", "你告诉她了", "26键 14键"), ("次", "", "taweishenmebujiedianhua", "她为什么不接电话", "26键 14键"),
+    ("次", "", "woyeshizhemegentashuode", "我也是这么跟她说的", "26键 14键"),
+    ("打", "", "taweishenmebujiedianhua", "她为什么不接电话", "26键 14键"), ("看", "", "nigaosutale", "你告诉她了", "26键 14键"),
+    ("次", "", "tashiyigepengyouma", "他是一个朋友吗", "26键"),
 ]
 
 
@@ -61,15 +68,16 @@ def main() -> int:
                     rows.append("N\t1")
                     continue
                 rows.append(f"C\t{left}")
-                if what in "看选":
+                if what in "看选次":
                     rows.append(f"M\t{n}\t{keys(reading)}\t{text}")
                 if what in "打选":
                     rows.append(f"T\t{keys(reading)}\t{text}")
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
-                if row[4] != "1":
+                place = "2" if STEPS[int(row[1])][0] == "次" else "1"
+                if row[4] != place:
                     bad += 1
-                    print(f"{name} 第 {row[1]} 步 {STEPS[int(row[1])][1]}｜{row[2]} 的「{row[3]}」排第 {row[4]}，应排第一：{row[5]}")
+                    print(f"{name} 第 {row[1]} 步 {STEPS[int(row[1])][1]}｜{row[2]} 的「{row[3]}」排第 {row[4]}，应排第 {place}：{row[5]}")
                 elif "-v" in sys.argv:
                     print(name, *row[2:], sep="\t")
     print(f"{count - bad} / {count} 条对")
