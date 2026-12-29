@@ -402,7 +402,7 @@ class T9InputController(
                         latest = ranked
                         // 已经有键在等就不补了：和以前做到一半来了键一样，那个键自己会排。
                         if (rimeEngine.t9FurtherLookLeft() && commands.queuedBehindForMillis == null) {
-                            // 整句已经拼好，先放上来：后面找夹简拼的、查漏键的多半只往后面加候选，不让首选等它们。
+                            // 整句已经拼好，先放上来：后面放宽再拼、找按偏的、夹简拼的、查漏键的多半只往后面加候选，不让首选等它们。
                             if (ranked != null) {
                                 refreshOnBackground(result = ranked, admission = admission, epoch = epoch, refineWhenIdle = false)
                                 latest = null

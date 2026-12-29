@@ -102,6 +102,13 @@ bool T9SearchMayAdd();
 void T9LeaveFurtherLook(bool leave);
 void T9SentencesKept();
 bool T9FurtherLookLeft();
+// More to leave out, where the sentences the keys read as typed are found and read well (T9DecodeJoint): the wider pass, the search
+// through slips and edits, and what the menu looks up beside them. True: leave them, this refinement shows what it has. The one that
+// follows finds the sentences again (what the sentence model read of them is kept) and has the time of a pause of its own.
+bool T9LeaveRest();
+// The next one leaves out nothing but that (the letter layouts, whose further look costs little).
+void T9LeaveOnlyRest();
+bool T9RestLeft();
 // Right before the refinement that makes the look: it goes on with the time, with the keys counted and with what was read by the
 // one that left it. False: nothing was left, or something was queued since; then T9DropFurtherLook.
 bool T9GoOnToLook();
@@ -194,6 +201,7 @@ bool T9KeyWaitsForRefinement();
 // The refinement that ended last left something out for a key. What it made is half done: not shown, and to be made again
 // when the key turns out to change nothing, or when a space queued before that key wants it.
 bool T9RefinementGaveWay();
+void T9NoteGaveWay();  // the same for a second step that was not begun
 void T9SetRefiningSentences(bool active);
 void T9ReleaseSentenceScorer();
 void T9SetGrammarStatus(bool loaded);

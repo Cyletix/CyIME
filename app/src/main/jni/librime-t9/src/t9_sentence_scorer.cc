@@ -989,6 +989,9 @@ double ms_per_key = 0;  // of recent searches; 0: none yet
 // took, for the one that makes up for it, and that what it read is still kept.
 bool leave_next = false, leaves_look = false, look_left = false, still_read = false;
 bool sentences_kept = false, goes_on_next = false;
+// T9LeaveRest: in this refinement; in the one this one goes on from, whose sentences are found again.
+bool rest_left = false, found_again = false;
+bool only_rest_next = false, only_rest = false;  // T9LeaveOnlyRest
 double search_took = 0, search_resumes = 0;
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
@@ -996,7 +999,9 @@ double MsSince(Clock::time_point from) { return std::chrono::duration<double, st
 // Something of the refinement was left out for a key (T9RefinementGaveWay).
 bool gave_way = false;
 bool KeyWaits() {
-  const bool waits = !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before;
+  // What is shown already is what a commit takes: it does not wait for the second step (T9LeaveRest).
+  const bool waits = !awaited && (keys_waiting.load(std::memory_order_relaxed) != keys_before ||
+                                  (found_again && commits_waiting.load(std::memory_order_relaxed) != commits_before));
   if (waits && refining) gave_way = true;
   return waits;
 }
@@ -1565,6 +1570,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
 
 void T9SentenceSearchDone() {
   search_reached_end = true;
+  if (found_again) return;  // read already: no measure of how long it takes
   const double took = MsSince(search_began) / static_cast<double>(search_keys);
   ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
 }
@@ -1572,12 +1578,22 @@ void T9SentenceSearchDone() {
 bool T9SearchMayAdd() {
   if (!refining || awaited || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
   if (kTimed && search_open && 4 * MsSince(search_began) >= 3 * kIdleMs) return false;
-  if (!leaves_look || !sentences_kept) return true;
+  if (rest_left) return false;
+  if (!leaves_look || !sentences_kept || only_rest) return true;
   look_left = true;
   return false;
 }
-void T9LeaveFurtherLook(bool leave) { leave_next = leave; }
+void T9LeaveFurtherLook(bool leave) {
+  leave_next = leave;
+  only_rest_next = false;
+}
 void T9SentencesKept() { sentences_kept = true; }
+bool T9LeaveRest() {
+  if (!leaves_look || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
+  return look_left = rest_left = true;
+}
+bool T9RestLeft() { return rest_left; }
+void T9LeaveOnlyRest() { only_rest_next = true; }
 bool T9FurtherLookLeft() { return look_left; }
 bool T9GoOnToLook() {
   goes_on_next = look_left && keys_waiting.load(std::memory_order_relaxed) == keys_before &&
@@ -1590,7 +1606,7 @@ static void ForgetRead() {
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
 }
 void T9DropFurtherLook() {
-  leave_next = look_left = goes_on_next = false;
+  leave_next = look_left = goes_on_next = rest_left = only_rest_next = false;
   if (std::exchange(still_read, false)) ForgetRead();
 }
 
@@ -1659,6 +1675,7 @@ T9WholePause::T9WholePause() { ++whole_pause; }
 T9WholePause::~T9WholePause() { --whole_pause; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
 bool T9RefinementGaveWay() { return gave_way; }
+void T9NoteGaveWay() { gave_way = true; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {
@@ -1675,8 +1692,10 @@ void T9SetRefiningSentences(bool active) {
     awaited = awaited_next;
     commit_waits = false;
     leaves_look = leave_next && !awaited && !only_wanted;
-    search_resumes = goes_on ? search_took : 0;
-    leave_next = look_left = sentences_kept = false;
+    only_rest = std::exchange(only_rest_next, false);
+    found_again = goes_on && rest_left;
+    search_resumes = goes_on && !rest_left ? search_took : 0;
+    leave_next = look_left = sentences_kept = rest_left = false;
     return;
   }
   awaited = leaves_look = false;
@@ -1704,7 +1723,7 @@ void T9ReleaseSentenceScorer() {
   ModelPathCache().Reset();
   grammar_loaded = false;
   refining = false;
-  look_left = still_read = goes_on_next = false;
+  look_left = still_read = goes_on_next = rest_left = false;
   requested = false;
 }
 void T9SetGrammarStatus(bool loaded) { grammar_loaded = loaded; }

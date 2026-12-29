@@ -1192,7 +1192,7 @@ class PolicyTranslation : public Translation {
       return p && p->correction_marks().find('=') != std::string::npos;
     };
     size_t inserted = 0;
-    if (omission && head_.size() >= 2) {
+    if (omission && head_.size() >= 2 && !T9RestLeft()) {
       Segment segment(0, input.size());
       segment.tags.insert("abc");
       auto alternatives = omission->Query(input, segment);
