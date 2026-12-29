@@ -2045,6 +2045,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private fun initializeUnlockedService() {
         if (unlockedServiceInitialized) return
         unlockedServiceInitialized = true
+        com.kingzcheung.xime.model.ContextPrediction.attach(this) { revision ->
+            sessionController.onContextPredictionReady(revision)
+        }
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(this, screenStateReceiver,
                 android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) },
@@ -5862,6 +5865,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             directBootInputView?.updateEditorInfo(attribute)
             return
         }
+        com.kingzcheung.xime.model.ContextPrediction.invalidate()
         endGlidePreview()
         super.onStartInput(attribute, restarting)
         keyRouter.selectedEnglishCompletion.clear()
@@ -6205,6 +6209,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             return
         }
         super.onStartInputView(info, restarting)
+        com.kingzcheung.xime.model.ContextPrediction.keyboardShown()
+        com.kingzcheung.xime.settings.DictionarySubscriptions.keyboardShown()
         // 这次弹出后还有没有引擎准备要跑（跑完会复位键盘，收起时的样子要等它跑完再放一次）。
         val editorPreparationFollows = pendingEditorPreparation != null ||
             hardwarePreparationSession == uiState.value.inputSessionId
@@ -6601,7 +6607,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             com.kingzcheung.xime.keyboard.TouchHabit.learning = !active
             inputCommands.submit { rimeEngine.setIncognito(active) }
         },
-        onIncognitoChanged = { active -> voiceRecognitionHandler.onIncognitoChanged(active) },
+        onIncognitoChanged = { active ->
+            if (active) com.kingzcheung.xime.model.ContextPrediction.invalidate()
+            voiceRecognitionHandler.onIncognitoChanged(active)
+        },
     )
 
     internal fun applyWindowBackground() {
@@ -6864,6 +6873,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         // 在清拼音之前记下：宿主换了个框接着用这段字时，新框开始输入时接回来（InlineHandoff）。
         captureInlineHandoff()
+        com.kingzcheung.xime.model.ContextPrediction.invalidate()
         clipboardBarObserver.stop()
         keyRouter.finishHangulComposition(finishSpan = true)
         keyRouter.selectedEnglishCompletion.clear()
@@ -6986,6 +6996,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         mainHandler.postDelayed(releaseHandwritingWhileHidden, HANDWRITING_RELEASE_DELAY_MS)
         // 词库在线更新：键盘收起后才查、才部署，打字时不联网也不重编词库；每天最多一次。
         com.kingzcheung.xime.settings.CellWordAutoUpdate.onKeyboardHidden(this)
+        com.kingzcheung.xime.model.ContextPrediction.keyboardHidden()
     }
 
     /** 键盘收起一段时间仍没弹出：卸载手写模型；见 [onFinishInputView]。 */
@@ -7107,6 +7118,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             return
         }
         super.onWindowShown()
+        com.kingzcheung.xime.settings.DictionarySubscriptions.keyboardShown()
         // 键盘重新弹出：上次收起时没收到的 Shift 抬起不再算按住（否则候选一直中英对调，空格上屏英文）。
         com.kingzcheung.xime.gloss.CandidateGlossary.physicalShiftHeld.value = false
         // 键盘一出来 CPU 测速就停（设置页里测到一半也停），不和打字抢 CPU。
@@ -7837,8 +7849,15 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
      */
     internal fun sentenceContextBefore(): String? {
+        if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active ||
+            (currentInputEditorInfo?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+            return null
         val connection = currentInputConnection
-        val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull() ?: return null
+        val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull()
+            // An eligible editor may decline surrounding text. Only the segment
+            // the user confirmed in this composition can then provide context.
+            ?: return if (connection != null && currentInputEditorInfo != null &&
+                !uiState.value.inputTarget.isInternal) "" else null
         // 键盘自己的输入框（剪贴板搜索等）：应用那边光标后面是什么、删过什么都不相干。
         if (uiState.value.inputTarget.isInternal) return PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
             connection = (connection as? TrackedInputConnection)?.base ?: connection)
@@ -7915,6 +7934,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
             return
         }
+        com.kingzcheung.xime.model.ContextPrediction.detach()
         // 输入法被换掉或系统销毁时停掉朗读；平时收起键盘不停，方便用户收起键盘继续听。
         com.kingzcheung.xime.tts.AppSpeech.peek()?.stop()
         imeSideInsetsHook.uninstall()

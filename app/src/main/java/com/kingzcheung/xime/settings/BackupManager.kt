@@ -164,7 +164,7 @@ object BackupManager {
      */
     internal fun isCellEntry(name: String): Boolean =
         !name.contains('/') && !name.contains('\\') && !name.startsWith("cell_builtin_") && (name == "state.json" ||
-            (name.startsWith("cell_") && (name.endsWith(".dict.yaml") || name.endsWith(".en.txt"))) ||
+            (name.startsWith("cell_") && (name.endsWith(".dict.yaml") || name.endsWith(".en.txt") || name.endsWith(".stroke.txt"))) ||
             (name.startsWith("word-updates-") && name.endsWith(".json")))
 
     /**

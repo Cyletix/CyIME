@@ -20,6 +20,7 @@
 #include <opencc/Converter.hpp>
 #include "candidate_learning.h"
 #include "candidate_policy.h"
+#include "context_ranker.h"
 #include "candidate_pins.h"
 #include "emoji_limit.h"
 #include "portable_user_db.h"
@@ -497,7 +498,12 @@ public:
     }
 
     bool highlightCandidate(int index) {
-        return rime && session_id_ && index >= 0 && rime->highlight_candidate(session_id_, index);
+        const bool changed = rime && session_id_ && index >= 0 && rime->highlight_candidate(session_id_, index);
+        if (changed) {
+            auto session = rime::Service::instance().GetSession(session_id_);
+            if (session) cyime::SuppressContextRanking(session->context());
+        }
+        return changed;
     }
 
     // 辅助码条件（每行“输入位置\t允许的字”，或“^\t允许的字”= 候选首字）。由各端按自己的字表算好允许的字，
@@ -1932,6 +1938,21 @@ public:
         return context && context->RefreshNonConfirmedComposition();
     }
 
+    bool captureContextRanking() {
+        auto session = session_id_ ? rime::Service::instance().GetSession(session_id_) : nullptr;
+        return session && cyime::CaptureContextRanking(session->context(), session->schema()->schema_id());
+    }
+
+    bool applyContextRanking(const std::string& visible_first) {
+        auto session = session_id_ ? rime::Service::instance().GetSession(session_id_) : nullptr;
+        return session && cyime::ApplyContextRanking(session->context(), session->schema()->schema_id(), visible_first);
+    }
+
+    void suppressContextRanking() {
+        auto session = session_id_ ? rime::Service::instance().GetSession(session_id_) : nullptr;
+        if (session) cyime::SuppressContextRanking(session->context());
+    }
+
     // 长按「固定」：这个编码下排第一，固定多个按先后排（candidate_pins.cc，Windows 版同一份）。
     // 返回 -1 不能固定（没有在组词）、0 没固定、1 已固定。
     int candidatePinState(const std::string& text) {
@@ -2021,20 +2042,24 @@ public:
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
-        // The word first: making the menu again for it would drop the readings the look-up of slips adds, while the
-        // look-up keeps the word chosen here in front.
-        const bool chosen = cyime::RefineWordChoice(session->context());
-        // CandidatePolicy 已按自身是否启用了纠错或停顿整句重排自主注册；不再用 cyime_omission_schema 哨兵挡门（F3）。
-        const bool refined = cyime::RefineOmission(session->context());
-        return cyime::RefinePronoun(session->context()) || refined || chosen;
+        return cyime::RefineNativeContext(session->context(), [&] {
+            // The word first: making the menu again for it would drop the readings the look-up of slips adds, while the
+            // look-up keeps the word chosen here in front.
+            const bool chosen = cyime::RefineWordChoice(session->context());
+            // CandidatePolicy 已按自身是否启用了纠错或停顿整句重排自主注册；不再用 cyime_omission_schema 哨兵挡门（F3）。
+            const bool refined = cyime::RefineOmission(session->context());
+            return cyime::RefinePronoun(session->context()) || refined || chosen;
+        });
     }
 
     bool refineWords() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
-        const bool chosen = cyime::RefineWordChoice(session->context());
-        return cyime::RefinePronoun(session->context()) || chosen;
+        return cyime::RefineNativeContext(session->context(), [&] {
+            const bool chosen = cyime::RefineWordChoice(session->context());
+            return cyime::RefinePronoun(session->context()) || chosen;
+        });
     }
 
     bool refineT9Sentences() {
@@ -2045,8 +2070,9 @@ public:
             RefinementScope() { rime::T9SetRefiningSentences(true); }
             ~RefinementScope() { rime::T9SetRefiningSentences(false); }
         } scope;
-        session->context()->RefreshNonConfirmedComposition();
-        return true;
+        return cyime::RefineNativeContext(session->context(), [&] {
+            return session->context()->RefreshNonConfirmedComposition();
+        });
     }
 
     bool restoreSuppressedCandidate(const std::string& text) {
@@ -3610,6 +3636,27 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeForgetCandidate(
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefreshComposition(JNIEnv*, jobject) {
     return Rime::Instance().refreshComposition() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeCaptureContextRanking(JNIEnv*, jobject) {
+    return Rime::Instance().captureContextRanking() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeApplyContextRanking(JNIEnv* env, jobject, jstring first) {
+    return Rime::Instance().applyContextRanking(first ? CandidateUtf8(env, first) : std::string())
+        ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeContextRankingState(JNIEnv*, jobject) {
+    return cyime::ContextRankingState();
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSuppressContextRanking(JNIEnv*, jobject) {
+    Rime::Instance().suppressContextRanking();
 }
 
 JNIEXPORT jint JNICALL

@@ -90,6 +90,51 @@ internal fun readsContextAsSimplified(scheme: InputScheme): Boolean =
  * 方案名称/开关刷新与切换、T9 切离提交等逻辑。共享状态通过 service 引用访问。
  */
 internal class ImeSessionController(private val service: XimeInputMethodService) {
+    @Volatile private var omissionPublication: Any? = null
+    private var deferredContextRevision = 0L
+    private data class Presented(val session: Long, val revision: Long, val since: Long)
+    @Volatile private var presented: Presented? = null
+
+    // Count only time with a selectable menu on screen. A slow first render
+    // must not spend the model's opportunity to supply the initial winner.
+    private fun stableFirst(session: Long, revision: Long): String? {
+        val frame = presented ?: return null
+        val state = service.candidateState.value
+        if (frame.since == 0L || frame.session != session || frame.revision != revision || state.engineRevision != revision ||
+            state.hasPrevPage || android.os.SystemClock.uptimeMillis() - frame.since < 48L) return null
+        return state.candidates.firstOrNull()
+    }
+
+    internal fun onContextPredictionReady(revision: Long) {
+        service.mainHandler.post {
+            if (omissionPublication != null) {
+                deferredContextRevision = revision
+                return@post
+            }
+            val ui = service.uiState.value
+            if (service.isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active ||
+                service.keyRouter.hasPendingCandidateCommit ||
+                service.candidateState.value.hasPrevPage) return@post
+            service.keyRouter.postRimeJob("context_prediction") {
+                if (omissionPublication != null) {
+                    onContextPredictionReady(revision)
+                    return@postRimeJob
+                }
+                if (service.uiState.value.inputSessionId != ui.inputSessionId ||
+                    service.keyRouter.hasPendingCandidateCommit) return@postRimeJob
+                val result = service.rimeEngine.refineContextResult(revision,
+                    stableFirst(ui.inputSessionId, revision)) ?: return@postRimeJob
+                val transformed = service.candidateTransform.transformFor(result)
+                withContext(Dispatchers.Main) {
+                    if (service.uiState.value.inputSessionId == ui.inputSessionId &&
+                        service.rimeEngine.currentCandidateRevision() == result.engineRevision)
+                        updateUIWithResult(result.copy(candidates = transformed?.candidates?.toTypedArray() ?: result.candidates),
+                            transformed?.actions.orEmpty(), updateInputBoxComposition = false)
+                }
+            }
+        }
+    }
+
     private var omissionJob: kotlinx.coroutines.Job? = null
     private var omissionRevision = 0L
     private var omissionInput = ""
@@ -137,15 +182,36 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
      */
     private fun scheduleOmission(ascii: Boolean, viaT9Controller: Boolean = false) {
         val state = service.candidateState.value
+        val session = service.uiState.value.inputSessionId
+        val shown = presented
+        if (ascii || state.inputText.isEmpty() || state.candidates.isEmpty()) presented = null
+        else if (shown?.session != session || shown.revision != state.engineRevision) {
+            val next = Presented(session, state.engineRevision, 0L)
+            presented = next
+            // Compose can spend a frame measuring the expanded grid and its new suffix.
+            // Start the grace period after traversal, only if that menu is still current.
+            android.view.Choreographer.getInstance().postFrameCallback {
+                if (presented === next) service.mainHandler.post {
+                    if (presented === next) presented = next.copy(since = android.os.SystemClock.uptimeMillis())
+                }
+            }
+        }
         val now = android.os.SystemClock.uptimeMillis()
         shownFrame.onShown(state.engineRevision, now, state)
         if (state.engineRevision == omissionRevision) return
+        // A completed pause lookup remains completed after a presentation-only reorder. An in-flight
+        // lookup still needs a fresh snapshot because its old candidate revision will be rejected.
+        val reordered = service.rimeEngine.refinedRevision(omissionRevision) == state.engineRevision
+        if (omissionJob?.isActive != true && reordered) {
+            omissionRevision = state.engineRevision
+            return
+        }
         omissionRevision = state.engineRevision
         omissionJob?.cancel()
         unrefined = null
         omissionPause.onComposition(state.inputText.length, now)
         // 选了前半句：编码一个没变，候选换成了剩下那段的。
-        val picked = state.inputText == omissionInput
+        val picked = !reordered && state.inputText == omissionInput
         omissionInput = state.inputText
         val ui = service.uiState.value
         val profile = ui.inputProfile
@@ -195,55 +261,89 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 if (forSpace && unrefined === waiting) launchOmission(waiting, omissionPause.delayMs())
                 return@launch
             }
-            if (unrefined === waiting) unrefined = null
-            if (waiting.t9) t9Refining = waiting
-            var elapsedMs = -1L
-            var waitedMs = 0L
-            var gaveWay = false
-            var scored = false
-            // 上面看过没有排着的键；手指也都抬了的话，还挂着的先算键就是滑开取消了的，撤掉它再整理（2026-12-26，以前这一句不再整理）。
-            val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
-            // 整理完那一刻引擎的版本，在按键线程上紧接着读：回到主线程时后面的键可能已经又换了一版。
-            var refinedRevision = state.engineRevision + 1
-            val changed = try { withContext(service.keyProcessingDispatcher) {
-                // A04: 若输入队列此时有在途按键/退格/选词事务（含在 withEditor 挂起者），让位不插队篡改候选。
-                if (service.inputCommands.hasPendingCommands) {
-                    gaveWay = true
-                    return@withContext false
+            val guard = if (com.kingzcheung.xime.model.ContextPrediction.isActive && !waiting.t9) Any() else null
+            if (guard != null) omissionPublication = guard
+            try {
+                runOmission(waiting, forSpace)
+            } finally {
+                if (guard != null && omissionPublication === guard) {
+                    omissionPublication = null
+                    val ready = deferredContextRevision
+                    deferredContextRevision = 0L
+                    if (ready > 0) onContextPredictionReady(ready)
                 }
-                if (fingersUp) service.rimeEngine.settleAbandonedKey()
-                // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。来了键就不再整理，那个键自己会排。
-                val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
-                scored = revision != null && revision != state.engineRevision
-                // 等分时来了键：和整理到一半让路一样，那个键没改编码的话停一下再来。引擎里的标记是上一次整理留下的，这里没整理就不能看。
-                val scoresGaveWay = revision == null && service.inputCommands.hasPendingCommands
-                val started = android.os.SystemClock.uptimeMillis()
-                ((revision != null && refine(waiting, revision = revision)) || scored).also {
-                    if (waiting.t9) refinedRevision = service.rimeEngine.currentCandidateRevision()
-                    gaveWay = if (revision == null) scoresGaveWay else service.rimeEngine.refinementGaveWay
-                    elapsedMs = android.os.SystemClock.uptimeMillis() - started
-                    // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
-                    // 都没有就是人停着在看，谁也没等。
-                    // 只算键真等了多久：人停着看候选时算的那一段谁也没等，键一来找整句就收手。
-                    waitedMs = if (service.expandedCandidatesLoading) elapsedMs
-                        else (service.inputCommands.pendingForMillis ?: 0L).coerceAtMost(elapsedMs)
-                }
-            } } finally { if (t9Refining === waiting) t9Refining = null }
-            noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace)
-            // 做到一半给按键让了路：这一版仍算没整理。排在那个键前面的空格会接着整理再上屏（[refineForSpace]，它排在这一步
-            // 后面）；那个键没改编码（滑开取消了）的，停一下再来一次。编码变了，[scheduleOmission] 会取消。
-            // 九键已经换上整句打分的，候选版本变了，下面放上去以后照新的一版重新排（不改 omissionRevision）。
-            if (gaveWay && !scored && unrefined == null && service.uiState.value.inputSessionId == waiting.session &&
-                service.candidateState.value.engineRevision == state.engineRevision) {
-                unrefined = waiting
-                launchOmission(waiting, omissionPause.delayMs())
             }
-            if (changed && service.uiState.value.inputSessionId == waiting.session &&
-                service.candidateState.value.engineRevision == state.engineRevision) {
-                // 九键先用上整句打分、再整理，一次停顿可能换两版。
-                if (!(scored && gaveWay)) omissionRevision = refinedRevision
-                service.updateUI()
+        }
+    }
+
+    private suspend fun runOmission(waiting: Unrefined, forSpace: Boolean) {
+        val state = waiting.state
+        if (unrefined === waiting) unrefined = null
+        if (waiting.t9) t9Refining = waiting
+        var elapsedMs = -1L
+        var waitedMs = 0L
+        var gaveWay = false
+        var scored = false
+        // 上面看过没有排着的键；手指也都抬了的话，还挂着的先算键就是滑开取消了的，撤掉它再整理（2026-12-26，以前这一句不再整理）。
+        val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
+        // 整理完那一刻引擎的版本，在按键线程上紧接着读：回到主线程时后面的键可能已经又换了一版。
+        var refinedRevision = state.engineRevision + 1
+        val changed = try { withContext(service.keyProcessingDispatcher) {
+            // A04: 若输入队列此时有在途按键/退格/选词事务（含在 withEditor 挂起者），让位不插队篡改候选。
+            if (service.inputCommands.hasPendingCommands) {
+                gaveWay = true
+                return@withContext false
             }
+            if (fingersUp) service.rimeEngine.settleAbandonedKey()
+            // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。来了键就不再整理，那个键自己会排。
+            val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
+            scored = revision != null && revision != state.engineRevision
+            // 等分时来了键：和整理到一半让路一样，那个键没改编码的话停一下再来。引擎里的标记是上一次整理留下的，这里没整理就不能看。
+            val scoresGaveWay = revision == null && service.inputCommands.hasPendingCommands
+            val started = android.os.SystemClock.uptimeMillis()
+            ((revision != null && refine(waiting, revision = revision)) || scored).also {
+                if (waiting.t9) refinedRevision = service.rimeEngine.currentCandidateRevision()
+                gaveWay = if (revision == null) scoresGaveWay else service.rimeEngine.refinementGaveWay
+                elapsedMs = android.os.SystemClock.uptimeMillis() - started
+                // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
+                // 都没有就是人停着在看，谁也没等。
+                // 只算键真等了多久：人停着看候选时算的那一段谁也没等，键一来找整句就收手。
+                waitedMs = if (service.expandedCandidatesLoading) elapsedMs
+                    else (service.inputCommands.pendingForMillis ?: 0L).coerceAtMost(elapsedMs)
+            }
+        } } finally { if (t9Refining === waiting) t9Refining = null }
+        noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace)
+        // 做到一半给按键让了路：这一版仍算没整理。排在那个键前面的空格会接着整理再上屏（[refineForSpace]，它排在这一步
+        // 后面）；那个键没改编码（滑开取消了）的，停一下再来一次。编码变了，[scheduleOmission] 会取消。
+        // 九键已经换上整句打分的，候选版本变了，下面放上去以后照新的一版重新排（不改 omissionRevision）。
+        if (gaveWay && !scored && unrefined == null && service.uiState.value.inputSessionId == waiting.session &&
+            service.candidateState.value.engineRevision == state.engineRevision) {
+            unrefined = waiting
+            launchOmission(waiting, omissionPause.delayMs())
+        }
+        if (changed && service.uiState.value.inputSessionId == waiting.session &&
+            service.candidateState.value.engineRevision == state.engineRevision) {
+            // 九键先用上整句打分、再整理，一次停顿可能换两版。
+            if (!(scored && gaveWay)) omissionRevision = refinedRevision
+            if (omissionPublication != null && !waiting.t9) {
+                val engine = service.rimeEngine
+                val model = com.kingzcheung.xime.model.ContextPrediction
+                val finished = com.kingzcheung.xime.model.awaitContextRefinement(
+                    timeoutMs = 250L,
+                    completionVersion = { model.completionVersion },
+                    awaitCompletion = { model.awaitCompletionAfter(it) },
+                    state = { withContext(service.keyProcessingDispatcher) { engine.contextRankingState(refinedRevision) } },
+                    finish = { expired -> withContext(service.keyProcessingDispatcher) {
+                        if (engine.finishPausedContext(refinedRevision, expired, stableFirst(waiting.session, state.engineRevision)))
+                            engine.currentCandidateRevision() else null
+                    } },
+                ) ?: return
+                if (service.uiState.value.inputSessionId != waiting.session ||
+                    service.candidateState.value.engineRevision != state.engineRevision ||
+                    engine.currentCandidateRevision() != finished) return
+                omissionRevision = finished
+            }
+            service.updateUI()
         }
     }
 

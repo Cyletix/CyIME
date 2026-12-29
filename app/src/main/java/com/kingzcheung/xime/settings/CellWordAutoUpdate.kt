@@ -40,12 +40,16 @@ object CellWordAutoUpdate {
 
     /** Apply only downloaded online word/built-in updates, never a cell selection the user has not confirmed. */
     internal fun shouldApply(state: CellDictionaryState): Boolean =
-        !state.reimportPending &&
-            (state.downloadedWordRevision != state.appliedWordRevision || state.builtinUpdatePending) &&
-            state.selected == state.applied && state.selectedEnglish == state.appliedEnglish
+        !state.reimportPending && (state.downloadedWordRevision != state.appliedWordRevision ||
+                state.builtinUpdatePending || state.subscriptionUpdatesPending) &&
+            state.selected == state.applied && state.selectedEnglish == state.appliedEnglish &&
+            state.subscriptions.none { source -> !source.autoUpdate && source.entries.any {
+                it.pendingDictionaryId.isNotBlank() && it.dictionaryId in state.selected
+            } }
 
     /** Called when the keyboard hides. Returns at once; nothing runs while the user types. */
     fun onKeyboardHidden(context: Context) {
+        DictionarySubscriptions.onKeyboardHidden(context)
         val app = context.applicationContext
         if (!isEnabled(app)) return
         val prefs = SettingsPreferences.getPrefsPublic(app)
@@ -59,8 +63,9 @@ object CellWordAutoUpdate {
                 CellDictionaryManager.checkWordUpdates(app)
                 prefs.edit().putLong(KEY_CHECKED_AT, now).apply()
                 if (shouldApply(CellDictionaryManager.store(app).read())) {
-                    RimeConfigHelper.applyCellDictionaries(app)
-                    FileLogger.i(TAG, "Online word update applied")
+                    if (RimeConfigHelper.applyCellDictionaries(app, automatic = true,
+                        mayApply = { DictionarySubscriptions.mayApply && isEnabled(app) }))
+                        FileLogger.i(TAG, "Online word update applied")
                 }
             } catch (e: CancellationException) {
                 throw e
