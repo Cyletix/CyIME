@@ -58,11 +58,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,6 +126,9 @@ fun SymbolKeyboardLayout(
                 if (japanese && category.id == "punctuationSymbols") category.copy(name = "全")
                 else category
             }
+    }
+    val literalSymbols = remember(ownCommon) {
+        (SymbolData.categories.filter { it.columns > 0 }.flatMap { it.symbols } + ownCommon.filter { it.length > 2 }).toSet()
     }
     val scope = rememberCoroutineScope()
 
@@ -191,8 +198,8 @@ fun SymbolKeyboardLayout(
             // 成对键有两个全宽字形。按扣掉实际键缝后的宽度限制字号，避免只显示左半个括号。
             val padding = scaledKeyVisualPadding()
             val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-            val labelWidth = symbolAreaWidthDp / columns - padding.calculateLeftPadding(direction).value -
-                padding.calculateRightPadding(direction).value
+            val cellPaddingDp = padding.calculateLeftPadding(direction).value + padding.calculateRightPadding(direction).value
+            val labelWidth = symbolAreaWidthDp / columns - cellPaddingDp
             val pairSize = minOf(symbolFontSize.value,
                 (labelWidth - 2f).coerceAtLeast(2f) / (2f * LocalDensity.current.fontScale)).sp
             HorizontalPager(
@@ -226,14 +233,17 @@ fun SymbolKeyboardLayout(
                                 rowSymbols.forEach { symbol ->
                                     SymbolButton(
                                         symbol = symbol,
-                                        preserveWidth = preserveWidth,
+                                        preserveWidth = preserveWidth || symbol in literalSymbols,
+                                        labelWidth = (symbolAreaWidthDp / pageColumns - cellPaddingDp - 2f).coerceAtLeast(2f).dp,
                                         onClick = {
                                             if (onKeyPressDown != null) onKeyPressDown(symbol) else onHapticFeedback?.invoke()
                                             val updated = RecentUsageStore.record(
                                                 context, RecentUsageStore.KEY_RECENT_SYMBOLS, symbol
                                             )
                                             if (!onRecentPage) recentSymbols = updated
-                                            if (preserveWidth || (category.id == "common" && symbol in ownCommon)) onSelectExact(symbol)
+                                            // 「最近」里的网址、邮箱后缀和自己填的短语，上屏和在原来那一页点一样，不转全角。
+                                            if (preserveWidth || symbol in literalSymbols ||
+                                                (category.id == "common" && symbol in ownCommon)) onSelectExact(symbol)
                                             else onSelect(symbol)
                                             // 锁定键打开（=「选完符号自动返回」，默认关）：符号已排进按键队列，回到打字键盘不影响上屏。
                                             if (returnAfterPick) onBack()
@@ -482,6 +492,8 @@ private fun SymbolButton(
     fontSize: androidx.compose.ui.unit.TextUnit = KeyboardKeyMetrics.LabelSize,
     /** 上下标页：键上在符号前画一个淡的 x，看得出是上标还是下标（只画在键上，上屏的还是符号本身）。 */
     scriptBase: Boolean = false,
+    /** 键帽里能写字的宽度：一格一串字（https://、自己填的短语）比它宽就缩小到放得下。 */
+    labelWidth: Dp = Dp.Unspecified,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val keyDown by interactionSource.collectIsPressedAsState()
@@ -501,16 +513,46 @@ private fun SymbolButton(
     ) {
         val label = if (preserveWidth) symbol else punctuationKeyLabel(symbol)
         val baseColor = (if (textColor.isSpecified) textColor else LocalContentColor.current).copy(alpha = 0.35f)
+        val string = label.codePointCount(0, label.length) > 1 && !scriptBase && labelWidth != Dp.Unspecified
         Text(
             text = if (scriptBase) scriptKeyLabel(label, baseColor) else AnnotatedString(label),
-            fontSize = fontSize,
+            fontSize = if (string) fittedSymbolLabelSize(label, fontSize, labelWidth) else fontSize,
+            letterSpacing = if (string) 0.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             textAlign = TextAlign.Center,
             color = textColor,
             fontFamily = AppFonts.keyFontFamily,
             maxLines = 1,
+            // 不许折行：「https://」会在冒号后面断开，第二行的「//」就看不见了（#1388）。
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/** 一串字在 [width] 里写得下的字号，不超过 [size]。太长的缩到 [MinSymbolLabelSp] 为止，再长就省略号。 */
+@Composable
+private fun fittedSymbolLabelSize(
+    label: String, size: androidx.compose.ui.unit.TextUnit, width: Dp,
+): androidx.compose.ui.unit.TextUnit {
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val density = LocalDensity.current
+    val style = LocalTextStyle.current.merge(TextStyle(fontFamily = AppFonts.keyFontFamily, letterSpacing = 0.sp))
+    return remember(label, size, style, width, density) {
+        val room = with(density) { width.toPx() }
+        // 系统字体放大的手机上格子没有变宽，最小字号按不放大的算。
+        val smallest = minOf(MinSymbolLabelSp / density.fontScale.coerceAtLeast(1f), size.value)
+        var sp = size.value
+        // 字号取整、系统的非线性放大，一次算不准，量到放得下为止。
+        for (attempt in 0 until 4) {
+            val needed = measurer.measure(label, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width
+            if (needed <= room || sp <= smallest) break
+            sp = (sp * room / needed * 0.98f).coerceAtLeast(smallest)
+        }
+        sp.sp
+    }
+}
+
+private const val MinSymbolLabelSp = 7f
 
 @Composable
 private fun SymbolCategoryTab(
