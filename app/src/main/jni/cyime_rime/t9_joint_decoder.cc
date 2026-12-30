@@ -3834,8 +3834,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
         return sum;
       };
-      // The likeliest few by the word model are read by the sentence model too.
-      constexpr size_t kRead = 4;
+      // The likeliest two by the word model are read by the sentence model too (four: the same 35 second, the pause longer).
+      constexpr size_t kRead = 2;
       vector<std::pair<double, an<Sentence>>> weighed;
       for (const auto& other : others) weighed.emplace_back(plain(*other), other);
       std::stable_sort(weighed.begin(), weighed.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
