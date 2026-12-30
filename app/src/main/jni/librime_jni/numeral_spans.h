@@ -172,7 +172,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
     const std::string two = between(at, at + 2);
     if (two == "美金" || two == "首富" || two == "首府") {
       const std::size_t size = NumberSize(characters, at + 2), end = at + 2 + size;
-      if (two == "美金" && size && size <= 3 && end < count && AnyOf(characters[end], {"块", "毛"}) && !AnyEnd(before, {"换", "用", "付", "收", "花", "是"}))
+      if (two == "美金" && size && size <= 3 && between(at + 2, end).find("百") == std::string::npos && end < count && AnyOf(characters[end], {"块", "毛"}) && !AnyEnd(before, {"换", "用", "付", "收", "花", "是"}))
         add(at, "每斤", 5);  // 每斤四块五; three hundred dollars are 三百美金
       const std::size_t from = at + 2 + (at + 2 < count && AnyOf(characters[at + 2], {"要", "才", "得", "付"})), upto = from + NumberSize(characters, from);
       const std::string much = between(from, upto);
@@ -225,10 +225,11 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
         AnyEnd(before, {"语文", "数学", "英语", "物理", "化学", "考了", "得了"}))
       add(at, std::string("九十") + Digit(readings[at + 2]), 4);
     // 鞋子三十七码, for 鞋子三十七吗.
-    if (at + 1 == count && reads(at, "ma") && characters[at] != "码" && AnyOf(before, {"鞋", "衣服", "裤", "裙", "上衣", "他穿", "她穿", "我穿"})) {
+    if (at + 1 == count && reads(at, "ma") && characters[at] != "码" && AnyOf(before, {"鞋", "裤", "裙", "腰围", "他穿", "她穿", "我穿"})) {
       std::size_t run = 0;
       while (run < at && NumberSize({characters[at - run - 1]}, 0)) ++run;
-      if (run > 1) add(at, "码", 3);
+      const std::string worn = between(at - run, at);
+      if (run > 1 && run < 4 && AnyOf(worn, {"二十", "三十", "四十"})) add(at, "码", 3);
     }
     // 月薪八千一, for 月薪八千亿; 市值八千亿 stays.
     if (at > 1 && AnyOf(characters[at], {"亿", "以"}) && ends(at + 1) && AnyOf(characters[at - 1], {"百", "千", "万"})) {

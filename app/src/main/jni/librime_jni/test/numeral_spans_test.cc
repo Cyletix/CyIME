@@ -77,7 +77,7 @@ int main() {
   CHECK(Pull("四车厢是二排", "si che xiang shi er pai", "四车厢十二排") == 3 && Pull("六十万越共四千", "liu shi wan yue gong si qian", "六十万月供四千") == 5 && Quiet("越共中央", "yue gong zhong yang"));
   CHECK(Pull("月薪八千亿", "yue xin ba qian yi", "月薪八千一") == 6 && Quiet("市值八千亿", "shi zhi ba qian yi") && Quiet("工资亏了一百亿", "gong zi kui le yi bai yi") && Pull("工资才五千以", "gong zi cai wu qian yi", "工资才五千一") == 6);
   CHECK(Pull("数学就是吧", "shu xue jiu shi ba", "数学九十八") == 4 && Quiet("数学就是难", "shu xue jiu shi nan") && Pull("高度就十厘米", "gao du jiu shi li mi", "高度九十厘米") == 2 && Quiet("他就十厘米", "ta jiu shi li mi"));
-  CHECK(Pull("鞋子三十七吗", "xie zi san shi qi ma", "鞋子三十七码") == 3 && Quiet("你今年三十七吗", "ni jin nian san shi qi ma"));
+  CHECK(Pull("鞋子三十七吗", "xie zi san shi qi ma", "鞋子三十七码") == 3 && Quiet("你今年三十七吗", "ni jin nian san shi qi ma") && Quiet("鞋子一百二吗", "xie zi yi bai er ma") && Quiet("美金五百块", "mei jin wu bai kuai"));
   CHECK(Pull("烧到三十八度以", "shao dao san shi ba du yi", "烧到三十八度一") == 4 && Quiet("烧到三十八度以上", "shao dao san shi ba du yi shang"));
   // A number already, readings that do not go with the characters, nothing at all.
   CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
