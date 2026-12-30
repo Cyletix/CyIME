@@ -4,6 +4,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "modern_words.h"
 
@@ -18,14 +19,25 @@ TEST(ModernWords, WhatTheyAreWorth) {
   EXPECT_DOUBLE_EQ(ModernWord("长牙"), cyime::kKnownWord) << "the last of the third";
   EXPECT_DOUBLE_EQ(ModernWord("发我"), cyime::kSentWord);
   EXPECT_DOUBLE_EQ(ModernWord("打你"), cyime::kHitWord);
-  EXPECT_DOUBLE_EQ(ModernWord("赚我"), cyime::kEarnedWord) << "the last of all";
+  EXPECT_DOUBLE_EQ(ModernWord("赚我"), cyime::kEarnedWord) << "the last of these five";
+  EXPECT_DOUBLE_EQ(ModernWord("接你"), cyime::kToPerson[0].value);
+  EXPECT_DOUBLE_EQ(ModernWord("放我们"), cyime::kToPerson[5].value);
+  EXPECT_GT(ModernWord("还你"), ModernWord("换你")) << "the same letters, and owed more often than swapped";
+  EXPECT_GT(ModernWord("还他"), ModernWord("换他"));
   for (const char* none : {"", "拼", "拼多", "拼多多 ", "饺子", "指甲", "思维", "上压力", "\xE6\x8B"}) EXPECT_FALSE(std::isfinite(ModernWord(none))) << none;
 }
 
 TEST(ModernWords, TheLists) {
   std::set<std::string> seen;
-  for (const char* list : {cyime::kEverydayWords, cyime::kKnownWords, cyime::kErrandWords, cyime::kToSomebody[0].words, cyime::kToSomebody[1].words,
-                           cyime::kToSomebody[2].words, cyime::kToSomebody[3].words, cyime::kToSomebody[4].words}) {
+  std::vector<const char*> lists{cyime::kEverydayWords, cyime::kKnownWords, cyime::kErrandWords};
+  for (const auto& one : cyime::kToSomebody) lists.push_back(one.words);
+  double before = 0;
+  for (const auto& one : cyime::kToPerson) {
+    EXPECT_LT(one.value, before) << one.words;
+    before = one.value;
+    lists.push_back(one.words);
+  }
+  for (const char* list : lists) {
     const std::string text = list;
     ASSERT_FALSE(text.empty());
     EXPECT_EQ(text.back(), ' ') << "the last word would be lost";

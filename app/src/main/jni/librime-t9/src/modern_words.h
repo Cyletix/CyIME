@@ -72,8 +72,29 @@ constexpr ToSomebody kToSomebody[] = {
     {"发你 发我 ", kSentWord, "CYIME_SENT_WORD"}, {"打你 打我 ", kHitWord, "CYIME_HIT_WORD"}, {"罚你 罚我 ", kFinedWord, "CYIME_FINED_WORD"},
     {"转你 转我 ", kPaidWord, "CYIME_PAID_WORD"}, {"赚你 赚我 ", kEarnedWord, "CYIME_EARNED_WORD"},
 };
+// The rest of what they do to each other (2026-12-30): 我去接你, 钱还我, 快递寄你了, 加我一下, 晚点回你. The model has 陪你, 等你, 帮你, 找你 right, for
+// songs and stars wait and stay, and next to nothing of fetching, paying back, posting and adding: 接你 -11.6, 催你 -12.3, 还你 -13.8, 赔你 -13.2, and
+// 寄你, 回你, 退你, 载我 are no words. How common each is among people who know each other is a guess by comparison with those it has right
+// (陪你 -9.9, 问你 -10.1, 教你 -10.5). Two verbs that sound the same or stand on the same keys are both here (接 and 借, 还 and 换, 退 and 推, 教 and
+// 叫), or one takes what is the other's; so are 退步, 回避, 解压, 固化 and 夸你, on the keys of 退你, 回你, 接他, 回他 and 加你 on nine or 14.
+// Left out because a common word stands there and the pair is seldom said: 赢我 (硬卧), 托你 (托尼), 盯你 (地名), 寄他 (吉他), 谢他 (血压), 牵你 (全部),
+// 赖你 (来你家), 赔他 (陪他), 惯他 (管他), 盯他 (订他家的), 扶我 (付我一半).
+// The dictionary lacked half of them (tools/dictionaries/new_words/2026-12-30.txt).
+struct ToPerson { double value; const char* words; };
+constexpr ToPerson kToPerson[] = {
+    {-10.3, "接你 接我 借你 借我 回你 回我 "},
+    {-10.6, "还你 还我 加你 加我 教你 教我 "},
+    {-11.0, "寄你 寄我 拉你 拉我 退你 退我 催你 催我 接他 接她 借他 借她 回他 回她 夸你 夸我 "},
+    {-11.6, "换你 换我 载你 载我 背你 背我 抱你 抱我 加他 加她 教他 教她 还他 还她 叫你们 叫我们 退步 解压 "},
+    {-12.0, "赔你 赔我 推你 抱他 抱她 催他 催她 拉他 拉她 抓我 拍我 拍你 管我 管你 盯我 "
+            "咬我 咬你 吓我 吓你 害我 害你 接你们 接我们 借你们 借我们 还我们 叫他们 付我 回避 固化 "},
+    {-12.6, "推我 踢我 怼你 怼我 怼他 怼她 付他 付她 考你 考我 赶我 挤你 挤我 捎我 挡我 递我 拦我 拦你 撞我 撞你 踩我 踩你 夹我 "
+            "烫我 烫你 扎我 扎你 砸我 绊我 传我 传你 录我 躲我 躲你 耍我 耍你 瞒你 瞒我 瞒他 瞒她 删我 "
+            "接他们 借他们 寄我们 寄你们 退我们 退你们 还你们 还他们 教我们 教你们 教他们 催我们 催你们 催他们 加我们 回我们 拉我们 拉你们 放我们 "},
+    {-13.0, "换他 换她 挠我 挠你 "},
+};
 #if defined(CYIME_T9_WORK_COUNTERS)
-// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them.
+// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them, CYIME_TO_PERSON=-40 the one without kToPerson.
 inline double ModernLevel(const char* name, double usual) {
   const char* v = std::getenv(name);
   return v && *v ? std::atof(v) : usual;
@@ -98,6 +119,8 @@ inline double ModernWord(const std::string& word) {
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
     for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
+    const double more = ModernLevel("CYIME_TO_PERSON", 0);
+    for (const auto& one : kToPerson) add(one.words, one.value + more);
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();
