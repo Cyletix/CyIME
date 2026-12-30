@@ -70,7 +70,12 @@ CASES = [
     (None, "zuotianjiufanile", "昨天就发你了", LETTERS), (None, "yunfeiwozhuanniba", "运费我转你吧", ALL), (None, "nibaqianzhuanwo", "你把钱转我", ALL),
     (None, "taguyidawo", "他故意打我", ALL), (None, "zuowandanizenmemeijiea", "昨晚打你怎么没接啊", ("26键",)),
     (None, "fanixiwan", "罚你洗碗", LETTERS), (None, "laoshifawochaokewen", "老师罚我抄课文", ALL), (None, "jiuxiangzhuannideqian", "就想赚你的钱", ALL),
-    (None, "shuilaidangbanzhang", "谁来当班长", ALL), (None, "mingtianjiufangjiale", "明天就放假了", ALL)]
+    (None, "shuilaidangbanzhang", "谁来当班长", ALL), (None, "mingtianjiufangjiale", "明天就放假了", ALL),
+    # 熟人之间「动词 + 你、我、他」（modern_words.h 的 kToPerson，2026-12-30），后一半是同键、同音的平常话，照旧。
+    (None, "womashangqujieni", "我马上去接你", ALL), (None, "tashuozhoumojiuhuanwomen", "他说周末就还我们", ALL), (None, "jiaotashuxuewoxueyadougaole", "教他数学我血压都高了", ALL),
+    (None, "xianmantajitianzaishuo", "先瞒他几天再说", ALL), (None, "zhijindiwoyixia", "纸巾递我一下", ALL), (None, "shuinengzaiwoyiduan", "谁能载我一段", LETTERS),
+    (None, "zhepiaotuibuliao", "这票退不了", LETTERS), (None, "huibuqule", "回不去了", ALL), (None, "wobaxueyayoudiangao", "我爸血压有点高", ALL),
+    (None, "yingwoshuidewoyaoteng", "硬卧睡得我腰疼", ALL), (None, "beiniqisile", "被你气死了", ALL)]
 
 
 def main() -> int:
