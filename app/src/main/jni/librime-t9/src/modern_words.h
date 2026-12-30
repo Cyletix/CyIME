@@ -9,6 +9,7 @@
 #ifndef CYIME_MODERN_WORDS_H_
 #define CYIME_MODERN_WORDS_H_
 
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -58,6 +59,29 @@ constexpr char kErrandWords[] =
     "登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 "
     "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 长牙 ";
 
+// Neither new nor rare: what people who know each other do to each other (2026-12-30). In the public replies nobody sends anybody anything: 发你
+// stands at -11.5 there, 转你 at -15.7, 发我 and 转我 are no words at all, and split they are dearer still. On nine keys 发你 lost to 放 and 当,
+// one character on the same keys (我马上放, 资料都放了), on 14 to 打你; 转你 to 赚. Of 270 such messages, written by one who had seen none of this,
+// 87 were right on nine keys and 137 on 14.
+// Those that sound like them or share their keys are raised with them, or they lose what 发 and 转 win: without, 罚你洗碗 came out 发你洗碗 on 26 keys
+// too, 他们赚你差价 转你差价, and of 250 sentences with 打你, 打我 33 fewer were right on 14 keys, with -10 for them 19 (with -9.6 7, but 7 fewer of 270 with 发,
+// and people send each other things far more often than they hit or call). So a new word here wants a look at its neighbours. An exception to the rule above in that they are on the keys of common words.
+constexpr double kSentWord = -9.0, kHitWord = -10.0, kFinedWord = -10.0, kPaidWord = -11.0, kEarnedWord = -12.5;
+struct ToSomebody { const char* words; double value; const char* name; };
+constexpr ToSomebody kToSomebody[] = {
+    {"发你 发我 ", kSentWord, "CYIME_SENT_WORD"}, {"打你 打我 ", kHitWord, "CYIME_HIT_WORD"}, {"罚你 罚我 ", kFinedWord, "CYIME_FINED_WORD"},
+    {"转你 转我 ", kPaidWord, "CYIME_PAID_WORD"}, {"赚你 赚我 ", kEarnedWord, "CYIME_EARNED_WORD"},
+};
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them.
+inline double ModernLevel(const char* name, double usual) {
+  const char* v = std::getenv(name);
+  return v && *v ? std::atof(v) : usual;
+}
+#else
+inline double ModernLevel(const char*, double usual) { return usual; }
+#endif
+
 // ln P of `word` when it is one of these; -infinity for any other.
 inline double ModernWord(const std::string& word) {
   static const std::unordered_map<std::string, double> words = [] {
@@ -73,6 +97,7 @@ inline double ModernWord(const std::string& word) {
     add(kEverydayWords, kEverydayWord);
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
+    for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();

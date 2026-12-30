@@ -4,7 +4,9 @@
 忘掉只删整个词的话，它马上又拼回来，再删也没用。每个词看四步的名次：没选过、逐字选过两次、删一次、（人名）只打名字。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
-    python3 tools/ime_lab/forget_check.py 工作目录 [-v]
+    python3 tools/ime_lab/forget_check.py 工作目录 [-v] [--picks N]
+--picks：每个词逐字选几次再删（默认 2，要和没选过一样）。多于 2 次时只要求删一次以后不再排第一、只打名字回到原样：
+选过四次以上的人名以前删一次还会拼回来（2026-12-30）。
 退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
 """
 from __future__ import annotations
@@ -25,6 +27,11 @@ WORDS = [("chenhaoyu", "陈 皓 宇", "haoyu", "皓宇"), ("liuzimo", "刘 紫 �
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a != "-v"]
+    picks = 2
+    if "--picks" in args:
+        at = args.index("--picks")
+        picks = int(args[at + 1])
+        del args[at:at + 2]
     if len(args) != 1:
         raise SystemExit(__doc__)
     work, bad, count, skipped = Path(args[0]).resolve(), 0, 0, []
@@ -39,7 +46,7 @@ def main() -> int:
             for code, parts, rest, given in WORDS:
                 look = [f"M\t看\t{keys(code)}\t{parts.replace(' ', '')}"] + ([f"M\t名\t{keys(rest)}\t{given}"] if rest else [])
                 pick = f"B\t{keys(code)}\t{parts}"
-                rows += look + [pick, pick] + look + [f"D\t{keys(code)}\t{parts.replace(' ', '')}"] + look
+                rows += look + [pick] * picks + look + [f"D\t{keys(code)}\t{parts.replace(' ', '')}"] + look
             # 自己单独选过的名字不跟着忘
             alone = f"B\t{keys('haoyu')}\t皓宇"
             look = f"M\t名\t{keys('haoyu')}\t皓宇"
@@ -51,8 +58,8 @@ def main() -> int:
             at = 0
             for code, parts, rest, given in WORDS:
                 n, text = 2 if rest else 1, parts.replace(" ", "")
-                part = done[at:at + 3 * n + 3]
-                at += 3 * n + 3
+                part = done[at:at + 3 * n + picks + 1]
+                at += 3 * n + picks + 1
                 if not all(line[3] for line in part if line[0] == "B"):
                     skipped.append(f"{name} {text}")  # 这种键盘的列表里没有那个单字
                     continue
@@ -60,7 +67,8 @@ def main() -> int:
                 fresh, learned, after = places[:n], places[n:2 * n], places[2 * n:]
                 back = next(line[3] for line in part if line[0] == "D")
                 count += 1
-                right = after == fresh
+                # 选过很多次时，单独选过的 酒、马 这些单字自己也学到了，整句可能还拼得出来：只要求它不再排第一，名字照旧要回到原样
+                right = after == fresh if picks <= 2 else (after[0] != 1 or fresh[0] == 1) and after[1:] == fresh[1:]
                 bad += not right
                 print(f"{'过  ' if right else '没过'} {name} {text}：没选过 {fresh}，选过 {learned}，删一次（返回 {back}）{after}")
             tail = done[at:]

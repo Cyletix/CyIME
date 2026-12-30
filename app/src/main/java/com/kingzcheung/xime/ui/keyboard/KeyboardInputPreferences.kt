@@ -415,6 +415,15 @@ data class KeyboardInputPreferences(
         com.kingzcheung.xime.service.TerminalEditor.inputTextLocation { inputTextLocation } == SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR
     /** 拼音贴在键盘边框上（圆角小签、贴边方块、顶上一行三种），不是浮着的气泡。 */
     internal val preeditOnTopLine: Boolean get() = showCodeInCandidateBar && preeditStyle != SettingsPreferences.PREEDIT_STYLE_BUBBLE
+    /**
+     * 正往键盘自己的输入框里打字（编辑剪贴板、剪贴板搜索、翻译栏、工具面板）时用的一份。拼音选了「显示在输入框」的人，
+     * 拼音不会写进这些框（也不能写到后面的应用里），候选栏上又不出，就哪里都看不到了（#1182，1.16.14 仍有人报）：
+     * 这时改用候选栏上方的气泡，回到应用里照旧写进输入框。本来就显示在候选栏的不变。
+     */
+    internal fun forOwnField(typingInOwnField: Boolean): KeyboardInputPreferences =
+        if (!typingInOwnField || inputTextLocation != SettingsPreferences.INPUT_TEXT_INPUT_BOX) this
+        else copy(inputTextLocation = SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR, showPreeditPreview = true,
+            preeditStyle = SettingsPreferences.PREEDIT_STYLE_BUBBLE)
     /** 删除键实际是否「上滑清空、下滑撤回」：跟「反转上下滑方向」走，「删除键单独反向」打开再对调一次。 */
     val deleteSwipeReversed: Boolean get() = reverseDeleteSwipe
     /** 每个键盘的角标方式（[CornerSettings.modes]）。 */

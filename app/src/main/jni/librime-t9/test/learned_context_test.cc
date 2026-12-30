@@ -223,6 +223,40 @@ TEST(LearnedContext, AForgottenWordTakesItsPiecesAlong) {
   EXPECT_EQ(place->words.size(), 2u);
 }
 
+// Picked a piece at a time many times, a name loses all of its last piece after the rest of it, and as much after fewer
+// characters: with three uses at most it was built again first after it was forgotten (2026-12-30 review).
+TEST(LearnedContext, AWordPickedOftenLosesItsLastPieceWhole) {
+  LearnedContext learned;
+  uint64_t now = 1;
+  for (int i = 0; i < 10; ++i) {
+    learned.Add("我叫", "小", 1.0, now++);
+    learned.Add("我叫小", "马", 1.0, now++);
+    learned.Add("我叫小马", "酒", 1.0, now++);
+  }
+  learned.Add("骑", "马", 1.0, now++);
+  learned.Add("骑马", "酒", 1.0, now++);  // 马酒 once in another text
+  const auto amount = [&](const char* key, const char* word) {
+    const auto* place = learned.Find(key);
+    if (place) for (const auto& entry : place->words) if (entry.first == word) return entry.second;
+    return 0.0;
+  };
+  ASSERT_GT(amount("2小马", "酒"), 3.0);
+  ASSERT_GT(amount("1马", "酒"), 3.0);
+  learned.ForgetPieces("小马酒", 10);
+  EXPECT_EQ(amount("2小马", "酒"), 0.0) << "after all of the word: all its uses";
+  EXPECT_LT(amount("1马", "酒"), 1.0) << "after fewer characters: as much as it added there";
+  EXPECT_GT(amount("2骑马", "酒"), 0.0) << "another text's place is no place of this word";
+  EXPECT_GT(amount("1叫", "小"), 3.0) << "inner pieces stay";
+  // Two characters: no place before all of the word that is not also other sentences' (下 after 天 of 明天下午).
+  LearnedContext two;
+  for (int i = 0; i < 10; ++i) two.Add("明天", "下", 1.0, 100 + i);
+  two.Add("今天", "下", 1.0, 200);
+  two.ForgetPieces("天下", 10);
+  const auto* place = two.Find("1天");
+  ASSERT_NE(place, nullptr);
+  EXPECT_GT(place->words.front().second, 3.0) << "three uses at most";
+}
+
 TEST(LearnedContext, TwoDevicesMergeWordByWord) {
   LearnedContext here, there;
   for (int i = 0; i < 3; ++i) here.Add("没有", "异议", 1.0, 10 + i);

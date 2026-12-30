@@ -433,10 +433,13 @@ fun KeyboardView(
         com.kingzcheung.xime.settings.LayoutFeature.SPACE_NAME_FADE, state.inputProfile)
     val pageCursor = !keyboardState.isFullKeyboard || state.isAsciiMode ||
         com.kingzcheung.xime.settings.KeyDirection.LEFT !in com.kingzcheung.xime.settings.LayoutFeatures.baseInput(state.inputProfile).swipes
-    val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, state.inputProfile, pageCursor) {
+    val typingInOwnField = state.quickSendFormFocused || state.toolPanelInputFocused
+    val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, state.inputProfile, pageCursor,
+        typingInOwnField) {
         (if (storedInputPreferences.splitKeyboardEnabled && !splitFitsScreen)
             storedInputPreferences.copy(splitKeyboardEnabled = false) else storedInputPreferences)
             .forSlideKeyboard(slideKeyboard, state.inputProfile, pageCursor).copy(spaceNameFade = spaceNameFade)
+            .forOwnField(typingInOwnField)
     }
     // 「ing 放在 Shift 键上」与「中排显示分号键」决定 26 键第二排补不补分号键；只由输入法自己的键盘交给 KeysConfigHelper（设置页的预览不改它）。
     LaunchedEffect(inputPreferences.doublePinyinSemicolonOnShift, inputPreferences.qwertySemicolonKey) {

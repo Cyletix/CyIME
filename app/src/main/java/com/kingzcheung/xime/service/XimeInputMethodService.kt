@@ -3831,7 +3831,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                         com.kingzcheung.xime.ui.keyboard.rememberPreeditApostropheSeparator(),
                                     ),
                                     auxCodeLabel = if (hardwareEnglish) "" else cand.auxCodeLabel,
-                                    showPreedit = keyboardPrefs.showCodeInCandidateBar,
+                                    showPreedit = keyboardPrefs.forOwnField(state.inputTarget.isInternal).showCodeInCandidateBar,
                                     candidates = hardwareCandidates.windowWords(associationInWindow),
                                     hasNextPage = hardwareCandidates.hasNextPage,
                                     hasPrevPage = hardwareCandidates.hasPreviousPage,
@@ -5817,7 +5817,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun repeatLastInput() {
         val lastText = predictionManager.lastCommittedText
         if (lastText.isNotEmpty()) {
-            currentInputConnection?.commitText(lastText, 1)
+            editorConnection()?.commitText(lastText, 1)
         }
     }
 
@@ -7423,7 +7423,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private val glidePreviewRouter by lazy {
         GlidePreviewRouter(
             session = { uiState.value.inputSessionId },
-            useInputBox = { TerminalEditor.inputTextLocation(this) == SettingsPreferences.INPUT_TEXT_INPUT_BOX },
+            // 键盘自己的框里不往应用里写预览，改在候选栏上方显示（和拼音一样，见 KeyboardInputPreferences.forOwnField）。
+            useInputBox = { !uiState.value.inputTarget.isInternal &&
+                TerminalEditor.inputTextLocation(this) == SettingsPreferences.INPUT_TEXT_INPUT_BOX },
             input = glideInputPreview::show, clearInput = glideInputPreview::end,
             candidate = { glideCandidatePreview.value = it },
         )

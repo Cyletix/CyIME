@@ -92,6 +92,29 @@ inline bool SaysThingSent(std::string_view text) {
   return false;
 }
 
+// Where 发 in `text` at `at` is said to 你, 我, 他, 她 as a word of its own (not 头发你, 沙发我).
+inline bool VerbToSomebody(std::string_view text, std::size_t at, std::string_view verb) {
+  constexpr std::size_t kOne = 3;  // bytes of a Han character
+  if (text.substr(at, kOne) != verb) return false;
+  const std::string_view whom = text.substr(at + kOne, kOne), last = at >= kOne ? text.substr(at - kOne, kOne) : std::string_view();
+  for (const std::string_view other : {"头", "沙", "爆", "批", "开", "出"})
+    if (last == other && !(at >= 2 * kOne && text.substr(at - 2 * kOne, 2 * kOne) == "回头")) return false;
+  return whom == "你" || whom == "我" || whom == "他" || whom == "她";
+}
+
+// `text` with the 发 of its first 发你, 发我, 发他, 发她 turned into 打, or the 打 of 打你 … into 发; empty: it says neither.
+inline std::string OtherVerb(std::string_view text) {
+  for (std::size_t at = 0; at < text.size(); ++at)
+    for (const bool send : {true, false}) {
+      const std::string_view verb = send ? "发" : "打", other = send ? "打" : "发";
+      if (!VerbToSomebody(text, at, verb)) continue;
+      std::string swapped(text);
+      swapped.replace(at, verb.size(), other);
+      return swapped;
+    }
+  return std::string();
+}
+
 }  // namespace cyime
 
 #endif  // CYIME_THING_SENT_H_

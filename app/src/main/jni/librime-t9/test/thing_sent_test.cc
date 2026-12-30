@@ -16,3 +16,11 @@ TEST(ThingSent, NothingElse) {
                            "看到信息发我手机", "有通知发我座机", "他用文件发我", "拿笔记发我", "我妈拿着成绩单发我"})
     EXPECT_FALSE(SaysThingSent(text)) << text;
 }
+
+TEST(ThingSent, OtherVerb) {
+  EXPECT_EQ(cyime::OtherVerb("我马上发你"), "我马上打你");
+  EXPECT_EQ(cyime::OtherVerb("让他打我一下"), "让他发我一下");
+  EXPECT_EQ(cyime::OtherVerb("回头发你"), "回头打你");
+  EXPECT_EQ(cyime::OtherVerb("沙发我发你"), "沙发我打你");
+  for (const char* text : {"", "发", "发布了", "打开看看", "你我他", "掉头发你别管"}) EXPECT_EQ(cyime::OtherVerb(text), "") << text;
+}
