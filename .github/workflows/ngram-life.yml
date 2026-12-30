@@ -75,7 +75,7 @@ jobs:
           I=app/src/main/jni/librime-t9/src
           g++ -O2 -std=c++17 -I$I tools/ime_lab/ngram/ngram_build.cc -o /home/runner/ngram_build
           g++ -O2 -std=c++17 -I$I tools/ime_lab/ngram/ngram_mix.cc -o /home/runner/ngram_mix
-          q() { python3 -I -c "import json,sys; v=json.load(open('$R'))[sys.argv[1]]; print(' '.join(v) if isinstance(v, list) else v)" "$1"; }
+          q() { python3 -I -c "import json,sys; v=json.load(open('$GITHUB_WORKSPACE/$R'))[sys.argv[1]]; print(' '.join(v) if isinstance(v, list) else v)" "$1"; }
           mkdir -p /home/runner/models && cd /home/runner/models
           curl -fsSL --retry 5 -o base.lm "https://github.com/Cyletix/CyIME/releases/download/models/$(q base)"
           sha256sum base.lm; ls -l base.lm
@@ -135,7 +135,7 @@ jobs:
 
   score:
     needs: eval
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.eval.result != 'skipped' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
