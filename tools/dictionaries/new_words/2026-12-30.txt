@@ -23,6 +23,8 @@
 接她	jie ta
 回他	hui ta
 回她	hui ta
+夸你	kua ni
+夸我	kua wo
 换你	huan ni
 换我	huan wo
 赔你	pei ni
@@ -61,9 +63,6 @@
 管你	guan ni
 踢我	ti wo
 盯我	ding wo
-盯你	ding ni
-谢你	xie ni
-谢我	xie wo
 赖我	lai wo
 赖你	lai ni
 咬我	yao wo
@@ -73,8 +72,6 @@
 害我	hai wo
 害你	hai ni
 删我	shan wo
-删你	shan ni
-瞒你	man ni
 接你们	jie ni men
 接我们	jie wo men
 借你们	jie ni men
@@ -82,47 +79,21 @@
 还我们	huan wo men
 叫他们	jiao ta men
 推我	tui wo
-寄他	ji ta
-寄她	ji ta
-退他	tui ta
-退她	tui ta
 赔他	pei ta
 赔她	pei ta
-推他	tui ta
-推她	tui ta
-载他	zai ta
-载她	zai ta
-背他	bei ta
-背她	bei ta
 怼他	dui ta
 怼她	dui ta
-考他	kao ta
-考她	kao ta
-管他	guan ta
-管她	guan ta
 盯他	ding ta
 盯她	ding ta
-赖他	lai ta
-赖她	lai ta
-谢他	xie ta
-谢她	xie ta
-赶你	gan ni
 赶我	gan wo
 挤你	ji ni
 挤我	ji wo
-赢你	ying ni
-赢我	ying wo
-赢他	ying ta
-扶你	fu ni
 扶我	fu wo
 扶他	fu ta
 扶她	fu ta
-捎你	shao ni
 捎我	shao wo
 挡我	dang wo
-挡你	dang ni
 递我	di wo
-递你	di ni
 拦我	lan wo
 拦你	lan ni
 撞我	zhuang wo
@@ -130,29 +101,20 @@
 踩我	cai wo
 踩你	cai ni
 夹我	jia wo
-夹你	jia ni
 烫我	tang wo
 烫你	tang ni
 扎我	zha wo
 扎你	zha ni
 砸我	za wo
 绊我	ban wo
-牵我	qian wo
-牵你	qian ni
-牵他	qian ta
-牵她	qian ta
-代我	dai wo
-代你	dai ni
-托你	tuo ni
-托我	tuo wo
 传我	chuan wo
 传你	chuan ni
 录我	lu wo
-录你	lu ni
 躲我	duo wo
 躲你	duo ni
 耍我	shua wo
 耍你	shua ni
+瞒你	man ni
 瞒我	man wo
 瞒他	man ta
 瞒她	man ta
