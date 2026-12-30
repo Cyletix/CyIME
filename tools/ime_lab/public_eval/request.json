@@ -1,114 +1,76 @@
 {
- "cases": "initials-cases.tsv",
- "short": true,
+ "cases": "start-cases.tsv",
  "half": "tune",
- "every": 6,
- "shards": 13,
- "list": 12,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "every": 1,
+ "shards": 10,
+ "list": 15,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
    "tag": "now",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   },
   {
-   "tag": "old075",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/word_choice_weight": "0.75"
-    },
-    "pinyin_14jian": {
-     "t9/word_choice_weight": "0.75"
-    },
-    "rime_ice": {
-     "t9/word_choice_weight": "0.75"
-    }
-   }
-  },
-  {
-   "tag": "m0",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "tag": "w1.5",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_WORD_INITIALS_MARGIN": "0"
+    "CYIME_MARK_WEIGHT": "1.5"
    }
   },
   {
-   "tag": "m3",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "tag": "w2",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_WORD_INITIALS_MARGIN": "3"
+    "CYIME_MARK_WEIGHT": "2"
    }
   },
   {
-   "tag": "m4",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "tag": "w2.5",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_WORD_INITIALS_MARGIN": "4"
+    "CYIME_MARK_WEIGHT": "2.5"
    }
   },
   {
-   "tag": "m6",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "tag": "w2sm2",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_WORD_INITIALS_MARGIN": "6"
+    "CYIME_MARK_WEIGHT": "2",
+    "CYIME_START_MARGIN": "2",
+    "CYIME_MARK_MARGIN": "1"
    }
   },
   {
-   "tag": "c2",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
+   "tag": "w1.5sm2",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_WORD_INITIALS_COST": "2"
-   }
-  },
-  {
-   "tag": "c6",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_WORD_INITIALS_COST": "6"
-   }
-  },
-  {
-   "tag": "c9",
-   "ref": "077edebe25e3aa34c2af2ca4d9eaa31e76d93264",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_WORD_INITIALS_COST": "9"
+    "CYIME_MARK_WEIGHT": "1.5",
+    "CYIME_START_MARGIN": "2",
+    "CYIME_MARK_MARGIN": "1"
    }
   }
  ]

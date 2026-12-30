@@ -2984,8 +2984,10 @@ class CandidatePolicy : public Filter {
     choice->open = after_mark;
     if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
                                  (!at_start && !NewClause(typed_before)))) return {};
-    constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
-    constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
+    static const auto tried = [](const char* name, double usual) { const char* v = std::getenv(name); return v ? std::atof(v) : usual; };
+    static const double kAfterMarkWeight = tried("CYIME_MARK_WEIGHT", 1.0);  // 0.5, 0.75, 1, 1.3 tried
+    static const double kStartMargin = tried("CYIME_START_MARGIN", 1.0);      // 0, 0.5, 1 tried
+    static const double kMarkMargin = tried("CYIME_MARK_MARGIN", 0.0);
     constexpr size_t kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
     const size_t end = context->input().size();
@@ -3256,7 +3258,7 @@ class CandidatePolicy : public Filter {
                           ? kWordPronoun * PronounShare(false) * pull : 0.0);
       values[i] -= turns.back();
     }
-    double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+    double margin = at_start ? kStartMargin : word_margin_ + (after_mark && !after_message ? kMarkMargin : 0.0) + (after_message ? AfterMessageMargin() : 0.0);
     if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit * picks.front() : 0.0);
     values.front() += margin;
     // Where a sentence begins, against a word of the dictionary: the sentence model hardly knows the names of things (回民街,

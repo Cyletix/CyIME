@@ -35,6 +35,7 @@ python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/buil
 pip install -q --break-system-packages jieba
 # 一段一段打（1–6 个字一段，光标前有字）。
 python3 "$java/public_eval/build_piece_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+python3 "$java/public_eval/build_start_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_particle_set.py" "$work/formal-text" "$work/eval/spoken-cases.tsv" "$work/eval/particle-cases.tsv"; rm -rf "$work/formal-text"
 python3 -I "$java/public_eval/build_misread_set.py" "$tools/app/data/cyime_misread.tsv" "$work/eval/misread-cases.tsv" "$work/eval/cases.tsv" "$work/eval/spoken-cases.tsv"
 python3 -I "$java/public_eval/build_erhua_set.py" "$work/eval/erhua-cases.tsv" "$work/eval/spoken-cases.tsv" "$work/eval/cases.tsv"
