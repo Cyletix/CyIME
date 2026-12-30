@@ -63,8 +63,6 @@
 管你	guan ni
 踢我	ti wo
 盯我	ding wo
-赖我	lai wo
-赖你	lai ni
 咬我	yao wo
 咬你	yao ni
 吓我	xia wo
@@ -79,8 +77,6 @@
 还我们	huan wo men
 叫他们	jiao ta men
 推我	tui wo
-赔他	pei ta
-赔她	pei ta
 怼他	dui ta
 怼她	dui ta
 盯他	ding ta
@@ -139,7 +135,5 @@
 放我们	fang wo men
 换他	huan ta
 换她	huan ta
-惯他	guan ta
-惯她	guan ta
 挠我	nao wo
 挠你	nao ni
