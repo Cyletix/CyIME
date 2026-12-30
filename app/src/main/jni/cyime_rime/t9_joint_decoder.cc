@@ -8,7 +8,6 @@
 #include <iterator>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -1361,7 +1360,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         return std::numeric_limits<double>::quiet_NaN();
       };
       if (it != order.end()) {
-        const double lead = read(0), here = read(it->first);
+        const double lead = read(order.front().first), here = read(it->first);
         if (!(std::isfinite(lead) && std::isfinite(here) && here < lead - kUntaughtReach)) {
           auto kept = *it;
           order.erase(it);
@@ -3794,7 +3793,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       vector<an<Sentence>> others;
       for (const size_t place : places) {
         for (const auto& other : T9UntaughtCounterparts(q, *led, &graph, place)) {
-          if (others.size() >= 6) break;
           if (other->text() == top.text || T9BeginsWith(other->text(), deleted) ||
               std::any_of(others.begin(), others.end(), [&](const an<Sentence>& s) { return s->text() == other->text(); }))
             continue;
@@ -3836,6 +3834,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
         return sum;
       };
+      // The likeliest few by the word model are read by the sentence model too.
+      constexpr size_t kRead = 4;
+      vector<std::pair<double, an<Sentence>>> weighed;
+      for (const auto& other : others) weighed.emplace_back(plain(*other), other);
+      std::stable_sort(weighed.begin(), weighed.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+      if (weighed.size() > kRead) weighed.resize(kRead);
+      others.clear();
+      for (const auto& one : weighed) others.push_back(one.second);
       vector<string> texts{top.text};
       for (const auto& other : others) texts.push_back(other->text());
       vector<double> read;
@@ -3849,15 +3855,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (std::isfinite(value) && value > best) { best = value; untaught_sentence = others[j - 1]; }
         }
       }
-#if defined(CYIME_T9_WORK_COUNTERS)
-      if (std::getenv("CYIME_DEBUG_UNTAUGHT")) {
-        fprintf(stderr, "UNTAUGHT top=%s places=%zu others=%zu chose=%s\n", top.text.c_str(), places.size(), others.size(),
-                untaught_sentence ? untaught_sentence->text().c_str() : "-");
-        for (size_t j = 0; j < others.size() && j + 1 < read.size(); ++j)
-          fprintf(stderr, "   %s plain=%.3f read=%.3f\n", others[j]->text().c_str(), plain(*others[j]), read[j + 1]);
-        if (!read.empty()) fprintf(stderr, "   [top] plain=%.3f read=%.3f\n", plain(*led), read[0]);
-      }
-#endif
     }
   }
   if (untaught_sentence) {
