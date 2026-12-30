@@ -2427,11 +2427,13 @@ class CandidatePolicy : public Filter {
             // A word still being typed (TailCompletion) is no slip of the picked one: it stays where a new install has it,
             // third, by the dictionary's own weight of the picked word (2026-12-30: 我们 for QOmE, 如果 for EUGU, 好像 for
             // GAOZUAB were gone once 我么, 入股 or 好险 had been picked three times, 51 of 66 such common words).
+            // One the dictionary hardly has or not at all (凿山 for 早上, 很呢 for 根本) counts as unknown, not as kept.
             const auto& word = b->entry();
-            if (!omission_words || !TailCompletion(edited_candidate, omission_words, engine_->context()->input(), true) ||
-                !cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus))
+            if (!(word.evidence > 0) || !omission_words ||
+                !TailCompletion(edited_candidate, omission_words, engine_->context()->input(), true))
               return false;
-            typed = word.sentence_weight - word.evidence_bonus;
+            typed = cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus)
+                ? word.sentence_weight - word.evidence_bonus : cyime::kUnknownWordWeight;
           }
           return a->weight() >= typed + pause_word_margin_ && Likely(edited, first, pause_margin_, start);
         }

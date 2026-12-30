@@ -3578,19 +3578,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
     }
   }
-  // A word still being typed (tail_syllables) that a new install has first and a word picked here before passed in the
-  // beam: the rules above saw the picked word lead from the start and nothing displaced. No other candidate spells a word
-  // the keys do not finish, so on short input it was gone from the menu (2026-12-30, nine keys 6232: 麻烦 after 马达 was
-  // picked). It follows the picked word, as one passed by LearnedKeysScore does. Longer input shows a second sentence anyway.
-  if (nine_keys && !displaced_line && final.size() > 1 && !tail_syllables.empty() && learned_whole.count(total) &&
-      total < o.t9_more_sentences_min_keys_) {
-    const auto free = [](const auto& ranked) { return ranked.second->score - ranked.second->picked; };
-    const auto unpicked = std::max_element(final.begin(), final.end(), [&](const auto& a, const auto& b) { return free(a) < free(b); });
-    const auto& line = *unpicked->second;
-    if (unpicked != final.begin() && !line.corrected && line.matched_length + 1e-9 < total && !line.code.empty() &&
-        tail_syllables.count(line.code.back()) && final.front().second->picked > 0)
-      displaced_line = &line;
-  }
   // Input that can end in a sentence-final particle (吗, 呢, 吧…: one of the first sentences ends with one) is
   // most likely typed to its end, so the end of the sentence counts there: 我们吗 over 我们那, 礼貌吗 over
   // 礼貌嘛. Other input keeps t9/ngram_eos_weight; it may still be typed on.
@@ -3604,6 +3591,31 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         ranked.first += o.t9_particle_eos_weight_ *
             o.t9_ngram_->LogProb3(ranked.second->lm_prev, ranked.second->lm_id, o.t9_ngram_->Eos());
       std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    }
+  }
+  // A word still being typed (tail_syllables) that the models have first and words picked here before passed. Where they
+  // passed it in the beam, or before the picks on these keys were counted, the rules above saw nothing displaced, or
+  // another picked word; and behind a second picked word it was not reached (one sentence is shown on short input). No other
+  // candidate spells a word the keys do not finish, so it was gone from the menu (2026-12-30, nine keys 6232: 麻烦 after
+  // 马达 was picked; 3254: 大家 after 打击 and 大力). It comes right behind the word that leads. A word typed in full gives
+  // it that place, the dictionary lists it anyway; a sentence put together does not. Longer input shows a second sentence
+  // as it is.
+  const auto tail_line = [&](const T9Line& line) {
+    return !line.corrected && line.matched_length + 1e-9 < total && !line.code.empty() && tail_syllables.count(line.code.back());
+  };
+  if (nine_keys && final.size() > 1 && !tail_syllables.empty() && learned_whole.count(total) &&
+      total < o.t9_more_sentences_min_keys_ &&
+      (!displaced_line || (displaced_line->previous && !displaced_line->previous->entry && !displaced_line->corrected &&
+                           displaced_line->matched_length + 1e-9 >= total) ||
+       tail_line(*displaced_line))) {
+    const auto free = [](const auto& ranked) { return ranked.second->score - ranked.second->picked; };
+    const auto unpicked = std::max_element(final.begin() + 1, final.end(), [&](const auto& a, const auto& b) { return free(a) < free(b); });
+    const T9Line& line = *unpicked->second;
+    // (A word put before the first line by its dictionary weight, above, has that line's score and 1e-3.)
+    if (free(*unpicked) > free(final.front()) - 1e-2 && tail_line(line) && !tail_line(*final.front().second)) {
+      displaced_line = &line;
+      unpicked->first = std::min(final[0].first, std::max(unpicked->first, final[1].first + 1e-6));
+      std::rotate(final.begin() + 1, unpicked, unpicked + 1);
     }
   }
   if (correction_quota) {

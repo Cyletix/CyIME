@@ -19,10 +19,12 @@ import tempfile
 from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
-# 打的字母（少最后一个）、打全了的短词、没打完的词。
+# 打的字母（少最后一个）、打全了的短词（可以几个，依次各选三次）、没打完的词。
 NINE = [("meigu", "美股", "美国"), ("xiexi", "这一", "谢谢"), ("zhida", "直达", "知道"), ("mafa", "马达", "麻烦"), ("gongzu", "公寓", "工作"),
-        ("biere", "别惹", "别人"), ("pinggu", "评估", "苹果"), ("yanjin", "严谨", "眼睛"), ("yinyu", "心虚", "音乐")]
-FOURTEEN = [("wome", "我么", "我们"), ("rugu", "入股", "如果"), ("haoxian", "好险", "好像"), ("biere", "别惹", "别人"), ("houla", "够啦", "后来")]
+        ("biere", "别惹", "别人"), ("pinggu", "评估", "苹果"), ("yanjin", "严谨", "眼睛"), ("yinyu", "心虚", "音乐"),
+        ("daji", "打击 大力", "大家"), ("manma", "难吗 谩骂", "慢慢"), ("zheyan", "写完 遮掩", "这样")]
+FOURTEEN = [("wome", "我么 我呢", "我们"), ("rugu", "入股", "如果"), ("haoxian", "好险", "好像"), ("biere", "别惹", "别人"), ("houla", "够啦", "后来"),
+            ("zaoshan", "凿山", "早上"), ("tuijia", "腿甲", "推荐")]
 PLACES = {"九键": (2, NINE), "14键": (3, FOURTEEN)}
 
 
@@ -41,7 +43,7 @@ def main() -> int:
             rows = []
             for code, short, word in cases:
                 typed = keys(code)
-                rows += [f"M\t新装\t{typed}\t{word}", f"R\t3\t{typed}\t{short}", f"M\t选过\t{typed}\t{word}"]
+                rows += [f"M\t新装\t{typed}\t{word}", *(f"R\t3\t{typed}\t{one}" for one in short.split()), f"M\t选过\t{typed}\t{word}"]
             done = probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
             for (code, short, word), fresh, after in zip(cases, done[::2], done[1::2]):
                 if not 1 <= int(fresh[4]) <= most:
