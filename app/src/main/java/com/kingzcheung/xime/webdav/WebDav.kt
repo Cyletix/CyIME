@@ -2,6 +2,8 @@ package com.kingzcheung.xime.webdav
 
 import android.content.Context
 import com.kingzcheung.xime.plugin.SecureValueCipher
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -119,15 +121,17 @@ internal class WebDavClient(private val config: WebDav.Config, private val http:
 
     fun request(method: String, url: String, body: ByteArray? = null, contentType: String = "application/octet-stream",
         headers: Map<String, String> = emptyMap(), maxBytes: Int? = null): DavResponse {
-        val builder = Request.Builder().url(url)
-        if (config.user.isNotEmpty() || config.password.isNotEmpty())
-            builder.header("Authorization", okhttp3.Credentials.basic(config.user, config.password, Charsets.UTF_8))
-        headers.forEach { (k, v) -> builder.header(k, v) }
         val requestBody = body?.toRequestBody(contentType.toMediaType())
             ?: if (method == "PROPFIND" || method == "MKCOL" || method == "PUT") ByteArray(0).toRequestBody(null) else null
-        builder.method(method, requestBody)
+        fun build(target: HttpUrl, withAccount: Boolean): Request {
+            val builder = Request.Builder().url(target)
+            if (withAccount && (config.user.isNotEmpty() || config.password.isNotEmpty()))
+                builder.header("Authorization", okhttp3.Credentials.basic(config.user, config.password, Charsets.UTF_8))
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            return builder.method(method, requestBody).build()
+        }
         return try {
-            http.newCall(builder.build()).execute().use { response ->
+            followed(url.toHttpUrl(), method, ::build).use { response ->
                 val bytes = if (maxBytes == null) response.body.bytes() else {
                     val source = response.body.source()
                     require(response.body.contentLength() <= maxBytes && !source.request(maxBytes + 1L)) {
@@ -140,6 +144,30 @@ internal class WebDavClient(private val config: WebDav.Config, private val http:
         } catch (error: java.io.IOException) {
             throw DavException("连不上服务器：${error.message ?: error.javaClass.simpleName}")
         }
+    }
+
+    /**
+     * 服务器让换地址（301、302…）时自己跟过去。OkHttp 自带的跳转会把上传、删除、建文件夹改成下载：删除报「已删除」，
+     * 文件其实还在；http 跳到 https（群晖这类常见）还会丢掉账号，说成「密码不对」。
+     * 同一台服务器：原样再做一次，带账号；换到别的服务器：下载可以跟（网盘直链），不带账号，别的操作照实报错。
+     */
+    private fun followed(first: HttpUrl, method: String, build: (HttpUrl, Boolean) -> Request): okhttp3.Response {
+        var url = first
+        var withAccount = true
+        var response = http.newCall(build(url, withAccount)).execute()
+        repeat(MAX_REDIRECTS) {
+            if (response.code !in REDIRECTS) return response
+            val target = response.header("Location")?.let(url::resolve) ?: return response
+            val status = response.code
+            response.close()
+            val same = sameServer(url, target)
+            if (method != "GET" && (!same || status == 303))
+                throw DavException("服务器让改用另一个地址（HTTP $status）：${target.scheme}://${target.host}，请检查服务器地址", status)
+            withAccount = withAccount && same
+            url = target
+            response = http.newCall(build(url, withAccount)).execute()
+        }
+        return response
     }
 
     /** 文件夹不存在时逐级建（坚果云等对缺父目录的 PUT 回 409，有的回 404）。 */
@@ -189,12 +217,18 @@ internal class WebDavClient(private val config: WebDav.Config, private val http:
     companion object {
         val sharedClient: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(120, TimeUnit.SECONDS).followRedirects(true).build()
+                .writeTimeout(120, TimeUnit.SECONDS).followRedirects(false).build()  // 跳转见 followed
         }
+        private const val MAX_REDIRECTS = 5
+        private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop>""" +
             """<d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>"""
     }
 }
+
+/** 跳转以后还是不是同一台服务器，账号能不能跟过去：地址、端口都一样，或同一个主机名从 http 换到 https（端口常跟着变）。 */
+internal fun sameServer(from: HttpUrl, to: HttpUrl): Boolean = to.host == from.host &&
+    (to.scheme == from.scheme && to.port == from.port || to.isHttps && !from.isHttps)
 
 /** PROPFIND 列出的一个条目；[href] 是服务器上的绝对路径（已解码）。 */
 internal data class DavEntry(val href: String, val name: String, val size: Long, val modifiedAt: Long, val directory: Boolean)
