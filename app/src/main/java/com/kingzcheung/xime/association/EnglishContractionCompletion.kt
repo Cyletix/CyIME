@@ -10,6 +10,10 @@ internal object EnglishContractionCompletion {
     /** 本身也是常用英文词的去撇号写法：补全里不换成缩写。 */
     private val PLAIN_WORDS = setOf("its", "were", "well", "ill", "hell", "shell", "id", "wed", "shed", "lets", "cant", "wont")
 
+    /** 对 well / we'll 这类两种拼法都成立的词，只给候选，不能在空格时替换。 */
+    fun automaticForm(key: String, table: com.kingzcheung.xime.glide.EnglishContractions): String =
+        if (key in PLAIN_WORDS) key else table.display(key)
+
     /** [formOf]：小写去撇号写法 → 缩写（i'm 开头已大写成 I'm），不是缩写为空。 */
     fun apply(typed: String, completions: List<String>, limit: Int, formOf: (String) -> String?): List<String> {
         if (typed.isEmpty() || limit <= 0) return completions

@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * 不走引擎的直接输入（英文、法德西意俄越马来等）的拼错纠正，开关「拼错时给正确的词」（12-14 起默认开）。
  *
  * 纠错原则（12-14，所有语言、所有布局一套，见 /mnt/project-files/en-typo-distance-1214/纠错原则.md）：
- * 1. 打的本身成立就排第一；纠正只进候选栏、点了才换，空格和上屏都不变。
+ * 1. 打的本身成立就排第一。默认只给候选；英文可另开「按空格自动纠正英文」。
  * 2. 一个分数：手滑成这样的代价 + 这个词放在上文里的代价，单位都是 nat，越小越前。
  * 3. 手滑代价只看手指在这块键盘上怎么滑：按偏按两个键在屏幕上的实际距离（落点二维高斯，越近越便宜，封顶 = 按错远处的键），
  *    另有按反、漏按、多按、双字母多一个少一个、漏空格（thankyou → thank you）。键盘长什么样量什么样，不写死键位表。
@@ -144,7 +144,7 @@ internal object TypoCorrection {
         previous: String? = null, context: Context? = null, splits: Boolean = false, keys: KeyDistance = QWERTY,
         singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, rank: (String) -> Pair<String, Int>?): List<String> =
         if (completes) emptyList()
-        else scored(typed, alphabet, limit, maxRank, previous, context, splits, keys, singleLetterWords, rank).map { it.first }
+        else scored(typed, alphabet, limit, maxRank, previous, context, splits, keys, singleLetterWords, rank = rank).map { it.first }
 
     /**
      * 同 [corrections]，带分数（nat，小的在前），给要和补全词一起排的地方（[merge]）。
@@ -153,12 +153,14 @@ internal object TypoCorrection {
      */
     fun scored(typed: String, alphabet: String, limit: Int = LIMIT, maxRank: Int = Int.MAX_VALUE,
         previous: String? = null, context: Context? = null, splits: Boolean = false, keys: KeyDistance = QWERTY,
-        singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, rank: (String) -> Pair<String, Int>?): List<Pair<String, Double>> {
+        singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, maxEditCost: Double = Double.MAX_VALUE,
+        rank: (String) -> Pair<String, Int>?): List<Pair<String, Double>> {
         if (typed.length !in MIN_LENGTH..MAX_LENGTH || typed.any { !it.isLetter() } || limit <= 0) return emptyList()
         val before = contextKey(previous)
         fun wordCost(word: String, r: Int): Double = context?.cost(before, word.lowercase())?.toDouble() ?: rankCost(r)
         val own = rank(typed)?.let { (word, r) -> wordCost(word, r) }
         val single = weightedEdits(typed, alphabet, keys).mapNotNull { (variant, edit) ->
+            if (edit.cost > maxEditCost) return@mapNotNull null
             rank(variant)?.takeIf { it.second <= maxRank }?.let { (word, r) -> word to edit.cost + wordCost(word, r) }
         }
         val split = if (splits) splitScores(typed, maxRank, before, context, singleLetterWords, rank) else emptyList()

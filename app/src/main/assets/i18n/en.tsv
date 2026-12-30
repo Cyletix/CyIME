@@ -2234,6 +2234,10 @@ Ctrl(左下角 !@# 键)	Ctrl (the !@# key at bottom left)
 密码框里不给。	Not offered in password fields.
 中文输入	Chinese input
 英文输入	English input
+拼错时给正确的词	Show spelling suggestions
+在候选栏显示拼写建议，如 fime → fine、thankyou → thank you	Show suggestions in the candidate bar, such as fime → fine and thankyou → thank you.
+按空格自动纠正英文	Autocorrect English on space
+英文直接输入时自动纠正拼写，如 Im → I'm、Likw → Like。紧接着按退格可撤销。	In English direct input, press Space to correct words like Im → I'm and Likw → Like. Press Backspace immediately to undo.
 中文输出	Chinese output
 全拼长句备选	Alternative for long full-pinyin sentences
 时间	=

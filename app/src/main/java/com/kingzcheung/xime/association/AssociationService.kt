@@ -121,6 +121,50 @@ object AssociationService {
     internal fun isKnownEnglishWord(word: String): Boolean =
         word.isNotEmpty() && trieEngine?.rankOf(word.lowercase()) != null
 
+    /**
+     * Space confirms a whole word. Never accept a prefix completion, shortcut or split from
+     * the asynchronous suggestion bar. Resolve the actual typed word on the input queue.
+     */
+    internal suspend fun englishAutoCorrection(context: Context, typed: String, previous: String?): String? {
+        if (typed.length !in 2..24 || typed.first() !in 'a'..'z' && typed.first() !in 'A'..'Z' ||
+            typed.drop(1).any { it !in 'a'..'z' }) return null
+        val key = typed.lowercase()
+        if (!isInitialized && !initialize(context)) return null
+        val engine = trieEngine ?: return null
+        val table = contractions ?: return null
+        val form = EnglishContractionCompletion.automaticForm(key, table)
+        val replacement = if (form != key) form else {
+            if (key.length < 3 || engine.rankOf(key) != null || table.offer(key) != null) return null
+            // A single adjacent slip, transposition or missing/extra letter. For short words,
+            // avoid adding/removing a letter. A close runner-up stays a suggestion only.
+            val fixes = TypoCorrection.scored(key, ENGLISH_LETTERS, limit = 2, previous = previous,
+                context = englishContext(context), keys = keyDistance(), maxEditCost = TypoCorrection.MISS_OR_EXTRA,
+                rank = engine::rankOf)
+            val (word, cost) = fixes.firstOrNull() ?: return null
+            if (key.length == 3 && word.length != key.length || word.length < 3 ||
+                fixes.size > 1 && fixes[1].second - cost < 1.5) return null
+            EnglishContractionCompletion.automaticForm(word.lowercase(), table)
+        }
+        return withContext(Dispatchers.IO) {
+            try {
+                if (DirectWordLearning.counts(context, ENGLISH_LEARNING).count(key) > 0 ||
+                    com.kingzcheung.xime.settings.EnglishWordMemory.suggestions(
+                        com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context), key, maxPrefixes = 0).exact != null ||
+                    com.kingzcheung.xime.settings.CellDictionaryManager.store(context)
+                        .englishCompletions(key, 1).firstOrNull()?.equals(key, ignoreCase = true) == true ||
+                    com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(context).suggestForEnglish(typed, 1).isNotEmpty() ||
+                    com.kingzcheung.xime.service.EnglishPhrases.run {
+                        isEnabled(context) && matching(typed, phrases(context)).isNotEmpty()
+                    }) null
+                else WordLexicon.cased(replacement, typed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null // Can't verify the user's vocabulary. Leave their text alone.
+            }
+        }
+    }
+
     /** 「拼错时给正确的词」开没开（12-14 起默认开，见 KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_DEFAULT）。 */
     internal fun typoCorrectionOn(context: Context): Boolean = runCatching {
         com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(
