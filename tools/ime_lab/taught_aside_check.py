@@ -19,21 +19,26 @@ import random
 import subprocess
 import tempfile
 
-from learning_effect import LAYOUTS
+from learning_effect import LAYOUTS as LETTERS
 import mixed_word_check as probe
+from public_eval.keys import flypy
+
+# 键盘 -> （方案，音节 -> 键）。小鹤双拼的编码不能照字母拼，按音节换。
+LAYOUTS = {name: (schema, lambda syllables, one=one: one("".join(syllables))) for name, (schema, one) in LETTERS.items()}
+LAYOUTS["小鹤"] = (probe.FLYPY, lambda syllables: "".join(flypy(syllable) or "@" for syllable in syllables))
 
 SEED = 20261230
 
 
-def dictionary(work: Path) -> dict[str, tuple[str, int]]:
+def dictionary(work: Path) -> dict[str, tuple[list[str], int]]:
     """词库里两个字的词：字 -> （读音，词频），同一个词留最常用的读音。"""
-    words: dict[str, tuple[str, int]] = {}
+    words: dict[str, tuple[list[str], int]] = {}
     for line in (work / "tpl/cn_dicts/base.dict.yaml").read_text(encoding="utf-8").splitlines():
         cells = line.split("\t")
         if len(cells) == 3 and len(cells[0]) == 2 and cells[2].isdigit():
             weight = int(cells[2])
-            if weight > words.get(cells[0], ("", -1))[1]:
-                words[cells[0]] = (cells[1].replace(" ", ""), weight)
+            if weight > words.get(cells[0], ([], -1))[1]:
+                words[cells[0]] = (cells[1].split(), weight)
     return words
 
 
@@ -71,8 +76,9 @@ def main() -> None:
     cases = []
     for path in args.cases.split(","):
         with open(path, encoding="utf-8") as f:
-            cases += [(row["text"], keys(row["pinyin"].replace("'", ""))) for row in csv.DictReader(f, delimiter="\t")
+            cases += [(row["text"], keys(row["pinyin"].split("'"))) for row in csv.DictReader(f, delimiter="\t")
                       if row["half"] == "tune"]
+    cases = [case for case in cases if "@" not in case[1]]  # 嗯、呒 没有双拼编码
     if args.fresh and args.fresh.exists():
         right = set(args.fresh.read_text(encoding="utf-8").split("\n"))
     else:
@@ -87,7 +93,7 @@ def main() -> None:
         for line in (work / f"tpl/cn_dicts/{path}.dict.yaml").read_text(encoding="utf-8").splitlines():
             cells = line.split("\t")
             if len(cells) == 3 and len(cells[0]) == 1 and cells[2].isdigit() and int(cells[2]) > single.get(cells[0], -1):
-                single[cells[0]], readings[cells[0]] = int(cells[2]), cells[1]
+                single[cells[0]], readings[cells[0]] = int(cells[2]), [cells[1]]
     same_keys = collections.defaultdict(list)
     for word, (reading, weight) in words.items():
         if weight >= 1000:
@@ -110,7 +116,7 @@ def main() -> None:
             if not others or (before, word) in taught:
                 continue
             other = max(others, key=lambda w: words[w][1])
-            taught[before, word] = (keys("".join(readings[part] for part in parts[max(0, i - 2):i]) + words[word][0]), before, other)
+            taught[before, word] = (keys([one for part in parts[max(0, i - 2):i] for one in readings[part]] + words[word][0]), before, other)
             break
         if len(taught) >= args.words:
             break
