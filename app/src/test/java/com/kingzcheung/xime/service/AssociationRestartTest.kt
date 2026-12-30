@@ -6,8 +6,17 @@ import org.junit.Test
 
 /** 上屏引起宿主重启同一个输入框时，联想留不留。 */
 class AssociationRestartTest {
+    private var asked = 0
     private fun keeps(sameField: Boolean = true, wanted: Boolean = true, secret: Boolean = false, start: Int = 2, end: Int = 2,
-        known: String = "我们", live: String? = "我们") = AssociationRestart.keeps(sameField, wanted, secret, start, end, known, live)
+        known: String = "我们", live: String? = "我们") =
+        AssociationRestart.keeps(sameField, wanted, start, end, known, { !secret }) { asked++; live }
+
+    @Test fun theHostIsAskedOnlyWhenEverythingElseFits() {
+        keeps(sameField = false); keeps(wanted = false); keeps(secret = true); keeps(start = 0); keeps(known = "")
+        assertTrue("换框、没有联想、密码框都不问宿主", asked == 0)
+        keeps()
+        assertTrue(asked == 1)
+    }
 
     @Test fun theCommitThatRestartedTheFieldKeepsItsAssociations() {
         assertTrue(keeps())

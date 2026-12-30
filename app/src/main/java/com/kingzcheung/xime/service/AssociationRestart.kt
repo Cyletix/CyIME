@@ -9,10 +9,12 @@ internal object AssociationRestart {
 
     /**
      * [known] 是键盘记着的光标前文字，[live] 是重启后输入框里光标前的字。发送清空、应用改了字、光标挪走，两边就对不上，不留。
-     * [wanted]：重启前有联想显示着，或者正在等。
+     * [wanted]：重启前有联想显示着，或者正在等。[live] 要问宿主，前面都合了才问：每次换框都白等一趟会拖慢弹出，密码框更不该读。
      */
-    fun keeps(sameField: Boolean, wanted: Boolean, secretOrTerminal: Boolean, selStart: Int, selEnd: Int,
-        known: String, live: String?): Boolean =
-        sameField && wanted && !secretOrTerminal && selStart == selEnd && canPredictAfter(known) &&
-            !live.isNullOrEmpty() && live.takeLast(CONTEXT).let { it == known.takeLast(CONTEXT) || it.endsWith(known) }
+    fun keeps(sameField: Boolean, wanted: Boolean, selStart: Int, selEnd: Int, known: String,
+        allowed: () -> Boolean, live: () -> String?): Boolean {
+        if (!sameField || !wanted || selStart != selEnd || !canPredictAfter(known) || !allowed()) return false
+        val text = live()
+        return !text.isNullOrEmpty() && text.takeLast(CONTEXT).let { it == known.takeLast(CONTEXT) || it.endsWith(known) }
+    }
 }

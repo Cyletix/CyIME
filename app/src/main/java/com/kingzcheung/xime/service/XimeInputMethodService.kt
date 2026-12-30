@@ -2950,11 +2950,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /**
      * 搜索结果长按「分词」（#1370：以前点了没反应）。分词面板和剪贴板是同一层，搜索开着时没有这一层，先收起搜索；
-     * 搜的词留给剪贴板，分词面板按返回就回到这些结果。
+     * 分词面板按返回到剪贴板。搜的词不留：从分词面板有好几条路直接走开，留着的话下次打开剪贴板还按旧词筛，像丢了记录。
      */
     internal fun splitClipboardSearchResult(text: String) {
         if (text.isBlank()) return
-        closeClipboardSearch(openBoard = true, keepQuery = true)
+        closeClipboardSearch(openBoard = true)
         keyboardViewModel.pushOverlay(OverlayRoute.SplitWords(text))
     }
 
@@ -6172,11 +6172,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     if (sessionOwner == uiState.value.inputSessionId) keyRouter.dismissDeletionRecovery(previousDeletionRecovery)
                 }, DeletionRecovery.VISIBLE_MS)
             }
-        } else if (AssociationRestart.keeps(sameField, wanted = previousAssociations.isNotEmpty() || predictionWaiting,
-                secretOrTerminal = editorSecret || TerminalEditor.active || uiState.value.isAsciiMode,
+        } else if (candidateState.value.smsVerificationCode == null &&
+            AssociationRestart.keeps(sameField, wanted = previousAssociations.isNotEmpty() || predictionWaiting,
                 selStart = attribute?.initialSelStart ?: -1, selEnd = attribute?.initialSelEnd ?: -1,
-                known = previousCommittedBeforeDelete, live = initialTextBefore(attribute, startConnection)) &&
-            candidateState.value.smsVerificationCode == null) {
+                known = previousCommittedBeforeDelete,
+                allowed = { !uiState.value.isAsciiMode && (!editorSecret || isUntypedTextBox()) },
+                live = { initialTextBefore(attribute, startConnection) })) {
             predictionManager.replaceCommittedText(previousCommittedBeforeDelete)
             // 刚复制的内容打字前已经给过了，不因为重启又占回候选栏。
             candidateState.value = CandidateState(associationCandidates = if (predictionWaiting) emptyList() else previousAssociations)

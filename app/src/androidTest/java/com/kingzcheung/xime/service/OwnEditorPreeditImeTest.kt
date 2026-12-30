@@ -99,7 +99,7 @@ class OwnEditorPreeditImeTest {
         } finally { SettingsPreferences.setJapaneseDirectKanaEnabled(context, before) }
     }
 
-    /** 搜剪贴板，长按一条结果点「分词」：打开分词面板，返回还是这些结果（#1370：以前点了没反应）。 */
+    /** 搜剪贴板，长按一条结果点「分词」：打开分词面板，返回到剪贴板（#1370：以前点了没反应）。 */
     @Test fun splittingASearchResultOpensTheSplitPanel() = withKeyboard(emptyList()) {
         val record = "明天下午三点开会"
         onMain { service.clipboardManager.addItem(record); service.openClipboardSearch() }
@@ -117,8 +117,8 @@ class OwnEditorPreeditImeTest {
         assertEquals("分词面板", com.kingzcheung.xime.keyboard.OverlayRoute.SplitWords(record), route())
         assertTrue("搜索收起来了", !service.uiState.value.clipboardSearchVisible)
         onMain { service.keyboardViewModel.backFromOverlay() }
-        waitFor("回到搜到的那一条", 5_000) { onScreen(record) != null }
-        assertEquals("搜的词还在", "开会", service.clipboardManager.boardQuery.value)
+        waitFor("回到剪贴板", 5_000) { onScreen(record) != null }
+        assertEquals("搜的词不留", "", service.clipboardManager.boardQuery.value)
         onMain { service.keyboardViewModel.closeOverlay() }
         SystemClock.sleep(400)
     }

@@ -36,16 +36,16 @@ class AssociationHostImeTest {
     private lateinit var editor: EditText
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
-    private enum class Host { PLAIN, UNTYPED, RESTARTS }
+    private enum class Host { PLAIN, UNTYPED, RESTARTS, UNTYPED_RESTARTS }
 
     private fun box(context: Context, host: Host, imm: InputMethodManager): EditText =
         object : EditText(context) {
             override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
-                super.onCreateInputConnection(outAttrs).also { if (host == Host.UNTYPED) outAttrs.inputType = InputType.TYPE_NULL }
+                super.onCreateInputConnection(outAttrs).also { if (host == Host.UNTYPED || host == Host.UNTYPED_RESTARTS) outAttrs.inputType = InputType.TYPE_NULL }
         }.apply {
             id = 700 + host.ordinal
             inputType = InputType.TYPE_CLASS_TEXT
-            if (host == Host.RESTARTS) addTextChangedListener(object : TextWatcher {
+            if (host == Host.RESTARTS || host == Host.UNTYPED_RESTARTS) addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
                 override fun afterTextChanged(text: Editable?) { imm.restartInput(this@apply) }
