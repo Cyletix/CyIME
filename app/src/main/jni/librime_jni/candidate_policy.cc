@@ -386,6 +386,12 @@ bool FinishesLastSyllable(const an<Phrase>& phrase, size_t end) {
          SyllableEnds(phrase).empty();
 }
 
+// A sentence that is one word or phrase the user picked before, over every key left.
+bool PickedWhole(const an<Sentence>& sentence, size_t end) {
+  return sentence && sentence->components().size() == 1 && sentence->end() == end && !Corrected(sentence) &&
+         sentence->components().front().commit_count > 0;
+}
+
 // Kinds of single edit a nine-key lookup may offer (the keyboard's 拼音纠错 switches, see RefineOmission).
 enum : int { kEditOmission = 1, kEditSwap = 2, kEditTap = 4, kEditAll = 7, kEditExtra = 8 };
 
@@ -749,9 +755,11 @@ class PolicyTranslation : public Translation {
       // install; 美股 picked twice led from then on and 美国, handed on as the second, went behind every prefix to the 50th
       // place, where no number of picks brought it back). In a longer input too (盐放多了加点水 with the i still to come went
       // 64th behind 盐放多了加点数).
+      // And what the user picked for these keys (746458264942, the last syllable by its initial: 情况异常, second on a new
+      // install, went 64th once it had been picked).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
           !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
-          !(behind_word && TypedInFull(p, end_)) && !FinishesLastSyllable(p, end_)) {
+          !(behind_word && TypedInFull(p, end_)) && !FinishesLastSyllable(p, end_) && !PickedWhole(As<Sentence>(p), end_)) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
         else if (corrected_beside && p->end() == end_ && Corrected(p)) corrected_beside = false;
         else group = 2;
