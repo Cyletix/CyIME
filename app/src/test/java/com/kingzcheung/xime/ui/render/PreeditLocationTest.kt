@@ -213,7 +213,10 @@ class PreeditLocationTest {
         SettingsPreferences.setPreeditStyle(app, SettingsPreferences.PREEDIT_STYLE_LINE)
         val candidates = mutableStateOf(CandidateState(inputText = "houyuan", preeditText = "hou yuan",
             candidates = listOf("后院", "候选"), isComposing = true))
-        val vm = KeyboardViewModel(app)
+        val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {})
+        val t9 = mock<T9InputController> { on { leftPanelState } doReturn T9InputController.LeftPanelState.INPUT }
+        val vm = spy(KeyboardViewModel(app))
+        doReturn(t9).whenever(vm).bindT9Controller(callbacks)
         vm.dispatch(KeyboardDispatchAction.InputSessionStarted(false, "rime_ice"))
         val base = KeyboardUiState(currentSchemaId = "rime_ice", keyboardHeightDp = 268)
         var state by mutableStateOf(base)
@@ -221,7 +224,7 @@ class PreeditLocationTest {
             rule.setContent {
                 Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.height(100.dp))
-                    KeyboardView(vm, state, KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}),
+                    KeyboardView(vm, state, callbacks,
                         Modifier.fillMaxWidth().height(268.dp), candidateState = candidates, inputSessionManagedByHost = true)
                 }
             }
