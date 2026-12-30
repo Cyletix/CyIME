@@ -1,0 +1,183 @@
+# 熟人之间「动词 + 你 / 我 / 他」（接你、还我、寄你、加我、回你），词库里没有的由脚本补上（自己列的，2026-12-30）。整句里有多常见见 librime-t9/src/modern_words.h 的 kToPerson。
+接你	jie ni
+接我	jie wo
+回你	hui ni
+回我	hui wo
+还你	huan ni
+还我	huan wo
+借你	jie ni
+借我	jie wo
+加你	jia ni
+加我	jia wo
+教你	jiao ni
+教我	jiao wo
+寄你	ji ni
+寄我	ji wo
+拉你	la ni
+拉我	la wo
+退你	tui ni
+退我	tui wo
+催你	cui ni
+催我	cui wo
+接他	jie ta
+接她	jie ta
+回他	hui ta
+回她	hui ta
+换你	huan ni
+换我	huan wo
+赔你	pei ni
+赔我	pei wo
+载你	zai ni
+载我	zai wo
+背你	bei ni
+背我	bei wo
+抱你	bao ni
+抱我	bao wo
+加他	jia ta
+加她	jia ta
+教他	jiao ta
+教她	jiao ta
+借他	jie ta
+借她	jie ta
+还他	huan ta
+还她	huan ta
+叫你们	jiao ni men
+叫我们	jiao wo men
+推你	tui ni
+抱他	bao ta
+抱她	bao ta
+催他	cui ta
+催她	cui ta
+拉他	la ta
+拉她	la ta
+怼你	dui ni
+怼我	dui wo
+考你	kao ni
+考我	kao wo
+抓我	zhua wo
+拍我	pai wo
+拍你	pai ni
+管我	guan wo
+管你	guan ni
+踢我	ti wo
+盯我	ding wo
+盯你	ding ni
+谢你	xie ni
+谢我	xie wo
+赖我	lai wo
+赖你	lai ni
+咬我	yao wo
+咬你	yao ni
+吓我	xia wo
+吓你	xia ni
+害我	hai wo
+害你	hai ni
+删我	shan wo
+删你	shan ni
+瞒你	man ni
+接你们	jie ni men
+接我们	jie wo men
+借你们	jie ni men
+借我们	jie wo men
+还我们	huan wo men
+叫他们	jiao ta men
+推我	tui wo
+寄他	ji ta
+寄她	ji ta
+退他	tui ta
+退她	tui ta
+赔他	pei ta
+赔她	pei ta
+推他	tui ta
+推她	tui ta
+载他	zai ta
+载她	zai ta
+背他	bei ta
+背她	bei ta
+怼他	dui ta
+怼她	dui ta
+考他	kao ta
+考她	kao ta
+管他	guan ta
+管她	guan ta
+盯他	ding ta
+盯她	ding ta
+赖他	lai ta
+赖她	lai ta
+谢他	xie ta
+谢她	xie ta
+赶你	gan ni
+赶我	gan wo
+挤你	ji ni
+挤我	ji wo
+赢你	ying ni
+赢我	ying wo
+赢他	ying ta
+扶你	fu ni
+扶我	fu wo
+扶他	fu ta
+扶她	fu ta
+捎你	shao ni
+捎我	shao wo
+挡我	dang wo
+挡你	dang ni
+递我	di wo
+递你	di ni
+拦我	lan wo
+拦你	lan ni
+撞我	zhuang wo
+撞你	zhuang ni
+踩我	cai wo
+踩你	cai ni
+夹我	jia wo
+夹你	jia ni
+烫我	tang wo
+烫你	tang ni
+扎我	zha wo
+扎你	zha ni
+砸我	za wo
+绊我	ban wo
+牵我	qian wo
+牵你	qian ni
+牵他	qian ta
+牵她	qian ta
+代我	dai wo
+代你	dai ni
+托你	tuo ni
+托我	tuo wo
+传我	chuan wo
+传你	chuan ni
+录我	lu wo
+录你	lu ni
+躲我	duo wo
+躲你	duo ni
+耍我	shua wo
+耍你	shua ni
+瞒我	man wo
+瞒他	man ta
+瞒她	man ta
+接他们	jie ta men
+借他们	jie ta men
+寄我们	ji wo men
+寄你们	ji ni men
+退我们	tui wo men
+退你们	tui ni men
+还你们	huan ni men
+还他们	huan ta men
+教我们	jiao wo men
+教你们	jiao ni men
+教他们	jiao ta men
+催我们	cui wo men
+催你们	cui ni men
+催他们	cui ta men
+加我们	jia wo men
+回我们	hui wo men
+拉我们	la wo men
+拉你们	la ni men
+放我们	fang wo men
+换他	huan ta
+换她	huan ta
+惯他	guan ta
+惯她	guan ta
+挠我	nao wo
+挠你	nao ni

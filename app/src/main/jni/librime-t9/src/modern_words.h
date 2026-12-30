@@ -72,8 +72,28 @@ constexpr ToSomebody kToSomebody[] = {
     {"发你 发我 ", kSentWord, "CYIME_SENT_WORD"}, {"打你 打我 ", kHitWord, "CYIME_HIT_WORD"}, {"罚你 罚我 ", kFinedWord, "CYIME_FINED_WORD"},
     {"转你 转我 ", kPaidWord, "CYIME_PAID_WORD"}, {"赚你 赚我 ", kEarnedWord, "CYIME_EARNED_WORD"},
 };
+// The rest of what they do to each other (2026-12-30): 我去接你, 钱还我, 快递寄你了, 加我一下, 晚点回你. The model has 陪你, 等你, 帮你, 找你 right, for
+// songs and stars wait and stay, and next to nothing of fetching, paying back, posting and adding: 接你 -11.6, 催你 -12.3, 还你 -13.8, 赔你 -13.2, and
+// 寄你, 回你, 退你, 载我 are no words. How common each is among people who know each other is a guess by comparison with those it has right
+// (陪你 -9.9, 问你 -10.1, 教你 -10.5). Two verbs that sound the same or
+// stand on the same keys are both here (接 and 借, 还 and 换, 退 and 推, 教 and 叫), or one takes what is the other's. The dictionary lacked
+// half of them (tools/dictionaries/new_words/2026-12-30.txt).
+struct ToPerson { double value; const char* words; };
+constexpr ToPerson kToPerson[] = {
+    {-9.9, "接你 接我 回你 回我 "},
+    {-10.2, "还你 还我 借你 借我 加你 加我 教你 教我 "},
+    {-10.8, "寄你 寄我 拉你 拉我 退你 退我 催你 催我 接他 接她 回他 回她 "},
+    {-11.3, "换你 换我 赔你 赔我 载你 载我 背你 背我 抱你 抱我 加他 加她 教他 教她 借他 借她 还他 还她 叫你们 叫我们 "},
+    {-11.8, "推你 抱他 抱她 催他 催她 拉他 拉她 怼你 怼我 考你 考我 抓我 拍我 拍你 管我 管你 踢我 盯我 盯你 谢你 谢我 赖我 赖你 "
+            "咬我 咬你 吓我 吓你 害我 害你 删我 删你 瞒你 接你们 接我们 借你们 借我们 还我们 叫他们 "},
+    {-12.4, "推我 寄他 寄她 退他 退她 赔他 赔她 推他 推她 载他 载她 背他 背她 怼他 怼她 考他 考她 管他 管她 盯他 盯她 赖他 赖她 谢他 谢她 "
+            "赶你 赶我 挤你 挤我 赢你 赢我 赢他 扶你 扶我 扶他 扶她 捎你 捎我 挡我 挡你 递我 递你 拦我 拦你 撞我 撞你 踩我 踩你 夹我 夹你 "
+            "烫我 烫你 扎我 扎你 砸我 绊我 牵我 牵你 牵他 牵她 代我 代你 托你 托我 传我 传你 录我 录你 躲我 躲你 耍我 耍你 瞒我 瞒他 瞒她 "
+            "接他们 借他们 寄我们 寄你们 退我们 退你们 还你们 还他们 教我们 教你们 教他们 催我们 催你们 催他们 加我们 回我们 拉我们 拉你们 放我们 "},
+    {-13.0, "换他 换她 惯他 惯她 挠我 挠你 "},
+};
 #if defined(CYIME_T9_WORK_COUNTERS)
-// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them.
+// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them, CYIME_TO_PERSON=-40 the one without kToPerson.
 inline double ModernLevel(const char* name, double usual) {
   const char* v = std::getenv(name);
   return v && *v ? std::atof(v) : usual;
@@ -98,6 +118,8 @@ inline double ModernWord(const std::string& word) {
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
     for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
+    const double more = ModernLevel("CYIME_TO_PERSON", 0);
+    for (const auto& one : kToPerson) add(one.words, one.value + more);
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();
