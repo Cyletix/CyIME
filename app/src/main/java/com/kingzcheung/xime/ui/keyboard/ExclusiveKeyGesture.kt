@@ -173,6 +173,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
     letterGlide: Boolean = false,
     /** 字母键上的拖动多远才被接管（键宽的倍数）：滑行 [com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS]，键盘上手写更远。 */
     claimSpanKeys: Float = com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS,
+    onLongPressSelectionChange: () -> Unit = {},
     currentActions: () -> KeyGestureActions,
 ) = coroutineScope {
     val gestureScope = this
@@ -387,10 +388,14 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                             longPressDrawableIds = actions.longPressDrawableIds, longPressAnchorIndex = menuAnchor))
                     }
                 } else if (longPressed && items.isNotEmpty()) {
-                    selectedIndex = if (menuCellWidth > 0f)
+                    val nextIndex = if (menuCellWidth > 0f)
                         KeyboardKeyMetrics.longPressMenuStep(menuAnchor, change.position.x - menuAnchorX, menuCellWidth, items.size)
                     else menuCells?.let { KeyboardKeyMetrics.longPressMenuIndex(change.position.x, it, items.size) }
                         ?: longPressIndexByKeyWidth(dx, actions.keyWidth, items.size)
+                    if (change.pressed && selectedIndex >= 0 && nextIndex != selectedIndex) {
+                        onLongPressSelectionChange()
+                    }
+                    selectedIndex = nextIndex
                     actions.onPreview(SwipeState(isPressed = true, isLongPress = true,
                         longPressItems = items, selectedLongPressIndex = selectedIndex,
                         longPressDrawableIds = actions.longPressDrawableIds, longPressAnchorIndex = menuAnchor))

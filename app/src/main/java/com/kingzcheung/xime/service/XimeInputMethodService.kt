@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import com.kingzcheung.xime.ui.keyboard.LocalStretchFactor
 import com.kingzcheung.xime.ui.keyboard.LocalClipboardPanelExpansion
+import com.kingzcheung.xime.ui.keyboard.LocalLongPressSelectionHaptic
 import com.kingzcheung.xime.ui.keyboard.clipboardPanelBounds
 import com.kingzcheung.xime.ui.keyboard.clipboardPanelCanExpand
 import com.kingzcheung.xime.ui.keyboard.rememberClipboardPanelExpansion
@@ -4419,7 +4420,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                            }
                             } else null
                             androidx.compose.runtime.CompositionLocalProvider(
-                                com.kingzcheung.xime.ui.keyboard.LocalSplitKeyboardGap provides splitKeyboardGap) {
+                                com.kingzcheung.xime.ui.keyboard.LocalSplitKeyboardGap provides splitKeyboardGap,
+                                LocalLongPressSelectionHaptic provides {
+                                    feedbackManager.hapticFeedback(hapticView, type = KeyFeedbackType.LONG_PRESS_SELECTION)
+                                },
+                            ) {
                             com.kingzcheung.xime.ui.keyboard.ProvideScreenReader({ candidateState.value.run { preeditText.ifEmpty { inputText } } }) {
                             val sampleLayout = if (settingsPreviewEditor) remember(settingsExample, kbState.currentSchemaId, kbState.inputProfile) {
                                 settingsExample.sampleLayout(kbState.inputProfile, kbState.currentSchemaId)

@@ -3,7 +3,8 @@ package com.kingzcheung.xime.service
 /** 触觉按操作类型分发；后续线性马达波形只需在反馈层按此类型绑定。 */
 enum class KeyFeedbackType(val sound: String = "standard") {
     CHARACTER, SYMBOL, NUMBER, SPACE("space"), DELETE("delete"), ENTER("enter"),
-    MODE_SWITCH, MODIFIER, NAVIGATION, EDITING, TOOLBAR, CURSOR_STEP, HANDWRITING_ERASE("handwriting_erase");
+    MODE_SWITCH, MODIFIER, NAVIGATION, EDITING, TOOLBAR, CURSOR_STEP, HANDWRITING_ERASE("handwriting_erase"),
+    LONG_PRESS_SELECTION;
 
     companion object {
         fun fromKey(key: String): KeyFeedbackType = when (key.lowercase().removePrefix("select_").removePrefix("arrow_")) {

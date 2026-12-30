@@ -496,7 +496,8 @@ class FeedbackManager(private val context: Context) {
             HapticFeedbackConstants.LONG_PRESS
         } else if (keyUp) {
             HapticFeedbackConstants.KEYBOARD_RELEASE
-        } else if (type == KeyFeedbackType.CURSOR_STEP || type == KeyFeedbackType.HANDWRITING_ERASE) {
+        } else if (type == KeyFeedbackType.CURSOR_STEP || type == KeyFeedbackType.HANDWRITING_ERASE ||
+            type == KeyFeedbackType.LONG_PRESS_SELECTION) {
             HapticFeedbackConstants.TEXT_HANDLE_MOVE
         } else {
             HapticFeedbackConstants.KEYBOARD_TAP
