@@ -42,6 +42,8 @@ class OwnEditorPreeditImeTest {
     private lateinit var service: XimeInputMethodService
     private val results = mutableListOf<String>()
     private val unseen = mutableListOf<String>()
+    private val images = mutableListOf<String>()
+    private val pictures = mutableSetOf<String>()
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
     private fun waitFor(what: String, millis: Long, met: () -> Boolean) {
@@ -59,12 +61,12 @@ class OwnEditorPreeditImeTest {
                     check(schema, groups, place)
                 }
             }
-        } finally { results.forEach { Log.i(TAG, it) } }
+        } finally { images.forEach { Log.i(TAG, it) }; results.forEach { Log.i(TAG, it) } }
         assertTrue("看不到正在打的拼音：$unseen", unseen.isEmpty())
     }
 
     /** 日语假名直出：在编辑框里打字、按「小゛゜」，后面应用里的字一个都不动，没拼完的罗马字也不写过去。 */
-    @Test fun directKanaInTheEditorLeavesTheAppAlone() = withKeyboard(listOf("japanese", "japanese_kana")) { context ->
+    @Test fun directKanaInTheEditorLeavesTheAppAlone() = withKeyboard(emptyList(), japanese = true) { context ->
         val before = SettingsPreferences.isJapaneseDirectKanaEnabled(context)
         SettingsPreferences.setJapaneseDirectKanaEnabled(context, true)
         try {
@@ -93,8 +95,17 @@ class OwnEditorPreeditImeTest {
             waitFor("小゛゜处理完", 5_000) { !service.inputCommands.hasPendingCommands }
             SystemClock.sleep(300)
             assertEquals("小゛゜", "明日か" to "ば", both())
-            onMain { service.keyboardCallbacks!!.onHideQuickSendForm!!.invoke() }
+            closeEditor()
         } finally { SettingsPreferences.setJapaneseDirectKanaEnabled(context, before) }
+    }
+
+    /** 关掉编辑框会回到剪贴板面板，再退回按键。 */
+    private fun closeEditor() {
+        onMain { service.keyboardCallbacks!!.onHideQuickSendForm!!.invoke() }
+        waitFor("编辑框关掉", 5_000) { QuickSendFormEditTextHolder.editText == null }
+        SystemClock.sleep(400)
+        onMain { service.keyboardViewModel.closeOverlay() }
+        SystemClock.sleep(400)
     }
 
     private fun switchTo(schema: String) {
@@ -103,13 +114,14 @@ class OwnEditorPreeditImeTest {
         SystemClock.sleep(3000)
     }
 
-    private fun withKeyboard(schemas: List<String>, body: (Context) -> Unit) {
+    private fun withKeyboard(schemas: List<String>, japanese: Boolean = false, body: (Context) -> Unit) {
         val context = instrumentation.targetContext
         val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         val enabled = SchemaManager.getEnabledSchemas(context)
         val location = SettingsPreferences.getInputTextLocation(context)
         SchemaManager.setEnabledSchemas(context, enabled + schemas)
+        val restoreJapanese = if (japanese) com.kingzcheung.xime.ui.turnJapaneseOn(context) else null
         kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
@@ -137,6 +149,7 @@ class OwnEditorPreeditImeTest {
             }
         } finally {
             SettingsPreferences.setInputTextLocation(context, location)
+            restoreJapanese?.invoke()
             SchemaManager.setEnabledSchemas(context, enabled)
         }
     }
@@ -154,8 +167,7 @@ class OwnEditorPreeditImeTest {
         look("$schema $place 编辑剪贴板第二个词", groups)
         SystemClock.sleep(6_000)  // 留着的小窗口过几秒会拆掉，下一个词换新的
         look("$schema $place 编辑剪贴板停一会儿再打", groups)
-        onMain { callbacks.onHideQuickSendForm!!.invoke() }
-        waitFor("编辑框关掉", 5_000) { QuickSendFormEditTextHolder.editText == null }
+        closeEditor()
         assertTrue("编辑时打的拼音不能进应用的输入框", editor.text.toString() == hostBefore)
         SystemClock.sleep(600)
         type(groups); clear()
@@ -169,45 +181,53 @@ class OwnEditorPreeditImeTest {
         assertTrue("搜索时打的拼音不能进应用的输入框", editor.text.toString() == hostBefore)
     }
 
-    /** 打着拼音和清掉以后各截一张，数键盘上方（候选栏以上）有多少像素不一样。 */
+    /**
+     * 打着拼音和清掉以后各截一张屏，只比拼音小窗口占的那一块：被编辑框压在下面时两张一样。
+     * 没有开着的小窗口就是看不见。
+     */
     private fun look(what: String, groups: List<String>) {
         type(groups)
         val typed = service.candidateState.value.let { it.isComposing && it.inputText.isNotEmpty() }
         SystemClock.sleep(700)
-        val key = checkNotNull(bounds(groups.first()))
-        val with = checkNotNull(instrumentation.uiAutomation.takeScreenshot()).copy(Bitmap.Config.ARGB_8888, false)
-        save(what, with)
+        val with = shot()
         val windows = mutableListOf<String>()
+        var bubble: Rect? = null
         onMain {
             WindowInspector.getGlobalWindowViews().forEach { view ->
-                (view.layoutParams as? WindowManager.LayoutParams)?.let { windows += "${it.title}@${it.y}+${view.height}/a${it.alpha}" }
+                val params = view.layoutParams as? WindowManager.LayoutParams ?: return@forEach
+                val at = IntArray(2).also(view::getLocationOnScreen)
+                val area = Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+                windows += "${params.title}$area/${params.alpha}"
+                if (params.title == "CyIME preedit" && params.alpha > 0f) bubble = area
             }
         }
         clear()
         SystemClock.sleep(700)
-        val without = checkNotNull(instrumentation.uiAutomation.takeScreenshot()).copy(Bitmap.Config.ARGB_8888, false)
-        val density = service.resources.displayMetrics.density
-        val bottom = (key.top - 48 * density).toInt().coerceIn(1, with.height)
-        val top = (32 * density).toInt()  // 状态栏里的时钟不算
-        val a = IntArray(with.width * (bottom - top)); val b = IntArray(a.size)
-        with.getPixels(a, 0, with.width, 0, top, with.width, bottom - top)
-        without.getPixels(b, 0, with.width, 0, top, with.width, bottom - top)
+        val without = shot()
         var changed = 0
-        val area = Rect(with.width, with.height, 0, 0)
-        for (i in a.indices) if (a[i] != b[i]) {
-            changed++
-            val x = i % with.width; val y = i / with.width + top
-            area.set(minOf(area.left, x), minOf(area.top, y), maxOf(area.right, x), maxOf(area.bottom, y))
+        bubble?.let { area ->
+            area.intersect(0, 0, with.width, with.height)
+            for (y in area.top until area.bottom) for (x in area.left until area.right)
+                if (with.getPixel(x, y) != without.getPixel(x, y)) changed++
         }
-        // 一块拼音气泡约 100 x 32 dp；露出一条边不算看得见。
-        val seen = typed && changed > 40 * 24 * density * density
-        results += "RESULT $what typed=$typed changed=$changed area=$area ${if (seen) "看得见" else "看不见"} windows=$windows"
+        val seen = typed && changed > 200  // 「ni hao」几个字母的笔画就有上千个像素
+        results += "RESULT $what typed=$typed changed=$changed bubble=$bubble ${if (seen) "看得见" else "看不见"} windows=$windows"
         if (!seen) unseen += what
+        if (pictures.add(what.substringAfter(' '))) log(what, with, bubble ?: Rect(0, with.height / 2, with.width, with.height / 2))
     }
 
-    private fun save(name: String, image: Bitmap) = runCatching {
-        val dir = java.io.File(service.getExternalFilesDir(null), "own-editor").apply { mkdirs() }
-        java.io.File(dir, name.replace(' ', '-') + ".png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun shot(): Bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot()).copy(Bitmap.Config.ARGB_8888, false)
+
+    /** 拼音上下那一截缩小了写进日志（云端下不了附件时也看得到）：把 IMAGE 几行接起来按 base64 解开就是图。 */
+    private fun log(what: String, image: Bitmap, around: Rect) {
+        val top = (around.top - 500).coerceAtLeast(0); val bottom = (around.bottom + 400).coerceAtMost(image.height)
+        val part = Bitmap.createBitmap(image, 0, top, image.width, bottom - top)
+        val small = Bitmap.createScaledBitmap(part, 480, 480 * part.height / part.width, true)
+        val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+        val name = what.replace(' ', '-')
+        android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP).chunked(500).forEachIndexed { index, line ->
+            images += "IMAGE $name $index $line"
+        }
     }
 
     private fun clear() {
