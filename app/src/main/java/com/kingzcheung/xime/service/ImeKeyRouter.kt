@@ -1227,6 +1227,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     /** 英文选词后自动补的空格（默认关），只管紧接着的一个键，见 [EnglishAutoSpace]。 */
     internal val englishAutoSpace = EnglishAutoSpace()
+    internal val englishAutoCorrect = EnglishAutoCorrect()
+
+    private fun autoCorrectAllowed(state: CandidateState, hardware: Boolean): Boolean =
+        EnglishAutoCorrect.eligible(SettingsPreferences.getPrefsPublic(service).getBoolean(
+            com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_ON_SPACE_KEY, false),
+            state, service.currentInputEditorInfo?.inputType ?: 0, hardware) &&
+            englishOptionsAllowed() && !service.isTerminalEditor() && !service.hostSwallowsText()
 
     /**
      * 紧跟自动空格的键：空格不再多打，句末标点删掉词后多余空格（仅当「标点后自动加空格」开启时在标点后补空格），
@@ -1952,7 +1959,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 长按只允许一个待处理重复；每次独立点击仍按原始顺序执行。
         if (key == "delete") {
             if (service.keyboardCallbacks?.onConsumeStrokeDelete?.invoke() == true) return
-            handleDeleteKey()
+            handleDeleteKey(hardware = hardwareEvent != null)
             return
         }
         // 只记按键类别，不记具体字符。
@@ -1983,6 +1990,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 noteQueuedKeyDropped("queued_key_pending_commit")
                 return@command
             }
+            englishAutoCorrect.clear()
             if (service.lastClearedComposition != null && (key.length == 1 || key in setOf("enter", "space", "clear_composition"))) {
                 service.lastClearedComposition = null
                 service.rimeEngine.discardClearUndo()
@@ -2553,12 +2561,23 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     val pendingEnglish = candState.pendingEnglishText
 
                     if (pendingEnglish.isNotEmpty()) {
-                        // 直接上屏模式：词已逐字落盘，此处只提交空格并结束本轮英文输入。
+                        // 直接上屏模式：按键队列中查词，回到编辑器时再核对光标和原词。候选栏可能还停在上一拍。
+                        val correction = if (pendingEnglish.length >= 2 && autoCorrectAllowed(candState, physical)) {
+                            val previous = previousWordCache?.takeIf {
+                                it.session == state.inputSessionId && pendingEnglish.startsWith(it.pending)
+                            }?.word
+                            com.kingzcheung.xime.association.AssociationService.englishAutoCorrection(service, pendingEnglish, previous)
+                        } else null
                         val committedWord = withEditor {
+                            val current = service.candidateState.value
+                            val corrected = correction != null && current.pendingEnglishText == pendingEnglish &&
+                                autoCorrectAllowed(current, physical) && service.editorConnection()?.let {
+                                    englishAutoCorrect.commit(it, state.inputSessionId, pendingEnglish, correction)
+                                } == true
                             val capitalize = pendingEnglish == "i" && englishOptionsAllowed() &&
                                 SettingsPreferences.getPrefsPublic(service).getBoolean(
                                     com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_CAPITAL_I_KEY, false)
-                            val word = commitDirectEnglishSpace(pendingEnglish, capitalize,
+                            val word = if (corrected) requireNotNull(correction) else commitDirectEnglishSpace(pendingEnglish, capitalize,
                                 if (capitalize) service.editorConnection() else null) { service.commitText(" ") }
                             service.candidateState.value = service.candidateState.value.copy(
                                 pendingEnglishText = "",
@@ -3696,7 +3715,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         auxCode.consumeDelete { result -> if (result != null) sendTransformedResult(result) }
 
     /** Each tap keeps its FIFO position; a hold allows only one outstanding repeat. */
-    internal fun handleDeleteKey() {
+    internal fun handleDeleteKey(hardware: Boolean = false) {
         forgetUndo.dismiss()
         // Keep this physical action at its original position, including D-D-A and D-A-D.
         val hold = com.kingzcheung.xime.keyboard.RepeatInput.current.get()
@@ -3704,7 +3723,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val queuedAt = if (KeyLatencyProbe.enabled) android.os.SystemClock.uptimeMillis() else 0L
         postRimeJob("delete") {
             val startedAt = if (queuedAt != 0L) android.os.SystemClock.uptimeMillis() else 0L
-            try { if (!hasPendingCandidateCommit && hold?.isActive != false) processDeleteKey(hold) }
+            try {
+                if (hardware || hold != null) englishAutoCorrect.clear()
+                if (!hasPendingCandidateCommit && hold?.isActive != false) processDeleteKey(hold)
+            }
             finally {
                 hold?.completed()
                 // 退格排队等了多久（前面有补算、解码时会变长）、自己算了多久；只在打开延迟探针时记。
@@ -3719,6 +3741,17 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val owner = service.uiState.value.inputSessionId
         // 退格照常删掉自动补的空格；之后再打标点、空格不再按自动空格处理。
         englishAutoSpace.disarm()
+        if (englishAutoCorrect.canUndo && withEditor {
+            val state = service.candidateState.value
+            val restored = state.pendingEnglishText.isEmpty() && autoCorrectAllowed(state, hardware = false) &&
+                englishAutoCorrect.undo(service.editorConnection(), owner)
+            englishAutoCorrect.clear()
+            if (restored) {
+                service.predictionManager.invalidatePendingPredictions()
+                service.candidateState.value = state.copy(associationCandidates = emptyList())
+            }
+            restored
+        }) return
         // 快捷发送表单显示：退格按焦点路由到表单内 EditText（与单击退格同一路径），不进入 Rime
         if (service.uiState.value.showQuickSendForm) {
             withEditor {

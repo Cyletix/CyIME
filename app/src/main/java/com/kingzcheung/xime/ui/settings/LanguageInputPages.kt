@@ -320,8 +320,12 @@ private fun EnglishInputSection() {
         AutoSpaceLegend("english-punctuation-space-legend", "打 ,", "Hello,", "|", input.englishPunctuationSpace)
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Spellcheck, "拼错时给正确的词",
-            "按键盘上的键距给改对的词，如 fime → fine、thankyou → thank you；只进候选栏，空格照旧",
+            "在候选栏显示拼写建议，如 fime → fine、thankyou → thank you",
             checked = input.englishTypoCorrection, onCheckedChange = { input.copy(englishTypoCorrection = it).save(context) })
+        HorizontalDivider()
+        SettingsToggleItem(Icons.TwoTone.Spellcheck, "按空格自动纠正英文",
+            "英文直接输入时自动纠正拼写，如 Im → I'm、Likw → Like。紧接着按退格可撤销。",
+            checked = input.englishAutoCorrectOnSpace, onCheckedChange = { input.copy(englishAutoCorrectOnSpace = it).save(context) })
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.FontDownload, "单独的 i 改成 I",
             "句中单独打的 i 按空格时改成 I",

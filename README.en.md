@@ -46,7 +46,7 @@ Features marked "off by default" have to be turned on in the settings.
 
 **Other languages**
 
-- English: word completion and glide typing.
+- English supports word completion and glide typing. Turn on **Autocorrect English on space** under **Languages & schemes › English input** to correct words in direct input mode. For example, type `Im` or `Likw` and press Space to get `I'm` or `Like`. Press Backspace immediately to undo. This option is off by default.
 - Japanese: romaji on 26 keys and a kana keyboard, with the rime-jaroomaji dictionaries.
 - Spanish: ñ key, accented letters on long press, word completion (off by default).
 
