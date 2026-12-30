@@ -64,8 +64,8 @@ constexpr char kErrandWords[] =
 // one character on the same keys (我马上放, 资料都放了), on 14 to 打你; 转你 to 赚. Of 270 such messages, written by one who had seen none of this,
 // 87 were right on nine keys and 137 on 14.
 // Those that sound like them or share their keys are raised with them, or they lose what 发 and 转 win: without, 罚你洗碗 came out 发你洗碗 on 26 keys
-// too, 他们赚你差价 转你差价, and of 376 sentences with 打你, 打我 42 fewer were right on 14 keys, with -10 for them 18. So a new word here wants a
-// look at its neighbours. An exception to the rule above in that they are on the keys of common words.
+// too, 他们赚你差价 转你差价, and of 250 sentences with 打你, 打我 33 fewer were right on 14 keys, with -10 for them 19 (with -9.6 7, but 7 fewer of 270 with 发,
+// and people send each other things far more often than they hit or call). So a new word here wants a look at its neighbours. An exception to the rule above in that they are on the keys of common words.
 constexpr double kSentWord = -9.0, kHitWord = -10.0, kFinedWord = -10.0, kPaidWord = -11.0, kEarnedWord = -12.5;
 struct ToSomebody { const char* words; double value; const char* name; };
 constexpr ToSomebody kToSomebody[] = {

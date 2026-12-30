@@ -1538,7 +1538,7 @@ class PolicyTranslation : public Translation {
   }
   // 发你 and 打你, 发我 and 打我 are on the same keys (nine and 14) and fit most of the same places: 外卖到了让他打我, 我半小时后打你. What stands
   // first is mostly 发 since these are words of modern_words.h. So the same sentence with the other one stands right behind: of 250
-  // sentences with 打 on 14 keys 145 are first now (158 before 2026-12-30), 182 among the first two (169), and those with 发 gain too. Not on nine keys: they list two sentences, and as often as not the one
+  // sentences with 打 on 14 keys 139 are first now (158 before 2026-12-30), 181 among the first two (169), and those with 发 gain too. Not on nine keys: they list two sentences, and as often as not the one
   // it took the place of was the one meant. Not behind 收款码发我, where 打 is never meant, nor one far behind. 他 or 她 in it: that one goes
   // before (ListOtherPronoun).
   static double OtherVerbFar() {
