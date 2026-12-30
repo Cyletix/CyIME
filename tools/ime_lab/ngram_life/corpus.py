@@ -1,7 +1,9 @@
-"""Han runs, one per line, for ngram_build from JSON lines of {"dialog": [sentence, ...]} (gzip), leaving out every run
-that is also a run of an evaluation sentence (so no set is scored on text the model counted).
+"""Han runs, one per line, for ngram_build from JSON lines of dialogues (gzip): {"dialog": [sentence, ...]} as
+rerank_life/web_life.py and gen_qwen.py write them, or a plain list of utterances as LCCC has them (word-segmented
+with spaces, which are removed first). Every run that is also a run of an evaluation sentence is left out, so no set
+is scored on text the model counted.
 
-    python3 -I corpus.py OUT.txt EVAL_DIR IN.jsonl.gz[:copies] ...
+    python3 -I corpus.py OUT.txt EVAL_DIR IN.jsonl.gz ...
 """
 import gzip
 import json
@@ -19,21 +21,21 @@ for path in Path(sys.argv[2]).glob("*.tsv"):
                 held.add(run)
 runs = dropped = chars = 0
 with open(sys.argv[1], "w", encoding="utf-8") as out:
-    for item in sys.argv[3:]:
-        path, _, copies = item.partition(":")
-        copies = int(copies or 1)
-        lines = []
+    for path in sys.argv[3:]:
+        n = 0
         for line in gzip.open(path, "rt", encoding="utf-8"):
-            for sentence in json.loads(line).get("dialog") or []:
-                for run in HAN.findall(sentence if isinstance(sentence, str) else ""):
+            row = json.loads(line)
+            dialog = row if isinstance(row, list) else (row.get("dialog") or row.get("dialogue") or row.get("conversation") or [])
+            for sentence in dialog:
+                if not isinstance(sentence, str):
+                    continue
+                for run in HAN.findall(sentence.replace(" ", "")):
                     if run in held:
                         dropped += 1
                         continue
-                    lines.append(run)
-        for _ in range(copies):
-            for run in lines:
-                out.write(run + "\n")
-        runs += len(lines) * copies
-        chars += sum(map(len, lines)) * copies
-        print(f"{path} x{copies}: {len(lines)} runs", file=sys.stderr)
+                    out.write(run + "\n")
+                    n += 1
+                    chars += len(run)
+        runs += n
+        print(f"{path}: {n} runs", file=sys.stderr)
 print(f"{runs} runs, {chars} characters, {dropped} runs left out as evaluation text ({len(held)} held runs)")
