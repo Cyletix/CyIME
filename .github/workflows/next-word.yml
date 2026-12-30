@@ -10,7 +10,7 @@ jobs:
   eval:
     strategy:
       fail-fast: false
-      matrix: { model: [ r6-pro, dr5-pro ] }
+      matrix: { model: [ r7-pro, r6-pro ] }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
