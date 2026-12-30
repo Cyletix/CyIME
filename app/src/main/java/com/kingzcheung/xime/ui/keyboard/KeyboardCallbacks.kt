@@ -215,6 +215,7 @@ data class KeyboardCallbacks(
     val onClipboardSearchClose: (() -> Unit)? get() = clipboard.onClipboardSearchClose
     val onClipboardSearchSubmit: (() -> Unit)? get() = clipboard.onClipboardSearchSubmit
     val onClipboardSearchSelect: ((String) -> Unit)? get() = clipboard.onClipboardSearchSelect
+    val onClipboardSearchSplit: ((String) -> Unit)? get() = clipboard.onClipboardSearchSplit
     val onClipboardSearchImageSelect: ((com.kingzcheung.xime.clipboard.ClipboardImage) -> Unit)? get() = clipboard.onClipboardSearchImageSelect
     val onEmojiSearchOpen: (() -> Unit)? get() = clipboard.onEmojiSearchOpen
     val onEmojiSearchSelect: ((String) -> Unit)? get() = clipboard.onEmojiSearchSelect
@@ -451,6 +452,7 @@ data class ClipboardCallbacks(
     val onClipboardSearchClose: (() -> Unit)? = null,
     val onClipboardSearchSubmit: (() -> Unit)? = null,
     val onClipboardSearchSelect: ((String) -> Unit)? = null,
+    val onClipboardSearchSplit: ((String) -> Unit)? = null,
     val onClipboardSearchImageSelect: ((com.kingzcheung.xime.clipboard.ClipboardImage) -> Unit)? = null,
     /** 表情搜索：同一个搜索框（打开、关闭、回车同剪贴板搜索），[onEmojiSearchSelect] 上屏点中的表情。 */
     val onEmojiSearchOpen: (() -> Unit)? = null,

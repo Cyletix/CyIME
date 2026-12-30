@@ -4412,7 +4412,7 @@ internal fun pinChoice(callbacks: KeyboardCallbacks, cs: com.kingzcheung.xime.se
  * The composition is read here, so each key recomposes only this board, not the whole keyboard.
  */
 @Composable
-private fun ClipboardSearchResults(
+internal fun ClipboardSearchResults(
     clipboard: com.kingzcheung.xime.clipboard.ClipboardManager,
     candidateState: State<CandidateState>,
     t9: Boolean,
@@ -4435,7 +4435,8 @@ private fun ClipboardSearchResults(
         items, initialImages = false, expanded = false,
         onBack = {}, onQuickSend = {},
         onSelectText = { text -> callbacks.onClipboardSearchSelect?.invoke(text) },
-        onRemoveText = onRemoveText, onAddQuick = {}, onSplit = { _, _ -> },
+        onRemoveText = onRemoveText, onAddQuick = {},
+        onSplit = { text, _ -> callbacks.onClipboardSearchSplit?.invoke(text) },
         onImageSelect = { image -> callbacks.onClipboardSearchImageSelect?.invoke(image) },
         onImageShare = { _, _ -> }, onSystemPaste = {}, onPullRemote = null,
         onTranslateText = callbacks.onClipboardTranslate,

@@ -650,6 +650,7 @@ internal fun rememberImeKeyboardCallbacks(
                 onOpenTranslateSettings = { service.openTranslateSettings() },
                 onClipboardSearchClose = { service.closeClipboardSearch(openBoard = true) },
                 onClipboardSearchSubmit = { service.submitClipboardSearch() },
+                onClipboardSearchSplit = { text -> service.splitClipboardSearchResult(text) },
                 onClipboardSearchSelect = { text -> service.selectClipboardSearchResult(text, view) },
                 onEmojiSearchOpen = { service.openClipboardSearch(emoji = true) },
                 onEmojiSearchSelect = { emoji -> service.selectEmojiSearchResult(emoji) },

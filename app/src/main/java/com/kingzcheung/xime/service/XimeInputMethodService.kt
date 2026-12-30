@@ -2890,6 +2890,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (openBoard) keyboardViewModel.showOverlay(if (emoji) OverlayRoute.Emoji else OverlayRoute.Clipboard(0))
     }
 
+    /** 搜索时剪贴板面板已关闭。分词的返回和确认都要退回剪贴板（#1370）。 */
+    internal fun splitClipboardSearchResult(text: String) {
+        closeClipboardSearch(openBoard = false)
+        keyboardViewModel.showOverlay(OverlayRoute.SplitWords(text), initialBackStack = listOf(OverlayRoute.Clipboard(0)))
+    }
+
     /** Enter in the search bar: the keyboard goes away and the clipboard keeps showing the matches. */
     internal fun submitClipboardSearch() {
         // Emoji search has no board to hand the words to: Enter goes back to the emoji panel, like X.
