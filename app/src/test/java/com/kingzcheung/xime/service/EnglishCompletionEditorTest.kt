@@ -15,12 +15,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30, 34], application = Application::class)
 class EnglishCompletionEditorTest {
-    private val editor = EditText(ApplicationProvider.getApplicationContext())
+    /** 框里选中过的文字（空的不记）：有的网页一看到选中就让输入框失去焦点，键盘收起（#1374）。 */
+    private val selected = mutableListOf<String>()
+    private val editor = object : EditText(ApplicationProvider.getApplicationContext()) {
+        override fun onSelectionChanged(start: Int, end: Int) {
+            super.onSelectionChanged(start, end)
+            if (start != end) selected.add(text.toString().substring(minOf(start, end), maxOf(start, end)))
+        }
+    }
 
-    /** This editor publishes selection changes only when the outermost batch ends. */
+    /** This editor publishes selection changes only when the outermost batch ends, and ignores composing regions. */
     private open inner class DeferredSelection : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
         private var depth = 0
         private var pending: Pair<Int, Int>? = null
+
+        override fun setComposingRegion(start: Int, end: Int) = true
 
         override fun beginBatchEdit(): Boolean {
             depth++
@@ -127,6 +136,7 @@ class EnglishCompletionEditorTest {
         val host = editor.onCreateInputConnection(EditorInfo())!!
         val ignoresSelection = object : InputConnectionWrapper(host, false) {
             override fun setSelection(start: Int, end: Int) = true
+            override fun setComposingRegion(start: Int, end: Int) = true
         }
         assertFalse(ignoresSelection.commitEnglishCompletion("dont", "don't"))
         assertEquals("前dont后", editor.text.toString())
@@ -184,5 +194,72 @@ class EnglishCompletionEditorTest {
         assertEquals("at", editor.text.toString())
         assertEquals(1, editor.selectionStart)
         assertEquals(2, editor.selectionEnd)
+    }
+
+    @Test fun replacingAWordNeverSelectsTextInTheEditor() {
+        val host = TrackedInputConnection(editor.onCreateInputConnection(EditorInfo())!!)
+        for ((typed, choice) in listOf("vscode" to "vs code", "applepen" to "apple pen", "dont" to "don't", "iphone" to "iPhone")) {
+            editor.setText("前${typed}后")
+            editor.setSelection(1 + typed.length)
+            selected.clear()
+            assertTrue(host.commitEnglishCompletion(typed, choice))
+            assertEquals("前${choice}后", editor.text.toString())
+            assertEquals(1 + choice.length, editor.selectionStart)
+            assertEquals(1 + choice.length, editor.selectionEnd)
+            assertEquals(emptyList<String>(), selected)
+            assertEquals(choice, host.typed.text)
+            host.commitText("x", 1)
+            assertEquals("前${choice}x后", editor.text.toString())
+        }
+    }
+
+    /** 网页的输入框：读回来的字不带样式，看不出标没标上。 */
+    private open inner class WebPage : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+        override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) =
+            super.getExtractedText(request, flags)?.apply { text = text?.toString() }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? = null
+    }
+
+    @Test fun webPagesAreReplacedWithoutSelectingEither() {
+        val host = TrackedInputConnection(WebPage(), webText = { true })
+        editor.setText("前vscode后")
+        editor.setSelection(7)
+        selected.clear()
+        assertTrue(host.commitEnglishCompletion("vscode", "vs code"))
+        assertEquals("前vs code后", editor.text.toString())
+        assertEquals(8, editor.selectionEnd)
+        assertEquals(emptyList<String>(), selected)
+    }
+
+    @Test fun webPageThatIgnoresTheMarkKeepsOneCopyOfTheWord() {
+        val host = TrackedInputConnection(object : WebPage() {
+            override fun setComposingRegion(start: Int, end: Int) = true
+        }, webText = { true })
+        editor.setText("前vscode后")
+        editor.setSelection(7)
+        assertTrue(host.commitEnglishCompletion("vscode", "vs code"))
+        assertEquals("前vs code后", editor.text.toString())
+        assertEquals(8, editor.selectionStart)
+        assertEquals(8, editor.selectionEnd)
+    }
+
+    @Test fun unreadableMarkOutsideWebPagesFallsBackToSelecting() {
+        val host = TrackedInputConnection(WebPage())
+        editor.setText("前vscode后")
+        editor.setSelection(7)
+        selected.clear()
+        assertTrue(host.commitEnglishCompletion("vscode", "vs code"))
+        assertEquals("前vs code后", editor.text.toString())
+        assertEquals(8, editor.selectionEnd)
+        assertEquals(listOf("vscode"), selected.distinct())
+    }
+
+    @Test fun onlyBrowserFieldsCountAsWebPages() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT
+        assertTrue(isWebTextField(text or android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT))
+        assertTrue(isWebTextField(text or android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE))
+        assertTrue(isWebTextField(text or android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS))
+        assertFalse(isWebTextField(text))
+        assertFalse(isWebTextField(android.text.InputType.TYPE_NULL))
     }
 }

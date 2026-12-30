@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.service
 
+import android.text.InputType
 import android.text.Spanned
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
@@ -29,6 +30,7 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
 
             if (keepPrefix) return commitText(replacement.substring(expression.length), 1)
             val caret = window.startOffset + end
+            replaceMarked(host, expression, replacement, caret)?.let { return it }
             if (!setSelection(window.startOffset + start, caret)) return false
             // After releasing the batch, verify the absolute range too: another occurrence may be selected.
             fun expressionIsSelected(): Boolean {
@@ -63,3 +65,55 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
         }
     }.getOrDefault(false)
 }
+
+/**
+ * 把光标前的 [expression] 标成正在打的字，再上屏 [replacement] 换掉它；框里从头到尾没有选中过文字。
+ * 有的网页看到选中文字就弹自己的菜单、让输入框失去焦点，键盘跟着收起（微信公众号文章的评论框，#1374）。
+ *
+ * 不是每个输入框都理会「标成正在打的字」。不理会的话，上屏的字会接在原来的后面。所以标完读回来看：标上了才上屏；
+ * 看不出来就撤掉、返回 null，调用方照旧先选中再换。网页读不回这个标记，但网页内核都支持，直接用，上屏以后再核对一次。
+ */
+private fun InputConnection.replaceMarked(host: InputConnection, expression: String, replacement: String, caret: Int): Boolean? {
+    val start = caret - expression.length
+    if (!setComposingRegion(start, caret)) return null
+    val web = (this as? TrackedInputConnection)?.webText?.invoke() == true
+    if (!web && !host.isMarked(expression.length)) {
+        finishComposingText()
+        return null
+    }
+    // 原来的字要换掉了，不再算在这里打的；和先选中再换的那条路一样，从换上的字算起。
+    (this as? TrackedInputConnection)?.typed?.clear()
+    if (!commitText(replacement, 1)) {
+        finishComposingText()
+        return false
+    }
+    if (web && host.wroteAfter(expression, replacement, caret)) {
+        // 没理会标记，换上的字接在了后面：把前面原来的字删掉。
+        if (setSelection(start, caret) && commitText("", 1)) setSelection(start + replacement.length, start + replacement.length)
+    }
+    return true
+}
+
+/** 光标前正好 [length] 个字带着「正在打」的标记。 */
+private fun InputConnection.isMarked(length: Int): Boolean {
+    val flags = InputConnection.GET_TEXT_WITH_STYLES
+    val window = readSurroundingWindow(length, 0, flags)?.takeIf { it.startOffset >= 0 }
+        ?: getExtractedText(ExtractedTextRequest().apply { this.flags = flags }, 0) ?: return false
+    val text = window.text as? Spanned ?: return false
+    val end = window.selectionEnd
+    return text.getSpans(0, text.length, Any::class.java).any {
+        text.getSpanFlags(it) and Spanned.SPAN_COMPOSING != 0 && text.getSpanStart(it) == end - length && text.getSpanEnd(it) == end
+    }
+}
+
+/** 换上的字接在了原来的字后面：光标比原来还靠后一整个 [replacement]，前面两段连着。 */
+private fun InputConnection.wroteAfter(expression: String, replacement: String, caret: Int): Boolean {
+    val value = getExtractedText(ExtractedTextRequest(), 0) ?: return false
+    if (value.startOffset < 0 || value.startOffset + value.selectionEnd != caret + replacement.length) return false
+    return getTextBeforeCursor(expression.length + replacement.length, 0)?.toString() == expression + replacement
+}
+
+/** 浏览器内核的输入框都自报这两种之一（普通文字、邮箱）。 */
+internal fun isWebTextField(inputType: Int): Boolean = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+    (inputType and InputType.TYPE_MASK_VARIATION) in
+        setOf(InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)

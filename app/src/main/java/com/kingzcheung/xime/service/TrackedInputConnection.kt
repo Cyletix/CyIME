@@ -21,6 +21,8 @@ internal class TrackedInputConnection(
     private val onCommitted: (CharSequence) -> Unit = {},
     /** 删了字、剪切或粘贴：之后输入框空了，那是删空的，不是发出去了（[PreviousMessage] 清掉）。 */
     private val onErased: () -> Unit = {},
+    /** 网页里的输入框（浏览器内核自己报的），用的时候才问。 */
+    internal val webText: () -> Boolean = { false },
 ) : InputConnectionWrapper(base, false) {
     internal val memory = EditorTextMemory()
     /** 光标前哪些字是在这里打的（粘贴的、别人写的不算）。 */

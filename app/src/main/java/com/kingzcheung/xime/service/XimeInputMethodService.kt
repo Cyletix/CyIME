@@ -6388,6 +6388,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
                 },
                 onErased = PreviousMessage::clear,
+                webText = { isWebTextField(currentInputEditorInfo?.inputType ?: 0) },
             ).also {
                 it.removedBefore = trackedConnection?.removed
                 trackedConnection = it
