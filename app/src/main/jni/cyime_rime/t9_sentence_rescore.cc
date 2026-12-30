@@ -1653,6 +1653,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         return slips + (needs_fuzzy(sentence) && !needs_fuzzy(chosen) ? 1 : 0);
       };
       const bool chosen_fuzzy = needs_fuzzy(chosen);
+      // What the sentence model put first has the old typed choice's score and what it gained by; the typed choice may rise
+      // here, and is to pass that sentence's own score by the engine then.
+      if (near_choice && near_score > chosen_score && std::isfinite(lead_engine)) near_score = std::max(near_score, lead_engine);
       for (const auto& sentence : *sentences) {
         if (!corrected(sentence) || total(*sentence) - slip_margin * slips_of(sentence) <= chosen_score) continue;
         for (const auto& typed : TypedCounterparts(q, *sentence, sentence_graph)) {

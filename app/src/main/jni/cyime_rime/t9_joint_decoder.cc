@@ -3385,26 +3385,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (const auto& ranked : final) keys_sum = log_add(keys_sum, ranked.first);
       const T9Line* model_top = final.front().second.get();
       bool moved = false;
-      // The word chosen most on these keys, and what the long-run use (LearnedTextBonus) gave its line.
-      double most = 0, long_use = 0;
-      for (const auto& ranked : final) {
+      for (auto& ranked : final) {
         double picks = 0;
         for (const auto& entry : learned)
           if (entry->text == ranked.second->text && entry->code == ranked.second->code && spelled_word(entry))
             picks = std::max(picks, entry->choices);  // the choices made on these keys (learned_evidence.h, 5.)
         if (!(picks > 0)) continue;
         choices[ranked.second.get()] = picks;
-        if (picks > most) { most = picks; long_use = ranked.second->picked; }
-      }
-      for (auto& ranked : final) {
-        const auto chosen = choices.find(ranked.second.get());
-        if (chosen == choices.end()) continue;
-        // Between words chosen on these very keys the choices decide. The long-run use only grows and counts the same
-        // picks again: 够吗 picked thirty times had gained e^3 by it, and 后妈 had to be picked 17 times to lead again
-        // (2026-12-30). So a word chosen here is put on a level with the one chosen most as far as its choices come up
-        // to that one's: hardly by one pick (a habit does not fall to a single other choice), in full where they are even.
-        const double level = chosen->second / most * std::max(0.0, long_use - ranked.second->picked);
-        ranked.first = cyime::LearnedKeysScore(ranked.first + level, chosen->second, keys_sum, o.t9_learned_code_prior_);
+        ranked.first = cyime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_);
         moved = true;
       }
       if (moved) {
