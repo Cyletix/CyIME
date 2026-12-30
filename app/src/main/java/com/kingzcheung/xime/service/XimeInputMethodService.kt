@@ -5892,6 +5892,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private var typingInApp: String? = null
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        // 「贡献滑行轨迹」只收本应用输入框里滑的（见 GlideSampleRecorder.editorInOwnApp）。
+        com.kingzcheung.xime.glide.GlideSampleRecorder.editorInOwnApp = attribute?.packageName == packageName
         if (directBootLocked && !promoteFromDirectBootIfUnlocked("onStartInput")) {
             super.onStartInput(attribute, restarting)
             directBootInputView?.updateEditorInfo(attribute)
@@ -6899,6 +6901,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         EnterKeyAction.label(editorInfo.imeOptions, appSend = SettingsPreferences.isEnterSendsEnabled(this))
 
     override fun onFinishInput() {
+        com.kingzcheung.xime.glide.GlideSampleRecorder.editorInOwnApp = false
         if (directBootLocked) {
             super.onFinishInput()
             return
