@@ -8,6 +8,7 @@ import com.kingzcheung.xime.settings.PortableBackupIO
 import java.net.ServerSocket
 import java.net.InetAddress
 import kotlin.concurrent.thread
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Test
 import java.util.Calendar
 import java.util.TimeZone
@@ -126,5 +127,74 @@ class WebDavTest {
             assertTrue(requests.first().endsWith(doc))
             assertTrue(requests.last().startsWith("PROPFIND /CyIME/backups/ "))
         } finally { server.close() }
+    }
+
+    /** 只会按次序回话的服务器：记下每次请求的方法、路径和带没带账号。 */
+    private class Replies(private vararg val replies: String) : AutoCloseable {
+        private val socket = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+        val port: Int get() = socket.localPort
+        val seen: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
+        private val worker = thread(isDaemon = true) {
+            runCatching {
+                for (reply in replies) socket.accept().use { client ->
+                    val input = client.getInputStream().bufferedReader()
+                    val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                    val length = headers.firstOrNull { it.startsWith("Content-Length:", true) }?.substringAfter(':')?.trim()?.toInt() ?: 0
+                    val body = buildString { repeat(length) { append(input.read().toChar()) } }
+                    val account = if (headers.any { it.startsWith("Authorization:", true) }) " 带账号" else ""
+                    seen += headers.first().removeSuffix(" HTTP/1.1") + account + (if (body.isEmpty()) "" else " $body")
+                    client.getOutputStream().write(reply.toByteArray())
+                }
+            }
+        }
+        override fun close() { socket.close(); worker.join(2000) }
+    }
+
+    private fun reply(status: String, vararg headers: String, body: String = "") =
+        "HTTP/1.1 $status\r\nConnection: close\r\nContent-Length: ${body.toByteArray().size}\r\n" +
+            headers.joinToString("") { "$it\r\n" } + "\r\n" + body
+
+    @Test fun redirectOnTheSameServerKeepsTheMethodBodyAndAccount() {
+        Replies(reply("301 Moved Permanently", "Location: /dav/a.zip"), reply("204 No Content"),
+            reply("302 Found", "Location: /dav/b.zip"), reply("201 Created")).use { server ->
+            val base = "http://127.0.0.1:${server.port}"
+            val client = WebDavClient(WebDav.Config(base, "me", "secret"))
+            assertEquals(204, client.request("DELETE", "$base/a.zip").status)
+            assertEquals(201, client.request("PUT", "$base/b.zip", "zip".toByteArray()).status)
+            assertEquals(listOf("DELETE /a.zip 带账号", "DELETE /dav/a.zip 带账号",
+                "PUT /b.zip 带账号 zip", "PUT /dav/b.zip 带账号 zip"), server.seen.toList())
+        }
+    }
+
+    @Test fun redirectToAnotherServerNeverSendsTheAccountAndNeverPassesForDone() {
+        Replies(reply("200 OK", body = "zip")).use { other ->
+            val elsewhere = "Location: http://127.0.0.1:${other.port}/direct"
+            Replies(reply("302 Found", elsewhere), reply("302 Found", elsewhere), reply("302 Found", elsewhere)).use { server ->
+                val base = "http://127.0.0.1:${server.port}"
+                val client = WebDavClient(WebDav.Config(base, "me", "secret"))
+                assertThrows(DavException::class.java) { client.request("DELETE", "$base/a.zip") }
+                assertThrows(DavException::class.java) { client.request("PUT", "$base/a.zip", ByteArray(1)) }
+                assertTrue(other.seen.isEmpty())
+                assertEquals("zip", client.request("GET", "$base/a.zip").text)
+                assertEquals(listOf("GET /direct"), other.seen.toList())
+            }
+        }
+    }
+
+    @Test fun endlessRedirectIsReportedNotTakenAsSuccess() {
+        val again = reply("301 Moved Permanently", "Location: /a.zip")
+        Replies(*Array(6) { again }).use { server ->
+            val base = "http://127.0.0.1:${server.port}"
+            assertEquals(301, WebDavClient(WebDav.Config(base, "", "")).request("DELETE", "$base/a.zip").status)
+        }
+    }
+
+    @Test fun accountFollowsOnlyToTheSameServerOrItsHttps() {
+        fun same(from: String, to: String) = sameServer(from.toHttpUrl(), to.toHttpUrl())
+        assertTrue(same("http://nas.example:5005/dav/", "https://nas.example:5006/dav/"))
+        assertTrue(same("https://nas.example/dav", "https://nas.example/dav/"))
+        assertFalse(same("https://nas.example/", "http://nas.example/"))
+        assertFalse(same("https://nas.example/", "https://nas.example:8443/"))
+        assertFalse(same("http://nas.example/", "https://other.example/"))
     }
 }

@@ -462,7 +462,7 @@ class QuickPhraseStore internal constructor(
     // ---- 同步到「我的短语」custom_phrase.txt ----
 
     /** 一处要同步到「我的短语」的改动：去掉 old（有的话），加上 new（有的话）。 */
-    private data class PersonalDictChange(val oldText: String?, val oldCode: String, val newText: String?, val newCode: String)
+    internal data class PersonalDictChange(val oldText: String?, val oldCode: String, val newText: String?, val newCode: String)
 
     private fun syncPersonalDictAsync(oldText: String?, oldCode: String, newText: String?, newCode: String) =
         syncPersonalDictAsync(listOf(PersonalDictChange(oldText, oldCode, newText, newCode)))
@@ -479,21 +479,7 @@ class QuickPhraseStore internal constructor(
             runCatching {
                 var changed = false
                 PersonalDictManager.editCustomPhrases(ctx, null) { current ->
-                    val entries = current.toMutableList()
-                    for (c in changes) {
-                        if (!c.oldText.isNullOrEmpty() && c.oldCode.isNotEmpty()) {
-                            val encodedOld = PhraseLineBreaks.stored(c.oldText)
-                            if (entries.removeAll { it.code == c.oldCode && (it.word == c.oldText || it.word == encodedOld) }) changed = true
-                        }
-                        if (!c.newText.isNullOrEmpty() && c.newCode.isNotEmpty()) {
-                            val encodedNew = PhraseLineBreaks.stored(c.newText)
-                            if (entries.none { it.code == c.newCode && (it.word == c.newText || it.word == encodedNew) }) {
-                                entries.add(DictEntry(encodedNew, c.newCode, null))
-                                changed = true
-                            }
-                        }
-                    }
-                    if (changed) entries else current
+                    syncedPhrases(current, changes, _state.value.items).also { changed = it != current }
                 }
                 if (changed) PersonalDictManager.applyCustomPhrases(ctx, null)
             }.onFailure { Log.w(TAG, "sync custom_phrase failed", it) }
@@ -557,6 +543,25 @@ class QuickPhraseStore internal constructor(
                 File(context.applicationContext.filesDir, FILE_NAME),
                 context.applicationContext,
             ).also { instance = it }
+        }
+
+        /** 「我的短语」照 [changes] 改完是什么样；[kept] 是常用语里现在有的。 */
+        internal fun syncedPhrases(current: List<DictEntry>, changes: List<PersonalDictChange>, kept: List<QuickPhraseItem>): List<DictEntry> {
+            val entries = current.toMutableList()
+            for (c in changes) {
+                if (!c.oldText.isNullOrEmpty() && c.oldCode.isNotEmpty()) {
+                    val encodedOld = PhraseLineBreaks.stored(c.oldText)
+                    // 别的分组还留着一模一样的一条：快捷码照旧要用，不从「我的短语」里去掉。
+                    if (kept.none { it.code == c.oldCode && PhraseLineBreaks.stored(it.text) == encodedOld })
+                        entries.removeAll { it.code == c.oldCode && (it.word == c.oldText || it.word == encodedOld) }
+                }
+                if (!c.newText.isNullOrEmpty() && c.newCode.isNotEmpty()) {
+                    val encodedNew = PhraseLineBreaks.stored(c.newText)
+                    if (entries.none { it.code == c.newCode && (it.word == c.newText || it.word == encodedNew) })
+                        entries.add(DictEntry(encodedNew, c.newCode, null))
+                }
+            }
+            return entries
         }
 
         internal fun cleanGroupName(name: String): String = name.filterNot { it.isISOControl() }.trim()
