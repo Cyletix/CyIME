@@ -131,7 +131,7 @@ internal class WebDavClient(private val config: WebDav.Config, private val http:
             return builder.method(method, requestBody).build()
         }
         return try {
-            followed(url.toHttpUrl(), method, ::build).use { response ->
+            http.newCall(build(url.toHttpUrl(), true)).execute().use { response ->
                 val bytes = if (maxBytes == null) response.body.bytes() else {
                     val source = response.body.source()
                     require(response.body.contentLength() <= maxBytes && !source.request(maxBytes + 1L)) {
@@ -217,7 +217,7 @@ internal class WebDavClient(private val config: WebDav.Config, private val http:
     companion object {
         val sharedClient: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(120, TimeUnit.SECONDS).followRedirects(false).build()  // 跳转见 followed
+                .writeTimeout(120, TimeUnit.SECONDS).followRedirects(true).build()  // 跳转见 followed
         }
         private const val MAX_REDIRECTS = 5
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
