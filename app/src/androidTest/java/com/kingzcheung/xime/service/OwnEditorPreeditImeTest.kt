@@ -110,8 +110,21 @@ class OwnEditorPreeditImeTest {
         onMain { ToolPanelEditTextHolder.editText!!.setText("开会") }
         waitFor("搜到那一条", 10_000) { onScreen(record) != null }
         SystemClock.sleep(800)
-        touch(onScreen(record)!!, 900)
-        waitFor("长按菜单", 5_000) { onScreen("分词") != null }
+        // 刚装好的第一遍里长按过一次没弹菜单（52697561291）：没弹就截图记下、再按，按了几次写进日志。
+        var presses = 0
+        while (onScreen("分词") == null && presses < 3) {
+            val spot = onScreen(record)!!
+            presses++
+            touch(spot, 900)
+            val limit = SystemClock.uptimeMillis() + 2_500
+            while (onScreen("分词") == null && SystemClock.uptimeMillis() < limit) SystemClock.sleep(50)
+            if (onScreen("分词") == null) {
+                Log.i(TAG, "RESULT 长按第 $presses 次没弹菜单 spot=$spot now=${onScreen(record)}")
+                images.clear(); log("长按 $presses", shot(), spot); images.forEach { Log.i(TAG, it) }
+            }
+        }
+        Log.i(TAG, "RESULT 长按 $presses 次弹出菜单")
+        waitFor("长按菜单", 1_000) { onScreen("分词") != null }
         SystemClock.sleep(400)
         touch(onScreen("分词")!!, 60)
         SystemClock.sleep(1500)
