@@ -1386,8 +1386,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto& path = paths[item.first];
       bool extra = false;
       const bool chosen = !listed_too_text.empty() && path.sentence.text() == listed_too_text;
-      const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0) ||
-                              position == untaught_at;
+      const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0) || position == untaught_at;
       if (!listed_too_text.empty() && !chosen) {
         closed = closed || (!kept_vowel && !sentences->empty() && !displayed.count(listed_too_text) &&
                             (total < o.t9_more_sentences_min_keys_ || far_behind(item.first) ||

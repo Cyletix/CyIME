@@ -214,8 +214,10 @@ TEST(MenuLikelihood, NineKeysLeaveOutASentenceFarBehind) {
   EXPECT_NE(decoder.find("return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);"),
             std::string::npos);
   EXPECT_NE(decoder.find("if (!sentences->empty() && !extra && far_behind(item.first)) break;"), std::string::npos);
-  // A pre-pause #1 sentence displaced by pause reranking stays in the menu and is not dropped by far_behind.
-  EXPECT_NE(decoder.find("const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0);"),
+  // A pre-pause #1 sentence displaced by pause reranking stays in the menu and is not dropped by far_behind; so does the
+  // sentence that would lead had nothing been picked, behind the first (T9Path::untaught, 2026-12-30).
+  EXPECT_NE(decoder.find("const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0) || "
+                         "position == untaught_at;"),
             std::string::npos);
   // Words in a row keep the first place over a likelier dictionary word only when the model clearly prefers them.
   EXPECT_NE(decoder.find("if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >"), std::string::npos);
