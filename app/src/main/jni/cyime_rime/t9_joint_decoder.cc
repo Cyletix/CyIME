@@ -485,6 +485,9 @@ struct T9Path {
   // The first sentence leads by what was picked, and the one above is to be looked for in a pause: one is asked for while
   // typing where nothing else asks for one (T9WantRefinement), and the keys made then are made again in it (T9DecodeJoint).
   bool wants_untaught = false;
+  // That pause was asked for by this alone (nothing else asked for one): the initials (T9PreferShorthand) leave the
+  // first as it is in it, as typing does; the pause is there for the second only.
+  bool untaught_asked = false;
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -1107,6 +1110,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   const auto& syllables = wide_slips ? every_tap : q.syllables;
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
+  bool untaught_asked = false;  // T9Path::untaught_asked, of the keys made before for this pause
   bool found_by_search = false;
   bool slips_searched = false, slips_partial = false;  // the same for the search through slips
   bool search_partial = false;  // the wider pass was wanted and did not finish: not cached, the next pause tries again
@@ -1193,7 +1197,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (o.t9_joint_ && !shorthand && o.t9_shorthand_word_ >= 0 && T9InPause()) {
       searched.weights.clear();
-      searched.held = !paths.empty() && (paths.front().pinned || paths.front().learned_whole || paths.front().displaced ||
+      searched.held = !paths.empty() && (untaught_asked || paths.front().pinned || paths.front().learned_whole || paths.front().displaced ||
                                          paths.front().choices > 0);
       for (const auto& path : paths) searched.weights.emplace(path.sentence.text(), path.sentence.entry().weight);
     }
@@ -1623,16 +1627,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Where the sentence without the picks is still to be looked for (T9Path::wants_untaught), the pause asked for it makes
     // these keys again: that is where it is looked for (below). Typing gave the same; what it found is kept for the keys then.
     const bool wants_untaught = paths && std::any_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.wants_untaught; });
+    const bool has_untaught = paths && std::any_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.untaught; });
+    untaught_asked = paths && std::any_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.untaught_asked; });
     // (Not where a commit waits for the pause, T9RefinementAwaited: it takes the first, which is the same.)
-    if (paths && wants_untaught && T9InPause() && !T9RefiningSentences() && !T9RefinementAwaited() &&
-        std::none_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.untaught; }))
+    if (paths && wants_untaught && !has_untaught && T9InPause() && !T9RefiningSentences() && !T9RefinementAwaited())
       paths = nullptr;
     if (paths) {
       T9_WORK_COUNT(joint_cache_hits);
       for (const auto& path : *paths) if (path.searched) searched.sentences.push_back(path.sentence.text());
       restore(*paths);
       if (searching) T9SentencesKept();
-      if (wants_untaught && !T9InPause() && T9SentenceRefinementState() == 0) T9WantRefinement();
+      // (Not once it is found: the refresh after the pause comes here, and a space would then wait for one more.)
+      if (wants_untaught && !has_untaught && !T9InPause() && T9SentenceRefinementState() == 0) T9WantRefinement();
       return !sentences->empty();
     }
   }
@@ -3794,14 +3800,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     });
     if (places.size() > 2) places.resize(2);
     const bool spelt = !top.corrected && top.matched_length + 1e-9 >= static_cast<double>(total);
-    if (spelt && !places.empty()) {
+    // Four characters at least, as the sentence model reads them (T9RequestSentenceScores).
+    const bool readable = cyime::SafeDistance(top.text.begin(), top.text.end()) >= 4;
+    if (spelt && readable && !places.empty()) {
+      const bool ask = !T9InPause() && T9SentenceRefinementState() == 0;
       for (auto& path : paths)
-        if (!path.border && path.sentence.text() == top.text) path.wants_untaught = true;
-      if (!T9InPause() && T9SentenceRefinementState() == 0) T9WantRefinement();
+        if (!path.border && path.sentence.text() == top.text) {
+          path.wants_untaught = true;
+          path.untaught_asked = ask || untaught_asked;
+        }
+      if (ask) T9WantRefinement();
     }
     // A pause that only looks has no search, and no time of one to keep to: what stops it is a key.
     const bool in_time = T9RefiningSentences() ? T9SearchHasTime() : T9InPause();
-    if (spelt && !places.empty() && in_time && !T9RefinementAwaited() && !T9KeyCame()) {
+    if (spelt && readable && !places.empty() && in_time && !T9RefinementAwaited() && !T9KeyCame()) {
       const T9TimeAside aside;
       auto led = New<Sentence>(q.translator->language());
       for (const T9Line* word : words) led->Extend(*word->entry, word->end, word->score);
@@ -3878,6 +3890,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (std::isfinite(value) && value > best) { best = value; untaught_sentence = others[j - 1]; }
         }
       }
+      // Looked for to the end and none found: the next pause on these keys need not make them again (the cache above).
+      if (!untaught_sentence && !T9KeyCame())
+        for (auto& path : paths) path.wants_untaught = false;
     }
   }
   if (untaught_sentence) {
