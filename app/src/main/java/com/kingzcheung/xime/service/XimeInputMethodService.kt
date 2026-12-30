@@ -2948,6 +2948,16 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         textCommit.selectClipboardItem(text)
     }
 
+    /**
+     * 搜索结果长按「分词」（#1370：以前点了没反应）。分词面板和剪贴板是同一层，搜索开着时没有这一层，先收起搜索；
+     * 搜的词留给剪贴板，分词面板按返回就回到这些结果。
+     */
+    internal fun splitClipboardSearchResult(text: String) {
+        if (text.isBlank()) return
+        closeClipboardSearch(openBoard = true, keepQuery = true)
+        keyboardViewModel.pushOverlay(OverlayRoute.SplitWords(text))
+    }
+
     /** 正对着键盘自己的框（翻译栏、剪贴板搜索）说话时把框关了：这次语音跟着结束，后面的字不再写进关掉的框。 */
     private fun stopVoiceForClosedEditor(box: android.widget.EditText?) {
         if (box == null || voiceTarget.editor !== box || !(uiState.value.isVoiceMode || voiceRecordingStarted)) return
@@ -6043,6 +6053,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
         val previousDeletionRecovery = candidateState.value.deletionRecovery
         val previousCommittedBeforeDelete = predictionManager.lastCommittedText
+        // 上屏引起的重启（AssociationRestart）：显示着的联想，和还在等的（请求发出去了，或者上屏后还没轮到发）。
+        val previousAssociations = candidateState.value.let {
+            // 上屏以后收起编码要再等一次 Main，联想可能先到：编码还挂着也算，打了新的字母联想自己会清。
+            if (it.pendingEnglishText.isNotEmpty() || it.isDeletionRecovery) emptyList()
+            else it.associationCandidates }
+        val predictionWaiting = predictionManager.transitionPending.value
         predictionManager.clearCommittedText()
         // 换了输入框（QQ 收起键盘后再点回草稿）：上一个输入框里还没回来的联想、按下退格时留的「在等联想」一并作废。
         // 不作废的话，回来后的第一下退格会被当成「取消联想」吞掉，看起来就是要按两下（用户 11-02）。同一输入框重启不动。
@@ -6135,9 +6151,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
         clipboardBarObserver.update(imeWindowShown, ::clipboardManager.isInitialized)
         if (previousDeletionRecovery.isNotEmpty() && sameField) {
-            val liveBefore = ((if (AndroidPlatform.initialSurroundingText)
-                attribute?.getInitialTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) else null)
-                ?: runCatching { startConnection?.getTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) }.getOrNull())?.toString()
+            val liveBefore = initialTextBefore(attribute, startConnection)
             if (DeletionRecovery.keepAcrossSameFieldRestart(
                     sameField = sameField,
                     secretOrTerminal = editorSecret || TerminalEditor.active,
@@ -6158,6 +6172,17 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     if (sessionOwner == uiState.value.inputSessionId) keyRouter.dismissDeletionRecovery(previousDeletionRecovery)
                 }, DeletionRecovery.VISIBLE_MS)
             }
+        } else if (AssociationRestart.keeps(sameField, wanted = previousAssociations.isNotEmpty() || predictionWaiting,
+                secretOrTerminal = editorSecret || TerminalEditor.active || uiState.value.isAsciiMode,
+                selStart = attribute?.initialSelStart ?: -1, selEnd = attribute?.initialSelEnd ?: -1,
+                known = previousCommittedBeforeDelete, live = initialTextBefore(attribute, startConnection)) &&
+            candidateState.value.smsVerificationCode == null) {
+            predictionManager.replaceCommittedText(previousCommittedBeforeDelete)
+            // 刚复制的内容打字前已经给过了，不因为重启又占回候选栏。
+            candidateState.value = CandidateState(associationCandidates = if (predictionWaiting) emptyList() else previousAssociations)
+            // 请求已经发出去的，回来照样显示；还没轮到发的，那一次只认重启前的输入，这里替它发。
+            if (predictionWaiting && !predictionManager.hasPendingPrediction)
+                getPredictionFromPlugin(previousCommittedBeforeDelete, reservedPredictionWhole, reservedPredictionChained)
         }
 
         // 引擎准备（换方案、读方案列表、恢复开关，平板每次 150–340 ms）等键盘真弹出来再做：键盘收着时每换一次应用
@@ -6175,6 +6200,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         adoptInlineHandoff(attribute)
         tryCommitPendingOcrText(attribute)
     }
+
+    /** 开始输入时光标前的字：系统随 EditorInfo 带来的那份，没有就问输入框。 */
+    private fun initialTextBefore(attribute: EditorInfo?, connection: InputConnection?): String? =
+        ((if (AndroidPlatform.initialSurroundingText)
+            attribute?.getInitialTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) else null)
+            ?: runCatching { connection?.getTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) }.getOrNull())?.toString()
 
     private suspend fun collectClipboardSuggestions() {
         combine(clipboardManager.clipboardItems, clipboardManager.verificationCode, clipboardManager.images.preview) { _, _, _ -> Unit }.collect {
@@ -7868,6 +7899,17 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     internal fun isSecretEditor(): Boolean = editorSecret
 
+    /** 声明成 TYPE_NULL、其实是文本框的（[TerminalEditor.predictsLikeTextBox]）；每次输入问一次宿主，记住。主线程用。 */
+    private var untypedTextBox: Pair<Long, Boolean>? = null
+    private fun isUntypedTextBox(): Boolean {
+        if (!isTerminalEditor()) return false
+        val session = uiState.value.inputSessionId
+        untypedTextBox?.let { (known, box) -> if (known == session) return box }
+        val ic = currentInputConnection ?: return false
+        return TerminalEditor.predictsLikeTextBox(currentInputEditorInfo?.inputType ?: return false, ic)
+            .also { untypedTextBox = session to it }
+    }
+
     /**
      * 整句的前文：光标前 [SENTENCE_CONTEXT_CHARS] 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
      * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
@@ -8707,6 +8749,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         return result
     }
 
+    /** 最近一次上屏登记的联想要不要按整段、连着选的算；重启输入时替它发请求用（[AssociationRestart]）。只在主线程用。 */
+    private var reservedPredictionWhole = false
+    private var reservedPredictionChained = false
+
     /** [chained]: [text] 是选中的联想词，接着出的联想要够有把握才出（[continuesAssociationChain]）。 */
     internal fun commitTextAndPredict(text: String, isPaste: Boolean, allowPrediction: Boolean = true,
         caret: CommitCaret = CommitCaret.NONE, chained: Boolean = false): TextCommitResult {
@@ -8715,7 +8761,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
-        if (isSecretEditor() || editorInputPolicy.directInput) return result
+        if (isSecretEditor() && !isUntypedTextBox() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
             predictionManager.invalidatePendingPredictions()
             candidateState.value = candidateState.value.copy(associationCandidates = emptyList(), pendingEnglishText = "")
@@ -8725,6 +8771,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val predictionAdmission = inputReadiness.ticket()
             val predictionEditor = uiState.value.inputSessionId
             val predictionRevision = predictionManager.reservePrediction()
+            reservedPredictionWhole = endsWithWholeWord(text)
+            reservedPredictionChained = chained
             mainHandler.post {
                 if (predictionAdmission != null && inputReadiness.accepts(predictionAdmission) &&
                     uiState.value.inputSessionId == predictionEditor && !uiState.value.isAsciiMode &&
@@ -8821,7 +8869,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             (connection as? TrackedInputConnection)?.typed?.clear()
         }
         if (inlineComposition.text != null) inlineComposition.ended()
-        if (isSensitive || isSecretEditor()) return TextCommitResult.ACCEPTED_HOST
+        if (isSensitive) return TextCommitResult.ACCEPTED_HOST
+        if (isSecretEditor()) {
+            // 没说自己是什么框的文本框只记联想用的前文，别的（学习、统计、插件）照旧不做。
+            if (isChineseMode && isUntypedTextBox()) predictionManager.committedToEditor(delivered,
+                runCatching { connection.getTextBeforeCursor(25, 0)?.toString() }.getOrNull())
+            return TextCommitResult.ACCEPTED_HOST
+        }
         pluginEvents.onTextCommitted(delivered, isPaste)
         // 选词记录里「前面的字」只认在这里打过的（见 RimeEngine.noteTypedText）。
         if (!isPaste && !com.kingzcheung.xime.settings.IncognitoState.active) runCatching { rimeEngine.noteTypedText(delivered) }

@@ -99,6 +99,44 @@ class OwnEditorPreeditImeTest {
         } finally { SettingsPreferences.setJapaneseDirectKanaEnabled(context, before) }
     }
 
+    /** 搜剪贴板，长按一条结果点「分词」：打开分词面板，返回还是这些结果（#1370：以前点了没反应）。 */
+    @Test fun splittingASearchResultOpensTheSplitPanel() = withKeyboard(emptyList()) {
+        val record = "明天下午三点开会"
+        onMain { service.clipboardManager.addItem(record); service.openClipboardSearch() }
+        waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
+        onMain { ToolPanelEditTextHolder.editText!!.setText("开会") }
+        waitFor("搜到那一条", 10_000) { onScreen(record) != null }
+        SystemClock.sleep(800)
+        touch(onScreen(record)!!, 900)
+        waitFor("长按菜单", 5_000) { onScreen("分词") != null }
+        SystemClock.sleep(400)
+        touch(onScreen("分词")!!, 60)
+        SystemClock.sleep(1500)
+        fun route() = (service.keyboardViewModel.page.value as? com.kingzcheung.xime.keyboard.KeyboardPage.Overlay)?.route
+        Log.i(TAG, "RESULT 搜索结果点分词 route=${route()} search=${service.uiState.value.clipboardSearchVisible}")
+        assertEquals("分词面板", com.kingzcheung.xime.keyboard.OverlayRoute.SplitWords(record), route())
+        assertTrue("搜索收起来了", !service.uiState.value.clipboardSearchVisible)
+        onMain { service.keyboardViewModel.backFromOverlay() }
+        waitFor("回到搜到的那一条", 5_000) { onScreen(record) != null }
+        assertEquals("搜的词还在", "开会", service.clipboardManager.boardQuery.value)
+        onMain { service.keyboardViewModel.closeOverlay() }
+        SystemClock.sleep(400)
+    }
+
+    private fun onScreen(label: String): Rect? = instrumentation.uiAutomation.windows.firstNotNullOfOrNull { window ->
+        window.root?.let { find(it, label) }?.let { node -> Rect().also(node::getBoundsInScreen) } }
+
+    private fun touch(spot: Rect, hold: Long) {
+        val at = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(at, SystemClock.uptimeMillis(), action, spot.exactCenterX(), spot.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            instrumentation.uiAutomation.injectInputEvent(event, true)
+            event.recycle()
+            if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(hold)
+        }
+    }
+
     /** 关掉编辑框会回到剪贴板面板，再退回按键。 */
     private fun closeEditor() {
         onMain { service.keyboardCallbacks!!.onHideQuickSendForm!!.invoke() }
