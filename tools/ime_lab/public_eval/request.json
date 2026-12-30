@@ -1,89 +1,61 @@
 {
- "half": "final",
- "shards": 13,
- "list": 13,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
- "touch": [
+ "learn": 1200,
+ "schemas": "pinyin_14jian",
+ "shards": 6,
+ "sets": [
   {
-   "schema": "double_pinyin_flypy",
-   "mode": "drop",
-   "every": 12
+   "cases": "cases.tsv",
+   "half": "final",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
   },
   {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "drop",
-   "every": 12
+   "cases": "stream-cases.tsv",
+   "half": "kd-film",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
   },
   {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra",
-   "every": 12
+   "cases": "stream-cases.tsv",
+   "half": "kd-music",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
   },
   {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "extra",
-   "every": 12
+   "cases": "stream-cases.tsv",
+   "half": "kd-travel",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
   },
   {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 12
+   "cases": "stream-cases.tsv",
+   "half": "shop",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
   },
   {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "swap",
-   "every": 12
+   "cases": "stream-cases.tsv",
+   "half": "review",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
   }
  ],
  "runs": [
   {
-   "tag": "base",
-   "ref": "d15250c285fb560af0250795286f52221a99be39",
+   "tag": "old",
+   "ref": "c346131aa494359bb41a6c8fb414aafeff65075b",
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   },
   {
-   "tag": "on",
-   "ref": "HEAD",
+   "tag": "new",
+   "ref": "f5b3e26a96557d3658a9382f54a5e44540222e2b",
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   }
+ ],
+ "pairs": [
+  [
+   "old",
+   "new"
+  ]
  ]
 }
