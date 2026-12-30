@@ -1,0 +1,12 @@
+{
+ "engine_run": 52749767358,
+ "base": "t9_rerank-r7-pro.onnx",
+ "ngram": "t9_ngram-v11b-67m-v3.c3.lm",
+ "cases": "life-cases.tsv",
+ "tune_every": 1,
+ "final_every": 1,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "models": ["Qwen/Qwen2.5-0.5B", "Qwen/Qwen2.5-1.5B"],
+ "top": 16,
+ "minutes": 90
+}
