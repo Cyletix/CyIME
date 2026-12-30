@@ -14,6 +14,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -198,6 +199,93 @@ double FuzzyCost(const SyllableGraph& graph, const Code& code, const vector<doub
   }
   const auto end = reached.find(target);
   return end == reached.end() ? std::numeric_limits<double>::infinity() : end->second;
+}
+
+// A word that is there only because it was picked (洗完还没敢, picked as one piece): the dictionary does not list it.
+bool OnlyLearned(const DictEntry& word) {
+  return word.commit_count > 0 && !cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus);
+}
+
+// The sentences that differ from `led` in one word learning put there (`word`, by its place in `led`): the letters of
+// that word, alone or with the word before or after it, read as up to five other dictionary words. What was learned
+// weighs in the sentence graph too, so the sentence a new install puts first is often not among those the choice is
+// made from (2026-12-30: 40 of 56 that were gone from the menu): it is made here again. The likeliest first, by the
+// dictionary's own weights (what was picked left out).
+vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word) {
+  vector<an<Sentence>> result;
+  if (!graph || !q.translator || led.start() != q.start) return result;
+  const auto& words = led.components();
+  const auto& lengths = led.word_lengths();
+  if (word >= words.size() || lengths.size() != words.size()) return result;
+  vector<size_t> at{0};
+  for (size_t length : lengths) at.push_back(at.back() + length);
+  constexpr double kWordCost = -13.815510557964274;  // as TypedCounterparts
+  const auto own_weight = [](const DictEntry& entry) { return entry.weight - std::max(0.0, entry.evidence_bonus); };
+  const auto over = [&](size_t from, size_t to, size_t most) {
+    vector<const DictEntry*> found;
+    const auto a = graph->find(static_cast<int>(from));
+    if (a == graph->end()) return found;
+    const auto b = a->second.find(static_cast<int>(to));
+    if (b == a->second.end()) return found;
+    for (const auto& entry : b->second) {
+      if (OnlyLearned(*entry) || q.IsCorrection(entry->code, to, from)) continue;
+      found.push_back(entry.get());
+      if (found.size() >= most) break;
+    }
+    return found;
+  };
+  using Words = vector<std::pair<const DictEntry*, size_t>>;
+  struct Option { double weight; size_t first, last; Words words; };
+  vector<Option> options;
+  const auto stretch = [&](size_t first, size_t last) {
+    const size_t from = at[first], to = at[last];
+    double old = 0;
+    for (size_t k = first; k < last; ++k) old += own_weight(words[k]) + kWordCost;
+    size_t tried = 0;
+    Words path;
+    std::function<void(size_t, double)> walk = [&](size_t pos, double weight) {
+      if (pos == to) { options.push_back({weight - old, first, last, path}); return; }
+      const auto a = graph->find(static_cast<int>(pos));
+      if (path.size() == 5 || a == graph->end()) return;
+      // The longest words first: the walk stops after so many steps, and what a stretch reads as in few words is likelier.
+      for (auto next = a->second.rbegin(); next != a->second.rend(); ++next) {
+        const size_t end = static_cast<size_t>(next->first);
+        if (end > to) continue;
+        for (const DictEntry* entry : over(pos, end, path.empty() && end == to ? 6 : 2)) {
+          if (++tried > 400) return;
+          path.emplace_back(entry, end);
+          walk(end, weight + own_weight(*entry) + kWordCost);
+          path.pop_back();
+        }
+      }
+    };
+    walk(from, 0);
+  };
+  stretch(word, word + 1);
+  if (word > 0) stretch(word - 1, word + 1);
+  if (word + 1 < words.size()) stretch(word, word + 2);
+  std::stable_sort(options.begin(), options.end(), [](const Option& x, const Option& y) { return x.weight > y.weight; });
+  std::set<string> seen{led.text()};
+  for (const auto& option : options) {
+    auto sentence = New<Sentence>(q.translator->language());
+    const double weight = led.weight() + option.weight;
+    for (size_t i = 0; i < words.size();) {
+      if (i == option.first) {
+        for (const auto& item : option.words) sentence->Extend(*item.first, item.second, weight);
+        i = option.last;
+        continue;
+      }
+      sentence->Extend(words[i], at[i + 1], weight);
+      ++i;
+    }
+    if (!seen.insert(sentence->text()).second) continue;
+    sentence->Offset(q.start);
+    sentence->set_syllabifier(q.syllabifier);
+    sentence->set_quality(led.quality());
+    result.push_back(sentence);
+    if (result.size() >= 16) break;
+  }
+  return result;
 }
 
 // The typed sentences nearest to a corrected one (2026-11-29): each run of corrected words is replaced by words the
@@ -566,6 +654,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   auto corrected = [&](const an<Sentence>& sentence) {
     return q.enable_correction && q.IsCorrection(sentence->code(), sentence->end() - q.start);
   };
+  // What the user typed before may put another sentence first than a new install does (数字 picked three times, then
+  // 顺着 read as 数字). The one that would lead without it stays second, whichever rule below ends the menu: one tap,
+  // not a sentence to put together again. Only while the sentence learning put first still leads.
+  struct KeepUntaught {
+    deque<an<Sentence>>* list;
+    an<Sentence> taught, untaught;
+    ~KeepUntaught() {
+      if (!untaught || list->empty() || list->front()->text() != taught->text()) return;
+      list->erase(std::remove_if(list->begin() + 1, list->end(),
+                                 [&](const an<Sentence>& s) { return s->text() == untaught->text(); }), list->end());
+      list->insert(list->begin() + 1, untaught);
+    }
+  } keep_untaught{sentences, nullptr, nullptr};
   // The reading through several slips (`fixes`, below) goes before what the other rules put first, however they end:
   // what led while typing, itself perhaps a correction, follows it and does not vanish from the menu at the pause.
   struct PutFirst {
@@ -971,6 +1072,34 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
              learned_share * learned_bonus(sentence) + context_bonus(sentence);
     };
+    // A word learning speaks for by less than this is not given back (KeepUntaught): it would have stood there anyway.
+    // A word only learning made is always given back: without it there is no such word to compare.
+    constexpr double kTaughtEnough = 0.3, kTaughtWhole = 5.0;
+    // What learning puts into `total` word by word, and into the comparison with the built sentences when `is_built`
+    // (KeepUntaught).
+    auto taught_words = [&](const Sentence& sentence, bool is_built) {
+      vector<double> parts;
+      string before = learned_before;
+      int32_t prev = ::T9NgramModel::kUnseen;
+      for (const auto& word : sentence.components()) {
+        const Read read = word_read(word.text);
+        double part = (rime_weight + (is_built ? built_rime_weight : 0.0)) * std::max(0.0, word.evidence_bonus);
+        if (learned_share > 0 && learned_prior > 0 && word.evidence_bonus > 0 && read.id != ::T9NgramModel::kUnseen)
+          part += learned_share * cyime::LearnedTextBonus(word.evidence_bonus, word.evidence / learned_prior,
+                                                          std::max(read.modern, ngram->LogProb(::T9NgramModel::kUnseen, read.id)));
+        if (learned_context) {
+          if (const auto where = learned_context->At(before))
+            part += cyime::LearnedContext::Bonus(
+                where, word.text,
+                std::exp(std::max(read.modern, read.id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(prev, read.id))));
+          before += word.text;
+        }
+        prev = read.id;
+        if (OnlyLearned(word)) part = std::max(part, kTaughtWhole);
+        parts.push_back(part);
+      }
+      return parts;
+    };
     deque<an<Sentence>> pool;
     for (const auto& sentence : *sentences)
       if (!corrected(sentence)) pool.push_back(sentence);
@@ -1155,7 +1284,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
             // What the user typed after the same characters, for the sentence model too (learned_characters.h).
+            vector<double> taught_neural = neural;
             T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+            for (size_t j = 0; j < neural.size(); ++j) taught_neural[j] = neural[j] - taught_neural[j];
             T9HelpUnreadSentences(kv_opts->model, kv_opts->use_context ? left_context : string(), ngram, texts, [&](size_t j) -> const Sentence& { return *cands[j].sent; }, &neural);
             const auto last_key = T9WeighLastKey(kv_opts->model, kv_ctx, q.input, q.start, q.translator ? q.translator->dict() : nullptr, texts,
                                                  [&](size_t j) -> const Sentence& { return *cands[j].sent; }, kv_opts->last_key_begun, &neural);
@@ -1200,6 +1331,85 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win, &last_key);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }
+            }
+            // The sentence that would lead had nothing been learned: the same sums without what learning put in them.
+            // Only where learning speaks for the one that leads, and only the second place is at stake: the first
+            // was decided above and stays.
+            {
+              const an<Sentence> led = cands[win].sent;
+              const auto is_built = [&](const an<Sentence>& s) {
+                return built && std::find(built->begin(), built->end(), s) != built->end();
+              };
+              const bool led_built = is_built(led);
+              const vector<double> spoken = taught_words(*led, led_built);
+              if (taught_neural[win] > 1e-9 || std::any_of(spoken.begin(), spoken.end(), [](double n) { return n > 0; })) {
+                an<Sentence> best;
+                double best_value = -std::numeric_limits<double>::infinity();
+                for (size_t j = 0; j < cands.size(); ++j) {
+                  if (!std::isfinite(neural[j]) || corrected(cands[j].sent)) continue;
+                  // A piece only learning made is read whole, at its own weight: a new install has no such piece to compare.
+                  const auto& pieces = cands[j].sent->components();
+                  if (std::any_of(pieces.begin(), pieces.end(), OnlyLearned)) continue;
+                  const auto parts = taught_words(*cands[j].sent, is_built(cands[j].sent));
+                  const double value = cands[j].eng_score - std::accumulate(parts.begin(), parts.end(), 0.0) +
+                                       kv_opts->weight * (neural[j] - taught_neural[j]) - held_back(j);
+                  if (value > best_value) { best_value = value; best = cands[j].sent; }
+                }
+                // The same sentence with one of the words learning speaks for most given back, by the words' weights and by
+                // what the user's characters add to the sentence model (learned_characters.h).
+                vector<double> speaks = spoken;
+                if (taught_neural[win] > 0) {
+                  string text;
+                  double before = 0;
+                  for (size_t i = 0; i < speaks.size(); ++i) {
+                    text += led->components()[i].text;
+                    const double here = learned_context->CharacterGain(learned_before, text);
+                    speaks[i] += kv_opts->weight * T9LearnedCharactersShare() * std::max(0.0, here - before);
+                    before = here;
+                  }
+                }
+                vector<size_t> places;
+                for (size_t i = 0; i < speaks.size(); ++i) if (speaks[i] > kTaughtEnough) places.push_back(i);
+                std::stable_sort(places.begin(), places.end(), [&](size_t x, size_t y) { return speaks[x] > speaks[y]; });
+                if (places.size() > 3) places.resize(3);
+                vector<std::pair<double, an<Sentence>>> made;
+                for (const size_t place : places)
+                  for (const auto& other : UntaughtCounterparts(q, *led, sentence_graph, place)) {
+                    if (corrected(other) || (plain && needs_fuzzy(other)) || !kv_ok(other) || has_misread(*other) ||
+                        seen_txt.count(other->text()) ||
+                        std::any_of(made.begin(), made.end(), [&](const auto& m) { return m.second->text() == other->text(); }))
+                      continue;
+                    const auto parts = taught_words(*other, led_built);
+                    made.emplace_back(total(*other) + (led_built ? built_rime_weight * (other->weight() - chosen->weight()) : 0.0) -
+                                          std::accumulate(parts.begin(), parts.end(), 0.0), other);
+                  }
+                std::stable_sort(made.begin(), made.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+                if (made.size() > 4) made.resize(4);
+                if (!made.empty()) {
+                  // Asked with the one that leads, so that what the last key adds is measured alike.
+                  vector<string> again{led->text()};
+                  for (const auto& m : made) again.push_back(m.second->text());
+                  vector<double> read;
+                  if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, again, &read) && read.size() == again.size() &&
+                      std::isfinite(read[0])) {
+                    const auto sentence_at = [&](size_t j) -> const Sentence& { return j ? *made[j - 1].second : *led; };
+                    T9HelpUnreadSentences(kv_opts->model, kv_ctx, ngram, again, sentence_at, &read);
+                    T9WeighLastKey(kv_opts->model, kv_ctx, q.input, q.start, q.translator ? q.translator->dict() : nullptr, again,
+                                   sentence_at, kv_opts->last_key_begun, &read);
+                    const double same = (neural[win] - taught_neural[win]) - read[0];
+                    for (size_t j = 1; j < again.size(); ++j) {
+                      if (!std::isfinite(read[j])) continue;
+                      const double value = made[j - 1].first + kv_opts->weight * (read[j] + same) +
+                                           static_cast<int>(lead_misread) * T9MisreadMargin();
+                      if (value > best_value) { best_value = value; best = made[j - 1].second; }
+                    }
+                  }
+                }
+                if (best && best->text() != led->text()) {
+                  keep_untaught.taught = led;
+                  keep_untaught.untaught = best;
+                }
+              }
             }
             read_lead = incumbent;
             read_winner = cands[win].sent;
