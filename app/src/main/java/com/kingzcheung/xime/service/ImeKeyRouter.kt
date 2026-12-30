@@ -1006,6 +1006,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(prefs)
         if (service.isSecretEditor() || !next.englishReplaceSupported ||
             (next.englishCompletionOff && !capitalI && !spelling && !EnglishPhrases.isEnabled(service))) {
+            if (service.isTerminalEditor() && !next.englishReplaceSupported && !next.englishCompletionOff)
+                service.predictInReadableTerminal(pending, completing = true)
             englishCompletionPending = null
             val current = service.candidateState.value
             if (current.englishFirstCompletionPending && current.pendingEnglishText == next.pendingEnglishText)
@@ -2605,7 +2607,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 needsUIUpdate = true
                             }
                         }
-                    } else if (!state.isAsciiMode &&
+                    } else if (!state.isAsciiMode && (candState.pendingEnglishText.isEmpty() || !service.isTerminalEditor()) &&
                         hardwareEvent == null && SettingsPreferences.isSpaceCommitAssociationEnabled(service) &&
                         candState.associationCandidates.isNotEmpty() && !candState.isDeletionRecovery &&
                         // 英文下一词只能点选：空格还是空格（空格的意思不改，他 11-30、12-07）。
@@ -3542,6 +3544,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val caret = if (!autoSpace && !nextWordPick && picked != null &&
             selectedEnglishCompletion.accepts(prefix, picked, spellingSuggestions) && canSuggestEnglishNextWord(afterPick = true))
             SelectedEnglishCompletion.caret(service.currentInputConnection) else null
+        if (service.isTerminalEditor() && prefix.isNotEmpty()) {
+            if (picked == null || !service.appendTerminalCompletion(prefix, picked)) return false
+            service.candidateState.value = state.copy(pendingEnglishText = "", associationCandidates = emptyList())
+            hardwareNavigation.clear()
+            publishHardwareCandidateSelection()
+            return true
+        }
         val accepted = commitAssociationSelection(state, index,
             commit = { text ->
                 service.commitTextAndPredict(if (nextWordPick && autoSpace) "$text " else text, isPaste = false,
@@ -3554,7 +3563,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             },
             suffix = if (autoSpace) " " else "")
         if (!accepted) return false
-        if (!state.isDeletionRecovery) associationWordAt(state, index)?.let(com.kingzcheung.xime.stats.TypingStats::onAssociationPicked)
+        if (!state.isDeletionRecovery && !service.isSecretEditor())
+            associationWordAt(state, index)?.let(com.kingzcheung.xime.stats.TypingStats::onAssociationPicked)
         // 直接上屏的语言记住从候选里选的词（不是打的原样字母，也不学拆开的两个词），下次排前面（DirectWordLearning）。
         // 无痕模式、密码框不学。
         if (!state.isDeletionRecovery && !emailSuffix && picked != null &&
@@ -4289,7 +4299,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 if (pending.isPrivate) return@withEditor service.submitPrivateText(text, pending.caret)
                 // 选中的联想词和前文怎么接，submitText 学这次上屏时已经连着上文一起记了（PredictionManager.recordInput），
                 // 不再另记一遍「上文最后一个字＋联想词」（以前这样记，同一次上屏里的字被算两次）。
-                service.submitText(text, pending.caret)
+                service.submitText(text, pending.caret).also { result ->
+                    if (result == TextCommitResult.ACCEPTED_HOST && pending.caret == CommitCaret.NONE)
+                        service.predictInReadableTerminal(text)
+                }
             } },
             rejected = { withEditor {
                 pendingCandidateCommit = it
@@ -4667,6 +4680,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     internal fun forgetHardwareEnglishCompletion(word: String, prefix: String) {
+        if (service.isSecretEditor()) return
         val sessionId = service.uiState.value.inputSessionId
         val ui = service.uiState.value
         val langId = if (ui.isAsciiMode) com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id else ui.inputProfile.language.id
@@ -4695,6 +4709,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (word.isEmpty()) return
         val state = service.candidateState.value
         if (state.isShowingRecentClipboard || state.isDeletionRecovery || state.isDigitPhraseList || state.isFieldPhraseList) return
+        if (service.isSecretEditor()) return
         if (state.pendingEnglishText.isNotEmpty()) {
             forgetHardwareEnglishCompletion(word, state.pendingEnglishText)
             return

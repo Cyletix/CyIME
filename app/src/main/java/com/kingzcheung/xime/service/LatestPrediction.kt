@@ -71,7 +71,11 @@ internal class LatestPrediction(
         }
     }
 
-    @Synchronized fun submit(text: String) {
+    @Synchronized fun submit(
+        text: String,
+        predict: suspend (String) -> List<String> = this.predict,
+        deliver: (List<String>) -> Unit = this.deliver,
+    ) {
         invalidate()
         val request = generation
         pendingGeneration.value = request

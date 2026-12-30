@@ -5,8 +5,11 @@ import android.util.Log
 import com.kingzcheung.xime.association.AssociationManager
 import com.kingzcheung.xime.association.AssociationService
 import com.kingzcheung.xime.association.TypedPhraseTable
+import com.kingzcheung.xime.association.WordCompletion
 import com.kingzcheung.xime.BuildConfig
 import com.kingzcheung.xime.plugin.ExtensionManager
+import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.LetterLanguage
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CoroutineScope
@@ -69,15 +72,11 @@ class PredictionManager(
             if (!SettingsPreferences.isSmartPredictionEnabled(context)) quickSuffixes
             else if (!AssociationManager.isInitialized() && !AssociationManager.initialize(context)) quickSuffixes
             else {
-                val afterWholeWord = text == wholeWordContext
-                val chained = text == chainedContext
-                val bridge = traditionalBridge()
-                val assoc = if (bridge == null) AssociationManager.predict(text, MAX_ASSOCIATION_COUNT, afterWholeWord)
-                    .takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text }
-                else withContext(Dispatchers.Default) {
-                    bridge.traditionalWords(AssociationManager.predict(bridge.toSimplified(text), MAX_ASSOCIATION_COUNT,
-                        afterWholeWord).takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text })
-                }
+                val assoc = chineseWords(
+                    text,
+                    afterWholeWord = text == wholeWordContext,
+                    chained = text == chainedContext
+                )
                 if (quickSuffixes.isEmpty()) assoc
                 else (quickSuffixes + assoc).distinct().take(MAX_ASSOCIATION_COUNT)
             }
@@ -206,6 +205,36 @@ class PredictionManager(
         }
     }
     
+    private suspend fun chineseWords(text: String, afterWholeWord: Boolean, chained: Boolean): List<String> {
+        val bridge = traditionalBridge()
+        return if (bridge == null) AssociationManager.predict(text, MAX_ASSOCIATION_COUNT, afterWholeWord)
+            .takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text }
+        else withContext(Dispatchers.Default) {
+            bridge.traditionalWords(AssociationManager.predict(bridge.toSimplified(text), MAX_ASSOCIATION_COUNT,
+                afterWholeWord).takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text })
+        }
+    }
+
+    /** #1360：复用已有排序，只查本次选词或前缀，不接入草稿上文、快捷短语或学习。 */
+    internal fun predictForReadableTerminal(word: String, language: InputLanguage, deliver: (List<String>) -> Unit) {
+        latest.submit(word, predict = { typed ->
+            try {
+                if (language == InputLanguage.CHINESE) {
+                    if (AssociationManager.initialize(context)) chineseWords(typed, endsWithWholeWord(typed), chained = false)
+                    else emptyList()
+                } else {
+                    val words = if (language == InputLanguage.ENGLISH)
+                        AssociationService.getEnglishKeyboardWords(context, typed, MAX_ASSOCIATION_COUNT)
+                    else LetterLanguage.of(language)?.let {
+                        withContext(Dispatchers.IO) { WordCompletion.complete(context, it, typed, MAX_ASSOCIATION_COUNT) }
+                    }.orEmpty()
+                    words.filter { it.length > typed.length && it.startsWith(typed) }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { Log.e(TAG, "Terminal prediction failed", error); emptyList() }
+        }, deliver = deliver)
+    }
+
     /**
      * [afterWholeWord]: 这次上屏的是两个字以上的一段（[endsWithWholeWord]），联想不再补最后一个字开头的词。
      * [chained]: 这次上屏的是选中的联想词（连续联想）：下一批只在把握够大时才出，见 [continuesAssociationChain]。
