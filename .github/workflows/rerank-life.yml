@@ -62,9 +62,12 @@ jobs:
           pip3 install --break-system-packages -q pyarrow huggingface_hub
           seconds=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_seconds', 1500))")
           pages=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_pages', 150000) // 4)")
+          spoken=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_spoken', 2))")
+          life_min=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_life_min', 4))")
+          rare=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_rare_chars', 1.0))")
           mkdir -p /home/runner/web
           for k in 0 1 2 3; do
-            python3 -W ignore tools/ime_lab/rerank_life/web_life.py $k 4 "$seconds" "$pages" /home/runner/web/all-$k.jsonl.gz /home/runner/web/life-$k.jsonl.gz &
+            python3 -W ignore tools/ime_lab/rerank_life/web_life.py $k 4 "$seconds" "$pages" /home/runner/web/all-$k.jsonl.gz /home/runner/web/life-$k.jsonl.gz "$spoken" "$life_min" &
           done
           wait
           lccc=$(python3 tools/ime_lab/rerank_life/lccc.py /home/runner/web/lccc.jsonl.gz | tail -1)
@@ -72,7 +75,7 @@ jobs:
           cd /home/runner/web
           cat all-*.jsonl.gz > raw-all.jsonl.gz; cat life-*.jsonl.gz > raw-life.jsonl.gz; rm all-* life-*
           for f in all life; do
-            python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/filter_pages.py" "$lccc" raw-$f.jsonl.gz web-$f.jsonl.gz --keep "$keep"
+            python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/filter_pages.py" "$lccc" raw-$f.jsonl.gz web-$f.jsonl.gz --keep "$keep" --rare-chars "$rare"
             rm raw-$f.jsonl.gz
           done
           for f in web-all web-life; do echo "$f $(zcat $f.jsonl.gz | wc -l) pages"; done

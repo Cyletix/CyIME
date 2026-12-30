@@ -2,14 +2,16 @@
  "base": "t9_rerank-r7-pro.onnx",
  "ngram": "t9_ngram-v11b-67m-v3.c3.lm",
  "minutes": 150,
- "web_seconds": 1500,
- "web_pages": 400000,
- "web_keep": 0.6,
+ "web_seconds": 2400,
+ "web_pages": 300000,
+ "web_spoken": 4,
+ "web_life_min": 5,
+ "web_rare_chars": 0.02,
+ "web_keep": 0.5,
  "variants": [
-  {"tag": "lc", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "300000"]},
-  {"tag": "wa", "web": "all", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "150000", "--web-examples", "150000"]},
-  {"tag": "wl", "web": "life", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "150000", "--web-examples", "150000"]},
-  {"tag": "wl5", "web": "life", "train": ["--lr", "5e-5", "--none", "0.5", "--max-examples", "150000", "--web-examples", "150000"]}
+  {"tag": "wa2", "web": "all", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]},
+  {"tag": "wl2", "web": "life", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]},
+  {"tag": "wl2h", "web": "life", "train": ["--lr", "4e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]}
  ],
  "shards": 3,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice"
