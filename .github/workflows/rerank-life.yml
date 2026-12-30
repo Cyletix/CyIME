@@ -1,0 +1,151 @@
+# 整句重排模型没读过过日子说的话：拿网页里像平时说话的句子（FineWeb-2 中文，ODC-By 1.0）和 LCCC 聊天（MIT）一起，
+# 从默认的 r7-pro 接着训一小轮，再在真引擎上比改前改后：家常话（要涨的）、微信说法、网购、出行对话、影视对白、日常例句、新闻（不许变差的）。
+# 做法见 tools/ime_lab/rerank_life/README.md。改 request.json 并推送就开跑。
+name: Rerank Life
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/autodev-lifetrain*']
+    paths: ['tools/ime_lab/rerank_life/request.json']
+
+env:
+  WORK: /home/runner/ime-eval
+  R: tools/ime_lab/rerank_life/request.json
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      variants: ${{ steps.plan.outputs.variants }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: |
+          python3 -I - "$R" <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          print("variants=" + json.dumps([{"tag": v["tag"], "web": v.get("web", ""), "args": " ".join(v.get("train", []))} for v in r["variants"]]))
+          print("shards=" + json.dumps(list(range(r.get("shards", 3)))))
+          PY
+
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - id: key
+        run: |
+          for p in app/src/main/jni patches app/data app/src/main/assets app/build-logic tools/ime_lab/host_replay tools/ime_lab/android_replay tools/ime_lab/public_eval; do git rev-parse "HEAD:$p"; done > /tmp/trees
+          echo "key=life-engine-$(sha256sum < /tmp/trees | cut -c1-24)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with: { path: /home/runner/engine.tar.zst, key: '${{ steps.key.outputs.key }}' }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/ime_lab/public_eval/ci_prepare.sh . . "$WORK" /home/runner/engine.tar.zst
+      - uses: actions/upload-artifact@v7
+        with: { name: engine, path: /home/runner/engine.tar.zst, retention-days: 3, compression-level: 0 }
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          pip3 install --break-system-packages -q pyarrow huggingface_hub
+          seconds=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_seconds', 1500))")
+          pages=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_pages', 150000) // 4)")
+          mkdir -p /home/runner/web
+          for k in 0 1 2 3; do
+            python3 -W ignore tools/ime_lab/rerank_life/web_life.py $k 4 "$seconds" "$pages" /home/runner/web/all-$k.jsonl.gz /home/runner/web/life-$k.jsonl.gz &
+          done
+          wait
+          cd /home/runner/web
+          cat all-*.jsonl.gz > web-all.jsonl.gz; cat life-*.jsonl.gz > web-life.jsonl.gz; rm all-* life-*
+          for f in web-all web-life; do echo "$f $(zcat $f.jsonl.gz | wc -l) pages"; done
+          zcat web-life.jsonl.gz | shuf -n 8 --random-source=<(yes) | cut -c1-300
+      - uses: actions/upload-artifact@v7
+        with: { name: web, path: /home/runner/web, retention-days: 7, compression-level: 0 }
+
+  train:
+    needs: [plan, engine, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.plan.outputs.variants) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner }
+      - uses: actions/download-artifact@v8
+        with: { name: web, path: /home/runner/web }
+      - run: |
+          set -e
+          mkdir -p /home/runner/cases && tar -I zstd -xf /home/runner/engine.tar.zst -C /home/runner/cases eval
+          exclude=$(ls /home/runner/cases/eval/*.tsv | paste -sd,)
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages onnx numpy
+          base=$(python3 -I -c "import json; print(json.load(open('$R'))['base'])")
+          minutes=$(python3 -I -c "import json; print(json.load(open('$R')).get('minutes', 150))")
+          web=""
+          if [ -n "${{ matrix.variant.web }}" ]; then web="--web /home/runner/web/web-${{ matrix.variant.web }}.jsonl.gz"; fi
+          mkdir -p /home/runner/models && cd /home/runner/models
+          for f in "$base" t9_rerank-v1.vocab; do curl -fsSLO --retry 5 "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
+          lccc=$(python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/lccc.py" /home/runner/lccc.jsonl.gz | tail -1)
+          ls -l "$lccc"; nproc; lscpu | grep 'Model name'
+          python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/train.py" "$base" t9_rerank-v1.vocab "$lccc" \
+            "/home/runner/models/t9_rerank-${{ matrix.variant.tag }}.onnx" --exclude "$exclude" --minutes "$minutes" $web ${{ matrix.variant.args }}
+          sha256sum t9_rerank-${{ matrix.variant.tag }}.onnx; ls -l t9_rerank-${{ matrix.variant.tag }}.onnx
+      - uses: actions/upload-artifact@v7
+        with: { name: 'model-${{ matrix.variant.tag }}', path: '/home/runner/models/t9_rerank-${{ matrix.variant.tag }}.onnx', retention-days: 90, compression-level: 0 }
+
+  eval:
+    needs: [plan, train]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [life, lifetune, wechat, shop, plain, spoken, everyday, formal]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner/engines }
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'model-*', path: /home/runner/local-models, merge-multiple: true }
+      - run: |
+          ls -l /home/runner/local-models
+          CYIME_LOCAL_MODELS=/home/runner/local-models python3 -I tools/ime_lab/rerank_life/eval_request.py "$R" ${{ matrix.set }} /home/runner/eval-request.json
+          CYIME_LOCAL_MODELS=/home/runner/local-models python3 -I tools/ime_lab/public_eval/ci.py eval /home/runner/eval-request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'out-${{ matrix.set }}-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
+
+  score:
+    needs: eval
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [life, lifetune, wechat, shop, plain, spoken, everyday, formal]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'out-${{ matrix.set }}-*', path: /home/runner/out, merge-multiple: true }
+      - run: |
+          ls /home/runner/local-models 2>/dev/null || true
+          python3 -I tools/ime_lab/rerank_life/eval_request.py "$R" ${{ matrix.set }} /home/runner/eval-request.json
+          python3 -I tools/ime_lab/public_eval/ci.py score /home/runner/eval-request.json /home/runner/out
