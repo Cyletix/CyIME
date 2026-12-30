@@ -43,6 +43,7 @@ inline const std::vector<Pair>& Pairs() {
       {"把", "爸", "ba", 2.5},
       {"马", "妈", "ma", 0.6},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
+      {"边", "遍", "bian", 2.0},  // 地址再发我一边: see OnceMore
   };
   return pairs;
 }
@@ -539,6 +540,17 @@ inline bool Family(const std::string& text, std::size_t at, const Pair& pair, do
   return OneOf(text, next, {"的事", "的话", "的钱", "的手机", "的病", "的身体", "也没", "也不", "也来", "也在", "也说", "没去成", "没有了", "没说什么", "贵姓"});
 }
 
+// 地址再发我一边, 你再说一边 (2026-12-30): once more, not to one side. 一边 is the commoner word of the two, and the word model lost sight of 再 when
+// 发我 became a word of its own (modern_words.h).
+inline bool OnceMore(const std::string& text, std::size_t at) {
+  if (!EndsWithOneOf(text, at, {"一"}) || OneOf(text, at + 3, {"来", "去", "上", "坐", "站", "是", "走", "儿"})) return false;
+  const std::size_t one = at - 3;
+  if (EndsWithOneOf(text, one, {"发我", "发你", "发他", "发她", "教我", "教你", "告诉我", "告诉你"})) return true;
+  for (const std::string verb : {"发", "说", "讲", "读", "念", "写", "抄", "问", "看", "听", "查", "数", "洗", "试", "做", "算", "背", "练", "唱", "录", "检查", "核对", "确认"})
+    if (EndsWithOneOf(text, one, {verb.c_str()}) && EndsWithOneOf(text, one - verb.size(), {"再", "重新"})) return true;
+  return false;
+}
+
 // 你马, 他马 are words of the dictionary as well. (So is 只要把: 把 is asked about at the end of any word.)
 inline bool WhoseWord(const std::string& word) { return word.size() == 6 && OneOf(word, 0, {"我", "你", "您", "他", "她", "咱"}); }
 
@@ -561,6 +573,7 @@ inline std::vector<Slip> Find(const std::string& text) {
         continue;
       }
       if (from == "是" && !MatterPull(text, at, &pull)) continue;
+      if (from == "边" && !OnceMore(text, at)) continue;
       if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
     }
   }
