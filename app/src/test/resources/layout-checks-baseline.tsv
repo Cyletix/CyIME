@@ -39,9 +39,9 @@ settings/WordLookup.kt	4	设置页	查字结果展示布局与双拼说明（A20
 ui/keyboard/JapaneseChoonpuKey.kt	1	布局专属	日语 26 键的长音键
 ui/keyboard/KeyboardAspectGeometry.kt	8	画键盘	键盘宽高比
 ui/keyboard/KeyboardDefaultGeometry.kt	2	画键盘	字母键盘默认尺寸
-ui/keyboard/KeyboardLayout.kt	6	画键盘	字母键盘排版（14 键行、注音大千/对齐排列）；14 键按屏幕上实测的键位算邻键
+ui/keyboard/KeyboardLayout.kt	7	画键盘	字母键盘排版（14 键行、注音大千/对齐排列）；14 键按屏幕上实测的键位算邻键；17/18 键和自建合并键分体时按整键对齐中缝
 ui/keyboard/KeyboardLayoutScreen.kt	3	画键盘	假名、九键页面
-ui/keyboard/KeyboardLayoutState.kt	8	画键盘+待迁移	键盘页面状态；分体键盘只给 26/14 键，17/18/自建合并键没有分体（分体线程在改，改完迁）
+ui/keyboard/KeyboardLayoutState.kt	8	画键盘+待迁移	键盘页面状态；分体键盘支持字母键、内置 14/17/18 键和自建合并键，排除特殊网格
 ui/keyboard/KeyboardSquareSnap.kt	11	画键盘	键盘按各布局实际按键尺寸吸附成方
 ui/keyboard/KeyboardView.kt	19	画键盘	键盘页面、候选栏几何、假名键；14 键合并键送大写（编码换算）；九键滑行菜单
 ui/keyboard/LayoutGestureMenuItems.kt	8	布局专属	布局手势开关（九键上下滑、合并键滑、假名提示）只在有这种键的布局出现

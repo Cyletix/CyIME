@@ -72,6 +72,30 @@ class SplitKeyboardGeometryTest {
         assertEquals(false, SplitKeyboardGeometry.fitsScreen(412, 841, 412, offCenter))
     }
 
+    @Test fun builtInMergedRowsKeepWholeKeysAndCenterTheGap() {
+        // 自带 17 键第一排 6 个等宽键，18 键 7 个；第二排都是 6 个，第三排都是 5 个。
+        for ((count, cut) in listOf(6 to 3, 7 to 4, 5 to 3)) {
+            val row = SplitKeyboardGeometry.mergedRow(List(count) { 1f })!!
+            assertEquals(cut, row.cut)
+            assertEquals(row.spans.take(cut).sum(), row.spans.drop(cut).sum(), 0.001f)
+        }
+    }
+
+    @Test fun customSplitKeepsRelativeWidthsAndAccountsForSideKeys() {
+        // TY 正压中线，整键归左。调宽 Q 后，切点移到 TY 前。
+        val widths = listOf(1f, 1f, 1f, 1f, 2f, 1f, 1f, 1f, 1f)
+        val ty = SplitKeyboardGeometry.mergedRow(widths)!!
+        assertEquals(5, ty.cut)
+        assertEquals(2f, ty.spans[4] / ty.spans[3], 0.001f)
+        assertEquals(4, SplitKeyboardGeometry.mergedRow(listOf(3f) + widths.drop(1))!!.cut)
+        for (shift in listOf(0f, 1.5f, 3f)) {
+            val bottom = SplitKeyboardGeometry.mergedRow(listOf(1f, 2f, 1f, 2f, 1f), 7f, shift, 1.5f)!!
+            assertEquals(shift + bottom.spans.take(bottom.cut).sum(),
+                1.5f + bottom.spans.drop(bottom.cut).sum(), 0.001f)
+            assertTrue(bottom.spans.all { it > 0f })
+        }
+    }
+
     @Test fun customTenKeyRowsUseTheSameRule() {
         val colemakMiddle = "arstdhneio".map { it.toString() }
         assertEquals(5, SplitKeyboardGeometry.leftCount(colemakMiddle, 0f, false))

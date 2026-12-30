@@ -321,8 +321,13 @@ fun KeyboardLayout(
         (cells * firstRowCellDp(splitCellDp, letterKeyboardColumns(keyRows, fourteenKey),
             keyRows.firstOrNull().orEmpty(), weighted = fourteenKey || letterLayout != null)).dp
     }
-    val standardRowInset = overrideRowInset ?: letterRowGeometry?.middleRowInsetDp?.dp
-    val standardRowEndInset = overrideRowInset ?: letterRowGeometry?.middleRowEndInsetDp?.dp
+    // 17/18 键和自建合并键不拆键。中排两侧留白对称，保证每行中缝对齐。
+    val intactSplit = splitKeyboard && !fourteenKey &&
+        uiState.inputProfile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.MERGED
+    val mergedInset = if (intactSplit && letterRowGeometry != null)
+        ((letterRowGeometry.middleRowInsetDp + letterRowGeometry.middleRowEndInsetDp) / 2f).dp else null
+    val standardRowInset = overrideRowInset ?: mergedInset ?: letterRowGeometry?.middleRowInsetDp?.dp
+    val standardRowEndInset = overrideRowInset ?: mergedInset ?: letterRowGeometry?.middleRowEndInsetDp?.dp
     // 隐藏 Shift 优先。只覆盖当前布局手动调整的一侧，恢复默认即跟随方案和屏宽。
     val shiftKeyShown = geometryOverride?.shiftKeyEnabled != false
     val frameSideKeyWeight = letterRowGeometry?.outerKeyWeight ?: 1.4f
@@ -371,8 +376,17 @@ fun KeyboardLayout(
     // 「合并键均匀排布」：自建字母排列和 14 键（默认关）；分体按 26 键中线拆左右，仍严格对齐。
     val evenMergedKeys = (letterLayout != null || fourteenKey) && !splitKeyboard &&
         LocalKeyboardInputPreferences.current.evenMergedKeys
-    // 14 键拆开时每个字母各占原合并键的一半，拆开前后不跳位；没拆或没打开时为 null，按键自己的份数。
-    val renderSpans: List<List<Float>>? = if (customPairs && letterLayout != null)
+    val mergedRows = if (intactSplit) remember(renderRows, letterLayout, letterBottomWeight,
+        letterSideKeyWeight, letterDeleteKeyWeight) {
+        renderRows.take(3).mapIndexed { index, row ->
+            val widths = letterLayout?.rowWidths(row) ?: List(row.size) { 1f }
+            if (index == 2) SplitKeyboardGeometry.mergedRow(widths, letterBottomWeight, letterSideKeyWeight, letterDeleteKeyWeight)
+            else SplitKeyboardGeometry.mergedRow(widths)
+        }
+    } else emptyList()
+    // 分体时按左右各自的份数排；不分体拆键时两个字母平分原键宽。
+    val renderSpans = if (intactSplit) mergedRows.map { it?.spans }
+    else if (customPairs && letterLayout != null)
         pairedRows.take(3).map { row -> splitPairSpans(row, evenMergedKeys, letterLayout.widths) }
     else if (evenMergedKeys && fourteenKey && renderRows !== pairedRows)
         pairedRows.take(3).map { splitPairSpans(it, true) } else null
@@ -380,15 +394,15 @@ fun KeyboardLayout(
     val splitRow1 = renderRows.getOrElse(1) { listOf("a", "s", "d", "f", "g", "h", "j", "k", "l") }
     val splitRow2 = renderRows.getOrElse(2) { listOf("z", "x", "c", "v", "b", "n", "m") }
     // 每行左半的键数；-1 表示不分体。
-    val splitAt0 = if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow0, 0f, splitWeighted,
+    val splitAt0 = mergedRows.getOrNull(0)?.cut ?: if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow0, 0f, splitWeighted,
         letterLayout?.rowWidths(splitRow0)) else -1
-    val splitAt1 = if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow1,
+    val splitAt1 = mergedRows.getOrNull(1)?.cut ?: if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow1,
         splitRow1InsetDp.value / splitCellDp.coerceAtLeast(1f), splitWeighted,
         letterLayout?.rowWidths(splitRow1)) else -1
-    val splitAt2 = if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow2, letterSideKeyWeight, splitWeighted,
+    val splitAt2 = mergedRows.getOrNull(2)?.cut ?: if (splitKeyboard) SplitKeyboardGeometry.leftCount(splitRow2, letterSideKeyWeight, splitWeighted,
         letterLayout?.rowWidths(splitRow2)) else -1
     // 「右半边也放 G 键」只在 26 键分体时生效；14 键、注音、蜂窝和不分体的键盘不受影响。
-    val splitRightG = splitKeyboard && !fourteenKey && !zhuyin && !honeycomb &&
+    val splitRightG = splitKeyboard && !intactSplit && !fourteenKey && !zhuyin && !honeycomb &&
         LocalKeyboardInputPreferences.current.splitRightG
     val isShifted = visualShiftMode.isShifted
 
@@ -1164,9 +1178,9 @@ fun KeyboardLayout(
                                 keyBackgroundColor = keyBackgroundColor.copy(alpha = 0.5f),
                                 specialKeyBackgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
                                 keyboardBackgroundColor = keyboardBackgroundColor,
-                                sideKeyWeight = if (!shiftKeyShown) 0f else shiftOverride
+                                sideKeyWeight = if (intactSplit) letterSideKeyWeight else if (!shiftKeyShown) 0f else shiftOverride
                                     ?: if (letterRowGeometry != null) letterSideKeyWeight else 1.2f,
-                                endKeyWeight = deleteOverride
+                                endKeyWeight = if (intactSplit) letterDeleteKeyWeight else deleteOverride
                                     ?: if (letterRowGeometry != null) letterDeleteKeyWeight else 1.2f,
                                 letterWeight = letterBottomWeight,
                                 splitAt = splitAt2, splitGap = splitGapDp,
@@ -1250,8 +1264,8 @@ fun KeyboardLayout(
                                 val bottomWeighted = bottomLayout != null || fourteenKey
                                 // 调过宽度的键按调过的格数，其余仍按字母数/合并键均匀排布的规则。
                                 fun bottomWeight(key: String): Float =
-                                    if (!bottomWeighted) 1f
-                                    else bottomLayout?.widths?.get(key) ?: letterKeySpan(key, true, bottomEvenMerged)
+                                    renderSpans?.getOrNull(2)?.getOrNull(bottomKeys.indexOf(key))
+                                        ?: bottomLayout?.widths?.get(key) ?: letterKeySpan(key, bottomWeighted, bottomEvenMerged)
                                 // 14 键的 m 与 26 键的 m 同位同宽；删除键保持与 Shift 对称的宽度。
                                 // 宽屏错位让删除键比 Shift 宽时，m 只借这部分富余的一半，最多一个键宽。
                                 val fourteenMExtra = if (fourteenKey && splitAt2 < 0 && bottomKeys.lastOrNull()?.length == 1)
@@ -1351,9 +1365,8 @@ fun KeyboardLayout(
                                         onClick = onClick,
                                         backgroundColor = keyBackgroundColor,
                                         textColor = keyTextColor,
-                                        modifier = Modifier.weight(if (bottomWeighted) (renderSpans?.getOrNull(2)?.getOrNull(bottomKeys.indexOf(key))
-                                            ?: bottomWeight(key)) +
-                                            (if (key === bottomKeys.lastOrNull()) fourteenMExtra else 0f) else 1f)
+                                        modifier = Modifier.weight(bottomWeight(key) +
+                                            (if (key === bottomKeys.lastOrNull()) fourteenMExtra else 0f))
                                             .testTag("qwerty-key:$key"),
                                         swipeText = swipeUpText,
                                         accentLongPressPriority = longPressLabels != null && KeysConfigHelper.longPressLetters(isAsciiMode).isNotEmpty(),
@@ -2045,7 +2058,7 @@ private fun DummyBottomRow(
     val customLayout = LocalCustomLayout.current
     val evenMerged = LocalEvenMergedKeys.current
     fun spanOf(key: String): Float =
-        customLayout?.widths?.get(key) ?: letterKeySpan(key, weightedLetters, evenMerged)
+        keySpans?.getOrNull(keys.indexOf(key)) ?: customLayout?.widths?.get(key) ?: letterKeySpan(key, weightedLetters, evenMerged)
     Row(
         modifier = Modifier
             .fillMaxWidth(),
@@ -2067,7 +2080,7 @@ private fun DummyBottomRow(
                 segmentKeys.forEach { key ->
                     DummyKeyButton(
                         backgroundColor = keyBackgroundColor,
-                        modifier = Modifier.weight(keySpans?.getOrNull(keys.indexOf(key)) ?: spanOf(key))
+                        modifier = Modifier.weight(spanOf(key))
                     )
                 }
             }
