@@ -513,10 +513,11 @@ private fun SymbolButton(
     ) {
         val label = if (preserveWidth) symbol else punctuationKeyLabel(symbol)
         val baseColor = (if (textColor.isSpecified) textColor else LocalContentColor.current).copy(alpha = 0.35f)
+        val string = label.codePointCount(0, label.length) > 1 && !scriptBase && labelWidth != Dp.Unspecified
         Text(
             text = if (scriptBase) scriptKeyLabel(label, baseColor) else AnnotatedString(label),
-            fontSize = if (label.codePointCount(0, label.length) > 1 && !scriptBase && labelWidth != Dp.Unspecified)
-                fittedSymbolLabelSize(label, fontSize, labelWidth) else fontSize,
+            fontSize = if (string) fittedSymbolLabelSize(label, fontSize, labelWidth) else fontSize,
+            letterSpacing = if (string) 0.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             textAlign = TextAlign.Center,
             color = textColor,
             fontFamily = AppFonts.keyFontFamily,
@@ -535,12 +536,13 @@ private fun fittedSymbolLabelSize(
 ): androidx.compose.ui.unit.TextUnit {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val density = LocalDensity.current
-    val style = LocalTextStyle.current.merge(TextStyle(fontFamily = AppFonts.keyFontFamily))
+    val style = LocalTextStyle.current.merge(TextStyle(fontFamily = AppFonts.keyFontFamily, letterSpacing = 0.sp))
     return remember(label, size, style, width, density) {
         val room = with(density) { width.toPx() }
-        val smallest = minOf(MinSymbolLabelSp, size.value)
+        // 系统字体放大的手机上格子没有变宽，最小字号按不放大的算。
+        val smallest = minOf(MinSymbolLabelSp / density.fontScale.coerceAtLeast(1f), size.value)
         var sp = size.value
-        // 字距不跟着字号缩，一次算不准，量到放得下为止。
+        // 字号取整、系统的非线性放大，一次算不准，量到放得下为止。
         for (attempt in 0 until 4) {
             val needed = measurer.measure(label, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width
             if (needed <= room || sp <= smallest) break
