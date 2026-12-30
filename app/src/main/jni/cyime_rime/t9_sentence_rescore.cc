@@ -1669,8 +1669,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // (first 74.5%, first 5 77.8%), cloud per key median 2.35 -> 2.40 ms, p90 13.9 -> 14.0 ms.
       // 14 keys only (slip_only): with 26 keys it put a wrong sentence second behind a correctly typed one
       // (今天晚上有空吗, then 今天晚上有龙马: 184 of 1,410 lexicon regression rows, none of them better for it).
+      // The typed sentence to pass is the one that leads (`near_choice`, what the word model built and the sentence model
+      // chose), not only the typed choice of Rime's n-best (2026-12-30). With 数字 picked once 正日本数字严重缩水 passed
+      // 征日本数字严重所说 by the margin, and 正如本书序言中所说, typed right and far ahead of both, was gone from the menu.
+      const an<Sentence> typed_best = near_choice && near_score > chosen_score && !corrected(near_choice) &&
+                                              std::isfinite(lead_engine) ? near_choice : nullptr;
       an<Sentence> fixed;
-      double fixed_score = chosen_score;
+      double fixed_score = typed_best ? std::max(chosen_score, lead_engine) : chosen_score;
       double kept_score = -std::numeric_limits<double>::infinity();
       for (const auto& sentence : *sentences) {
         if (!corrected(sentence)) continue;
@@ -1681,6 +1686,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (fixed) {
         sentences->clear();
         sentences->push_back(fixed);
+        if (typed_best && typed_best->text() != chosen->text()) sentences->push_back(typed_best);
         sentences->push_back(chosen);
         return;
       }
