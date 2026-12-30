@@ -150,7 +150,8 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 Triple(pins, rows, name(SettingsPreferences.getCurrentSchema(context)))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { null }
+            } catch (_: Exception) { null
+            } catch (_: LinkageError) { null }  // 引擎的库装不上：照样只是空着，不带崩设置页
         } ?: return
         _uiState.update { it.copy(pins = loaded.first, pinRows = loaded.second, currentPinGroup = loaded.third) }
     }
