@@ -1625,21 +1625,15 @@ object SchemaManager {
         items: List<T>,
         download: suspend (T, File) -> DownloadResult,
     ): DownloadResult {
-        // 和安装时的暂存目录同一个前缀：进程被杀留下的由 StorageHousekeeping 一起清
-        val fresh = File(context.cacheDir, "schema-install-${UUID.randomUUID()}")
-        try {
-            fresh.mkdirs()
-            var verified = false
-            for (item in items) {
-                val result = download(item, fresh)
-                if (!result.success) return result
-                if (result.sha256Verified == true) verified = true
-            }
-            return if (replaceMarketDir(context, schemeId, fresh)) DownloadResult(true, if (verified) true else null)
-            else DownloadResult(false)
-        } finally {
-            fresh.deleteRecursively()
+        // 只用来对照：照改之前的做法直接下进 market/
+        val dir = getMarketDir(context, schemeId).apply { mkdirs() }
+        var verified = false
+        for (item in items) {
+            val result = download(item, dir)
+            if (!result.success) { dir.deleteRecursively(); return result }
+            if (result.sha256Verified == true) verified = true
         }
+        return DownloadResult(true, if (verified) true else null)
     }
 
     /** 用 [fresh] 整个换掉 market/{schemeId}/；换不上时原来的放回去。 */
