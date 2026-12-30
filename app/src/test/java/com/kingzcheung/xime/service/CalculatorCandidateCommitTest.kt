@@ -56,6 +56,7 @@ class CalculatorCandidateCommitTest {
         val editor = field("前1+6后", 4)
         val ic = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
             override fun getSelectedText(flags: Int): CharSequence? = null
+            override fun setComposingRegion(start: Int, end: Int) = false // 不收标记，才走「先选中再换」
         }
         assertTrue(ic.commitCalculatorCandidate("1+6", "7"))
         assertEquals("前7后", editor.text.toString())

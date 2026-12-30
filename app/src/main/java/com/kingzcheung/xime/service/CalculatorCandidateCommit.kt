@@ -71,11 +71,15 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
  * 有的网页看到选中文字就弹自己的菜单、让输入框失去焦点，键盘跟着收起（微信公众号文章的评论框，#1374）。
  *
  * 不是每个输入框都理会「标成正在打的字」。不理会的话，上屏的字会接在原来的后面。所以标完读回来看：标上了才上屏；
- * 看不出来就撤掉、返回 null，调用方照旧先选中再换。网页读不回这个标记，但网页内核都支持，直接用，上屏以后再核对一次。
+ * 看不出来就撤掉、返回 null，调用方照旧先选中再换。网页读不回这个标记，但网页内核都支持，直接用。
+ * 上屏以后再核对一次：标上了、上屏时却没换掉的，把多出来的那份删掉。
  */
 private fun InputConnection.replaceMarked(host: InputConnection, expression: String, replacement: String, caret: Int): Boolean? {
     val start = caret - expression.length
-    if (!setComposingRegion(start, caret)) return null
+    if (!setComposingRegion(start, caret)) {
+        finishComposingText()
+        return null
+    }
     val web = (this as? TrackedInputConnection)?.webText?.invoke() == true
     if (!web && !host.isMarked(expression.length)) {
         finishComposingText()
@@ -87,7 +91,7 @@ private fun InputConnection.replaceMarked(host: InputConnection, expression: Str
         finishComposingText()
         return false
     }
-    if (web && host.wroteAfter(expression, replacement, caret)) {
+    if (host.wroteAfter(expression, replacement, caret)) {
         // 没理会标记，换上的字接在了后面：把前面原来的字删掉。
         if (setSelection(start, caret) && commitText("", 1)) setSelection(start + replacement.length, start + replacement.length)
     }

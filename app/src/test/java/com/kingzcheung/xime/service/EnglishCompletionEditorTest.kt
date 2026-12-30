@@ -243,6 +243,22 @@ class EnglishCompletionEditorTest {
         assertEquals(8, editor.selectionEnd)
     }
 
+    /** 标记看得到，上屏时却先把标记定下来、再接在后面的框。 */
+    @Test fun editorThatDropsTheMarkBeforeWritingKeepsOneCopyOfTheWord() {
+        val host = TrackedInputConnection(object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                super.finishComposingText()
+                return super.commitText(text, newCursorPosition)
+            }
+        })
+        editor.setText("前vscode后")
+        editor.setSelection(7)
+        assertTrue(host.commitEnglishCompletion("vscode", "vs code"))
+        assertEquals("前vs code后", editor.text.toString())
+        assertEquals(8, editor.selectionStart)
+        assertEquals(8, editor.selectionEnd)
+    }
+
     @Test fun unreadableMarkOutsideWebPagesFallsBackToSelecting() {
         val host = TrackedInputConnection(WebPage())
         editor.setText("前vscode后")

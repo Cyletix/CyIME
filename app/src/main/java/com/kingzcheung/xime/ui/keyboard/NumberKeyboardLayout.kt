@@ -369,7 +369,7 @@ private fun NumberSymbolRail(
         .background(frostedKeyColor(backgroundColor, textColor, frostedGlass))) {
         val rowHeight = maxHeight / NineGridFrame.SIDE_VISIBLE_SLOTS
         val railState = rememberLazyListState()
-        LazyColumn(state = railState, modifier = Modifier.fillMaxSize().testTag("number-symbol-rail")
+        LazyColumn(state = railState, modifier = Modifier.fillMaxSize().testTag("number-symbol-rail").strokeSlideRail()
             .gamepadScrollRegion(railState, horizontal = false)
             .railScrollIndicator(railState, textColor.copy(alpha = 0.35f))) {
             itemsIndexed(symbols) { index, symbol ->

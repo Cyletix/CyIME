@@ -329,9 +329,10 @@ class StylusFieldInkFirstStrokeAndCorrectionTest {
         }
         fun realIc() = edit.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
 
-        // 1. 宿主拒绝选区标记：原文保持不动，返回 false
+        // 1. 宿主既不收「正在打」的标记、也拒绝选区：原文保持不动，返回 false
         val rejectSelection = object : android.view.inputmethod.InputConnectionWrapper(realIc(), false) {
             override fun setSelection(start: Int, end: Int): Boolean = false
+            override fun setComposingRegion(start: Int, end: Int): Boolean = false
         }
         assertFalse(rejectSelection.commitVerifiedCandidate("侧", "测"))
         assertEquals("前面侧", edit.text.toString())

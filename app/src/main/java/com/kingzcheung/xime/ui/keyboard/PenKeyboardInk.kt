@@ -68,7 +68,7 @@ internal val LocalPenWritesOnKeyboard = staticCompositionLocalOf { false }
  *   （点按交还按键以退笔画/上屏确认，大幅划过才算笔画）。
  * - [excludedRects]：顶部工具栏/候选栏、底部工具栏等非键区。无论是否已有笔迹，绝不作为键盘手写接管。
  *
- * 另记 [railRects]：九键左边那一栏读音。它自己要上下滑，「打拼音时划笔画」不从上面起笔（#1373）；笔写字照旧不管它。
+ * 另记 [railRects]：九键左边那一栏读音，分体时数字那一半的符号栏。它自己要上下滑，「打拼音时划笔画」不从上面起笔（#1373）；笔写字照旧不管它。
  */
 internal class PenControlKeyBounds {
     private val controlRects = HashMap<Any, Rect>()
