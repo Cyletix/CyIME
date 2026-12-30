@@ -211,7 +211,9 @@ bool OnlyLearned(const DictEntry& word) {
 // weighs in the sentence graph too, so the sentence a new install puts first is often not among those the choice is
 // made from (2026-12-30: 40 of 56 that were gone from the menu): it is made here again. The likeliest first, by the
 // dictionary's own weights (what was picked left out).
-vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word) {
+// `by_weight`: the graph's lists are not in the order of the dictionary's weights (nine keys): the likeliest of each are taken.
+vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word,
+                                          bool by_weight = false) {
   vector<an<Sentence>> result;
   if (!graph || !q.translator || led.start() != q.start) return result;
   const auto& words = led.components();
@@ -236,7 +238,12 @@ vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence
     for (const auto& entry : b->second) {
       if (OnlyLearned(*entry) || q.IsCorrection(entry->code, to, from)) continue;
       found.push_back(entry.get());
-      if (found.size() >= kMost) break;
+      if (!by_weight && found.size() >= kMost) break;
+    }
+    if (by_weight && found.size() > kMost) {
+      std::partial_sort(found.begin(), found.begin() + kMost, found.end(),
+                        [&](const DictEntry* x, const DictEntry* y) { return own_weight(*x) > own_weight(*y); });
+      found.resize(kMost);
     }
     return found;
   };
@@ -2112,6 +2119,10 @@ void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, d
   first->set_weight(sentence->weight());
   first->set_quality(sentence->quality());
   sentences->push_front(first);
+}
+
+vector<an<Sentence>> T9UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word) {
+  return UntaughtCounterparts(q, led, graph, word, true);
 }
 
 }  // namespace rime

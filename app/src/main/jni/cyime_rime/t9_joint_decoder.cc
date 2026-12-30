@@ -8,6 +8,7 @@
 #include <iterator>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -478,6 +479,10 @@ struct T9Path {
   bool searched = false;  // T9Line::searched
   bool learned_whole = false;  // the user has typed a word or sentence that reads all these keys
   double choices = 0;  // the user's choices of this whole text on these keys (learned_evidence.h, 5.)
+  // The sentence that would lead had nothing been picked, while the first one leads by what was (T9DecodeJoint, below):
+  // after a pause it stays right behind it (restore).
+  bool untaught = false;
+  string untaught_for;  // the text of that first sentence
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -1341,6 +1346,31 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         order.insert(order.begin() + place, kept);
       }
     }
+    // The sentence that would lead had nothing been picked (T9Path::untaught) goes right behind the first after a pause,
+    // while the one the picks put first still leads; one tap, not a sentence to put together again. Not where the
+    // sentence model reads it as nothing beside the first (kUntaughtReach, as KeepUntaught on the letter layouts).
+    size_t untaught_at = order.size();
+    if (T9RefiningSentences() && demoted == order.size() && order.size() > 1) {
+      constexpr double kUntaughtReach = 3.0;  // ln units of the sentence model
+      const auto it = std::find_if(order.begin() + 1, order.end(), [&](const std::pair<size_t, double>& item) {
+        return paths[item.first].untaught && paths[item.first].untaught_for == paths[order.front().first].sentence.text();
+      });
+      const auto read = [&](size_t path) {
+        for (size_t j = 0; apply && kv && j < indices.size(); ++j)
+          if (indices[j] == path) return neural[j];
+        return std::numeric_limits<double>::quiet_NaN();
+      };
+      if (it != order.end()) {
+        const double lead = read(0), here = read(it->first);
+        if (!(std::isfinite(lead) && std::isfinite(here) && here < lead - kUntaughtReach)) {
+          auto kept = *it;
+          order.erase(it);
+          kept.second = std::min(order[0].second - 5e-4, std::max(kept.second, order.size() > 1 ? order[1].second + 1e-4 : kept.second));
+          order.insert(order.begin() + 1, kept);
+          untaught_at = 1;
+        }
+      }
+    }
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.
@@ -1366,7 +1396,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto& path = paths[item.first];
       bool extra = false;
       const bool chosen = !listed_too_text.empty() && path.sentence.text() == listed_too_text;
-      const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0);
+      const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0) ||
+                              position == untaught_at;
       if (!listed_too_text.empty() && !chosen) {
         closed = closed || (!kept_vowel && !sentences->empty() && !displayed.count(listed_too_text) &&
                             (total < o.t9_more_sentences_min_keys_ || far_behind(item.first) ||
@@ -3724,6 +3755,137 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (paths.size() < effective_result_budget || line->searched) add_path(rank, line, false);
   for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
+  // What the user picked may put another sentence first than a new install does: 这个足球 picked once, and 这个需求明天能做完吗
+  // read as 这个足球明天能做完吗, with every line of the beam through 这个足球. One or two sentences are listed on nine keys, so
+  // the one he wanted was then nowhere in the menu and had to be put together again (2026-12-30: 37 of 65 such sentences,
+  // 200 words each picked once in a sentence of their own). After a pause the sentence that would lead had nothing been
+  // picked goes right behind the first, as on the letter layouts (KeepUntaught in t9_sentence_rescore.cc): the words the
+  // picks speak for most are read as the dictionary's other words of their keys (T9UntaughtCounterparts), and these are
+  // weighed against the first by the word model without the picks and by the sentence model without the user's characters.
+  // Only where the first one leads by them; not one just deleted; not late in the pause or while a key or a commit waits,
+  // and the time it takes is not taken from the search (T9TimeAside).
+  // (After the menu is made: the sentence model may have put another line first, 这个足球明天能做完吗 for 这个足球明天能巡演吗.)
+  an<Sentence> untaught_sentence;
+  const auto leading = std::find_if(final.begin(), final.end(), [&](const auto& ranked) {
+    return !sentences->empty() && ranked.second->text == sentences->front()->text();
+  });
+  if (nine_keys && kv && o.t9_ngram_ && T9RefiningSentences() && leading != final.end() && !learned_whole.count(total) &&
+      total == input.size() && !shorthand && !slip_sentences && states.count(0) && !states.at(0).empty()) {
+    const T9Line& top = *leading->second;
+    vector<const T9Line*> words;
+    for (const T9Line* at = &top; at && at->entry; at = at->previous.get()) words.push_back(at);
+    std::reverse(words.begin(), words.end());
+    constexpr double kTaughtEnough = 0.3;  // as KeepUntaught
+    vector<size_t> places;
+    for (size_t i = 0; i < words.size(); ++i)
+      if (words[i]->picked - (words[i]->previous ? words[i]->previous->picked : 0.0) > kTaughtEnough) places.push_back(i);
+    std::stable_sort(places.begin(), places.end(), [&](size_t x, size_t y) {
+      return words[x]->picked - (words[x]->previous ? words[x]->previous->picked : 0.0) >
+             words[y]->picked - (words[y]->previous ? words[y]->previous->picked : 0.0);
+    });
+    if (places.size() > 2) places.resize(2);
+    const bool spelt = !top.corrected && top.matched_length + 1e-9 >= static_cast<double>(total);
+    if (spelt && !places.empty() && !T9RefinementAwaited() && !T9KeyCame() && T9SearchHasTime()) {
+      const T9TimeAside aside;
+      auto led = New<Sentence>(q.translator->language());
+      for (const T9Line* word : words) led->Extend(*word->entry, word->end, word->score);
+      led->Offset(q.start);
+      led->set_syllabifier(q.syllabifier);
+      vector<an<Sentence>> others;
+      for (const size_t place : places) {
+        for (const auto& other : T9UntaughtCounterparts(q, *led, &graph, place)) {
+          if (others.size() >= 6) break;
+          if (other->text() == top.text || T9BeginsWith(other->text(), deleted) ||
+              std::any_of(others.begin(), others.end(), [&](const an<Sentence>& s) { return s->text() == other->text(); }))
+            continue;
+          others.push_back(other);
+        }
+        if (T9KeyCame()) others.clear();
+      }
+      // The word model's score of a sentence with nothing picked: the dictionary's own weight of a learned word.
+      const auto& root = *states.at(0).front();
+      const double prior = o.t9_ngram_dictionary_prior_;
+      const auto plain = [&](const Sentence& sentence) {
+        int32_t before = root.lm_prev, last = root.lm_id;
+        bool first = root.lm_id == ::T9NgramModel::kUnseen;
+        double sum = 0;
+        for (const auto& word : sentence.components()) {
+          const int32_t id = o.t9_ngram_->Id(word.text);
+          double lp;
+          if (id == ::T9NgramModel::kUnseen) {
+            vector<int32_t> parts;
+            o.t9_ngram_->Decompose(word.text, &parts);
+            if (parts.empty()) return -std::numeric_limits<double>::infinity();
+            lp = o.t9_ngram_->Chain(before, last, first, o.t9_ngram_sentence_start_, parts, &before, &last);
+            const double own = word.evidence > 0
+                ? (cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus)
+                       ? word.sentence_weight - word.evidence_bonus : -std::numeric_limits<double>::infinity())
+                : word.commit_count > 0 ? -std::numeric_limits<double>::infinity() : word.weight;
+            if (prior > 0 && std::isfinite(own)) lp = std::log((1 - prior) * std::exp(lp) + prior * std::exp(own));
+          } else if (first) {
+            lp = o.t9_ngram_->Start(id, o.t9_ngram_sentence_start_);
+            before = o.t9_ngram_sentence_start_ ? o.t9_ngram_->Bos() : ::T9NgramModel::kUnseen;
+            last = id;
+          } else {
+            lp = o.t9_ngram_->LogProb3(before, last, id);
+            before = last;
+            last = id;
+          }
+          first = false;
+          sum += lp;
+        }
+        return sum;
+      };
+      vector<string> texts{top.text};
+      for (const auto& other : others) texts.push_back(other->text());
+      vector<double> read;
+      if (texts.size() > 1 && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, texts, &read) && read.size() == texts.size() &&
+          std::isfinite(read[0])) {
+        constexpr double kUntaughtReach = 3.0;  // ln units of the sentence model, as KeepUntaught
+        double best = plain(*led) + o.t9_sentence_weight_ * read[0];
+        for (size_t j = 1; j < texts.size(); ++j) {
+          if (!std::isfinite(read[j]) || read[j] < read[0] - kUntaughtReach) continue;
+          const double value = plain(*others[j - 1]) + o.t9_sentence_weight_ * read[j];
+          if (std::isfinite(value) && value > best) { best = value; untaught_sentence = others[j - 1]; }
+        }
+      }
+#if defined(CYIME_T9_WORK_COUNTERS)
+      if (std::getenv("CYIME_DEBUG_UNTAUGHT")) {
+        fprintf(stderr, "UNTAUGHT top=%s places=%zu others=%zu chose=%s\n", top.text.c_str(), places.size(), others.size(),
+                untaught_sentence ? untaught_sentence->text().c_str() : "-");
+        for (size_t j = 0; j < others.size() && j + 1 < read.size(); ++j)
+          fprintf(stderr, "   %s plain=%.3f read=%.3f\n", others[j]->text().c_str(), plain(*others[j]), read[j + 1]);
+        if (!read.empty()) fprintf(stderr, "   [top] plain=%.3f read=%.3f\n", plain(*led), read[0]);
+      }
+#endif
+    }
+  }
+  if (untaught_sentence) {
+    // Kept with the others for these keys: restore puts it behind the sentence it was made for (T9Path::untaught_for).
+    auto sentence = New<Sentence>(q.translator->language());
+    size_t end = 0;
+    const auto& lengths = untaught_sentence->word_lengths();
+    const auto& parts = untaught_sentence->components();
+    for (size_t i = 0; i < parts.size() && i < lengths.size(); ++i) sentence->Extend(parts[i], end += lengths[i], 0.0);
+    // Without a pause it stands last, far behind, and is not listed.
+    const double rank = leading->first - 1000.0;
+    sentence->set_weight(rank);
+    paths.erase(std::remove_if(paths.begin(), paths.end(), [&](const T9Path& path) { return path.untaught; }), paths.end());
+    paths.push_back({*sentence, -1, coverage, false, false, false, false, false, 0.0});
+    paths.back().untaught = true;
+    paths.back().untaught_for = sentences->front()->text();
+    // In the menu made a moment ago, right behind the first.
+    auto shown = New<Sentence>(*sentence);
+    shown->Offset(q.start);
+    shown->set_syllabifier(q.syllabifier);
+    const double first = sentences->front()->weight();
+    const double next = sentences->size() > 1 ? (*sentences)[1]->weight() : first - 1.0;
+    shown->set_weight(std::min(first - 5e-4, next + 1e-4));
+    shown->set_quality(sentences->front()->quality() - 1e-6);
+    sentences->erase(std::remove_if(sentences->begin() + 1, sentences->end(),
+                                    [&](const an<Sentence>& one) { return one->text() == shown->text(); }), sentences->end());
+    sentences->insert(sentences->begin() + 1, shown);
+  }
   // (A search that was cut short is not what these keys come to.)
   if (cache && !slip_sentences && !search_failed && !search_partial && !slips_partial) {
     size_t bytes = paths.capacity() * sizeof(T9Path);
