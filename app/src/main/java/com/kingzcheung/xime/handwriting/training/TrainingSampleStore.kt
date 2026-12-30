@@ -276,11 +276,11 @@ class TrainingSampleStore(private val context: Context, private val name: String
         return counts
     }
 
-    /** 全部删掉，连同以前分享时留在应用里的副本。 */
+    /** 全部删掉，连同以前分享时留在应用里的副本；刚分享的那份对方可能还没读，留到 [SNAPSHOT_KEEP_MS] 以后再清。 */
     fun clearSamples() {
         synchronized(samplesLock) { samplesFile.delete() }
         missFile.delete()
-        snapshots().forEach { it.delete() }
+        removeOldSnapshots()
     }
 
     /** 删掉某一题的全部样本（「自己的文字」里写坏的字），返回删掉几条。 */
@@ -374,6 +374,11 @@ class TrainingSampleStore(private val context: Context, private val name: String
     private fun snapshots(): List<File> =
         exportDir.listFiles { f -> f.name.startsWith(snapshotPrefix) && f.name.endsWith(".jsonl") }.orEmpty().toList()
 
+    /** 打开这一页、分享、清空时都清一遍，不会一直留着。 */
+    fun removeOldSnapshots(now: Long = System.currentTimeMillis()) {
+        snapshots().filter { now - it.lastModified() > SNAPSHOT_KEEP_MS }.forEach { it.delete() }
+    }
+
     /**
      * 复制样本到导出文件（app 私有 exports/），返回该文件；无样本时返回 null。
      * 每份都是全部样本，以前分享的副本顺手清掉，不然分享一次多占一份。
@@ -381,15 +386,16 @@ class TrainingSampleStore(private val context: Context, private val name: String
     fun snapshotForExport(licensedShare: Boolean = false): File? {
         if (!samplesFile.exists() || samplesFile.length() == 0L) return null
         exportDir.mkdirs()
-        val now = System.currentTimeMillis()
-        snapshots().filter { now - it.lastModified() > SNAPSHOT_KEEP_MS }.forEach { it.delete() }
+        removeOldSnapshots()
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         return File(exportDir, "$snapshotPrefix$stamp.jsonl").also { export ->
             if (licensedShare && name == HandwritingContribution.STORE_NAME) {
                 check(HandwritingContribution.consented(context))
                 export.bufferedWriter().use { writer ->
                     samplesFile.forEachLine { line ->
-                        if (line.isNotBlank()) writer.appendLine(HandwritingContribution.licensedSample(line))
+                        if (line.isBlank()) return@forEachLine
+                        // 以前的版本可能留下半条、粘在一起的行，谁也读不出来：跳过，不让它挡住整份分享
+                        runCatching { HandwritingContribution.licensedSample(line) }.getOrNull()?.let { writer.appendLine(it) }
                     }
                 }
             } else samplesFile.copyTo(export, overwrite = true)
@@ -420,7 +426,7 @@ class TrainingSampleStore(private val context: Context, private val name: String
         } else {
             @Suppress("DEPRECATION")
             val dest = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), file.name)
-            file.copyTo(dest, overwrite = true)
+            try { file.copyTo(dest, overwrite = true) } catch (e: IOException) { dest.delete(); throw e }
             "Download/${file.name}"
         }
     }

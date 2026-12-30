@@ -360,7 +360,21 @@ class SchemaPackageSafetyTest {
         assertEquals(false, result.sha256Verified)
         assertEquals("old schema", File(market, "wb.schema.yaml").readText())
         assertEquals("old dict", File(market, "wb.dict.yaml").readText())
-        assertTrue(context.cacheDir.list()!!.none { it.startsWith("schema-install-") })
+        assertEquals(0, File(context.filesDir, "market-incoming").list()!!.size)
+    }
+
+    /** 换包换到一半被杀：下次启动把原来的放回去；新的已经换上了就用新的。下了一半的都清掉。 */
+    @Test fun killedWhileSwappingMarketArchivesIsPutBackAtTheNextStart() {
+        val incoming = File(context.filesDir, "market-incoming")
+        fun put(dir: File, text: String) = File(dir.apply { mkdirs() }, "p.zip").writeText(text)
+        put(File(incoming, "gone.previous"), "old")
+        put(File(incoming, "done.previous"), "old")
+        put(SchemaManager.getMarketDir(context, "done"), "new")
+        put(File(incoming, "half"), "half")
+        SchemaManager.recoverMarketDownloads(context)
+        assertEquals("old", File(SchemaManager.getMarketDir(context, "gone"), "p.zip").readText())
+        assertEquals("new", File(SchemaManager.getMarketDir(context, "done"), "p.zip").readText())
+        assertEquals(0, incoming.list()!!.size)
     }
 
     @Test fun reimportedZipDetectsUserConfigConflictAndSupportsKeepOrReplace() = runBlocking {

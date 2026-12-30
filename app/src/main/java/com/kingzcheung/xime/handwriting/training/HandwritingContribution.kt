@@ -215,7 +215,14 @@ object HandwritingContribution {
      * 传的途中样本被清空（[resetUploaded]）就停，也不再记进度：以前记下的旧进度会让清空以后新写的样本被当成传过了。
      * 服务器收不了的条目（[Limits]）不放进请求，记下 id 留着，不再让一条卡住后面所有的；接收端放宽后下次补传。
      */
-    fun upload(context: Context, samples: File, appVersion: String): UploadResult {
+    fun upload(context: Context, samples: File, appVersion: String): UploadResult = synchronized(uploadLock) {
+        uploadNew(context, samples, appVersion)
+    }
+
+    /** 传的途中退出再进这一页又点上传：等前一次传完再接着传剩下的，不把同一批传两遍。 */
+    private val uploadLock = Any()
+
+    private fun uploadNew(context: Context, samples: File, appVersion: String): UploadResult {
         check(uploadAvailable()) { "还不能上传" }
         check(consented(context)) { "还没同意" }
         val since = synchronized(progressLock) { clearedTimes }

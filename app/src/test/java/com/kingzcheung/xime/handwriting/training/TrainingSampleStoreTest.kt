@@ -65,13 +65,29 @@ class TrainingSampleStoreTest {
         assertEquals(0, store.importSamples(sequenceOf(backup)).size)
     }
 
+    /** 以前的版本留在中间的坏行：分享时跳过，以前一行坏的整份都分享不了。 */
+    @Test fun unreadableOldLineDoesNotBlockSharing() {
+        HandwritingContribution.setConsented(context)
+        val contributed = TrainingSampleStore(context, HandwritingContribution.STORE_NAME)
+        contributed.clearSamples()
+        contributed.save("一")
+        contributed.samples().appendText("{\"id\":\"half\",{\"id\":\"next\"}\n")
+        contributed.save("二")
+        val lines = contributed.snapshotForExport(licensedShare = true)!!.readLines()
+        assertEquals(listOf("一", "二"), lines.map { org.json.JSONObject(it).getString("label") })
+        contributed.clearSamples()
+    }
+
     @Test fun clearingAlsoRemovesSharedCopies() {
         store.save("一")
-        val shared = store.snapshotForExport()!!
-        assertTrue(shared.isFile)
+        val shared = store.snapshotForExport()!!.apply { setLastModified(System.currentTimeMillis() - TrainingSampleStore.SNAPSHOT_KEEP_MS - 60_000) }
+        val justShared = File(exports, "cyime_handwriting_test_20260101_000002.jsonl").apply { writeText("recent") }
         val other = File(exports, "CyIME配置-2026-12-30.zip").apply { writeText("x") }
         store.clearSamples()
         assertFalse(shared.exists())
+        assertTrue("刚分享的对方可能还没读", justShared.isFile)
+        store.removeOldSnapshots(System.currentTimeMillis() + TrainingSampleStore.SNAPSHOT_KEEP_MS + 60_000)
+        assertFalse(justShared.exists())
         assertTrue("别的导出不能动", other.isFile)
         assertEquals(emptyMap<String, Int>(), store.countsByPrompt())
     }
