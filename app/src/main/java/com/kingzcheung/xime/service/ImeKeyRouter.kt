@@ -1948,8 +1948,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         // Rime 有组合态 → 转发退格到 Rime 清空候选字母/联想词（同上，删空后的结果在清掉组合后读）
                         sendTransformedResult(service.rimeEngine.tryDeleteCompositionAndGetResult())
                     } else {
-                        // 无组合态 → 按焦点路由删除表单内（文本框/触发编码框）已上屏文字
-                        service.deleteInQuickSendForm()
+                        // 无组合态 → 按焦点路由删除表单内（文本框/触发编码框）已上屏文字；假名直出没拼完的字母先删
+                        if (directJapaneseRomajiOwnField && directJapaneseRomaji.hasPending)
+                            postRimeJob("delete") { if (!deleteOwnFieldRomaji()) withEditor { service.deleteInQuickSendForm() } }
+                        else service.deleteInQuickSendForm()
                     }
                     return
                 }
@@ -2062,7 +2064,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         service.predictionManager.invalidatePendingPredictions()
                         service.candidateState.value = service.candidateState.value.copy(
                             pendingEnglishText = "", associationCandidates = emptyList())
-                        service.currentInputConnection?.let { connection ->
+                        // 焦点在键盘自己的编辑框里：多行的插一个制表符，单行的没有下一格；发给应用会把后面的焦点换走。
+                        val target = service.uiState.value.inputTarget
+                        if (target.isInternal) {
+                            if (!hardwareEvent.isShiftPressed && target.editText()?.let { it.maxLines != 1 } == true) service.commitText("\t")
+                        } else service.currentInputConnection?.let { connection ->
                             connection.sendKeyEvent(hardwareEvent)
                             connection.sendKeyEvent(KeyEvent.changeAction(hardwareEvent, KeyEvent.ACTION_UP))
                         }
@@ -3285,20 +3291,31 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     /** 日语 26 键假名直出缓冲（不走 Rime 汉字转换）；随输入会话自动重置。 */
     private val directJapaneseRomaji = com.kingzcheung.xime.rime.JapaneseDirectKana.DirectRomajiSession()
     private var directJapaneseRomajiSession = Long.MIN_VALUE
+    /** 没拼完的罗马字是不是在键盘自己的框（编辑剪贴板、常用语）里打的；换了框就不接着拼。 */
+    private var directJapaneseRomajiOwnField = false
+
+    /**
+     * 没拼完的罗马字写进应用的组合区；远程桌面、终端写进去就直接发走了，键盘自己的框不能写到后面的应用里：
+     * 这两种拼成假名再写。
+     */
+    private fun romajiSpanConnection(): android.view.inputmethod.InputConnection? =
+        service.currentInputConnection.takeUnless { service.uiState.value.inputTarget.isInternal || service.hostSwallowsText() }
 
     private suspend fun flushDirectJapaneseRomaji() {
         if (!directJapaneseRomaji.hasPending) return
         val flushed = directJapaneseRomaji.flushAll()
         withEditor {
             if (flushed.isNotEmpty()) service.commitText(flushed)
-            else service.currentInputConnection?.finishComposingText()
+            else if (!service.uiState.value.inputTarget.isInternal) service.currentInputConnection?.finishComposingText()
         }
     }
 
     private suspend fun routeDirectJapaneseRomaji(state: InputUIState, key: String, isShifted: Boolean): Boolean {
-        if (directJapaneseRomajiSession != state.inputSessionId) {
+        val ownField = state.inputTarget.isInternal
+        if (directJapaneseRomajiSession != state.inputSessionId || directJapaneseRomajiOwnField != ownField) {
             directJapaneseRomaji.reset()
             directJapaneseRomajiSession = state.inputSessionId
+            directJapaneseRomajiOwnField = ownField
         }
         val active = JapaneseTyping.usesKanaCase(state.currentSchemaId, state.isAsciiMode) &&
             SettingsPreferences.isJapaneseDirectKanaEnabled(service)
@@ -3312,7 +3329,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             if (key == "clear_composition" || key == "clear_all") {
                 if (directJapaneseRomaji.hasPending) {
                     directJapaneseRomaji.reset()
-                    withEditor { service.currentInputConnection?.setComposingText("", 1) }
+                    withEditor { romajiSpanConnection()?.setComposingText("", 1) }
                 }
             } else if (directJapaneseRomaji.hasPending && key != "delete") {
                 flushDirectJapaneseRomaji()
@@ -3322,13 +3339,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val katakana = isShifted || SettingsPreferences.isJapaneseDirectKanaKatakana(service)
         val step = directJapaneseRomaji.feed(ch!!, katakana, com.kingzcheung.xime.rime.japaneseLIsLongVowel)
         withEditor {
-            val ic = service.currentInputConnection
+            val ic = romajiSpanConnection()
             if (step.committed.isNotEmpty()) {
                 service.commitText(step.committed)
             }
-            if (service.hostSwallowsText()) {
-                // 远程桌面、终端：没拼完的字母写进组合区就直接发走了，拼成假名再写。
-            } else if (step.pending.isNotEmpty()) {
+            if (step.pending.isNotEmpty()) {
                 ic?.setComposingText(step.pending, 1)
             } else {
                 ic?.finishComposingText()
@@ -3339,15 +3354,22 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     private suspend fun deleteDirectJapaneseRomaji(): Boolean {
         if (!directJapaneseRomaji.hasPending) return false
+        // 剩在键盘自己框里没拼完的字母，框关了就作废，不占应用里的这一下退格。
+        if (directJapaneseRomajiOwnField != service.uiState.value.inputTarget.isInternal) { directJapaneseRomaji.reset(); return false }
         if (!directJapaneseRomaji.backspace()) return false
         val remaining = directJapaneseRomaji.pending
         withEditor {
-            val ic = service.currentInputConnection.takeUnless { service.hostSwallowsText() }
+            val ic = romajiSpanConnection()
             if (remaining.isNotEmpty()) ic?.setComposingText(remaining, 1)
             else ic?.setComposingText("", 1)
         }
         return true
     }
+
+    /** 键盘自己的框里，假名直出没拼完的字母看不到、也没写进框：退格先删它，不删框里的字。 */
+    private fun deleteOwnFieldRomaji(): Boolean =
+        directJapaneseRomajiOwnField && directJapaneseRomajiSession == service.uiState.value.inputSessionId && directJapaneseRomaji.backspace()
+
     /** 当前韩语音节是否位于宿主 InputConnection 组合区。 */
     internal val isHangulComposingSpanActive: Boolean get() = hangul.inComposingSpan
     /** 越南语 Telex 正在打的词按下的原样字母，见 [VietnameseTelex]。 */
@@ -3765,6 +3787,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         englishAutoSpace.disarm()
         // 快捷发送表单显示：退格按焦点路由到表单内 EditText（与单击退格同一路径），不进入 Rime
         if (service.uiState.value.showQuickSendForm) {
+            if (deleteOwnFieldRomaji()) return
             withEditor {
                 if (owner != service.uiState.value.inputSessionId) return@withEditor
                 service.deleteInQuickSendForm()
