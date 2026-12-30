@@ -338,10 +338,10 @@ class SchemaPackageSafetyTest {
                 zip(dir, item, title); SchemaManager.DownloadResult(true, sha256Verified = true)
             }
             assertTrue(get(old, "Old").success)
-            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", fromMarket = true, switchEnabled = false).success)
+            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", switchEnabled = false).success)
             assertEquals(true, get(new, "New").sha256Verified)
             assertEquals(listOf(new), market.list()!!.toList())
-            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", fromMarket = true, switchEnabled = false).success)
+            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", switchEnabled = false).success)
             assertTrue(File(rime, "wb.schema.yaml").readText().endsWith("New"))
         }
     }
@@ -367,8 +367,8 @@ class SchemaPackageSafetyTest {
     @Test fun killedWhileSwappingMarketArchivesIsPutBackAtTheNextStart() {
         val incoming = File(context.filesDir, "market-incoming")
         fun put(dir: File, text: String) = File(dir.apply { mkdirs() }, "p.zip").writeText(text)
-        put(File(incoming, "gone.previous"), "old")
-        put(File(incoming, "done.previous"), "old")
+        put(File(incoming, "gone.0f0e.previous"), "old")
+        put(File(incoming, "done.0f0e.previous"), "old")
         put(SchemaManager.getMarketDir(context, "done"), "new")
         put(File(incoming, "half"), "half")
         SchemaManager.recoverMarketDownloads(context)

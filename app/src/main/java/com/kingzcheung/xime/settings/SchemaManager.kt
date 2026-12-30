@@ -1627,7 +1627,8 @@ object SchemaManager {
     ): DownloadResult {
         // 不放缓存目录：系统或用户清缓存会把下了一半的删掉，挪进数据目录在有的手机上也不行
         val incoming = marketIncoming(context)
-        val fresh = File(incoming, UUID.randomUUID().toString())
+        val turn = UUID.randomUUID().toString()
+        val fresh = File(incoming, turn)
         try {
             fresh.mkdirs()
             var verified = false
@@ -1638,11 +1639,11 @@ object SchemaManager {
             }
             // 正在装同一个包时等它装完，别让它读到换了一半的
             val replaced = SchemaManifestManager.packageMutex.withLock {
-                replaceMarketDir(getMarketDir(context, schemeId), fresh, File(incoming, schemeId + MARKET_PREVIOUS))
+                replaceMarketDir(getMarketDir(context, schemeId), fresh, File(incoming, "$schemeId.$turn$MARKET_PREVIOUS"))
             }
             return if (replaced) DownloadResult(true, if (verified) true else null) else DownloadResult(false)
         } finally {
-            fresh.deleteRecursively()
+            deleteArchives(fresh)
         }
     }
 
@@ -1651,15 +1652,20 @@ object SchemaManager {
     /** 方案包下载途中放的地方，和 market/ 同级；不放 market/ 里，那里每个子目录都当成一个包列出来。 */
     private fun marketIncoming(context: Context): File = File(context.filesDir, "market-incoming")
 
+    /** 删掉 [dir] 里的包和它自己。包都直接放在这一层，不往下面的目录里删；有不认识的子目录就留着。 */
+    private fun deleteArchives(dir: File) {
+        dir.listFiles { file -> file.isFile }?.forEach { it.delete() }
+        dir.delete()
+    }
+
     /** 用 [fresh] 整个换掉 [target]；换不上时原来的放回去。 */
     private fun replaceMarketDir(target: File, fresh: File, previous: File): Boolean {
         target.parentFile?.mkdirs()
-        previous.deleteRecursively()
         val hadOld = target.exists()
         if (hadOld && !target.renameTo(previous)) return false
         val ok = fresh.renameTo(target)
         if (!ok && hadOld) previous.renameTo(target)
-        if (ok) previous.deleteRecursively()
+        if (ok) deleteArchives(previous)
         return ok
     }
 
@@ -1668,14 +1674,14 @@ object SchemaManager {
         val incoming = marketIncoming(context)
         for (dir in incoming.listFiles().orEmpty()) {
             if (dir.name.endsWith(MARKET_PREVIOUS)) {
-                val target = getMarketDir(context, dir.name.removeSuffix(MARKET_PREVIOUS))
+                val target = getMarketDir(context, dir.name.removeSuffix(MARKET_PREVIOUS).substringBeforeLast('.'))
                 if (!target.exists()) {
                     // 放不回去就先留着，下次启动再试
                     if (!dir.renameTo(target)) FileLogger.w(TAG, "recoverMarketDownloads: cannot restore ${target.name}")
                     continue
                 }
             }
-            dir.deleteRecursively()
+            deleteArchives(dir)
         }
     }
 
