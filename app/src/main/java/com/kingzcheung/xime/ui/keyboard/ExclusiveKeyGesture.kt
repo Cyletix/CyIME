@@ -65,6 +65,7 @@ internal data class KeyGestureActions(
     val onLongPress: (() -> Unit)? = null,
     val onLongPressSelect: ((String) -> Unit)? = null,
     val onLongPressFeedback: () -> Unit = {},
+    val onLongPressSelectionChange: () -> Unit = {},
     val longPressTimeoutMillis: Long? = null,
     /** 有长按列表、没给 [longPressTimeoutMillis] 时按多久弹出；字母键按「长按时长」滑条换算后传进来（12-07）。 */
     val bubbleTimeoutMillis: Long = LETTER_BUBBLE_LONG_PRESS_MS,
@@ -173,7 +174,6 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
     letterGlide: Boolean = false,
     /** 字母键上的拖动多远才被接管（键宽的倍数）：滑行 [com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS]，键盘上手写更远。 */
     claimSpanKeys: Float = com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS,
-    onLongPressSelectionChange: () -> Unit = {},
     currentActions: () -> KeyGestureActions,
 ) = coroutineScope {
     val gestureScope = this
@@ -393,7 +393,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     else menuCells?.let { KeyboardKeyMetrics.longPressMenuIndex(change.position.x, it, items.size) }
                         ?: longPressIndexByKeyWidth(dx, actions.keyWidth, items.size)
                     if (change.pressed && selectedIndex >= 0 && nextIndex != selectedIndex) {
-                        onLongPressSelectionChange()
+                        actions.onLongPressSelectionChange()
                     }
                     selectedIndex = nextIndex
                     actions.onPreview(SwipeState(isPressed = true, isLongPress = true,
