@@ -7,8 +7,6 @@ import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -118,12 +116,7 @@ class TrainingSampleStore(private val context: Context, private val name: String
     companion object {
         /** 认对一次就说明能认出来，移出认错列表。 */
         const val CLEAR_STREAK = 1
-
-        /** 分享出去的快照，别的应用可能过一会儿才读：这么久以后再分享时才清掉。 */
         internal const val SNAPSHOT_KEEP_MS = 60 * 60 * 1000L
-
-        /** 样本文件同一时间只许一处改：删某个字的样本要整份重写，这时存进来的一条会丢。 */
-        private val samplesLock = Any()
     }
 
     fun loadMisses(): List<TrainingMiss> {
@@ -192,49 +185,7 @@ class TrainingSampleStore(private val context: Context, private val name: String
     }
 
     fun append(sample: TrainingSample, appVersion: String, device: String, writer: String? = null) {
-        appendWhole(TrainingSampleCodec.encode(sample, appVersion, device, writer) + "\n")
-    }
-
-    /**
-     * 整条写进去，或者一点也不留。存储写满、写到一半进程被杀，文件末尾会留下半条；
-     * 直接接着写，下一条就和它粘成一行，两条都读不出来。所以先去掉末尾的半条，写不完就退回原来的长度。
-     */
-    private fun appendWhole(text: String) = synchronized(samplesLock) {
-        RandomAccessFile(samplesFile, "rw").use { file ->
-            val length = file.length()
-            val lastLine = lastLineStart(file, length)
-            // 末尾那条是完整的、只差换行（别处编辑过的文件）：留着，补上换行
-            val whole = lastLine == length || ByteArray((length - lastLine).toInt()).let { tail ->
-                file.seek(lastLine)
-                file.readFully(tail)
-                runCatching { JSONObject(String(tail, Charsets.UTF_8)) }.isSuccess
-            }
-            val start = if (whole) length else lastLine
-            val bytes = (if (whole && lastLine != length) "\n$text" else text).toByteArray(Charsets.UTF_8)
-            try {
-                file.setLength(start)
-                file.seek(start)
-                file.write(bytes)
-            } catch (e: IOException) {
-                runCatching { file.setLength(start) }
-                throw e
-            }
-        }
-    }
-
-    /** 最后一个换行之后的位置；文件以换行结尾时就是 [length]。 */
-    private fun lastLineStart(file: RandomAccessFile, length: Long): Long {
-        val block = ByteArray(8192)
-        var end = length
-        while (end > 0) {
-            val from = maxOf(0L, end - block.size)
-            val n = (end - from).toInt()
-            file.seek(from)
-            file.readFully(block, 0, n)
-            for (i in n - 1 downTo 0) if (block[i] == '\n'.code.toByte()) return from + i + 1
-            end = from
-        }
-        return 0
+        samplesFile.appendText(TrainingSampleCodec.encode(sample, appVersion, device, writer) + "\n", Charsets.UTF_8)
     }
 
     /** 样本文件本身（上传时按行读取）。 */
@@ -260,7 +211,7 @@ class TrainingSampleStore(private val context: Context, private val name: String
             val type = o.optString("type")
             added[type] = (added[type] ?: 0) + 1
         }
-        if (out.isNotEmpty()) appendWhole(out.toString())
+        if (out.isNotEmpty()) samplesFile.appendText(out.toString(), Charsets.UTF_8)
         return added
     }
 
@@ -276,17 +227,13 @@ class TrainingSampleStore(private val context: Context, private val name: String
         return counts
     }
 
-    /** 全部删掉，连同以前分享时留在应用里的副本。 */
     fun clearSamples() {
-        synchronized(samplesLock) { samplesFile.delete() }
+        samplesFile.delete()
         missFile.delete()
-        snapshots().forEach { it.delete() }
     }
 
     /** 删掉某一题的全部样本（「自己的文字」里写坏的字），返回删掉几条。 */
-    fun removeSamples(promptId: String): Int = synchronized(samplesLock) { rewriteWithout(promptId) }
-
-    private fun rewriteWithout(promptId: String): Int {
+    fun removeSamples(promptId: String): Int {
         if (!samplesFile.exists()) return 0
         var removed = 0
         val tmp = File(dir, "samples.jsonl.tmp")
@@ -367,24 +314,13 @@ class TrainingSampleStore(private val context: Context, private val name: String
             ?: TrainingBank.entries.first()
         set(value) = prefs.edit().putString("type", value.id).apply()
 
-    private val exportDir = File(context.filesDir, "exports")
-    private val snapshotPrefix = (if (name == "handwriting_training") "cyime_handwriting_training" else "cyime_$name") + "_"
-
-    /** 这一份样本以前导出、分享时留在应用里的副本。 */
-    private fun snapshots(): List<File> =
-        exportDir.listFiles { f -> f.name.startsWith(snapshotPrefix) && f.name.endsWith(".jsonl") }.orEmpty().toList()
-
-    /**
-     * 复制样本到导出文件（app 私有 exports/），返回该文件；无样本时返回 null。
-     * 每份都是全部样本，以前分享的副本顺手清掉，不然分享一次多占一份。
-     */
+    /** 复制样本到导出文件（app 私有 exports/），返回该文件；无样本时返回 null。 */
     fun snapshotForExport(licensedShare: Boolean = false): File? {
         if (!samplesFile.exists() || samplesFile.length() == 0L) return null
-        exportDir.mkdirs()
-        val now = System.currentTimeMillis()
-        snapshots().filter { now - it.lastModified() > SNAPSHOT_KEEP_MS }.forEach { it.delete() }
+        val exportDir = File(context.filesDir, "exports").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        return File(exportDir, "$snapshotPrefix$stamp.jsonl").also { export ->
+        val prefix = if (name == "handwriting_training") "cyime_handwriting_training" else "cyime_$name"
+        return File(exportDir, "${prefix}_$stamp.jsonl").also { export ->
             if (licensedShare && name == HandwritingContribution.STORE_NAME) {
                 check(HandwritingContribution.consented(context))
                 export.bufferedWriter().use { writer ->
@@ -396,10 +332,8 @@ class TrainingSampleStore(private val context: Context, private val name: String
         }
     }
 
-    /** 把 [snapshotForExport] 的文件挪到公共“下载”目录，返回显示路径。成不成功应用里都不留副本：样本本身还在。 */
-    fun saveToDownloads(file: File): String = try { copyToDownloads(file) } finally { file.delete() }
-
-    private fun copyToDownloads(file: File): String {
+    /** 保存到公共“下载”目录，返回显示路径。 */
+    fun saveToDownloads(file: File): String {
         return if (AndroidPlatform.mediaStoreDownloads) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, file.name)
@@ -408,14 +342,8 @@ class TrainingSampleStore(private val context: Context, private val name: String
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("MediaStore insert failed")
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                    ?: throw IllegalStateException("openOutputStream failed")
-            } catch (e: Exception) {
-                // 写到一半失败：「下载」里不留一份看着像备份、其实不全的文件
-                runCatching { context.contentResolver.delete(uri, null, null) }
-                throw e
-            }
+            context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                ?: throw IllegalStateException("openOutputStream failed")
             "Download/${file.name}"
         } else {
             @Suppress("DEPRECATION")
