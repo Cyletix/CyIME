@@ -79,14 +79,9 @@
 推我	tui wo
 怼他	dui ta
 怼她	dui ta
-盯他	ding ta
-盯她	ding ta
 赶我	gan wo
 挤你	ji ni
 挤我	ji wo
-扶我	fu wo
-扶他	fu ta
-扶她	fu ta
 捎我	shao wo
 挡我	dang wo
 递我	di wo
@@ -137,3 +132,6 @@
 换她	huan ta
 挠我	nao wo
 挠你	nao ni
+付我	fu wo
+付他	fu ta
+付她	fu ta

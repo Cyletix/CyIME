@@ -23,7 +23,7 @@ TEST(ModernWords, WhatTheyAreWorth) {
   EXPECT_DOUBLE_EQ(ModernWord("接你"), cyime::kToPerson[0].value);
   EXPECT_DOUBLE_EQ(ModernWord("放我们"), cyime::kToPerson[5].value);
   EXPECT_GT(ModernWord("还你"), ModernWord("换你")) << "the same letters, and owed more often than swapped";
-  EXPECT_GT(ModernWord("教他"), ModernWord("惯他"));
+  EXPECT_GT(ModernWord("还他"), ModernWord("换他"));
   for (const char* none : {"", "拼", "拼多", "拼多多 ", "饺子", "指甲", "思维", "上压力", "\xE6\x8B"}) EXPECT_FALSE(std::isfinite(ModernWord(none))) << none;
 }
 
