@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kingzcheung.xime.rime.RimeConfigHelper
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,13 +49,67 @@ class OwnEditorPreeditImeTest {
         while (!met()) { assertTrue("等不到：$what", SystemClock.uptimeMillis() < limit); SystemClock.sleep(5) }
     }
 
-    @Test fun pinyinIsVisibleWhileTypingInTheKeyboardsOwnEditors() {
+    @Test fun pinyinIsVisibleWhileTypingInTheKeyboardsOwnEditors() = withKeyboard(layouts.map { it.first }) { context ->
+        try {
+            for ((schema, groups) in layouts) {
+                switchTo(schema)
+                for (place in listOf(SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR, SettingsPreferences.INPUT_TEXT_INPUT_BOX)) {
+                    SettingsPreferences.setInputTextLocation(context, place)
+                    SystemClock.sleep(500)
+                    check(schema, groups, place)
+                }
+            }
+        } finally { results.forEach { Log.i(TAG, it) } }
+        assertTrue("看不到正在打的拼音：$unseen", unseen.isEmpty())
+    }
+
+    /** 日语假名直出：在编辑框里打字、按「小゛゜」，后面应用里的字一个都不动，没拼完的罗马字也不写过去。 */
+    @Test fun directKanaInTheEditorLeavesTheAppAlone() = withKeyboard(listOf("japanese", "japanese_kana")) { context ->
+        val before = SettingsPreferences.isJapaneseDirectKanaEnabled(context)
+        SettingsPreferences.setJapaneseDirectKanaEnabled(context, true)
+        try {
+            onMain { editor.setText("明日か"); editor.setSelection(3) }
+            switchTo("japanese")
+            onMain { checkNotNull(service.keyboardCallbacks).onQuickSendEditItem!!.invoke(1L, "は", "") }
+            waitFor("编辑框开出来", 5_000) { QuickSendFormEditTextHolder.editText?.isAttachedToWindow == true }
+            SystemClock.sleep(600)
+            val own = QuickSendFormEditTextHolder.editText!!
+            fun both(): Pair<String, String> { var pair = "" to ""; onMain { pair = editor.text.toString() to own.text.toString() }; return pair }
+            fun press(key: String) {
+                onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }
+                waitFor("$key 处理完", 5_000) { !service.inputCommands.hasPendingCommands }
+                SystemClock.sleep(200)
+            }
+            press("k")
+            assertEquals("打了 k", "明日か" to "は", both())
+            press("a")
+            assertEquals("拼成か", "明日か" to "はか", both())
+            press("k"); press("delete")
+            assertEquals("退格先删没拼完的 k", "明日か" to "はか", both())
+            press("delete")
+            assertEquals("再退格删か", "明日か" to "は", both())
+            switchTo("japanese_kana")
+            onMain { service.schemaController.handleJapaneseKanaAction(com.kingzcheung.xime.ui.keyboard.JapaneseKanaAction.Modify) }
+            waitFor("小゛゜处理完", 5_000) { !service.inputCommands.hasPendingCommands }
+            SystemClock.sleep(300)
+            assertEquals("小゛゜", "明日か" to "ば", both())
+            onMain { service.keyboardCallbacks!!.onHideQuickSendForm!!.invoke() }
+        } finally { SettingsPreferences.setJapaneseDirectKanaEnabled(context, before) }
+    }
+
+    private fun switchTo(schema: String) {
+        onMain { service.schemaController.switchSchema(schema) }
+        waitFor("切到 $schema", 20_000) { service.uiState.value.currentSchemaId == schema && !service.inputCommands.hasPendingCommands }
+        SystemClock.sleep(3000)
+    }
+
+    private fun withKeyboard(schemas: List<String>, body: (Context) -> Unit) {
         val context = instrumentation.targetContext
         val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         val enabled = SchemaManager.getEnabledSchemas(context)
         val location = SettingsPreferences.getInputTextLocation(context)
-        SchemaManager.setEnabledSchemas(context, enabled + layouts.map { it.first })
+        SchemaManager.setEnabledSchemas(context, enabled + schemas)
         kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
@@ -78,18 +133,7 @@ class OwnEditorPreeditImeTest {
                     found?.inputReadiness?.ticket() != null && found?.keyboardCallbacks != null
                 }
                 service = checkNotNull(found)
-                for ((schema, groups) in layouts) {
-                    onMain { service.schemaController.switchSchema(schema) }
-                    waitFor("切到 $schema", 20_000) { service.uiState.value.currentSchemaId == schema && !service.inputCommands.hasPendingCommands }
-                    SystemClock.sleep(3000)
-                    for (place in listOf(SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR, SettingsPreferences.INPUT_TEXT_INPUT_BOX)) {
-                        SettingsPreferences.setInputTextLocation(context, place)
-                        SystemClock.sleep(500)
-                        check(schema, groups, place)
-                    }
-                }
-                results.forEach { Log.i(TAG, it) }
-                assertTrue("看不到正在打的拼音：$unseen", unseen.isEmpty())
+                body(context)
             }
         } finally {
             SettingsPreferences.setInputTextLocation(context, location)
