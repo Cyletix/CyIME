@@ -747,10 +747,11 @@ class PolicyTranslation : public Translation {
       // sentence and so taken out of the words, came 64th, behind every prefix, with the rare 黄汤 second).
       // So is the word still being typed that gave way to one typed in full (2026-12-30, nine keys 63448: 美国 first on a new
       // install; 美股 picked twice led from then on and 美国, handed on as the second, went behind every prefix to the 50th
-      // place, where no number of picks brought it back).
+      // place, where no number of picks brought it back). In a longer input too (盐放多了加点水 with the i still to come went
+      // 64th behind 盐放多了加点数).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
           !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
-          !(behind_word && (TypedInFull(p, end_) || FinishesLastSyllable(p, end_)))) {
+          !(behind_word && TypedInFull(p, end_)) && !FinishesLastSyllable(p, end_)) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
         else if (corrected_beside && p->end() == end_ && Corrected(p)) corrected_beside = false;
         else group = 2;
