@@ -119,9 +119,13 @@ class EnglishReplaceHostImeTest {
             host = each
             if (each.web) {
                 page = Bundle()
-                val reports = Messenger(Handler(Looper.getMainLooper()) { message -> page = message.data; true })
+                val reports = Messenger(Handler(Looper.getMainLooper()) { message ->
+                    // 上一个网页关掉以前还会报几次：不是这一个的不算，不然会以为新网页已经开了。
+                    if (message.data.getInt("number") == each.ordinal) page = message.data
+                    true
+                })
                 instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, WebFieldActivity::class.java.name)
-                    .putExtra("to", reports).putExtra("leaves", each == Host.WEB_LEAVES_ON_SELECTION)
+                    .putExtra("to", reports).putExtra("number", each.ordinal).putExtra("leaves", each == Host.WEB_LEAVES_ON_SELECTION)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                 waitFor("网页打开", 60_000) { page.containsKey("value") }
                 SystemClock.sleep(2000)

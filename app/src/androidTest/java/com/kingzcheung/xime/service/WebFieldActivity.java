@@ -48,6 +48,7 @@ public final class WebFieldActivity extends Activity {
         Bundle data = new Bundle();
         data.putString("value", value);
         data.putInt("seen", seen);
+        data.putInt("number", getIntent().getIntExtra("number", -1));
         data.putInt("x", at[0]);
         data.putInt("y", at[1]);
         Message message = Message.obtain();
