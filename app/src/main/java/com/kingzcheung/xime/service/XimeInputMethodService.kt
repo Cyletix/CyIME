@@ -5817,7 +5817,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun repeatLastInput() {
         val lastText = predictionManager.lastCommittedText
         if (lastText.isNotEmpty()) {
-            currentInputConnection?.commitText(lastText, 1)
+            editorConnection()?.commitText(lastText, 1)
         }
     }
 
