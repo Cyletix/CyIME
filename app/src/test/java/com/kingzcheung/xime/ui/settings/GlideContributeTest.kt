@@ -184,14 +184,16 @@ class GlideContributeTest {
         rule.onNodeWithText("请滑出 world").assertExists()
     }
 
-    /** 一批只传一种格式：单词题、整句题混着待传时分两批，一批失败重试不会把另一种已收下的再传一遍。 */
+    /** 一批只传一种格式：单词题、整句题混着待传时分两批，单词题先传；一批失败重试不会把另一种已收下的再传一遍。 */
     @Test fun eachBatchHoldsOneFormat() {
         val word = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'h', 'o'), "hello", id = "w")!!
         val sentence = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'x', 'a'), "xiabanshunluquna", id = "s", text = "下班顺路去拿")!!
         val pending = listOf(word, sentence, word.replace("\"w\"", "\"w2\""), sentence.replace("\"s\"", "\"s2\""))
         assertEquals(listOf(pending[0], pending[2]), nextGlideBatch(pending))
-        assertEquals(listOf(pending[1], pending[3]), nextGlideBatch(pending.drop(1)))
-        assertEquals(listOf(pending[1]), nextGlideBatch(listOf(pending[1], pending[0]), max = 1))
+        // 整句题排在前面也先传单词题：接收端不收整句题时，单词题不被它挡住。
+        assertEquals(listOf(pending[2]), nextGlideBatch(pending.drop(1)))
+        assertEquals(listOf(pending[1], pending[3]), nextGlideBatch(listOf(pending[1], pending[3])))
+        assertEquals(listOf(pending[0]), nextGlideBatch(pending, max = 1))
         assertTrue(nextGlideBatch(emptyList()).isEmpty())
     }
 
