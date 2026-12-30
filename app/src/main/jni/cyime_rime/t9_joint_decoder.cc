@@ -3652,7 +3652,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // (A word put before the first line by its dictionary weight, above, has that line's score and 1e-3.)
     if (free(*unpicked) > free(final.front()) - 1e-2 && tail_line(line) && !tail_line(*final.front().second)) {
       displaced_line = &line;
-      unpicked->first = std::min(final[0].first, std::max(unpicked->first, final[1].first + 1e-6));
+      // Strictly below the first line: a rule above may have put that line just 1e-6 ahead of the second (a one-off pick,
+      // a particle joined), and on equal weights `restore` orders by the gram prior, which can put this word first.
+      unpicked->first = std::min(std::nextafter(final[0].first, -std::numeric_limits<double>::infinity()),
+                                 std::max(unpicked->first, final[1].first + 1e-6));
       std::rotate(final.begin() + 1, unpicked, unpicked + 1);
     }
   }
