@@ -7423,7 +7423,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private val glidePreviewRouter by lazy {
         GlidePreviewRouter(
             session = { uiState.value.inputSessionId },
-            useInputBox = { TerminalEditor.inputTextLocation(this) == SettingsPreferences.INPUT_TEXT_INPUT_BOX },
+            // 键盘自己的框里不往应用里写预览，改在候选栏上方显示（和拼音一样，见 KeyboardInputPreferences.forOwnField）。
+            useInputBox = { !uiState.value.inputTarget.isInternal &&
+                TerminalEditor.inputTextLocation(this) == SettingsPreferences.INPUT_TEXT_INPUT_BOX },
             input = glideInputPreview::show, clearInput = glideInputPreview::end,
             candidate = { glideCandidatePreview.value = it },
         )
