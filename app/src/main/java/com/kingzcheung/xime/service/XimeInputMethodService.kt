@@ -6497,7 +6497,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         val current = candidateState.value
         if (!current.isComposing && current.inputText.isEmpty() &&
-            (predictionManager.hasPendingPrediction || current.associationCandidates.isNotEmpty())) {
+            // 打着的英文词没有补全（人名、拼错的词）时也要看：点了发送、换了地方，不放下它，下一个词会接在它后面，没有候选。
+            (predictionManager.hasPendingPrediction || current.associationCandidates.isNotEmpty() ||
+                current.pendingEnglishText.isNotEmpty())) {
             val before = runCatching { currentInputConnection?.getTextBeforeCursor(maxOf(25, current.pendingEnglishText.length), 0)?.toString() }.getOrNull()
             // 光标前明明有字却读回空串：宿主读不了光标前文字，不当作文字变了（否则刚出的联想马上被清掉）。
             val unreadable = before != null && before.isEmpty() && newSelStart > 0

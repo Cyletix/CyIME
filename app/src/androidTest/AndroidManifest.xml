@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 测试用的网页输入框：在测试包自己的进程里，键盘像对着别的应用那样跨进程读写它（EnglishReplaceHostImeTest）。 -->
+        <activity android:name="com.kingzcheung.xime.service.WebFieldActivity" android:exported="true"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+    </application>
+</manifest>
