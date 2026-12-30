@@ -3240,6 +3240,7 @@ fun KeyboardView(
                                     onStroke = ::addCandidateStroke,
                                     onDrawing = { strokeDrawing = it },
                                     onInk = ::updateCandidateStrokeInk,
+                                    controlKeys = penControlKeyBounds,
                                 )
                             ) {
                             KeyboardLayoutScreen(

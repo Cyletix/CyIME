@@ -686,7 +686,7 @@ private fun T9KeyboardContent(
                 androidx.compose.runtime.LaunchedEffect(showCandidates, displayItems) { railState.scrollToItem(0) }
                 LazyColumn(
                     state = railState,
-                    modifier = Modifier.fillMaxSize().testTag("t9-pinyin-options")
+                    modifier = Modifier.fillMaxSize().testTag("t9-pinyin-options").strokeSlideRail()
                         .gamepadScrollRegion(railState, horizontal = false)
                         .railScrollIndicator(railState, keyTextColor.copy(alpha = 0.35f)),
                     verticalArrangement = Arrangement.spacedBy(0.dp)

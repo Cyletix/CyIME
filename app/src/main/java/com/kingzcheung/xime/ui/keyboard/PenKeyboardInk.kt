@@ -67,10 +67,13 @@ internal val LocalPenWritesOnKeyboard = staticCompositionLocalOf { false }
  * - [controlRects]：退格、空格、回车等控制键。未起笔时绝不从其上起第一笔；已有笔迹时落点走 [PenStrokeClaim]
  *   （点按交还按键以退笔画/上屏确认，大幅划过才算笔画）。
  * - [excludedRects]：顶部工具栏/候选栏、底部工具栏等非键区。无论是否已有笔迹，绝不作为键盘手写接管。
+ *
+ * 另记 [railRects]：九键左边那一栏读音。它自己要上下滑，「打拼音时划笔画」不从上面起笔（#1373）；笔写字照旧不管它。
  */
 internal class PenControlKeyBounds {
     private val controlRects = HashMap<Any, Rect>()
     private val excludedRects = HashMap<Any, Rect>()
+    private val railRects = HashMap<Any, Rect>()
 
     fun update(token: Any, rect: Rect) {
         controlRects[token] = rect
@@ -88,6 +91,18 @@ internal class PenControlKeyBounds {
         excludedRects.remove(token)
     }
 
+    fun updateRail(token: Any, rect: Rect) {
+        railRects[token] = rect
+    }
+
+    fun removeRail(token: Any) {
+        railRects.remove(token)
+    }
+
+    /** 「打拼音时划笔画」能不能从这里起笔：退格、回车、空格和左栏上的滑动留给它们自己。 */
+    fun allowsStrokeFrom(pointInRoot: Offset): Boolean =
+        !contains(pointInRoot) && railRects.values.none { it.contains(pointInRoot) }
+
     fun contains(pointInRoot: Offset): Boolean = controlRects.values.any { it.contains(pointInRoot) }
 
     fun isExcluded(pointInRoot: Offset): Boolean = excludedRects.values.any { it.contains(pointInRoot) }
@@ -103,6 +118,18 @@ internal fun Modifier.penControlKeyTarget(enabled: Boolean = true): Modifier = i
     }
     this.onGloballyPositioned { coords ->
         if (coords.isAttached) registry.update(token, coords.boundsInRoot())
+    }
+}
+
+/** 标记九键左栏：上下滑是翻读音，不是划笔画。 */
+internal fun Modifier.strokeSlideRail(): Modifier = composed {
+    val registry = LocalPenControlKeyBounds.current ?: return@composed this
+    val token = remember { Any() }
+    DisposableEffect(registry, token) {
+        onDispose { registry.removeRail(token) }
+    }
+    this.onGloballyPositioned { coords ->
+        if (coords.isAttached) registry.updateRail(token, coords.boundsInRoot())
     }
 }
 

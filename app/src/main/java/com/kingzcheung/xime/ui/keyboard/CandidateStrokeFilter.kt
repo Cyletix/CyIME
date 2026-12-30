@@ -140,12 +140,15 @@ internal fun candidateStrokeLabel(code: String): String = code.map {
  * 键盘滑动 › 笔画辅助（12-08）：打拼音时直接在键区上划一笔（横竖撇点折）筛当前候选字。
  * 在 Initial 阶段监听，移动超过 `max(touchSlop*2, 20dp)` 且按下未停顿过久才接管消费；
  * 普通点按打字、长按出角标、底排空格/Ctrl 按住不拦截。
+ * [controlKeys]：退格、回车和九键左栏实际在哪里。退格左右滑删字、左栏上下滑翻读音，都不当成笔画（#1373）；
+ * 下面按比例留出来的右下角是照 26 键的退格算的，九键的退格在右上角，那样留不住。
  */
 internal fun Modifier.keyboardStrokeAssistGesture(
     enabled: Boolean,
     onStroke: (Char) -> Unit,
     onDrawing: (Boolean) -> Unit = {},
     onInk: (Offset?) -> Unit = {},
+    controlKeys: PenControlKeyBounds? = null,
 ): Modifier = if (!enabled) this else composed {
     val current = rememberUpdatedState(onStroke)
     val drawing = rememberUpdatedState(onDrawing)
@@ -165,6 +168,8 @@ internal fun Modifier.keyboardStrokeAssistGesture(
             // 避开底排空格/Ctrl 起笔与右侧删除键区域起笔，避免抢走删除键上下滑清空和底排按住手势。
             if (boxHeight > 0f && down.position.y >= boxHeight * 0.78f) return@awaitEachGesture
             if (boxWidth > 0f && down.position.x >= boxWidth * 0.84f && down.position.y >= boxHeight * 0.48f) return@awaitEachGesture
+            if (controlKeys != null && coordinates?.takeIf { it.isAttached }?.localToRoot(down.position)
+                    ?.let(controlKeys::allowsStrokeFrom) == false) return@awaitEachGesture
             val downId = down.id
             val downPos = down.position
             val downUptime = down.uptimeMillis
