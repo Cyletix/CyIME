@@ -4462,6 +4462,7 @@ internal fun keyboardSwipeCursor(onCursorMove: ((Int) -> Unit)?, inputPreference
     val currentOnCursorMove = rememberUpdatedState(onCursorMove)
     val cursorUnitPx = rememberCursorUnitPx()
     val cursorRootView = LocalView.current.rootView
+    val voiceLock = LocalSpaceVoiceLock.current
     if (onCursorMove == null || inputPreferences.cursorGesture != CursorGestureMode.KEYBOARD) return Modifier
     return Modifier.pointerInput(inputPreferences.cursorStepDp, inputPreferences.cursorSwipeLines, cursorUnitPx) {
         val fallbackStepPx = inputPreferences.cursorStepDp * cursorUnitPx
@@ -4480,6 +4481,7 @@ internal fun keyboardSwipeCursor(onCursorMove: ((Int) -> Unit)?, inputPreference
                 if (isCursorGesture) {
                     uptimeMillis?.let { SpaceAfterCursorGuard.mark(it) }
                     SpaceCursorShift.end()
+                    voiceLock?.keyboardSwipeCursorActive = false
                 }
                 isCursorGesture = false
             }
@@ -4518,6 +4520,7 @@ internal fun keyboardSwipeCursor(onCursorMove: ((Int) -> Unit)?, inputPreference
                         } else if (isCursorGesture || keyboardSwipeHorizontal(dx, dy)) {
                             if (!isCursorGesture && kotlin.math.abs(dx) > activationThresholdPx) {
                                 isCursorGesture = true
+                                voiceLock?.keyboardSwipeCursorActive = true
                                 lastX = change.position.x
                                 // 按住 Shift 滑是选中；单次大写不算（见上）。
                                 SpaceCursorShift.begin(oneShotShift = false)
@@ -4537,7 +4540,7 @@ internal fun keyboardSwipeCursor(onCursorMove: ((Int) -> Unit)?, inputPreference
                     // 还有手指按着（比如按住 Shift 的那根）就接着等：松开滑动的手指再滑一次照样能移、能选。
                 } while (event.changes.any { it.pressed })
             } finally {
-                if (isCursorGesture) SpaceCursorShift.end()
+                stopCursor(null)
             }
         }
     }

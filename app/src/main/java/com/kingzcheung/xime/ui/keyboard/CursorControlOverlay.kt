@@ -46,7 +46,7 @@ internal fun KeyboardCursorOverlayLayer(
     foreground: Color,
     modifier: Modifier = Modifier,
 ) {
-    if (enabled && voiceLock.cursorActive) {
+    if (enabled && voiceLock.cursorOverlayActive) {
         CursorControlOverlay(background, foreground, modifier)
     }
 }
@@ -62,7 +62,7 @@ internal fun Modifier.hiddenDuringCursorControl(active: Boolean): Modifier =
     if (active) graphicsLayer { alpha = CURSOR_CONTROL_KEY_ALPHA } else this
 
 /**
- * 在绘制阶段读取 [SpaceVoiceLockState.cursorActive]，日常打字不触发整盘重组，也不占用 KeyboardView 局部变量寄存器。
+ * 在绘制阶段读取 [SpaceVoiceLockState.cursorOverlayActive]，日常打字不触发整盘重组，也不占用 KeyboardView 局部变量寄存器。
  * 当「整行」拼音栏正在组词时保留顶部候选与拼音栏清晰可见（#162），仅压淡下方按键区。
  */
 internal fun Modifier.hiddenDuringCursorControl(
@@ -74,7 +74,7 @@ internal fun Modifier.hiddenDuringCursorControl(
 ): Modifier {
     if (!preferences.spaceCursorOverlay) return this
     return graphicsLayer {
-        if (!voiceLock.cursorActive) {
+        if (!voiceLock.cursorOverlayActive) {
             alpha = 1f
         } else {
             val stripComposing = preferences.showCodeInCandidateBar &&

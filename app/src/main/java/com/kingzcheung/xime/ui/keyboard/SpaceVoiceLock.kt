@@ -72,6 +72,8 @@ internal class SpaceVoiceLockState {
     var locked by mutableStateOf(false)
     /** 按住或拖动空格进入光标调整：开启「光标调整遮罩」时压淡按键并居中显示「光标调整」图标。 */
     var cursorActive by mutableStateOf(false)
+    var keyboardSwipeCursorActive by mutableStateOf(false)
+    val cursorOverlayActive: Boolean get() = cursorActive || keyboardSwipeCursorActive
     /** 手指在根坐标里的位置：到位时按钮往手指那边吸一点。只在画的时候读，不触发重组。 */
     var finger by mutableStateOf(Offset.Unspecified)
 
