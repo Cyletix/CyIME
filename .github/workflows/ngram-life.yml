@@ -88,11 +88,12 @@ jobs:
           python3 -I - "$GITHUB_WORKSPACE/$R" > mixes.txt <<'PY'
           import json, sys
           for m in json.load(open(sys.argv[1]))["mixes"]:
-              print(m["tag"], m["lambda"], m.get("gain", 0.5))
+              print(m["tag"], m["lambda"], m.get("gain", 0.5), " ".join(m.get("args", [])))
           PY
-          while read tag lambda gain; do
-            /home/runner/ngram_mix base.lm add.lm "t9_ngram-$tag.lm" --lambda "$lambda" --gain "$gain"
-            mkdir -p "/home/runner/up/$tag" && cp "t9_ngram-$tag.lm" "/home/runner/up/$tag/"
+          mkdir -p /home/runner/up
+          while read tag lambda gain args; do
+            /home/runner/ngram_mix base.lm add.lm "t9_ngram-$tag.lm" --lambda "$lambda" --gain "$gain" $args
+            cp "t9_ngram-$tag.lm" /home/runner/up/
           done < mixes.txt
           ls -l
           # 几对家常话里错的和对的（照停一下挑错的样子），改前改后词组模型给的分
@@ -102,11 +103,7 @@ jobs:
             python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/ngram/ngram_query.py" "$m" "醒了 四 回" "醒了 尸体" "晾 半年" "凉拌面" "孩子 发烧 了" "孩子 发骚 了" "装修 师傅" "装修 是否" "给 宝宝 换 尿布" "给 宝宝 换 鸟部" | tail -10
           done
       - uses: actions/upload-artifact@v7
-        with: { name: 'model-mix9', path: /home/runner/up/mix9, retention-days: 30, compression-level: 0, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v7
-        with: { name: 'model-mix8', path: /home/runner/up/mix8, retention-days: 30, compression-level: 0, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v7
-        with: { name: 'model-mix7', path: /home/runner/up/mix7, retention-days: 30, compression-level: 0, if-no-files-found: ignore }
+        with: { name: 'model-mixes', path: /home/runner/up, retention-days: 90, compression-level: 0 }
 
   eval:
     needs: [plan, build]

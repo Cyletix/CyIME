@@ -16,22 +16,44 @@
  ],
  "mixes": [
   {
-   "tag": "mix9",
-   "lambda": 0.9,
-   "gain": 0.5
-  },
-  {
    "tag": "mix8",
    "lambda": 0.8,
    "gain": 0.5
   },
   {
-   "tag": "mix7",
+   "tag": "mix8c1m",
+   "lambda": 0.8,
+   "gain": 0.5,
+   "args": [
+    "--max-added2",
+    "1000000",
+    "--max-added3",
+    "1000000"
+   ]
+  },
+  {
+   "tag": "mix8c500k",
+   "lambda": 0.8,
+   "gain": 0.5,
+   "args": [
+    "--max-added2",
+    "500000",
+    "--max-added3",
+    "500000"
+   ]
+  },
+  {
+   "tag": "mix7c500k",
    "lambda": 0.7,
-   "gain": 0.5
+   "gain": 0.5,
+   "args": [
+    "--max-added2",
+    "500000",
+    "--max-added3",
+    "500000"
+   ]
   }
  ],
  "shards": 3,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "try": 2
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice"
 }
