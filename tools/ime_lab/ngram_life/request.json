@@ -1,0 +1,14 @@
+{
+ "base": "t9_ngram-v11b-67m-v3.c3.lm",
+ "rerank": "t9_rerank-r7-pro.onnx",
+ "web_run": 52766255908,
+ "add": ["web/web-all.jsonl.gz", "gen/web-gen.jsonl.gz"],
+ "build": ["--rounds", "3", "--min-count", "2", "--min-count3", "2"],
+ "mixes": [
+  {"tag": "mix9", "lambda": 0.9, "gain": 0.5},
+  {"tag": "mix8", "lambda": 0.8, "gain": 0.5},
+  {"tag": "mix7", "lambda": 0.7, "gain": 0.5}
+ ],
+ "shards": 3,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice"
+}
