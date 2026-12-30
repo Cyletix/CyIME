@@ -21,7 +21,7 @@ data class CandidateState(
     val isShowingRecentClipboard: Boolean = false,
     /** 显示剪贴板时 [candidates] 开头有几项是提取出来的链接、长数字（前面的短胶囊），其余是原文。 */
     val clipboardExtractedCount: Int = 0,
-    /** 当前宿主是否支持英文候选的"回删替换"（终端等受限宿主为 false，不展示英文候选）。 */
+    /** 当前宿主是否支持英文候选的"回删替换"（可读的 TYPE_NULL 框仍为 false，只能追加后缀）。 */
     val englishReplaceSupported: Boolean = true,
     /** 英文直接输入打这个词时「智能联想」关着：不补词，原词也不单独放上候选栏，见 [showsTypedEnglishWord]。 */
     val englishCompletionOff: Boolean = false,

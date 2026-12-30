@@ -135,6 +135,8 @@ import com.kingzcheung.xime.rime.resolveRimeCandidateIndex
 import com.kingzcheung.xime.settings.SchemaConfigHelper
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.IncognitoState
 import com.kingzcheung.xime.ui.keyboard.KeyboardView
 import com.kingzcheung.xime.ui.keyboard.isT9Schema
 import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
@@ -6454,13 +6456,18 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val current = candidateState.value
         if (!current.isComposing && current.inputText.isEmpty() &&
             (predictionManager.hasPendingPrediction || current.associationCandidates.isNotEmpty())) {
-            val before = runCatching { currentInputConnection?.getTextBeforeCursor(maxOf(25, current.pendingEnglishText.length), 0)?.toString() }.getOrNull()
+            val terminalCaret = terminalAssociationCaret
+            val before = if (terminalCaret != null) null else runCatching {
+                currentInputConnection?.getTextBeforeCursor(maxOf(25, current.pendingEnglishText.length), 0)?.toString()
+            }.getOrNull()
             // 光标前明明有字却读回空串：宿主读不了光标前文字，不当作文字变了（否则刚出的联想马上被清掉）。
             val unreadable = before != null && before.isEmpty() && newSelStart > 0
             val contextChanged = before != null && !unreadable && if (current.pendingEnglishText.isNotEmpty())
                 !before.endsWith(current.pendingEnglishText) else !predictionManager.matchesCommittedContext(
                     before, if (oldSelStart == oldSelEnd && !current.isDeletionRecovery) oldSelStart else -1, newSelStart)
-            if (newSelStart != newSelEnd || contextChanged || (current.isDeletionRecovery && (before == null || unreadable))) {
+            if (newSelStart != newSelEnd || contextChanged || (terminalCaret != null && newSelStart != terminalCaret) ||
+                (current.isDeletionRecovery && (before == null || unreadable))) {
+                terminalAssociationCaret = null
                 predictionManager.invalidatePendingPredictions()
                 before?.let(predictionManager::replaceCommittedText)
                 candidateState.value = current.copy(associationCandidates = emptyList(), pendingEnglishText = "", deletionRecovery = emptyList())
@@ -7277,6 +7284,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * then gives [InputUIState.inputSessionId] a new value once its own cleanup is done.
      */
     private fun newInputGeneration(keepVoice: Boolean = false) {
+        if (terminalAssociationCaret != null) {
+            terminalAssociationCaret = null
+            predictionManager.invalidatePendingPredictions()
+            candidateState.value = candidateState.value.copy(associationCandidates = emptyList())
+        }
         inputReadiness.newEditorSession()
         com.kingzcheung.xime.ui.keyboard.KeyPressOrder.discardDeferredTaps()
         keyRouter.finishHangulComposition(finishSpan = false)
@@ -8662,6 +8674,53 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             candidateState.value = candidateState.value.copy(associationCandidates = emptyList())
         }
         return result
+    }
+
+    private var terminalAssociationCaret: Int? = null
+
+    /** #1360：保留终端和秘密框的输入策略，只用本次选词或键入的前缀查询现有联想和补全引擎。 */
+    internal fun predictInReadableTerminal(word: String, completing: Boolean = false) {
+        if (!isTerminalEditor() || editorInputPolicy.directInput || IncognitoState.sensitiveEditor || word.isEmpty()) return
+        val ui = uiState.value
+        val language = if (ui.isAsciiMode) InputLanguage.ENGLISH else ui.inputProfile.language
+        val prefix = if (completing) word else ""
+        if (completing) {
+            if (!ui.isAsciiMode && !ui.inputProfile.typesLettersDirectly) return
+            if (language == InputLanguage.KOREAN || language == InputLanguage.RUSSIAN) return
+            if (!word.all { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }) return
+        } else if (!isChineseMode || !word.all { it in '一'..'鿿' }) return
+        val admission = inputReadiness.ticket() ?: return
+        // 探测前不占用退格键：真终端读不到文字时，退格仍要直接交给宿主。
+        val revision = predictionManager.requestRevision
+        fun current(): Boolean {
+            val now = uiState.value
+            if (!inputReadiness.accepts(admission) || now.inputSessionId != ui.inputSessionId ||
+                !isTerminalEditor() || now.isAsciiMode != ui.isAsciiMode || now.currentSchemaId != ui.currentSchemaId) return false
+            return if (completing) candidateState.value.pendingEnglishText == prefix &&
+                SettingsPreferences.isDirectWordCompletionEnabled(this)
+            else isChineseMode && SettingsPreferences.isSmartPredictionEnabled(this)
+        }
+        mainHandler.post {
+            if (predictionManager.requestRevision != revision || !current()) return@post
+            val type = currentInputEditorInfo?.inputType ?: return@post
+            val connection = currentInputConnection ?: return@post
+            val caret = TerminalEditor.associationCaret(type, connection, prefix) ?: return@post
+            if (predictionManager.requestRevision != revision || !current()) return@post
+            terminalAssociationCaret = caret
+            predictionManager.predictForReadableTerminal(word, language) { words ->
+                if (current()) candidateState.value = candidateState.value.copy(associationCandidates = words)
+            }
+        }
+    }
+
+    internal fun appendTerminalCompletion(prefix: String, word: String): Boolean {
+        val caret = terminalAssociationCaret ?: return false
+        if (prefix.isEmpty() || word.length <= prefix.length || !word.startsWith(prefix) ||
+            !isTerminalEditor() || !SettingsPreferences.isDirectWordCompletionEnabled(this)) return false
+        val type = currentInputEditorInfo?.inputType ?: return false
+        val connection = currentInputConnection ?: return false
+        if (TerminalEditor.associationCaret(type, connection, prefix) != caret) return false
+        return commitTextSilently(word.substring(prefix.length), isSensitive = true).accepted
     }
 
     /** [chained]: [text] 是选中的联想词，接着出的联想要够有把握才出（[continuesAssociationChain]）。 */

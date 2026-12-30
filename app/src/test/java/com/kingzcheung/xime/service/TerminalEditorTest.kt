@@ -61,6 +61,28 @@ class TerminalEditorTest {
         assertEquals(false, TerminalEditor.readableTextBox(termius, textBox))
     }
 
+    @Test fun associationProbeRequiresReadableClasslessTextAndACollapsedSelection() {
+        val ic = mock<InputConnection>()
+        val snapshot = android.view.inputmethod.ExtractedText().apply {
+            text = "我们"
+            startOffset = 10
+            selectionStart = 2
+            selectionEnd = 2
+        }
+        whenever(ic.getExtractedText(any(), any())).thenReturn(snapshot)
+        for (type in listOf(0x220001, android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) {
+            assertNull(TerminalEditor.associationCaret(type, ic))
+        }
+        verifyNoInteractions(ic)
+        assertEquals(12, TerminalEditor.associationCaret(0x220000, ic))
+        snapshot.selectionStart = 0
+        assertNull(TerminalEditor.associationCaret(0x220000, ic))
+        assertNull(TerminalEditor.associationCaret(0, mock()))
+        whenever(ic.getExtractedText(any(), any())).thenThrow(IllegalStateException())
+        assertNull(TerminalEditor.associationCaret(0, ic))
+    }
+
     @Test fun `a refused key stops without reporting a step`() {
         val ic = mock<InputConnection> { on { sendKeyEvent(any()) } doReturn false }
         var steps = 0

@@ -4,7 +4,10 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.kingzcheung.xime.service.PredictionManager
 import com.kingzcheung.xime.settings.IncognitoState
+import com.kingzcheung.xime.settings.InputLanguage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -35,6 +38,26 @@ class NgramFusionPhraseTest {
             cache.recordInput(word, context, previous)
             context += word
             previous = word
+        }
+    }
+
+    @Test fun readableTerminalUsesExistingAssociationsWithoutLearning() = runBlocking<Unit> {
+        assertTrue(AssociationManager.initialize(app))
+        try {
+            AssociationManager.importLearningData(app, PersonalLearningData(), merge = false)
+            repeat(3) { AssociationManager.recordInput("开会", "明天", "明天") }
+            val before = AssociationManager.learningData(app)
+            val expected = AssociationManager.predict("明天", afterWholeWord = true).map { it.text }
+            assertEquals("开会", expected.first())
+            val manager = PredictionManager(app, this, { fail("ordinary prediction") })
+            val result = CompletableDeferred<List<String>>()
+            manager.predictForReadableTerminal("明天", InputLanguage.CHINESE) { result.complete(it) }
+            assertEquals(expected, withTimeout(5000) { result.await() })
+            assertEquals(before, AssociationManager.learningData(app))
+            assertEquals("", manager.lastCommittedText)
+        } finally {
+            AssociationManager.saveUserData()
+            AssociationManager.release()
         }
     }
 

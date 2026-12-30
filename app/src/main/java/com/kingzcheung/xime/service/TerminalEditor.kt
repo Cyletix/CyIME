@@ -3,6 +3,7 @@ package com.kingzcheung.xime.service
 import android.content.Context
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -59,9 +60,30 @@ internal object TerminalEditor {
      * 按住 !@# 的 Ctrl+A 能全选——只有终端分支会让这两条路结果不同）。真终端（Termux、ConnectBot）的连接读不出
      * 文字（getExtractedText 是 null）；读得出文字的是文本框。只认 TYPE_NULL：Termius 那种按包名认的终端不动。
      */
-    fun readableTextBox(inputType: Int, ic: InputConnection): Boolean {
-        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_NULL) return false
-        return runCatching { ic.getExtractedText(ExtractedTextRequest(), 0)?.text != null }.getOrDefault(false)
+    fun readableTextBox(inputType: Int, ic: InputConnection): Boolean = readableSnapshot(inputType, ic) != null
+
+    private fun readableSnapshot(inputType: Int, ic: InputConnection, maxChars: Int = 0): ExtractedText? {
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_NULL) return null
+        val request = ExtractedTextRequest()
+        if (maxChars > 0) {
+            request.hintMaxChars = maxChars
+            request.hintMaxLines = 1
+        }
+        return runCatching { ic.getExtractedText(request, 0) }.getOrNull()?.takeIf { it.text != null }
+    }
+
+    /** #1360：只留光标位置核对选区回执，不把探测读到的正文当作联想上文。 */
+    fun associationCaret(inputType: Int, ic: InputConnection, prefix: String = ""): Int? {
+        // 类别位缺失时也可能带密码变体（如 Termux），不要探测这些框。
+        if (inputType and (InputType.TYPE_MASK_VARIATION or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) return null
+        val value = readableSnapshot(inputType, ic, maxOf(1, prefix.length)) ?: return null
+        if (value.startOffset < 0 || value.selectionStart < 0 || value.selectionStart != value.selectionEnd) return null
+        // 字母已逐个上屏，只补原词尾巴。先核对光标前仍是这个前缀，点选时再核对一次。
+        if (prefix.isNotEmpty()) {
+            val start = value.selectionStart - prefix.length
+            if (start < 0 || !value.text.regionMatches(start, prefix, 0, prefix.length)) return null
+        }
+        return value.startOffset + value.selectionStart
     }
 
     /**
