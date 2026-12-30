@@ -86,6 +86,13 @@ inline bool UnitEnds(const std::string& rest) {
   return rest.empty() || AnyOf(rest, {"了", "的", "吗", "吧", "左右", "以上", "以下", "以内", "钱", "放假", "没"});
 }
 
+// How many characters from `at` on are those of a number: 三十八, 两百五, 五零二.
+inline std::size_t NumberSize(const std::vector<std::string>& characters, std::size_t at) {
+  std::size_t size = 0;
+  while (at + size < characters.size() && AnyOf(characters[at + size], {"一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十", "百", "千", "万", "零"})) ++size;
+  return size;
+}
+
 // `characters` of a sentence and the reading of each, without tones. Each kind says which characters it may take the place of:
 // a first version that left it to the sentence model (2026-12-28, not released) was right on the made-up numbers and made
 // 八点起 八点七, 打车就是快 打车九十块 and 有三十八度吧 有三十八度八.
@@ -117,7 +124,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
       const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
       // 数学就是三分, 体重就是八斤, 爷爷就是一岁了: somebody who says so means the larger number.
       const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均分", "总分", "体重",
-                                            "时速", "水温", "气温", "室温", "倒计时", "还剩", "只剩"}) || old ||
+                                            "身高", "高度", "宽度", "长度", "时速", "水温", "气温", "室温", "倒计时", "还剩", "只剩"}) || old ||
                             (before.size() > 6 && AnyEnd(before, {"还有"}));  // 离高考还有; 还有就是三天没来了 says what else there is
       // Not 一共, 总共, 打折后, 这件, 全程, 平均, 最高, 最低: 一共就是三天, 打折后就是五块钱 are said as often as 一共九十三天, and a wrong number
       // is worse than none (2026-12-29, made-up sentences, 26 keys: with these the ones with 就是 fell from 16 to 6 of 22).
@@ -160,6 +167,87 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
       if ((run >= 2 && AnyOf(characters[at], {"无", "物", "务", "而", "死", "似", "就", "久", "酒", "其", "气"})) || (run >= 3 && characters[at] == "吧" && AnyEnd(between(0, at - run), {"号", "号是", "码", "码是"})))
         add(at, Digit(readings[at]), characters[at] == "吧" ? 2 : 4);
     }
+    // A word whose number is right but which is written as another that reads the same (2026-12-31, r7-pro, 26 keys: 41 of 252 sentences
+    // of numbers were wrong). What the other means is never followed by such a number.
+    const std::string two = between(at, at + 2);
+    if (two == "美金" || two == "首富" || two == "首府") {
+      const std::size_t size = NumberSize(characters, at + 2), end = at + 2 + size;
+      if (two == "美金" && size && size <= 3 && end < count && AnyOf(characters[end], {"块", "毛"}) && !AnyEnd(before, {"换", "用", "付", "收", "花", "是"}))
+        add(at, "每斤", 5);  // 每斤四块五; three hundred dollars are 三百美金
+      const std::size_t from = at + 2 + (at + 2 < count && AnyOf(characters[at + 2], {"要", "才", "得", "付"})), upto = from + NumberSize(characters, from);
+      const std::string much = between(from, upto);
+      if (two != "美金" && much.find("万") != std::string::npos && !AnyOf(between(upto, count), {"亿", "人"}))
+        add(at, "首付", 5);
+    }
+    // 六十万月供四千, for 六十万越共四千.
+    if (two == "越共" && NumberSize(characters, at + 2) > 1) add(at, "月供", 5);
+    // 订三张票, 订了两间房, 订一桌. Not 预定, 决定, 肯定.
+    if (characters[at] == "定" && !AnyEnd(before, {"预", "决", "约", "肯", "一", "确", "规", "制", "指", "固", "否", "稳", "特", "必", "暂", "商", "拟", "设", "安", "内", "待",
+                                                    "不", "未", "坚", "镇", "议", "判", "评", "选", "说", "搞", "鉴", "奠", "假", "限", "法", "锁", "铁", "淡", "笃", "认"})) {
+      const std::size_t from = at + (at + 1 < count && AnyOf(characters[at + 1], {"了", "到", "好"}) ? 2 : 1), end = from + NumberSize(characters, from);
+      const std::string rest = between(end, count);
+      if (end > from && (AnyOf(rest, {"张票", "张机票", "张车票", "张火车票", "张高铁票", "张电影票", "张门票", "张飞机票", "张船票", "间房", "间客房", "间标间", "间大床房",
+                                      "桌", "个包间", "个包厢", "个房间", "个蛋糕", "个酒店", "个民宿", "份外卖", "份蛋糕", "束花"})))
+        add(at, "订", 3);
+    }
+    // 坐九十二路公交, for 做就是二路公交; 做五零二路到医院.
+    if (at > 0 && (characters[at - 1] == "坐" || characters[at - 1] == "做" || characters[at - 1] == "左")) {
+      const std::size_t size = NumberSize(characters, at);
+      if (characters[at - 1] != "坐" && size > 1 && reads(at + size, "lu")) add(at - 1, "坐", 4);
+      for (const auto& number : Numbers(readings, at)) {
+        const std::size_t place = at + number.size() / 3;
+        if (number.size() > 3 && reads(place, "lu") && AnyOf(between(place + 1, count), {"公交", "车"})) add(at - 1, "坐" + number, 4);
+      }
+    }
+    // 视力零点八, for 实力零点吧.
+    if (reads(at, "shi") && reads(at + 1, "li") && AnyOf(two, {"实力", "视力", "势力", "市里", "十里"}) && (reads(at + 2, "ling") || Digit(at + 2 < count ? readings[at + 2] : "")) &&
+        reads(at + 3, "dian") && at + 4 < count && Digit(readings[at + 4]) && ends(at + 5))
+      add(at, std::string("视力") + (reads(at + 2, "ling") ? "零" : Digit(readings[at + 2])) + "点" + Digit(readings[at + 4]), characters[at + 4] == "儿" ? 6.5 : 4);
+    // 一共四位, for 以公司为.
+    if (reads(at, "yi") && reads(at + 1, "gong") && at + 3 < count && Digit(readings[at + 2]) && reads(at + 3, "wei") && ends(at + 4) && AnyOf(two, {"以公", "以工", "义工", "一共", "一工"}))
+      add(at, std::string("一共") + Digit(readings[at + 2]) + "位", 4);
+    // 要九份, for 要纠纷. 要气氛 is something to ask for.
+    if (at > 0 && characters[at - 1] == "要" && ends(at + 2) && AnyOf(two, {"纠纷", "就分", "就份", "是分", "是份", "留份", "留分", "无份"}))
+      add(at, (reads(at, "shi") ? "十" : std::string(Digit(readings[at]) ? Digit(readings[at]) : "五")) + "份", 3);
+    // 十二点一刻见.
+    if (at + 1 == count && reads(at, "jian") && AnyOf(characters[at], {"间", "件", "建", "减"}) &&
+        (AnyEnd(before, {"点一刻", "点三刻", "点半"}) || (AnyEnd(before, {"点", "分"}) && before.size() >= 6 && NumberSize({before.substr(before.size() - 6, 3)}, 0))))
+      add(at, "见", 4);
+    // 来了十九个人, for 来了是九个人. 来了是一位老师, 来了是三个男的 are said.
+    if (characters[at] == "是" && at + 1 < count && Digit(readings[at + 1]) && !reads(at + 1, "yi") && AnyEnd(before, {"来了", "去了", "请了", "招了", "报了"}))
+      for (const std::string people : {"个人", "位"})
+        if (AnyOf(between(at + 2, count), {people.c_str()}) && ends(at + 2 + people.size() / 3)) add(at, std::string("十") + Digit(readings[at + 1]), 2);
+    // 四车厢十二排, for 四车厢是二排.
+    if (characters[at] == "是" && at + 2 < count && Digit(readings[at + 1]) && characters[at + 2] == "排" && AnyEnd(before, {"车厢"}))
+      add(at, std::string("十") + Digit(readings[at + 1]), 3);
+    // 数学九十八, for 数学就是吧.
+    if (two == "就是" && at + 3 == count && Digit(readings[at + 2]) && AnyOf(characters[at + 2], {"吧", "把", "无", "儿", "起", "久", "酒", "就"}) &&
+        AnyEnd(before, {"语文", "数学", "英语", "物理", "化学", "考了", "得了"}))
+      add(at, std::string("九十") + Digit(readings[at + 2]), 4);
+    // 鞋子三十七码, for 鞋子三十七吗.
+    if (at + 1 == count && reads(at, "ma") && characters[at] != "码" && AnyOf(before, {"鞋", "衣服", "裤", "裙", "上衣", "他穿", "她穿", "我穿"})) {
+      std::size_t run = 0;
+      while (run < at && NumberSize({characters[at - run - 1]}, 0)) ++run;
+      if (run > 1) add(at, "码", 3);
+    }
+    // 月薪八千一, for 月薪八千亿; 市值八千亿 stays.
+    if (at > 1 && AnyOf(characters[at], {"亿", "以"}) && ends(at + 1) && AnyOf(characters[at - 1], {"百", "千", "万"})) {
+      std::size_t from = at;
+      while (from > 0 && NumberSize({characters[from - 1]}, 0)) --from;
+      const std::string paid = between(0, from);
+      for (const char* pay : {"月薪", "工资", "底薪", "房租", "月租", "学费", "生活费", "彩礼", "首付", "押金", "红包", "退休金"}) {
+        const std::size_t place = paid.rfind(pay);
+        if (place == std::string::npos || (paid.size() != place + std::strlen(pay) && !AnyEnd(paid, {"要", "才", "是", "有", "给", "到手", "涨到", "就", "都", "交", "交了", "发了", "一个月"}))) continue;
+        add(at, "一", 6);
+        break;
+      }
+    }
+    // 高度九十厘米, for 高度就十厘米.
+    if (two == "就十" && AnyEnd(before, {"高度", "身高", "宽度", "长度", "深度", "体重", "时速", "水温", "总分", "语文", "数学", "英语"})) {
+      const char* digit = at + 2 < count ? Digit(readings[at + 2]) : nullptr;
+      const std::size_t end = at + 2 + (digit && characters[at + 2] == digit);
+      if (AnyOf(between(end, count), {"厘米", "公分", "斤", "公斤", "分", "公里", "度"})) add(at, end > at + 2 ? std::string("九十") + digit : "九十", 2);
+    }
     for (const auto& number : Numbers(readings, at)) {
       const std::size_t size = number.size() / 3, place = at + size;
       const std::string was = between(at, place), unit = place < count ? characters[place] : std::string();
@@ -168,8 +256,8 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
         const std::string& last = characters[place + 1];
         const char* digit = Digit(readings[place + 1]);
         const bool fever = AnyEnd(before, {"发烧", "烧到", "高烧", "低烧", "体温", "体温是", "烧到了"});
-        if (digit && unit == "度" && (AnyOf(last, {"无", "物", "务", "而", "死", "似"}) || (fever && AnyOf(last, {"吧", "起", "气", "就", "久", "酒", "儿"}))))
-          add(at, number + unit + digit, 4);
+        if (digit && unit == "度" && (AnyOf(last, {"无", "物", "务", "而", "死", "似"}) || (fever && AnyOf(last, {"吧", "起", "气", "就", "久", "酒", "儿", "以", "已", "意", "亿"}))))
+          add(at, number + unit + digit, fever && digit == std::string("九") ? 5 : 4);
         // 要死一块死, 咱俩一块儿: together.
         if (digit && (unit == "块" || unit == "米") && number != "一" && AnyOf(last, {"无", "物", "务", "而", "死", "似"}))
           add(at, number + unit + digit, 3);

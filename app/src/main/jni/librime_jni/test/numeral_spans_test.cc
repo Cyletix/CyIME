@@ -63,6 +63,22 @@ int main() {
   // Digits read one by one.
   CHECK(Pull("尾号三五七吧", "wei hao san wu qi ba", "尾号三五七八") == 2 && Pull("尾号七七就", "wei hao qi qi jiu", "尾号七七九") == 4 && Pull("工号零零无", "gong hao ling ling wu", "工号零零五") == 4 && Quiet("二零吧", "er ling ba") && Quiet("三五七吧", "san wu qi ba"));
   CHECK(Quiet("就是金钱崇拜", "jiu shi jin qian chong bai") && Pull("打车就是块钱", "da che jiu shi kuai qian", "打车九十块钱") == 3);
+  // Written as another word that reads the same (2026-12-31).
+  CHECK(Pull("美金四块五", "mei jin si kuai wu", "每斤四块五") == 5 && Quiet("换美金五块", "huan mei jin wu kuai") && Quiet("美金三万", "mei jin san wan") && Quiet("美金汇率", "mei jin hui lv"));
+  CHECK(Pull("首富二十万二", "shou fu er shi wan er", "首付二十万二") == 5 && Pull("首富要三十万", "shou fu yao san shi wan", "首付要三十万") == 5);
+  CHECK(Quiet("首富排名第一", "shou fu pai ming di yi") && Quiet("首府二十万人口", "shou fu er shi wan ren kou") && Quiet("首富有几千亿", "shou fu you ji qian yi") && Quiet("首富三万亿", "shou fu san wan yi"));
+  CHECK(Pull("定三张票", "ding san zhang piao", "订三张票") == 3 && Pull("我定了两间房", "wo ding le liang jian fang", "我订了两间房") == 3 && Pull("定一桌年夜饭", "ding yi zhuo nian ye fan", "订一桌年夜饭") == 3);
+  CHECK(Quiet("定三个目标", "ding san ge mu biao") && Quiet("肯定一张票都没了", "ken ding yi zhang piao dou mei le") && Quiet("决定两桌", "jue ding liang zhuo") && Quiet("定金两百", "ding jin liang bai"));
+  CHECK(Pull("做就是二路公交", "zuo jiu shi er lu gong jiao", "坐九十二路公交") == 4 && Pull("做五零二路到医院", "zuo wu ling er lu dao yi yuan", "坐五零二路到医院") == 4 && Quiet("做一路人", "zuo yi lu ren"));
+  CHECK(Pull("实力零点吧", "shi li ling dian ba", "视力零点八") == 4 && Quiet("实力一点都不差", "shi li yi dian dou bu cha") && Quiet("实力有点强", "shi li you dian qiang"));
+  CHECK(Pull("以公司为", "yi gong si wei", "一共四位") == 4 && Quiet("以公司为单位", "yi gong si wei dan wei") && Pull("要纠纷", "yao jiu fen", "要九份") == 3 && Quiet("要气氛", "yao qi fen"));
+  CHECK(Pull("十二点一刻间", "shi er dian yi ke jian", "十二点一刻见") == 4 && Quiet("八点那间", "ba dian na jian") && Quiet("一点间", "dian jian"));
+  CHECK(Pull("来了是九个人", "lai le shi jiu ge ren", "来了十九个人") == 2 && Quiet("来了是三个男的", "lai le shi san ge nan de") && Quiet("来了是一位老师", "lai le shi yi wei lao shi"));
+  CHECK(Pull("四车厢是二排", "si che xiang shi er pai", "四车厢十二排") == 3 && Pull("六十万越共四千", "liu shi wan yue gong si qian", "六十万月供四千") == 5 && Quiet("越共中央", "yue gong zhong yang"));
+  CHECK(Pull("月薪八千亿", "yue xin ba qian yi", "月薪八千一") == 6 && Quiet("市值八千亿", "shi zhi ba qian yi") && Quiet("工资亏了一百亿", "gong zi kui le yi bai yi") && Pull("工资才五千以", "gong zi cai wu qian yi", "工资才五千一") == 6);
+  CHECK(Pull("数学就是吧", "shu xue jiu shi ba", "数学九十八") == 4 && Quiet("数学就是难", "shu xue jiu shi nan") && Pull("高度就十厘米", "gao du jiu shi li mi", "高度九十厘米") == 2 && Quiet("他就十厘米", "ta jiu shi li mi"));
+  CHECK(Pull("鞋子三十七吗", "xie zi san shi qi ma", "鞋子三十七码") == 3 && Quiet("你今年三十七吗", "ni jin nian san shi qi ma"));
+  CHECK(Pull("烧到三十八度以", "shao dao san shi ba du yi", "烧到三十八度一") == 4 && Quiet("烧到三十八度以上", "shao dao san shi ba du yi shang"));
   // A number already, readings that do not go with the characters, nothing at all.
   CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
   if (!failures) std::puts("numeral_spans_test passed");

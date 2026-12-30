@@ -61,6 +61,13 @@ ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyid
          ("dazhehoujiushiwukuaiqian", "打折后就是五块钱", "26键"), ("haiyoujiushisankuaiqiandechajia", "还有就是三块钱的差价", LETTERS),
          ("haiyoujiushisantianmeilaile", "还有就是三天没来了", LETTERS), ("ligaokaohaiyoujiushisantian", "离高考还有九十三天", "26键")]
 
+# 数是对的，旁边的词写成了同音的别的词（2026-12-31，numeral_spans.h）；后面几句是那个词本来的用法，不动。
+WORDS = [("meijinsikuaiwu", "每斤四块五", LETTERS), ("pingguomeijinliukuaijiu", "苹果每斤六块九", "26键"), ("shoufuershiwaner", "首付二十万二", "26键"),
+         ("dingliangzhangdianyingpiao", "订两张电影票", LETTERS), ("wodingleliangjianfang", "我订了两间房", LETTERS), ("zuojiushierlugongjiao", "坐九十二路公交", "26键"),
+         ("shililingdianba", "视力零点八", "26键"), ("yigongsiwei", "一共四位", "26键"), ("shierdianyikejian", "十二点一刻见", LETTERS), ("laileshijiugeren", "来了十九个人", "26键"),
+         ("yuexinbaqianyi", "月薪八千一", ALL), ("shaodaosanshibaduyi", "烧到三十八度一", LETTERS), ("shaodaosanshijiudujiu", "烧到三十九度九", "26键"), ("xiezisanshiqima", "鞋子三十七码", "26键"),
+         ("yigongsiweidanwei", "以公司为单位", "26键"), ("dingsangemubiao", "定三个目标", "26键"), ("touziyibaiyi", "投资一百亿", ALL)]
+
 
 def main() -> int:
     if len(sys.argv) < 2:
@@ -73,7 +80,7 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, (schema, keys) in LAYOUTS.items():
-            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT + YEARS + ROOMS if name in where]
+            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT + YEARS + ROOMS + WORDS if name in where]
             if name == "26键":
                 # A few days of ordinary words first: 开始 and 就 picked, and the numbers are still written.
                 rows += [f"T\t{keys(code)}\t{text}" for code, text in (("kaishishangbanle", "开始上班了"), ("jiu", "就"), ("wu", "无"))]
