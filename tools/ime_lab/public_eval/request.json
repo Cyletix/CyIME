@@ -1,9 +1,9 @@
 {
- "half": "tune",
+ "half": "all",
  "shards": 2,
  "list": 40,
- "cases": "life-cases.tsv",
- "schemas": "pinyin_14jian,t9_pinyin",
+ "cases": "number-talk-cases.tsv",
+ "schemas": "pinyin_14jian,rime_ice,t9_pinyin",
  "dump": true,
  "runs": [
   {
@@ -12,8 +12,7 @@
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "pool": true
+   }
   }
  ]
 }
