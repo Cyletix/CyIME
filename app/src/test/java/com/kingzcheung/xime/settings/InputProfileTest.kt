@@ -149,6 +149,12 @@ class InputProfileTest {
             keyboard:
               t9:
                 schemas: [rime_ice]
+              qwerty_17:
+                schemas: [rebound_17]
+              qwerty_18:
+                schemas: [rebound_18]
+              other_merged:
+                schemas: [pinyin_17jian]
               qwerty_14:
                 schemas: [t9_pinyin]
                 layout:
@@ -174,6 +180,9 @@ class InputProfileTest {
         assertEquals(listOf("qw", "er"), KeysConfigHelper.getKeyRows("t9_pinyin", false).first())
         assertEquals("q", KeysConfigHelper.getKeyRows("t9_pinyin", true).first().first())
         // 14 键可分体（跨中线的双字母键在分体时拆开）；九键不分体。
+        assertTrue(supportsSplitKeyboard("rebound_17", false))
+        assertTrue(supportsSplitKeyboard("rebound_18", false))
+        assertFalse(supportsSplitKeyboard("pinyin_17jian", false))
         assertTrue(supportsSplitKeyboard("t9_pinyin", false))
         assertTrue(supportsSplitKeyboard("t9_pinyin", true))
         assertFalse(supportsSplitKeyboard("rime_ice", false))
@@ -202,6 +211,30 @@ class InputProfileTest {
         SchemaManager.discoverSchemas(context)
         assertEquals(InputLanguage.UNSPECIFIED, InputLanguage.forSchema("my_romaji"))
         assertFalse(com.kingzcheung.xime.service.JapaneseTyping.usesKanaCase("my_romaji", false))
+    }
+
+    @Test fun `split follows built-in and saved merged layouts including linked double pinyin`() {
+        for (schema in listOf("pinyin_14jian", "pinyin_17jian", "pinyin_18jian"))
+            assertTrue(schema, supportsSplitKeyboard(schema, false))
+        val files = temporary.newFolder()
+        val context = mock<Context>()
+        whenever(context.filesDir).thenReturn(files)
+        val file = File(files, "custom-keyboard-layouts.json")
+        val id = "custom_pinyin_" + "b".repeat(32)
+        try {
+            for (first in listOf("q,w", "qw", "q,w")) {
+                file.writeText("""[{"formatVersion":3,"id":"$id","name":"自建","rows":"$first,e,r,t,y,u,i,o,p/a,s,d,f,g,h,j,k,l/z,x,c,v,b,n,m"}]""")
+                CustomKeyboardLayouts.load(context)
+                assertTrue(supportsSplitKeyboard(id, false))
+                assertTrue(supportsSplitKeyboard(id, true))
+                val linked = DoublePinyinScheme.layoutVariantId("double_pinyin_flypy", id)
+                assertEquals(id, InputProfiles.current(linked).layout.id)
+                assertTrue(supportsSplitKeyboard(linked, false))
+            }
+        } finally {
+            file.writeText("[]")
+            CustomKeyboardLayouts.load(context)
+        }
     }
 
     @Test fun `custom layouts are layouts of pinyin and merging changes layout kind only`() {

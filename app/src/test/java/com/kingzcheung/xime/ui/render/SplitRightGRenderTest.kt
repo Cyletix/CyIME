@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.settings.CustomKeyboardLayouts
 import com.kingzcheung.xime.settings.FrostedGlassConfig
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.ui.keyboard.KeyboardCallbacks
@@ -127,6 +128,51 @@ class SplitRightGRenderTest {
     private fun name(c: Case) = listOf(c.schema + if (c.ascii) "-en" else "", if (c.split) "split" else "full",
         if (c.tablet) "tablet" else "phone", if (c.floating) "floating" else "fixed", if (c.voice) "voice" else "", c.theme)
         .filter { it.isNotEmpty() }.joinToString("-")
+
+    @Test fun mergedRowsKeepKeysIntactAndShareTheGapEvenWithRightGEnabled() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val custom = "custom_pinyin_" + "a".repeat(32)
+        val wide = "custom_pinyin_" + "b".repeat(32)
+        val rows = "q,w,e,r,ty,u,i,o,p/a,sd,f,g,h,j,k,l/z,x,c,v,bn,m"
+        File(app.filesDir, "custom-keyboard-layouts.json").writeText("""[
+            {"formatVersion":3,"id":"$custom","name":"TY","rows":"$rows"},
+            {"formatVersion":3,"id":"$wide","name":"Wide","rows":"$rows","widths":{"q":2.5,"sd":3}}
+        ]""")
+        CustomKeyboardLayouts.load(app)
+        for ((schema, left, right) in listOf(
+            Triple("pinyin_17jian", "rt", "yu"),
+            Triple("pinyin_18jian", "y", "u"),
+            Triple(custom, "ty", "u"),
+            Triple(wide, "r", "ty"),
+        )) {
+            val layout = Case(schema, split = true, tablet = true)
+            show(layout, true)
+            assertEquals(0, count("qwerty-key-right:g"))
+            val gap = bounds("split-keyboard-gap")
+            assertTrue(gap.width > 0f)
+            assertTrue(bounds("qwerty-key:$left").right <= gap.left + 1f)
+            assertTrue(bounds("qwerty-key:$right").left >= gap.right - 1f)
+            val rows = KeysConfigHelper.getKeyRows(schema, false)
+            for (voice in listOf(false, true)) {
+                show(layout.copy(voice = voice), true)
+                val gaps = listOf(bounds("split-keyboard-gap"), bounds("split-keyboard-gap:1"),
+                    bounds("split-keyboard-gap:2"))
+                // Compose 按键逐个取整。检查各行真正共用的缝，最多容许每排按键数一半的像素误差。
+                val sharedLeft = gaps.maxOf { it.left }
+                val sharedRight = gaps.minOf { it.right }
+                val tolerance = rows.maxOf { it.size } / 2f
+                assertTrue("$schema voice=$voice gaps=$gaps", sharedRight - sharedLeft >= gap.width - tolerance)
+                assertEquals(bounds("layout-body").center.x, (sharedLeft + sharedRight) / 2f, tolerance)
+                if (!voice) rows.forEachIndexed { index, row ->
+                    for (key in row) {
+                        val rect = bounds("qwerty-key:$key")
+                        assertTrue("$schema $key", rect.width > 0f &&
+                            (rect.right <= gaps[index].left || rect.left >= gaps[index].right))
+                    }
+                }
+            }
+        }
+    }
 
     /** 开关只在分体 26 键起作用：其余每个组合打开前后逐像素相同，也不多出右半 G。 */
     @Test fun everyOtherKeyboardIsPixelIdentical() {

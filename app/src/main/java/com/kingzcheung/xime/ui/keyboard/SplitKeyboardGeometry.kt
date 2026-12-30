@@ -176,6 +176,29 @@ internal object SplitKeyboardGeometry {
         return count
     }
 
+    data class MergedRow(val cut: Int, val spans: List<Float>)
+
+    /**
+     * 17/18 键每键等宽，自建布局按实际键宽。选离中线最近的键缝，正好压线的键归左。
+     * 每半行按原比例分配可用宽度，底排先扣掉 Shift 和删除键。各行中缝必须重合，
+     * 否则窄缝可能没有公共触摸让出区（见 SplitKeyboardGap.gapX）。
+     */
+    fun mergedRow(widths: List<Float>, units: Float = widths.sum(),
+        start: Float = 0f, end: Float = 0f): MergedRow? {
+        if (widths.size < 2) return null
+        val left = (units + end - start) / 2f
+        val target = widths.sum() * left / units
+        var cut = 1
+        var before = widths.first()
+        while (cut < widths.lastIndex && before + widths[cut] / 2f <= target + 0.0001f) {
+            before += widths[cut++]
+        }
+        val after = widths.drop(cut).sum()
+        return MergedRow(cut, widths.mapIndexed { index, width ->
+            if (index < cut) width * left / before else width * (units - left) / after
+        })
+    }
+
     /**
      * 14 键分体：跨过中线的双字母键拆成两个单字母键（ty→t、y），左右手与 26 键一致。
      * 拆出的单键按精确字母输入；总宽不变，错位与列宽不受影响。

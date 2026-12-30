@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
-import com.kingzcheung.xime.settings.KeysConfigHelper
+import com.kingzcheung.xime.settings.CustomKeyboardLayouts
+import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.LayoutKind
 
@@ -124,16 +125,17 @@ fun isHandwritingSchema(schemaId: String): Boolean =
     InputProfiles.current(schemaId).layout.kind == LayoutKind.HANDWRITING
 
 /**
- * 分体时键盘撑满整屏宽、两半各贴一边：26/14 键（[supportsSplitKeyboard]），以及固定的中文九键
+ * 分体时键盘撑满整屏宽、两半各贴一边：字母键和合并键（[supportsSplitKeyboard]），以及固定的中文九键
  * （分成数字和九宫格字母两半，[T9SplitKeyboard]）。九键以前没算进来，宽度还是不分体时那块窄键盘，
  * 两半挤在屏幕中间（12-07 他平板截图「这九键分屏比例是认真的吗」）。悬浮九键不分体，不算。
  */
 internal fun splitsFullWidth(schemaId: String, asciiMode: Boolean, floating: Boolean): Boolean =
     supportsSplitKeyboard(schemaId, asciiMode) || (!floating && !asciiMode && isT9Schema(schemaId))
 
-/** 分体只适用于26键，不能把14键、九键、手写、日语九键、蜂窝或 ClearFlow 网格拆开。 */
-internal fun supportsSplitKeyboard(schemaId: String, asciiMode: Boolean): Boolean =
-    InputProfiles.current(schemaId, asciiMode).layout.let {
-        (it.kind == LayoutKind.ALPHABETIC || it == com.kingzcheung.xime.settings.InputLayout.MERGED14) &&
-            com.kingzcheung.xime.settings.CustomKeyboardLayouts.find(it.id)?.specialGrid != true
-    }
+/** 字母键、自带 14/17/18 键和自建合并键可分体。其他导入段也可能标为 MERGED，不能一概拆开。 */
+internal fun supportsSplitKeyboard(schemaId: String, asciiMode: Boolean): Boolean {
+    val layout = InputProfiles.current(schemaId, asciiMode).layout
+    val custom = CustomKeyboardLayouts.find(layout.id)
+    return custom?.specialGrid != true && (layout.kind == LayoutKind.ALPHABETIC ||
+        layout in InputLayout.BUILTIN_MERGED || (layout.kind == LayoutKind.MERGED && custom != null))
+}
