@@ -1345,29 +1345,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         order.insert(order.begin() + place, kept);
       }
     }
-    // The sentence that would lead had nothing been picked (T9Path::untaught) goes right behind the first after a pause,
-    // while the one the picks put first still leads; one tap, not a sentence to put together again. Not where the
-    // sentence model reads it as nothing beside the first (kUntaughtReach, as KeepUntaught on the letter layouts).
+    // The sentence that would lead had nothing been picked (T9Path::untaught, made in a pause before: T9DecodeJoint, below)
+    // goes right behind the first after a pause, while the one the picks put first still leads; one tap, not a sentence to
+    // put together again. Without a pause it stands last, far behind.
     size_t untaught_at = order.size();
     if (T9RefiningSentences() && demoted == order.size() && order.size() > 1) {
-      constexpr double kUntaughtReach = 3.0;  // ln units of the sentence model
       const auto it = std::find_if(order.begin() + 1, order.end(), [&](const std::pair<size_t, double>& item) {
         return paths[item.first].untaught && paths[item.first].untaught_for == paths[order.front().first].sentence.text();
       });
-      const auto read = [&](size_t path) {
-        for (size_t j = 0; apply && kv && j < indices.size(); ++j)
-          if (indices[j] == path) return neural[j];
-        return std::numeric_limits<double>::quiet_NaN();
-      };
       if (it != order.end()) {
-        const double lead = read(order.front().first), here = read(it->first);
-        if (!(std::isfinite(lead) && std::isfinite(here) && here < lead - kUntaughtReach)) {
-          auto kept = *it;
-          order.erase(it);
-          kept.second = std::min(order[0].second - 5e-4, std::max(kept.second, order.size() > 1 ? order[1].second + 1e-4 : kept.second));
-          order.insert(order.begin() + 1, kept);
-          untaught_at = 1;
-        }
+        auto kept = *it;
+        order.erase(it);
+        kept.second = std::min(order[0].second - 5e-4, std::max(kept.second, order.size() > 1 ? order[1].second + 1e-4 : kept.second));
+        order.insert(order.begin() + 1, kept);
+        untaught_at = 1;
       }
     }
     set<string> displayed;
@@ -3763,12 +3754,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // weighed against the first by the word model without the picks and by the sentence model without the user's characters.
   // Only where the first one leads by them; not one just deleted; not late in the pause or while a key or a commit waits,
   // and the time it takes is not taken from the search (T9TimeAside).
+  // Host replay, 67 MB word model + r7-pro: of those 65, second 27 -> 35, nowhere 37 -> 26, first choices the same. Of the 26
+  // left, about half are never weighed after a pause (the picked word leads too far for one to be asked for) and the rest
+  // are a long piece picked whole (了马上炸弹), whose other readings here are worse than what a new install puts together.
   // (After the menu is made: the sentence model may have put another line first, 这个足球明天能做完吗 for 这个足球明天能巡演吗.)
   an<Sentence> untaught_sentence;
   const auto leading = std::find_if(final.begin(), final.end(), [&](const auto& ranked) {
     return !sentences->empty() && ranked.second->text == sentences->front()->text();
   });
   if (nine_keys && kv && o.t9_ngram_ && T9RefiningSentences() && leading != final.end() && !learned_whole.count(total) &&
+      !single_t9_key &&
       total == input.size() && !shorthand && !slip_sentences && states.count(0) && !states.at(0).empty()) {
     const T9Line& top = *leading->second;
     vector<const T9Line*> words;
@@ -3791,8 +3786,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       led->Offset(q.start);
       led->set_syllabifier(q.syllabifier);
       vector<an<Sentence>> others;
+#ifndef T9_ALGO_ONLY_BUILD
+      const auto suppressed = GetT9SuppressionStore();  // deleted by a long press: not offered again (restore)
+#endif
       for (const size_t place : places) {
         for (const auto& other : T9UntaughtCounterparts(q, *led, &graph, place)) {
+#ifndef T9_ALGO_ONLY_BUILD
+          if (suppressed && suppressed->Contains("t9_pinyin", other->text())) continue;
+#endif
           if (other->text() == top.text || T9BeginsWith(other->text(), deleted) ||
               std::any_of(others.begin(), others.end(), [&](const an<Sentence>& s) { return s->text() == other->text(); }))
             continue;
@@ -3868,9 +3869,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const double rank = leading->first - 1000.0;
     sentence->set_weight(rank);
     paths.erase(std::remove_if(paths.begin(), paths.end(), [&](const T9Path& path) { return path.untaught; }), paths.end());
-    paths.push_back({*sentence, -1, coverage, false, false, false, false, false, 0.0});
-    paths.back().untaught = true;
-    paths.back().untaught_for = sentences->front()->text();
+    // Before the paths read through a tap near a border, which restore takes as the last ones.
+    const auto at = std::find_if(paths.begin(), paths.end(), [](const T9Path& path) { return path.border; });
+    auto made = paths.insert(at, {*sentence, -1, coverage, false, false, false, false, false, 0.0});
+    made->untaught = true;
+    made->untaught_for = sentences->front()->text();
     // In the menu made a moment ago, right behind the first.
     auto shown = New<Sentence>(*sentence);
     shown->Offset(q.start);
