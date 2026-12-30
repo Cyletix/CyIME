@@ -2394,6 +2394,7 @@ class CandidatePolicy : public Filter {
         input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == std::string::npos;
     const int pause_kinds = PauseKinds();
     std::function<bool(const an<Candidate>&, const an<Candidate>&, bool, int, bool)> pause_likely;
+    Dictionary* omission_words = nullptr;  // of the pause prism, once it is open
     // Without the model file nothing is offered: ungated, 22 of 670 correctly typed inputs gained a made-up sentence.
     if (pause_gate_)
       // 14 keys (letters): when the first candidate covers only part of the input there is no reading of all the keys
@@ -2408,7 +2409,7 @@ class CandidatePolicy : public Filter {
       // model does not know words added to the dictionary (语言键 5000 against 医院见 135, 倚天剑 67), while a slip
       // usually leaves a rare word first (新栽 8 against 现在 2821291 for xin zai). A word the user typed before
       // (user dictionary, its own weights) is kept.
-      pause_likely = [this](const an<Candidate>& edited_candidate, const an<Candidate>& first_candidate,
+      pause_likely = [this, &omission_words](const an<Candidate>& edited_candidate, const an<Candidate>& first_candidate,
                             bool whole_first, int kind, bool spelt_word) {
         if (!edit_model_) return false;
         const auto& edited = edited_candidate->text();
@@ -2419,8 +2420,19 @@ class CandidatePolicy : public Filter {
         if (spelt_word) {
           const auto a = As<Phrase>(Candidate::GetGenuineCandidate(edited_candidate));
           const auto b = As<Phrase>(Candidate::GetGenuineCandidate(first_candidate));
-          return a && b && b->type() != "user_phrase" && a->weight() >= b->weight() + pause_word_margin_ &&
-                 Likely(edited, first, pause_margin_, start);
+          if (!a || !b) return false;
+          double typed = b->weight();
+          if (b->type() == "user_phrase") {
+            // A word still being typed (TailCompletion) is no slip of the picked one: it stays where a new install has it,
+            // third, by the dictionary's own weight of the picked word (2026-12-30: 我们 for QOmE, 如果 for EUGU, 好像 for
+            // GAOZUAB were gone once 我么, 入股 or 好险 had been picked three times, 51 of 66 such common words).
+            const auto& word = b->entry();
+            if (!omission_words || !TailCompletion(edited_candidate, omission_words, engine_->context()->input(), true) ||
+                !cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus))
+              return false;
+            typed = word.sentence_weight - word.evidence_bonus;
+          }
+          return a->weight() >= typed + pause_word_margin_ && Likely(edited, first, pause_margin_, start);
         }
         return Likely(edited, first, kind != kEditOmission ? pause_swap_margin_ : pause_margin_, start);
       };
@@ -2445,6 +2457,7 @@ class CandidatePolicy : public Filter {
     auto* omission = !explicit_aux && idle && omission_chars_ok && OmissionLookup(input.size()) ? Omission() : nullptr;
     auto* letters = pause_letters_ ? dynamic_cast<Memory*>(omission) : nullptr;
     auto* omission_memory = dynamic_cast<Memory*>(omission);
+    if (omission_memory) omission_words = omission_memory->dict();
     // ln units. At 2.0, four of 5638 correctly typed 14-key words gave way to a completion (能挖 to 能玩, 会被删 to
     // 会悲伤). 2026-11-30: with the word model on devices (v9) 广告 is only 5.69 above 逛哈 (14 keys, GUABGGA), so at
     // 6.0 it stayed third; on 12095 correctly typed 14-key and 26-key words and clauses, 5.5 lets no completion lead
