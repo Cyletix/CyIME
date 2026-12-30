@@ -3153,123 +3153,140 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
              entry->quality_len + 1e-9 >= static_cast<double>(total) &&
              cyime::SafeDistance(entry->text.begin(), entry->text.end()) >= 2;
     };
-    an<DictEntry> shown, best;
-    if (whole && cyime::SafeDistance(top->text.begin(), top->text.end()) >= 2)
-      for (const auto& entry : *whole) {
-        if (!system_word(entry)) continue;
-        if (entry->text == top->text) { if (!shown || entry->weight > shown->weight) shown = entry; }
-        else if (!best || entry->weight > best->weight) best = entry;
-      }
-    // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
-    // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
-    // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
-    // word. 329424 gave 大宅 first because only the rare entry was looked at
-    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of the 12,000 most frequent
-    // words of two to four characters, one for each key string: the first choice of 5 changes (可以使 可以是, 我好想 我好像,
-    // 冰的 爱你的), none of them among the first 5,000.
-    bool other_first = shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_;
-    if (other_first && o.t9_ngram_) {
-      const auto& first = lm_entry_of(shown);
-      const auto& other = lm_entry_of(best);
-      if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
-          std::none_of(first.parts.begin(), first.parts.end(),
-                       [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
-        double follow = 0;
-        for (size_t k = 1; k < first.parts.size(); ++k)
-          follow += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
-        // The words in a row keep the place only when the model clearly prefers them, in the middle of a text and at
-        // the start of one. Asked for less than that, 968968 gave 哟哟 for 又有, 2496 哎哟 for 比我 and 336243 的那个
-        // for 分别 (2026-12-22): near ties of the model against a dictionary weight several times higher.
-        constexpr double kClearly = 0.5;
-        other_first = false;
-        for (const bool sentence_start : {false, true})
-          if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
-              o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
-            other_first = true;
-      }
-    }
-    // The model's own score of the other word at this place, for the two rules below. A text committed before the
-    // input counts, as it does in the score of the first sentence: 我 + 家在 keeps its place over 加载.
-    auto model_score = [&](const an<DictEntry>& entry) {
-      const auto& word = lm_entry_of(entry);
-      if (word.id == ::T9NgramModel::kUnseen) return -std::numeric_limits<double>::infinity();
-      const auto& root = states.at(0).front();
-      return word.reading + (root->lm_id == ::T9NgramModel::kUnseen
-          ? o.t9_ngram_->Start(word.id, o.t9_ngram_sentence_start_)
-          : o.t9_ngram_->LogProb3(root->lm_prev, root->lm_id, word.id));
-    };
-    const bool one_word = top->previous && !top->previous->entry;
-    if (!other_first && o.t9_ngram_ && best && T9ReadsUncorrected(syllables, best->code, 0, 0, total)) {
-      if (one_word && shown && o.t9_whole_word_sum_margin_ > 0 && best->weight > shown->weight &&
-          lm_entry_of(shown).id != ::T9NgramModel::kUnseen) {
-        // Both are words of the model and the dictionary's lead is smaller than the margin above: the two estimates
-        // count alike (t9/whole_word_sum_margin). 长大 led 想法, 放大 方法 and 骑车 汽车 although the dictionary has the
-        // latter up to e times more often and the model has them nearly even.
-        other_first = best->weight - shown->weight + model_score(best) - top->score > o.t9_whole_word_sum_margin_;
-      } else if (top->previous && top->previous->entry && o.t9_whole_word_pieces_margin_ > 0 && whole &&
-                 std::none_of(whole->begin(), whole->end(),
-                              [&](const an<DictEntry>& entry) { return entry->text == top->text; })) {
-        // The first sentence is no word at all, only shorter ones put together (赵+丽 for 着急, 可+莉 for 科技, 昕+昕
-        // for 信心: names from the model's texts), and the model hardly prefers them to a word that the dictionary has
-        // many times more often than the model has the pieces: that word comes first (t9/whole_word_pieces_margin).
-        // The more the model prefers the pieces, the more the dictionary has to say, and more again where one of them
-        // is a longer word: 周边 + 有 is what people type, 帽子 + 的 (for 满意的) hardly ever.
-        constexpr double kModelWeight = 1.5, kLongerPiece = 2.5;
-        double margin = o.t9_whole_word_pieces_margin_ + kModelWeight * std::max(0.0, top->score - model_score(best));
-        for (auto line = top; line && line->entry; line = line->previous)
-          if (cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
-        other_first = best->weight - top->score > margin;
-        // Characters put together and typed with no text before them: 开哥 led 来个, 手哥 首歌, 艺兴 自行 and 火华 火花,
-        // because the model knows them as the start of a message (开哥 晚安) and the rule above asks the dictionary for
-        // twenty times more. A short piece is as often the middle of what is being said: counted anywhere in a text the
-        // model itself has the words more often (t9/whole_word_alone_margin). Not after a number (3 + 天了, 8 + 块的),
-        // where these are what people type.
-        const auto& root = states.at(0).front();
-        if (!other_first && o.t9_whole_word_alone_margin_ > -100 && best->weight > top->score &&
-            (root->lm_id == ::T9NgramModel::kUnseen || root->lm_id == o.t9_ngram_->Bos()) &&
-            !cyime::EndsInNumber(o.t9_left_context_)) {
-          vector<int32_t> pieces;
-          bool single = true;
-          for (auto line = top; line && line->entry; line = line->previous) {
-            const auto& piece = lm_entry_of(line->entry);
-            single = single && cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) == 1;
-            if (piece.id != ::T9NgramModel::kUnseen || piece.parts.empty()) pieces.insert(pieces.begin(), piece.id);
-            else pieces.insert(pieces.begin(), piece.parts.begin(), piece.parts.end());
-          }
-          const auto& other = lm_entry_of(best);
-          vector<int32_t> word = other.parts;
-          if (word.empty()) word.push_back(other.id);
-          auto anywhere = [&](const vector<int32_t>& ids) {
-            if (std::count(ids.begin(), ids.end(), ::T9NgramModel::kUnseen)) return -std::numeric_limits<double>::infinity();
-            double p = o.t9_ngram_->Start(ids.front(), false);
-            for (size_t k = 1; k < ids.size(); ++k) p += o.t9_ngram_->LogProb(ids[k - 1], ids[k]);
-            return p;
-          };
-          other_first = single && anywhere(word) > anywhere(pieces) + o.t9_whole_word_alone_margin_;
-          // A word of three characters or more typed with nothing before it (反对党, 炸药包, 入射角): 但对方, 下晚班 and
-          // 宿舍连 led it, likelier as the start of a sentence, though the dictionary has the word far more often than those
-          // pieces are found in a row anywhere. What the model says for the pieces as a start counts in full against it.
-          // Host engine, 34 MB model, the half not tuned on: 900 dictionary words of three characters 654 -> 711 first, none
-          // lost (some by cyime_long_word_order.tsv); 900 pieces that people begin with, 6 righted, 4 lost (最近要, 那除了).
-          // Only where nothing is before the cursor (after 今天下雨， the text says what comes), and never against a surname and
-          // a given name (李建平, not 李剑青): the pieces of a name are rare in a row, its likelihood is that of the two kinds.
-          constexpr double kMostAgainst = 8.0;  // for a word the model has never seen
-          const string& before = o.t9_left_context_;
-          const auto* people = o.t9_ngram_->Names();
-          if (!other_first && (before.size() <= 1 || before.back() == '\n') &&
-              (!people || people->SurnameOf(top->text) == ::T9NgramModel::kUnseen) &&
-              cyime::SafeDistance(best->text.begin(), best->text.end()) >= 3) {
-            const double apart = anywhere(pieces);
-            const double against = std::min(kMostAgainst, std::max(0.0, top->score - model_score(best)));
-            other_first = std::isfinite(apart) && best->weight - apart - against > LongWordMargin();
-          }
+    // The word that takes the first place, none where the first sentence keeps it. `picked`: the picks count in the weights.
+    const auto word_ahead = [&](bool picked) -> an<DictEntry> {
+      const auto weight_of = [&](const an<DictEntry>& entry) {
+        return !picked && cyime::DictionaryKnows(entry->evidence, entry->sentence_weight, entry->evidence_bonus)
+                   ? entry->sentence_weight - entry->evidence_bonus : entry->weight;
+      };
+      an<DictEntry> shown, best;
+      if (whole && cyime::SafeDistance(top->text.begin(), top->text.end()) >= 2)
+        for (const auto& entry : *whole) {
+          if (!system_word(entry)) continue;
+          if (entry->text == top->text) { if (!shown || weight_of(entry) > weight_of(shown)) shown = entry; }
+          else if (!best || weight_of(entry) > weight_of(best)) best = entry;
         }
-        // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
-        if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
+      // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
+      // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
+      // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
+      // word. 329424 gave 大宅 first because only the rare entry was looked at
+      // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of the 12,000 most frequent
+      // words of two to four characters, one for each key string: the first choice of 5 changes (可以使 可以是, 我好想 我好像,
+      // 冰的 爱你的), none of them among the first 5,000.
+      bool other_first = shown && best && weight_of(best) - weight_of(shown) > o.t9_whole_word_weight_margin_;
+      if (other_first && o.t9_ngram_) {
+        const auto& first = lm_entry_of(shown);
+        const auto& other = lm_entry_of(best);
+        if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
+            std::none_of(first.parts.begin(), first.parts.end(),
+                         [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
+          double follow = 0;
+          for (size_t k = 1; k < first.parts.size(); ++k)
+            follow += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
+          // The words in a row keep the place only when the model clearly prefers them, in the middle of a text and at
+          // the start of one. Asked for less than that, 968968 gave 哟哟 for 又有, 2496 哎哟 for 比我 and 336243 的那个
+          // for 分别 (2026-12-22): near ties of the model against a dictionary weight several times higher.
+          constexpr double kClearly = 0.5;
+          other_first = false;
+          for (const bool sentence_start : {false, true})
+            if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
+                o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
+              other_first = true;
+        }
       }
-    }
+      // The model's own score of the other word at this place, for the two rules below. A text committed before the
+      // input counts, as it does in the score of the first sentence: 我 + 家在 keeps its place over 加载.
+      auto model_score = [&](const an<DictEntry>& entry) {
+        const auto& word = lm_entry_of(entry);
+        if (word.id == ::T9NgramModel::kUnseen) return -std::numeric_limits<double>::infinity();
+        const auto& root = states.at(0).front();
+        return word.reading + (root->lm_id == ::T9NgramModel::kUnseen
+            ? o.t9_ngram_->Start(word.id, o.t9_ngram_sentence_start_)
+            : o.t9_ngram_->LogProb3(root->lm_prev, root->lm_id, word.id));
+      };
+      const bool one_word = top->previous && !top->previous->entry;
+      if (!other_first && o.t9_ngram_ && best && T9ReadsUncorrected(syllables, best->code, 0, 0, total)) {
+        if (one_word && shown && o.t9_whole_word_sum_margin_ > 0 && weight_of(best) > weight_of(shown) &&
+            lm_entry_of(shown).id != ::T9NgramModel::kUnseen) {
+          // Both are words of the model and the dictionary's lead is smaller than the margin above: the two estimates
+          // count alike (t9/whole_word_sum_margin). 长大 led 想法, 放大 方法 and 骑车 汽车 although the dictionary has the
+          // latter up to e times more often and the model has them nearly even.
+          other_first = weight_of(best) - weight_of(shown) + model_score(best) - top->score > o.t9_whole_word_sum_margin_;
+        } else if (top->previous && top->previous->entry && o.t9_whole_word_pieces_margin_ > 0 && whole &&
+                   std::none_of(whole->begin(), whole->end(),
+                                [&](const an<DictEntry>& entry) { return entry->text == top->text; })) {
+          // The first sentence is no word at all, only shorter ones put together (赵+丽 for 着急, 可+莉 for 科技, 昕+昕
+          // for 信心: names from the model's texts), and the model hardly prefers them to a word that the dictionary has
+          // many times more often than the model has the pieces: that word comes first (t9/whole_word_pieces_margin).
+          // The more the model prefers the pieces, the more the dictionary has to say, and more again where one of them
+          // is a longer word: 周边 + 有 is what people type, 帽子 + 的 (for 满意的) hardly ever.
+          constexpr double kModelWeight = 1.5, kLongerPiece = 2.5;
+          double margin = o.t9_whole_word_pieces_margin_ + kModelWeight * std::max(0.0, top->score - model_score(best));
+          for (auto line = top; line && line->entry; line = line->previous)
+            if (cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
+          other_first = weight_of(best) - top->score > margin;
+          // Characters put together and typed with no text before them: 开哥 led 来个, 手哥 首歌, 艺兴 自行 and 火华 火花,
+          // because the model knows them as the start of a message (开哥 晚安) and the rule above asks the dictionary for
+          // twenty times more. A short piece is as often the middle of what is being said: counted anywhere in a text the
+          // model itself has the words more often (t9/whole_word_alone_margin). Not after a number (3 + 天了, 8 + 块的),
+          // where these are what people type.
+          const auto& root = states.at(0).front();
+          if (!other_first && o.t9_whole_word_alone_margin_ > -100 && weight_of(best) > top->score &&
+              (root->lm_id == ::T9NgramModel::kUnseen || root->lm_id == o.t9_ngram_->Bos()) &&
+              !cyime::EndsInNumber(o.t9_left_context_)) {
+            vector<int32_t> pieces;
+            bool single = true;
+            for (auto line = top; line && line->entry; line = line->previous) {
+              const auto& piece = lm_entry_of(line->entry);
+              single = single && cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) == 1;
+              if (piece.id != ::T9NgramModel::kUnseen || piece.parts.empty()) pieces.insert(pieces.begin(), piece.id);
+              else pieces.insert(pieces.begin(), piece.parts.begin(), piece.parts.end());
+            }
+            const auto& other = lm_entry_of(best);
+            vector<int32_t> word = other.parts;
+            if (word.empty()) word.push_back(other.id);
+            auto anywhere = [&](const vector<int32_t>& ids) {
+              if (std::count(ids.begin(), ids.end(), ::T9NgramModel::kUnseen)) return -std::numeric_limits<double>::infinity();
+              double p = o.t9_ngram_->Start(ids.front(), false);
+              for (size_t k = 1; k < ids.size(); ++k) p += o.t9_ngram_->LogProb(ids[k - 1], ids[k]);
+              return p;
+            };
+            other_first = single && anywhere(word) > anywhere(pieces) + o.t9_whole_word_alone_margin_;
+            // A word of three characters or more typed with nothing before it (反对党, 炸药包, 入射角): 但对方, 下晚班 and
+            // 宿舍连 led it, likelier as the start of a sentence, though the dictionary has the word far more often than those
+            // pieces are found in a row anywhere. What the model says for the pieces as a start counts in full against it.
+            // Host engine, 34 MB model, the half not tuned on: 900 dictionary words of three characters 654 -> 711 first, none
+            // lost (some by cyime_long_word_order.tsv); 900 pieces that people begin with, 6 righted, 4 lost (最近要, 那除了).
+            // Only where nothing is before the cursor (after 今天下雨， the text says what comes), and never against a surname and
+            // a given name (李建平, not 李剑青): the pieces of a name are rare in a row, its likelihood is that of the two kinds.
+            constexpr double kMostAgainst = 8.0;  // for a word the model has never seen
+            const string& before = o.t9_left_context_;
+            const auto* people = o.t9_ngram_->Names();
+            if (!other_first && (before.size() <= 1 || before.back() == '\n') &&
+                (!people || people->SurnameOf(top->text) == ::T9NgramModel::kUnseen) &&
+                cyime::SafeDistance(best->text.begin(), best->text.end()) >= 3) {
+              const double apart = anywhere(pieces);
+              const double against = std::min(kMostAgainst, std::max(0.0, top->score - model_score(best)));
+              other_first = std::isfinite(apart) && weight_of(best) - apart - against > LongWordMargin();
+            }
+          }
+          // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
+          if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
+        }
+      }
+      return other_first ? best : nullptr;
+    };
+    an<DictEntry> best = word_ahead(true);
+    // A word a new install has first by its dictionary weight stays level with the model's first word however often that
+    // one was picked: the picks on these keys are counted below (LearnedKeysScore), and counted here too they silenced the
+    // rule. 权力 picked thirty times was no longer e times rarer than 权利, so 权利 had to win back against the model's
+    // order as well: 18 picks, with the rule kept 12; after a hundred 22, now 14 (host replay, 2026-12-30). The picks of
+    // the other word still count above, or 句号 led after 11 picks and not 3.
+    if (!best && evidence_of_keys && whole &&
+        std::any_of(whole->begin(), whole->end(), [](const an<DictEntry>& entry) { return entry->evidence > 0; }))
+      best = word_ahead(false);
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
-    if (other_first) {
+    if (best) {
       auto line = New<T9Line>();
       line->previous = states.at(0).front();
       line->entry = best;

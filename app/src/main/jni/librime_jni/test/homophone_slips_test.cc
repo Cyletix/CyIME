@@ -128,6 +128,8 @@ int main() {
   for (const char* text : {"这是", "那是", "更重要的是", "没想到的是", "但是重要的是", "价格是很亲民的是", "有的是", "可是不行", "是不是", "吵架了这是",
                            "我就说这是吧", "谁说那是了", "都怪你嘛讨厌", "陪陪我嘛", "都怪他嘛非要去"})
     CHECK(Find(text).empty());
+  CHECK(Pull("地址再发我一边", "地址再发我一遍") == 2 && Pull("你再说一边", "你再说一遍") == 2 && Pull("我重新检查一边吧", "我重新检查一遍吧") == 2);
+  for (const char* text : {"放在一边", "他站我一边", "你在我这一边", "一边说一边笑", "再看那一边", "边", "一边", "发我一边去", "再往前走一边"}) CHECK(Find(text).empty());
   // Every place is asked about.
   size_t places = 0;
   for (const auto& slip : Find("我们认真的听了然后开心的回家了")) places += std::string(slip.pair->to) == "地";
