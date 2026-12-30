@@ -100,9 +100,21 @@ object HandwritingContribution {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("uploaded_lines", lines).apply()
     }
 
-    fun resetUploaded(context: Context) {
+    /** 清空样本后调用：进度归零；正在传的那次停下，剩下的不再传。 */
+    fun resetUploaded(context: Context) = synchronized(progressLock) {
+        clearedTimes++
         setUploadedLines(context, 0)
         setHeld(context, emptySet())
+    }
+
+    private val progressLock = Any()
+
+    /** 清空过几次。上传开始时记下，变了说明手上这批样本已经被用户删掉。 */
+    private var clearedTimes = 0
+
+    /** 样本没被清空时才记进度，返回还能不能接着传。 */
+    private inline fun ifNotCleared(since: Int, record: () -> Unit): Boolean = synchronized(progressLock) {
+        (clearedTimes == since).also { if (it) record() }
     }
 
     /** 已经传到服务器的条数：处理过的行里减去服务器当时收不了、留着下次再传的。 */
@@ -200,12 +212,14 @@ object HandwritingContribution {
     /**
      * 把样本文件里还没上传过的行 gzip 后分批上传。在 IO 线程调用。
      * 每批接收端确认后就记下已上传到哪一行；中途失败抛异常，已确认的批次不会重传，下次从没传的接着传。
+     * 传的途中样本被清空（[resetUploaded]）就停，也不再记进度：以前记下的旧进度会让清空以后新写的样本被当成传过了。
      * 服务器收不了的条目（[Limits]）不放进请求，记下 id 留着，不再让一条卡住后面所有的；接收端放宽后下次补传。
      */
     fun upload(context: Context, samples: File, appVersion: String): UploadResult {
         check(uploadAvailable()) { "还不能上传" }
         check(consented(context)) { "还没同意" }
-        val lines = if (samples.isFile) samples.readLines(Charsets.UTF_8).filter { it.isNotBlank() } else emptyList()
+        val since = synchronized(progressLock) { clearedTimes }
+        val lines = settledLines(samples)
         val limits = limits(appVersion)
         var done = uploadedLines(context).coerceIn(0, lines.size)
         val held = held(context).toMutableSet()
@@ -213,23 +227,33 @@ object HandwritingContribution {
         // 以前留下的，现在接收端收得了就补传
         if (held.isNotEmpty()) {
             for (batch in lines.subList(0, done).filter { idOf(it) in held && limits.accepts(it) }.chunked(UPLOAD_CHUNK_LINES)) {
+                if (!ifNotCleared(since) {}) return UploadResult(sent)
                 post(context, batch, appVersion)
                 sent += batch.size
                 held -= batch.map(::idOf).toSet()
-                setHeld(context, held)
+                if (!ifNotCleared(since) { setHeld(context, held) }) return UploadResult(sent)
             }
         }
         while (done < lines.size) {
             val chunk = lines.subList(done, minOf(lines.size, done + UPLOAD_CHUNK_LINES))
             val (fits, tooBig) = chunk.partition(limits::accepts)
+            if (!ifNotCleared(since) {}) return UploadResult(sent)
             if (fits.isNotEmpty()) post(context, fits, appVersion)
             sent += fits.size
             held += tooBig.map(::idOf)
-            setHeld(context, held)
             done += chunk.size
-            setUploadedLines(context, done)
+            if (!ifNotCleared(since) { setHeld(context, held); setUploadedLines(context, done) }) return UploadResult(sent)
         }
         return UploadResult(sent, held.size)
+    }
+
+    /** 已经写完整的样本行。末尾那行还没写完（正在保存，或上次写到一半断了）时不算，等它写好下次再传。 */
+    private fun settledLines(samples: File): List<String> {
+        if (!samples.isFile) return emptyList()
+        val text = samples.readText(Charsets.UTF_8)
+        val lines = text.split('\n').map { it.removeSuffix("\r") }
+        val torn = lines.last().let { it.isNotBlank() && runCatching { JSONObject(it) }.isFailure }
+        return (if (torn) lines.dropLast(1) else lines).filter { it.isNotBlank() }
     }
 
     private fun idOf(line: String): String = runCatching { JSONObject(line).optString("id") }.getOrNull()

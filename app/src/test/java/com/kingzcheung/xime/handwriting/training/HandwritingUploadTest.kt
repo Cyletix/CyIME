@@ -34,6 +34,8 @@ class HandwritingUploadTest {
     /** 健康检查（GET /）回的内容：线上旧接收端不报上限。 */
     @Volatile private var health = """{"ok":true,"service":"cyime-contribute"}"""
     private val sentIds = mutableListOf<String>()
+    /** 收到一批、还没回执时做的事。 */
+    @Volatile private var onBatch: () -> Unit = {}
 
     @Before fun start() {
         server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -62,6 +64,7 @@ class HandwritingUploadTest {
                     val bodyIn = ByteArray(length).also { var read = 0; while (read < length) { val n = input.read(it, read, length - read); if (n < 0) break; read += n } }
                     val lines = GZIPInputStream(bodyIn.inputStream()).bufferedReader().readLines().filter { it.isNotBlank() }
                     val ok = batches.size < failFrom
+                    onBatch()
                     if (ok) { batches += lines.size; sentIds += lines.map { JSONObject(it).getString("id") } }
                     check(lines.all { JSONObject(it).getString("license") == HandwritingContribution.LICENSE })
                     val body = (if (ok) """{"ok":true,"count":${lines.size}}""" else """{"error":"服务器暂时存不了"}""").toByteArray()
@@ -140,6 +143,31 @@ class HandwritingUploadTest {
         assertEquals(0, second.held)
         assertEquals(listOf("a", "b", "f"), sentIds)
         assertEquals(3, HandwritingContribution.uploadedCount(context))
+    }
+
+    /** 正在传时清空样本：剩下的不再传；以前旧进度又被记回来，清空以后新写的都被当成传过了。 */
+    @Test fun clearingDuringUploadStopsItAndKeepsProgressAtZero() {
+        val file = samples(HandwritingContribution.UPLOAD_CHUNK_LINES * 3)
+        onBatch = { file.delete(); HandwritingContribution.resetUploaded(context) }
+        assertEquals(HandwritingContribution.UPLOAD_CHUNK_LINES, HandwritingContribution.upload(context, file, "test").count)
+        assertEquals(1, batches.size)
+        assertEquals(0, HandwritingContribution.uploadedLines(context))
+
+        onBatch = {}
+        file.writeText("""{"id":"new","source":"contribute"}""" + "\n")
+        assertEquals(1, HandwritingContribution.upload(context, file, "test").count)
+        assertEquals("new", sentIds.last())
+    }
+
+    /** 最后一条正写到一半：这次不算，写完整以后照样传得上去。 */
+    @Test fun halfWrittenLastLineIsUploadedOnceComplete() {
+        val file = samples(2)
+        file.appendText("""{"id":"late","sour""")
+        assertEquals(2, HandwritingContribution.upload(context, file, "test").count)
+        assertEquals(0, HandwritingContribution.held(context).size)
+        file.appendText("""ce":"contribute"}""" + "\n")
+        assertEquals(1, HandwritingContribution.upload(context, file, "test").count)
+        assertEquals("late", sentIds.last())
     }
 
     @Test fun limitsCountLabelStrokesAndPoints() {
