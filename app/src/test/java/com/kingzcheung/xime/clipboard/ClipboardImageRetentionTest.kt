@@ -137,6 +137,17 @@ class ClipboardImageRetentionTest {
         assertTrue(files.filterNot { it.name in evicted }.sumOf { it.bytes } <= 500 * mb)
     }
 
+    @Test fun anOldFileCopiedAgainIsNotTheFirstToGo() {
+        val mb = 1024L * 1024
+        // f1 是最早存的，刚又复制了一次；f2 没再用过。
+        val copiedAt = mapOf("f1.png" to 90L, "f2.png" to 2L, "f3.png" to 3L)
+        val files = (1..3).map { CachedImageFile("f$it.png", 50 * mb, lastCopied(it.toLong(), copiedAt["f$it.png"], now = 100)) }
+        assertEquals(listOf("f2.png"), clipboardImageEvictions(files, emptySet(), maxBytes = 100 * mb))
+        // 列表里没有的按文件时间；别的设备时钟快了，不会一直排在最后。
+        assertEquals(7L, lastCopied(7, null, now = 100))
+        assertEquals(100L, lastCopied(7, 5_000, now = 100))
+    }
+
     @Test fun defaultImageLimitIs200MbAndAdjustable() {
         val mb = 1024L * 1024
         assertEquals(200 * mb, CLIPBOARD_IMAGE_CACHE_BYTES)

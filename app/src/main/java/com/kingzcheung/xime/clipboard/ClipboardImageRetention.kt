@@ -23,6 +23,12 @@ internal const val CLIPBOARD_IMAGE_CACHE_BYTES = DEFAULT_CLIPBOARD_IMAGE_CACHE_M
 internal data class CachedImageFile(val name: String, val bytes: Long, val lastModified: Long)
 
 /**
+ * 超出占用上限时按最近一次复制排先后：同一张图再复制，文件还是原来那份（写入时间是旧的），只看文件会把刚复制的先删掉。
+ * 别的设备同步来的时间可能比本机快，最多算到 [now]。
+ */
+internal fun lastCopied(fileTime: Long, copiedAt: Long?, now: Long): Long = maxOf(fileTime, minOf(copiedAt ?: 0L, now))
+
+/**
  * Oldest cached copies to delete so the cache fits [maxBytes]. Fixed (pinned) images are never
  * evicted, even when they alone exceed the budget.
  */

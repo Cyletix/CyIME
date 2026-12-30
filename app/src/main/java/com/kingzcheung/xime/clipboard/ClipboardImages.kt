@@ -452,8 +452,9 @@ class ClipboardImages internal constructor(
     /** Keep the whole cache within 「图片占用上限」: the oldest unfixed copies go first. Call under [mutex]. */
     private fun evictOverBudget(keep: Set<String>): Boolean {
         val pinnedNames = pinnedNames()
+        val copiedAt = history.associate { Uri.parse(it.uri).lastPathSegment to it.timestamp }
         val evicted = clipboardImageEvictions(directory.listFiles().orEmpty().filter { it.isFile }
-            .map { CachedImageFile(it.name, it.length(), it.lastModified()) }, pinnedNames + keep,
+            .map { CachedImageFile(it.name, it.length(), lastCopied(it.lastModified(), copiedAt[it.name], now())) }, pinnedNames + keep,
             clipboardImageCacheMb(boardPrefs.getInt(CLIPBOARD_IMAGE_CACHE_MB_KEY, DEFAULT_CLIPBOARD_IMAGE_CACHE_MB)) * 1024L * 1024).toSet()
         if (evicted.isEmpty()) return false
         evicted.forEach { File(directory, it).delete() }
