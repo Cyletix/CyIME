@@ -121,7 +121,7 @@ class EnglishReplaceHostImeTest {
                 page = Bundle()
                 val reports = Messenger(Handler(Looper.getMainLooper()) { message ->
                     // 上一个网页关掉以前还会报几次：不是这一个的不算，不然会以为新网页已经开了。
-                    if (message.data.getInt("number") == each.ordinal) page = message.data
+                    if (message.data.getInt("number") == host.ordinal) page = message.data
                     true
                 })
                 instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, WebFieldActivity::class.java.name)
