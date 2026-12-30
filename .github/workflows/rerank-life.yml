@@ -67,8 +67,14 @@ jobs:
             python3 -W ignore tools/ime_lab/rerank_life/web_life.py $k 4 "$seconds" "$pages" /home/runner/web/all-$k.jsonl.gz /home/runner/web/life-$k.jsonl.gz &
           done
           wait
+          lccc=$(python3 tools/ime_lab/rerank_life/lccc.py /home/runner/web/lccc.jsonl.gz | tail -1)
+          keep=$(python3 -I -c "import json; print(json.load(open('$R')).get('web_keep', 0.6))")
           cd /home/runner/web
-          cat all-*.jsonl.gz > web-all.jsonl.gz; cat life-*.jsonl.gz > web-life.jsonl.gz; rm all-* life-*
+          cat all-*.jsonl.gz > raw-all.jsonl.gz; cat life-*.jsonl.gz > raw-life.jsonl.gz; rm all-* life-*
+          for f in all life; do
+            python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/filter_pages.py" "$lccc" raw-$f.jsonl.gz web-$f.jsonl.gz --keep "$keep"
+            rm raw-$f.jsonl.gz
+          done
           for f in web-all web-life; do echo "$f $(zcat $f.jsonl.gz | wc -l) pages"; done
           zcat web-life.jsonl.gz | shuf -n 8 --random-source=<(yes) | cut -c1-300
       - uses: actions/upload-artifact@v7
@@ -100,7 +106,7 @@ jobs:
           if [ -n "${{ matrix.variant.web }}" ]; then web="--web /home/runner/web/web-${{ matrix.variant.web }}.jsonl.gz"; fi
           mkdir -p /home/runner/models && cd /home/runner/models
           for f in "$base" t9_rerank-v1.vocab; do curl -fsSLO --retry 5 "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
-          lccc=$(python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/lccc.py" /home/runner/lccc.jsonl.gz | tail -1)
+          lccc=/home/runner/web/lccc.jsonl.gz
           ls -l "$lccc"; nproc; lscpu | grep 'Model name'
           python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_life/train.py" "$base" t9_rerank-v1.vocab "$lccc" \
             "/home/runner/models/t9_rerank-${{ matrix.variant.tag }}.onnx" --exclude "$exclude" --minutes "$minutes" $web ${{ matrix.variant.args }}

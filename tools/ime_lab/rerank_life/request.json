@@ -3,7 +3,8 @@
  "ngram": "t9_ngram-v11b-67m-v3.c3.lm",
  "minutes": 150,
  "web_seconds": 1500,
- "web_pages": 150000,
+ "web_pages": 400000,
+ "web_keep": 0.6,
  "variants": [
   {"tag": "lc", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "300000"]},
   {"tag": "wa", "web": "all", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "150000", "--web-examples", "150000"]},
