@@ -3,6 +3,7 @@
  "rerank": "t9_rerank-r7-pro.onnx",
  "web_run": 52766255908,
  "add": [
+  "web/lccc.jsonl.gz",
   "web/web-all.jsonl.gz",
   "gen/web-gen.jsonl.gz"
  ],
@@ -16,35 +17,13 @@
  ],
  "mixes": [
   {
-   "tag": "mix8",
+   "tag": "lmix8",
    "lambda": 0.8,
    "gain": 0.5
   },
   {
-   "tag": "mix8c1m",
+   "tag": "lmix8c500k",
    "lambda": 0.8,
-   "gain": 0.5,
-   "args": [
-    "--max-added2",
-    "1000000",
-    "--max-added3",
-    "1000000"
-   ]
-  },
-  {
-   "tag": "mix8c500k",
-   "lambda": 0.8,
-   "gain": 0.5,
-   "args": [
-    "--max-added2",
-    "500000",
-    "--max-added3",
-    "500000"
-   ]
-  },
-  {
-   "tag": "mix7c500k",
-   "lambda": 0.7,
    "gain": 0.5,
    "args": [
     "--max-added2",
