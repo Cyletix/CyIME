@@ -1244,8 +1244,8 @@ val prepareChineseDictionaries by tasks.registering {
             // （yggd 有关规定，必过表 1393 条不变）。每键耗时中位、p90 变化 ≤0.05 ms。0 = 不用。
             "  context_weight: 0.5\n" +
             // 2026-12-22 单打一个词时停一下后按前文重挑首选（同九键，见 t9_pinyin.schema.yaml 的 word_choice_weight）。公开对话
-            // 3000 个词：首选对 91.8% → 95.1%，双拼一样。
-            "  word_choice_weight: 0.75\n  word_choice_margin: 1.5\n" +
+            // 3000 个词：首选对 91.8% → 95.1%，双拼一样。份量 0.75 → 2（2026-12-31）：0.75 是照当时的小模型定的，见 t9_pinyin.schema.yaml。
+            "  word_choice_weight: 2.0\n  word_choice_margin: 1.5\n" +
             // tail_correction_margin: a slip in the last syllable (nihso 你好, jintisn 今天, xiexir 谢谢) leads the typed
             // abbreviations when the corrected sentence beats them by this margin (ln units; ln 20 like the other typo gates).
             // 11-11 tablet: the typed readings 你受 / 近体是你 / 歇息人 came first. To be swept on the computer (0 = off).
@@ -1607,7 +1607,7 @@ val prepareChineseDictionaries by tasks.registering {
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
                     "  context_weight: 0.5\n" +
                     // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
-                    "  word_choice_weight: 0.75\n  word_choice_margin: 1.5\n" +
+                    "  word_choice_weight: 2.0\n  word_choice_margin: 1.5\n" +
                     // 2026-12-25 邻键纠错强度滑条默认值（F6：供 SpellingPatches.leadLines 写入双拼强度档位）。
                     "  correction_lead_bias: 2.3\n" +
                     // 2026-12-25 按偏、打反的整句停一下由两个模型找，同全拼（上面 26 键 t9 段 touch_joint_*、pause_edit_*）。双拼按错一个键

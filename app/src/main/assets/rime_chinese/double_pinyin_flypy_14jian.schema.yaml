@@ -307,7 +307,7 @@ t9:
   # 停在一个字中间（只打了它的头一个键），见 pinyin_14jian.schema.yaml 的 last_key_begun。
   last_key_begun: 0
   # 单打一个词时停一下按前文重挑首选（2026-12-25 补上，同 14 键全拼、26 键双拼，见 t9_pinyin.schema.yaml）。
-  word_choice_weight: 0.75
+  word_choice_weight: 2.0
   word_choice_margin: 0.5
   joint_requires_ngram: true
   source_budget: 16

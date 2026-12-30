@@ -348,7 +348,7 @@ t9:
   # 另加这么多分（ln，整句模型的单位）：停在这里的人，多半是还没打完。不写 = 不管。见 cyime_rime/last_key.h
   last_key_begun: 1
   # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
-  word_choice_weight: 0.75
+  word_choice_weight: 2.0
   word_choice_margin: 1.5
   # model_sentences_fuzzy_penalty（2026-11-24）：开了模糊音时，停手这一步也让词组模型拼经过模糊音读法的句子，另占 model_sentences
   # 个名额（不挤按键拼全的那几句），比的时候每个模糊音节扣这么多分（ln 分）；这种句子排第一时，原来停手后排第一的那句跟在第二。
