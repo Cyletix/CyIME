@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.phrases
 
+import com.kingzcheung.xime.settings.DictEntry
+import com.kingzcheung.xime.settings.PhraseLineBreaks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -121,6 +123,28 @@ class QuickPhraseStoreTest {
             assertFalse(restored.state.value.items.isEmpty())
             // Merging the same backup again deduplicates cleanly.
             assertEquals(0, restored.importJson(json, merge = true))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun deletingOneOfTwoSamePhrasesKeepsTheirQuickCode() {
+        val dir = kotlin.io.path.createTempDirectory("quick-phrases-twice").toFile()
+        try {
+            val store = QuickPhraseStore(File(dir, QuickPhraseStore.FILE_NAME))
+            val work = store.addGroup("工作").getOrThrow()
+            val text = "第一行\n第二行"
+            val here = store.addPhrase(text, code = "dz").getOrThrow()
+            val there = store.addPhrase(text, code = "dz", groupId = work.id).getOrThrow()
+            val phrases = listOf(DictEntry(PhraseLineBreaks.stored(text), "dz"), DictEntry("别的", "dz", 5))
+            val gone = listOf(QuickPhraseStore.PersonalDictChange(text, "dz", null, ""))
+            store.deletePhrase(here.id)
+            assertEquals(phrases, QuickPhraseStore.syncedPhrases(phrases, gone, store.state.value.items))
+            store.deletePhrase(there.id)
+            assertEquals(phrases.drop(1), QuickPhraseStore.syncedPhrases(phrases, gone, store.state.value.items))
+            // 改快捷码：另一条还用旧的，新旧两个都在。
+            val both = QuickPhraseStore.syncedPhrases(phrases, listOf(QuickPhraseStore.PersonalDictChange(text, "dz", text, "dy")), listOf(there))
+            assertEquals(phrases + DictEntry(PhraseLineBreaks.stored(text), "dy", null), both)
         } finally {
             dir.deleteRecursively()
         }
