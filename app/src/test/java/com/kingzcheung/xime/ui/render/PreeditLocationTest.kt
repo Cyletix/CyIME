@@ -203,6 +203,45 @@ class PreeditLocationTest {
         rule.runOnIdle { assertEquals("正文后院", editor.text.toString()) }
     }
 
+    /** #1182：拼音选了「显示在输入框」，在编辑剪贴板、剪贴板搜索里打字时以前哪里都看不到拼音；现在在候选栏上方出气泡，回到应用就收起。 */
+    @Test fun pinyinShowsAboveTheBarWhileTypingInTheKeyboardsOwnFields() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        KeysConfigHelper.loadConfig(app)
+        AppFonts.initialize(app)
+        KeyboardThemes.initFromConfig(app)
+        SettingsPreferences.setInputTextLocation(app, SettingsPreferences.INPUT_TEXT_INPUT_BOX)
+        SettingsPreferences.setPreeditStyle(app, SettingsPreferences.PREEDIT_STYLE_LINE)
+        val candidates = mutableStateOf(CandidateState(inputText = "houyuan", preeditText = "hou yuan",
+            candidates = listOf("后院", "候选"), isComposing = true))
+        val vm = KeyboardViewModel(app)
+        vm.dispatch(KeyboardDispatchAction.InputSessionStarted(false, "rime_ice"))
+        val base = KeyboardUiState(currentSchemaId = "rime_ice", keyboardHeightDp = 268)
+        var state by mutableStateOf(base)
+        try {
+            rule.setContent {
+                Column(Modifier.fillMaxSize()) {
+                    Spacer(Modifier.height(100.dp))
+                    KeyboardView(vm, state, KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}),
+                        Modifier.fillMaxWidth().height(268.dp), candidateState = candidates, inputSessionManagedByHost = true)
+                }
+            }
+            fun assertHidden() {
+                rule.onNodeWithTag("candidate-preedit", true).assertDoesNotExist()
+                rule.onNodeWithTag("preedit-tab", true).assertDoesNotExist()
+            }
+            assertHidden()
+            for (own in listOf(base.copy(quickSendFormFocused = true), base.copy(toolPanelInputFocused = true))) {
+                rule.runOnIdle { state = own }
+                rule.onNodeWithTag("candidate-preedit", true).assertExists()
+                rule.runOnIdle { state = base }
+                assertHidden()
+            }
+        } finally {
+            SettingsPreferences.setInputTextLocation(app, SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR)
+            SettingsPreferences.setPreeditStyle(app, SettingsPreferences.PREEDIT_STYLE_BUBBLE)
+        }
+    }
+
     private fun shot(name: String) {
         val out = System.getenv("CYIME_RENDER_OUT") ?: return
         rule.waitForIdle()
