@@ -1,7 +1,7 @@
 {
  "base": "t9_rerank-r7-pro.onnx",
  "ngram": "t9_ngram-v11b-67m-v3.c3.lm",
- "minutes": 150,
+ "minutes": 120,
  "web_seconds": 2400,
  "web_pages": 300000,
  "web_spoken": 4,
@@ -9,10 +9,40 @@
  "web_rare_chars": 0.02,
  "web_keep": 0.5,
  "variants": [
-  {"tag": "wa2", "web": "all", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]},
-  {"tag": "wl2", "web": "life", "train": ["--lr", "2e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]},
-  {"tag": "wl2h", "web": "life", "train": ["--lr", "4e-5", "--none", "0.5", "--max-examples", "200000", "--web-examples", "100000"]}
+  {
+   "tag": "qg",
+   "web": "gen",
+   "train": [
+    "--lr",
+    "2e-5",
+    "--none",
+    "0.5",
+    "--max-examples",
+    "200000",
+    "--web-examples",
+    "150000"
+   ]
+  },
+  {
+   "tag": "qg4",
+   "web": "gen",
+   "train": [
+    "--lr",
+    "4e-5",
+    "--none",
+    "0.5",
+    "--max-examples",
+    "200000",
+    "--web-examples",
+    "150000"
+   ]
+  }
  ],
  "shards": 3,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice"
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "gen": {
+  "model": "Qwen/Qwen2.5-1.5B",
+  "shares": 10,
+  "minutes": 90
+ }
 }

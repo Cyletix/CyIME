@@ -22,6 +22,7 @@ jobs:
     outputs:
       variants: ${{ steps.plan.outputs.variants }}
       shards: ${{ steps.plan.outputs.shards }}
+      gen: ${{ steps.plan.outputs.gen }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
@@ -31,6 +32,8 @@ jobs:
           r = json.load(open(sys.argv[1]))
           print("variants=" + json.dumps([{"tag": v["tag"], "web": v.get("web", ""), "args": " ".join(v.get("train", []))} for v in r["variants"]]))
           print("shards=" + json.dumps(list(range(r.get("shards", 3)))))
+          g = r.get("gen") or {}
+          print("gen=" + json.dumps(list(range(g.get("shares", 0))) or [-1]))
           PY
 
   engine:
@@ -83,8 +86,35 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: web, path: /home/runner/web, retention-days: 7, compression-level: 0 }
 
+  # 网页原文洗稿多：拿讲过日子的页开头一句当引子，让 Qwen2.5（Apache-2.0）接着写，写出来的当训练文字（request.json 里有 "gen" 才跑）
+  gen:
+    needs: [plan, web]
+    if: ${{ needs.plan.outputs.gen != '[-1]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.gen) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: web, path: /home/runner/web }
+      - run: |
+          set -e
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages transformers
+          q() { python3 -I -c "import json,sys; print(json.load(open('$R'))['gen'][sys.argv[1]])" "$1"; }
+          lscpu | grep 'Model name'; nproc
+          python3 tools/ime_lab/rerank_life/gen_qwen.py /home/runner/web/web-life.jsonl.gz /home/runner/gen-${{ matrix.share }}.jsonl.gz \
+            --share ${{ matrix.share }} --shares "$(q shares)" --model "$(q model)" --minutes "$(q minutes)" | tail -3
+          zcat /home/runner/gen-${{ matrix.share }}.jsonl.gz | head -5 | cut -c1-400
+      - uses: actions/upload-artifact@v7
+        with: { name: 'gen-${{ matrix.share }}', path: '/home/runner/gen-${{ matrix.share }}.jsonl.gz', retention-days: 7, compression-level: 0 }
+
   train:
-    needs: [plan, engine, web]
+    needs: [plan, engine, web, gen]
+    if: ${{ !cancelled() && needs.engine.result == 'success' && needs.web.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -97,8 +127,12 @@ jobs:
         with: { name: engine, path: /home/runner }
       - uses: actions/download-artifact@v8
         with: { name: web, path: /home/runner/web }
+      - if: ${{ needs.gen.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with: { pattern: 'gen-*', path: /home/runner/gen, merge-multiple: true }
       - run: |
           set -e
+          if [ -d /home/runner/gen ]; then cat /home/runner/gen/gen-*.jsonl.gz > /home/runner/web/web-gen.jsonl.gz; echo "gen $(zcat /home/runner/web/web-gen.jsonl.gz | wc -l) pages"; fi
           mkdir -p /home/runner/cases && tar -I zstd -xf /home/runner/engine.tar.zst -C /home/runner/cases eval
           exclude=$(ls /home/runner/cases/eval/*.tsv | paste -sd,)
           pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
