@@ -482,6 +482,9 @@ struct T9Path {
   // after a pause it stays right behind it (restore).
   bool untaught = false;
   string untaught_for;  // the text of that first sentence
+  // The first sentence leads by what was picked, and the one above is to be looked for in a pause: one is asked for while
+  // typing where nothing else asks for one (T9WantRefinement), and the keys made then are made again in it (T9DecodeJoint).
+  bool wants_untaught = false;
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -1349,7 +1352,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // goes right behind the first after a pause, while the one the picks put first still leads; one tap, not a sentence to
     // put together again. Without a pause it stands last, far behind.
     size_t untaught_at = order.size();
-    if (T9RefiningSentences() && demoted == order.size() && order.size() > 1) {
+    if (T9InPause() && demoted == order.size() && order.size() > 1) {
       const auto it = std::find_if(order.begin() + 1, order.end(), [&](const std::pair<size_t, double>& item) {
         return paths[item.first].untaught && paths[item.first].untaught_for == paths[order.front().first].sentence.text();
       });
@@ -1616,11 +1619,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       cache->blacklist = q.translator->blacklist();
       cache->options = std::move(options);
     }
-    if (const auto* paths = slip_sentences ? nullptr : cache->results.Find(cache_key)) {
+    const auto* paths = slip_sentences ? nullptr : cache->results.Find(cache_key);
+    // Where the sentence without the picks is still to be looked for (T9Path::wants_untaught), the pause asked for it makes
+    // these keys again: that is where it is looked for (below). Typing gave the same; what it found is kept for the keys then.
+    const bool wants_untaught = paths && std::any_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.wants_untaught; });
+    // (Not where a commit waits for the pause, T9RefinementAwaited: it takes the first, which is the same.)
+    if (paths && wants_untaught && T9InPause() && !T9RefiningSentences() && !T9RefinementAwaited() &&
+        std::none_of(paths->begin(), paths->end(), [](const T9Path& path) { return path.untaught; }))
+      paths = nullptr;
+    if (paths) {
       T9_WORK_COUNT(joint_cache_hits);
       for (const auto& path : *paths) if (path.searched) searched.sentences.push_back(path.sentence.text());
       restore(*paths);
       if (searching) T9SentencesKept();
+      if (wants_untaught && !T9InPause() && T9SentenceRefinementState() == 0) T9WantRefinement();
       return !sentences->empty();
     }
   }
@@ -3761,7 +3773,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const auto leading = std::find_if(final.begin(), final.end(), [&](const auto& ranked) {
     return !sentences->empty() && ranked.second->text == sentences->front()->text();
   });
-  if (nine_keys && kv && o.t9_ngram_ && T9RefiningSentences() && leading != final.end() && !learned_whole.count(total) &&
+  // Where the menu says nothing to a pause (the first leads by far, nothing is weighed then; 26 of the 65 above had no pause
+  // at all), typing asks for one that only looks (T9WantRefinement: the sentences stay as typed, T9RefiningSentences is
+  // false), and the keys are made again in it (the cache above). Asked only where nothing else is: a pause asked for by
+  // the scores is the one above and decides the first.
+  if (nine_keys && kv && o.t9_ngram_ && leading != final.end() && !learned_whole.count(total) &&
       !single_t9_key &&
       total == input.size() && !shorthand && !slip_sentences && states.count(0) && !states.at(0).empty()) {
     const T9Line& top = *leading->second;
@@ -3778,7 +3794,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     });
     if (places.size() > 2) places.resize(2);
     const bool spelt = !top.corrected && top.matched_length + 1e-9 >= static_cast<double>(total);
-    if (spelt && !places.empty() && !T9RefinementAwaited() && !T9KeyCame() && T9SearchHasTime()) {
+    if (spelt && !places.empty()) {
+      for (auto& path : paths)
+        if (!path.border && path.sentence.text() == top.text) path.wants_untaught = true;
+      if (!T9InPause() && T9SentenceRefinementState() == 0) T9WantRefinement();
+    }
+    // A pause that only looks has no search, and no time of one to keep to: what stops it is a key.
+    const bool in_time = T9RefiningSentences() ? T9SearchHasTime() : T9InPause();
+    if (spelt && !places.empty() && in_time && !T9RefinementAwaited() && !T9KeyCame()) {
       const T9TimeAside aside;
       auto led = New<Sentence>(q.translator->language());
       for (const T9Line* word : words) led->Extend(*word->entry, word->end, word->score);
