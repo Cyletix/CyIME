@@ -1,5 +1,6 @@
 #ifndef CYIME_T9_SENTENCE_SCORER_H_
 #define CYIME_T9_SENTENCE_SCORER_H_
+#include <chrono>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -178,6 +179,13 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
 // false: this may be a pause in the middle of typing.
 void T9WantRefinement();
 void T9ForgetWanted();  // another layout: its pause is one of its own
+// While one lives, the time does not count against the search's (kIdleMs): for work that decides nothing about the first
+// candidate (KeepUntaught in t9_sentence_rescore.cc). The rules after it, which do, stop where they would without it.
+struct T9TimeAside {
+  T9TimeAside();
+  ~T9TimeAside();
+  std::chrono::steady_clock::time_point began;
+};
 // A refinement of either kind is under way.
 bool T9InPause();
 // A key, or a commit nobody waited with, was queued since it began.
