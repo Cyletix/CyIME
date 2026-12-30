@@ -31,7 +31,6 @@ object GlideSampleRecorder {
 
     fun record(layout: String, keys: Map<Char, LetterKeyRect>, xs: FloatArray, ys: FloatArray, ts: LongArray) {
         val l = listener ?: return
-        if (!editorInOwnApp) return
         if (keys.isEmpty() || xs.isEmpty() || xs.size != ys.size || ys.size != ts.size) return
         l(Stroke(layout, keys, xs, ys, ts))
     }
