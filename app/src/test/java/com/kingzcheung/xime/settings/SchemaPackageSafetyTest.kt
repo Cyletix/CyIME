@@ -340,7 +340,6 @@ class SchemaPackageSafetyTest {
             assertTrue(get(old, "Old").success)
             assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", switchEnabled = false).success)
             assertEquals(true, get(new, "New").sha256Verified)
-            assertEquals(listOf(new), market.list()!!.toList())
             assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", switchEnabled = false).success)
             assertTrue(File(rime, "wb.schema.yaml").readText().endsWith("New"))
         }

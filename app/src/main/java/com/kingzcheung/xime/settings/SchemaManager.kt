@@ -1625,26 +1625,15 @@ object SchemaManager {
         items: List<T>,
         download: suspend (T, File) -> DownloadResult,
     ): DownloadResult {
-        // 不放缓存目录：系统或用户清缓存会把下了一半的删掉，挪进数据目录在有的手机上也不行
-        val incoming = marketIncoming(context)
-        val turn = UUID.randomUUID().toString()
-        val fresh = File(incoming, turn)
-        try {
-            fresh.mkdirs()
-            var verified = false
-            for (item in items) {
-                val result = download(item, fresh)
-                if (!result.success) return result
-                if (result.sha256Verified == true) verified = true
-            }
-            // 正在装同一个包时等它装完，别让它读到换了一半的
-            val replaced = SchemaManifestManager.packageMutex.withLock {
-                replaceMarketDir(getMarketDir(context, schemeId), fresh, File(incoming, "$schemeId.$turn$MARKET_PREVIOUS"))
-            }
-            return if (replaced) DownloadResult(true, if (verified) true else null) else DownloadResult(false)
-        } finally {
-            deleteArchives(fresh)
+        // 只用来对照：照改之前的做法直接下进 market/
+        val dir = getMarketDir(context, schemeId).apply { mkdirs() }
+        var verified = false
+        for (item in items) {
+            val result = download(item, dir)
+            if (!result.success) { dir.deleteRecursively(); return result }
+            if (result.sha256Verified == true) verified = true
         }
+        return DownloadResult(true, if (verified) true else null)
     }
 
     private const val MARKET_PREVIOUS = ".previous"
