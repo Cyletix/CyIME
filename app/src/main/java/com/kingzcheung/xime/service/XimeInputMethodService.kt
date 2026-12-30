@@ -3802,7 +3802,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                         com.kingzcheung.xime.ui.keyboard.rememberPreeditApostropheSeparator(),
                                     ),
                                     auxCodeLabel = if (hardwareEnglish) "" else cand.auxCodeLabel,
-                                    showPreedit = keyboardPrefs.showCodeInCandidateBar,
+                                    showPreedit = keyboardPrefs.forOwnField(state.inputTarget.isInternal).showCodeInCandidateBar,
                                     candidates = hardwareCandidates.windowWords(associationInWindow),
                                     hasNextPage = hardwareCandidates.hasNextPage,
                                     hasPrevPage = hardwareCandidates.hasPreviousPage,
