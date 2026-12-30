@@ -1,9 +1,10 @@
-"""九键、14 键打到一半的词，选过同键的短词以后还在不在前几个：真引擎，约二十秒。
+"""九键、14 键打到一半的词，选过以后还在不在前几个：真引擎，约半分钟。
 
 2026-12-30：九键 63448 新装首选「美国」（最后一个键还没打），选过两次打全了的「美股」以后「美国」掉到第 50，再选它多少次都回不来；
 6232 选过「马达」以后「麻烦」整个没有。14 键 QOmE 新装第三是「我们」，选过三次「我么」以后整个没有。原因两处：候选整理只给
 打全了的那句留第二的位置；14 键停一下只要首选是选过的词，就不再补没打完的词。
 每条：新装看一眼，把短的词选三次，再看一眼。没打完的词新装排在前几个，选过以后九键要在前两个、14 键要在前三个。
+14 键最后一个字只打声母的词，选了首选，它还得是首选。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/half_typed_check.py 工作目录
@@ -25,7 +26,9 @@ NINE = [("meigu", "美股", "美国"), ("xiexi", "这一", "谢谢"), ("zhida", 
         ("daji", "打击 大力", "大家"), ("manma", "难吗 谩骂", "慢慢"), ("zheyan", "写完 遮掩", "这样")]
 FOURTEEN = [("wome", "我么 我呢", "我们"), ("rugu", "入股", "如果"), ("haoxian", "好险", "好像"), ("biere", "别惹", "别人"), ("houla", "够啦", "后来"),
             ("zaoshan", "凿山", "早上"), ("tuijia", "腿甲", "推荐")]
-PLACES = {"九键": (2, NINE), "14键": (3, FOURTEEN)}
+# 14 键：最后一个字只打声母，选的就是首选，选过以后还得是首选（2026-12-30：选一次「吉林省」，首选成了「库露娜」，它自己第 10）。
+FIRST = [("jilins", "吉林省", "吉林省"), ("shejis", "设计师", "设计师"), ("ziranh", "自然会", "自然会"), ("niur", "牛肉", "牛肉"), ("yaor", "要让", "要让")]
+PLACES = (("九键", 2, NINE), ("14键", 3, FOURTEEN), ("14键", 1, FIRST))
 
 
 def main() -> int:
@@ -38,13 +41,16 @@ def main() -> int:
         subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
-        for name, (most, cases) in PLACES.items():
+        for number, (name, most, cases) in enumerate(PLACES):
             schema, keys = LAYOUTS[name]
             rows = []
             for code, short, word in cases:
                 typed = keys(code)
                 rows += [f"M\t新装\t{typed}\t{word}", *(f"R\t3\t{typed}\t{one}" for one in short.split()), f"M\t选过\t{typed}\t{word}"]
-            done = probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
+            each = run_dir / str(number)
+            each.mkdir()
+            (each / "classes").symlink_to(run_dir / "classes")
+            done = probe.run(work, each, schema, "\n".join(rows) + "\n")
             for (code, short, word), fresh, after in zip(cases, done[::2], done[1::2]):
                 if not 1 <= int(fresh[4]) <= most:
                     print(f"量不了：{name} {fresh[2]} 新装「{word}」在第 {fresh[4]}")
