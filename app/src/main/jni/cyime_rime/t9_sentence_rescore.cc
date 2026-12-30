@@ -221,8 +221,14 @@ vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence
   for (size_t length : lengths) at.push_back(at.back() + length);
   constexpr double kWordCost = -13.815510557964274;  // as TypedCounterparts
   const auto own_weight = [](const DictEntry& entry) { return entry.weight - std::max(0.0, entry.evidence_bonus); };
-  const auto over = [&](size_t from, size_t to, size_t most) {
-    vector<const DictEntry*> found;
+  // Kept by stretch: the walks come back to the same ones, and asking whether a word is a correction walks the syllable
+  // graph (as TypedCounterparts, `looked`).
+  constexpr size_t kMost = 6;
+  std::map<std::pair<size_t, size_t>, vector<const DictEntry*>> looked;
+  const auto over = [&](size_t from, size_t to) -> const vector<const DictEntry*>& {
+    const auto known = looked.find({from, to});
+    if (known != looked.end()) return known->second;
+    auto& found = looked[{from, to}];
     const auto a = graph->find(static_cast<int>(from));
     if (a == graph->end()) return found;
     const auto b = a->second.find(static_cast<int>(to));
@@ -230,28 +236,56 @@ vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence
     for (const auto& entry : b->second) {
       if (OnlyLearned(*entry) || q.IsCorrection(entry->code, to, from)) continue;
       found.push_back(entry.get());
-      if (found.size() >= most) break;
+      if (found.size() >= kMost) break;
     }
     return found;
   };
   using Words = vector<std::pair<const DictEntry*, size_t>>;
-  struct Option { double weight; size_t first, last; Words words; };
+  // `weight`: by the dictionary alone, to order them; `whole`: what the change does to the sentence's weight, picks included
+  // (the caller takes those out of every sentence alike).
+  struct Option { double weight, whole; size_t first, last; Words words; };
   vector<Option> options;
   const auto stretch = [&](size_t first, size_t last) {
     const size_t from = at[first], to = at[last];
-    double old = 0;
-    for (size_t k = first; k < last; ++k) old += own_weight(words[k]) + kWordCost;
+    double old = 0, old_whole = 0;
+    for (size_t k = first; k < last; ++k) {
+      old += own_weight(words[k]) + kWordCost;
+      old_whole += words[k].weight + kWordCost;
+    }
+    // The fewest words from each place to `to`: a walk that cannot arrive in the words it has left is not begun.
+    std::map<size_t, size_t> needed{{to, 0}};
+    for (auto a = graph->lower_bound(static_cast<int>(to)); a != graph->begin();) {
+      --a;
+      const size_t begin = static_cast<size_t>(a->first);
+      if (begin < from) break;
+      size_t fewest = std::numeric_limits<size_t>::max();
+      for (const auto& next : a->second) {
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest != needed.end() && rest->second + 1 < fewest && !over(begin, rest->first).empty()) fewest = rest->second + 1;
+      }
+      if (fewest != std::numeric_limits<size_t>::max()) needed[begin] = fewest;
+    }
     size_t tried = 0;
     Words path;
     std::function<void(size_t, double)> walk = [&](size_t pos, double weight) {
-      if (pos == to) { options.push_back({weight - old, first, last, path}); return; }
+      if (pos == to) {
+        double whole = -old_whole;
+        for (const auto& item : path) whole += item.first->weight + kWordCost;
+        options.push_back({weight - old, whole, first, last, path});
+        return;
+      }
       const auto a = graph->find(static_cast<int>(pos));
-      if (path.size() == 5 || a == graph->end()) return;
+      if (a == graph->end()) return;
       // The longest words first: the walk stops after so many steps, and what a stretch reads as in few words is likelier.
       for (auto next = a->second.rbegin(); next != a->second.rend(); ++next) {
         const size_t end = static_cast<size_t>(next->first);
         if (end > to) continue;
-        for (const DictEntry* entry : over(pos, end, path.empty() && end == to ? 6 : 2)) {
+        const auto rest = needed.find(end);
+        if (rest == needed.end() || path.size() + 1 + rest->second > 5) continue;
+        const auto& words_here = over(pos, end);
+        const size_t most = std::min(words_here.size(), path.empty() && end == to ? kMost : size_t{2});
+        for (size_t i = 0; i < most; ++i) {
+          const DictEntry* entry = words_here[i];
           if (++tried > 400) return;
           path.emplace_back(entry, end);
           walk(end, weight + own_weight(*entry) + kWordCost);
@@ -268,7 +302,7 @@ vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence
   std::set<string> seen{led.text()};
   for (const auto& option : options) {
     auto sentence = New<Sentence>(q.translator->language());
-    const double weight = led.weight() + option.weight;
+    const double weight = led.weight() + option.whole;
     for (size_t i = 0; i < words.size();) {
       if (i == option.first) {
         for (const auto& item : option.words) sentence->Extend(*item.first, item.second, weight);
@@ -283,7 +317,7 @@ vector<an<Sentence>> UntaughtCounterparts(const T9ScriptQuery& q, const Sentence
     sentence->set_syllabifier(q.syllabifier);
     sentence->set_quality(led.quality());
     result.push_back(sentence);
-    if (result.size() >= 16) break;
+    if (result.size() >= 24) break;
   }
   return result;
 }
@@ -1095,6 +1129,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           before += word.text;
         }
         prev = read.id;
+        // One the word model lacks is weighed whole by the dictionary's weight, picks included (score_text, `wholes`).
+        if (read.id == ::T9NgramModel::kUnseen) part += std::max(0.0, word.evidence_bonus);
         if (OnlyLearned(word)) part = std::max(part, kTaughtWhole);
         parts.push_back(part);
       }
@@ -1227,6 +1263,108 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       });
     };
     auto kv_ok = [&](const an<Sentence>& s) { return s && !s->fuzzy_spelling() && kv_reads(s, false); };
+    // Which sentence would lead had nothing been learned: the same sums without what learning put in them, of the
+    // sentences weighed (`weighed`; `neural`: the sentence model's own score, when it `has_read` them) and of `led` with one
+    // of the words learning speaks for most given back. Only where learning speaks for `led`, which stays first.
+    struct Untaught { an<Sentence> sentence; double engine, neural; };
+    constexpr double kUntaughtReach = 3.0;  // ln units of the sentence model
+    const auto keep_second = [&](const an<Sentence>& led, const vector<Untaught>& weighed, bool has_read) {
+      if (!learned_context && !(q.translator && q.translator->user_dict())) return;
+      // In the second step of a pause in two (T9LeaveRest), so that the first candidate shows no later. Not while a commit
+      // waits (it takes the first), nor late in the pause; and the time it takes is not taken from the
+      // rules after it, which may still change the first.
+      if (T9RestLeft() || T9RefinementAwaited() || T9KeyCame() || !T9SearchHasTime()) return;
+      const T9TimeAside aside;
+      const auto is_built = [&](const an<Sentence>& s) {
+        return built && std::find(built->begin(), built->end(), s) != built->end();
+      };
+      const auto sum = [](const vector<double>& parts) { return std::accumulate(parts.begin(), parts.end(), 0.0); };
+      const auto misread_cost = [&](const Sentence& s) {
+        return misread && std::any_of(s.components().begin(), s.components().end(), *misread) ? T9MisreadMargin() : 0.0;
+      };
+      // How much learning speaks for each word: by its weight, and by what the user's characters add to the sentence
+      // model (learned_characters.h).
+      const bool led_built = is_built(led);
+      vector<double> speaks = taught_words(*led, led_built);
+      if (learned_context) {
+        string text;
+        double before = 0;
+        for (size_t i = 0; i < speaks.size(); ++i) {
+          text += led->components()[i].text;
+          const double here = learned_context->CharacterGain(learned_before, text);
+          speaks[i] += kv_opts->weight * T9LearnedCharactersShare() * std::max(0.0, here - before);
+          before = here;
+        }
+      }
+      vector<size_t> places;
+      for (size_t i = 0; i < speaks.size(); ++i) if (speaks[i] > kTaughtEnough) places.push_back(i);
+      if (places.empty()) return;
+      std::stable_sort(places.begin(), places.end(), [&](size_t x, size_t y) { return speaks[x] > speaks[y]; });
+      if (places.size() > 2) places.resize(2);
+      const string removed = T9TextRemovedAt(kv_opts->use_context ? left_context : string());  // just deleted: not offered again
+      vector<Untaught> all;
+      double led_neural = 0;
+      for (const auto& one : weighed) {
+        if (one.sentence == led) led_neural = one.neural;
+        // A piece only learning made is read whole, at its own weight: a new install has no such piece to compare.
+        const auto& pieces = one.sentence->components();
+        if (T9BeginsWith(one.sentence->text(), removed) || corrected(one.sentence) || std::any_of(pieces.begin(), pieces.end(), OnlyLearned)) continue;
+        all.push_back({one.sentence, one.engine - sum(taught_words(*one.sentence, is_built(one.sentence))) -
+                                         misread_cost(*one.sentence), one.neural});
+      }
+      vector<Untaught> made;
+      for (const size_t place : places) {
+        if (T9KeyCame()) return;
+        for (const auto& other : UntaughtCounterparts(q, *led, sentence_graph, place)) {
+          if (T9KeyCame()) return;
+          const auto same = [&](const Untaught& u) { return u.sentence->text() == other->text(); };
+          if (T9BeginsWith(other->text(), removed) || corrected(other) || (plain && needs_fuzzy(other)) || !kv_ok(other) || misread_cost(*other) > 0 ||
+              std::any_of(weighed.begin(), weighed.end(), same) || std::any_of(made.begin(), made.end(), same))
+            continue;
+          made.push_back({other, total(*other) + (led_built ? built_rime_weight * (other->weight() - chosen->weight()) : 0.0) -
+                                     sum(taught_words(*other, led_built)), 0.0});
+        }
+      }
+      std::stable_sort(made.begin(), made.end(), [](const Untaught& x, const Untaught& y) { return x.engine > y.engine; });
+      if (made.size() > 3) made.resize(3);
+      // The ones not read yet, with the one that leads, so that what the last key adds is measured alike.
+      vector<an<Sentence>> ask{led};
+      if (!has_read) for (const auto& one : all) if (one.sentence != led) ask.push_back(one.sentence);
+      for (const auto& one : made) ask.push_back(one.sentence);
+      if (ask.size() > 1) {
+        vector<string> texts;
+        for (const auto& one : ask) texts.push_back(one->text());
+        const string context = kv_opts->use_context ? left_context : string();
+        vector<double> read;
+        if (!T9ScoreSentencesSync(kv_opts->model, context, texts, &read) || read.size() != ask.size() || !std::isfinite(read[0]))
+          return;
+        const auto sentence_at = [&](size_t j) -> const Sentence& { return *ask[j]; };
+        T9HelpUnreadSentences(kv_opts->model, context, ngram, texts, sentence_at, &read);
+        T9WeighLastKey(kv_opts->model, context, q.input, q.start, q.translator ? q.translator->dict() : nullptr, texts,
+                       sentence_at, kv_opts->last_key_begun, &read);
+        if (!has_read) led_neural = read[0];
+        const double same = led_neural - read[0];
+        const auto put = [&](Untaught& one) {
+          for (size_t j = 0; j < ask.size(); ++j) if (ask[j] == one.sentence) one.neural = read[j] + same;
+        };
+        if (!has_read) for (auto& one : all) put(one);
+        for (auto& one : made) put(one);
+      } else if (!has_read) {
+        return;
+      }
+      all.insert(all.end(), made.begin(), made.end());
+      an<Sentence> best;
+      double best_value = -std::numeric_limits<double>::infinity();
+      for (const auto& one : all) {
+        const double value = one.engine + kv_opts->weight * one.neural;
+        // What reads as nothing beside the one that leads (下一站换成儿高先) is no sentence anybody wants second.
+        if (one.neural < led_neural - kUntaughtReach) continue;
+        if (std::isfinite(value) && value > best_value) { best_value = value; best = one.sentence; }
+      }
+      if (!best || best->text() == led->text()) return;
+      keep_untaught.taught = led;
+      keep_untaught.untaught = best;
+    };
     // All-layout post-pause Neural KV Reranking over clean, exact-typed whole sentences (pool + built).
     // Preserves user-learned entries (commit_count > 0) and never lets fuzzy or typo-corrected readings jump exact ones.
     if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
@@ -1275,6 +1413,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         const bool skip_by_confidence =
             kv_opts->skip_margin > 0.0 && (!built || searched.empty()) &&
             cands.size() >= 2 && (cands[0].eng_score - cands[1].eng_score) >= kv_opts->skip_margin;
+        // Alone, or so far ahead that the sentence model is not asked: that may be learning's doing too.
+        if (cands.size() < 2 || skip_by_confidence) {
+          vector<Untaught> unread;
+          for (size_t j = 0; j < cands.size() && j < 4; ++j)
+            unread.push_back({cands[j].sent, cands[j].eng_score, 0.0});
+          keep_second(cands[0].sent, unread, false);
+        }
         if (cands.size() >= 2 && !skip_by_confidence) {
           vector<string> texts;
           texts.reserve(cands.size());
@@ -1332,84 +1477,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }
             }
-            // The sentence that would lead had nothing been learned: the same sums without what learning put in them.
-            // Only where learning speaks for the one that leads, and only the second place is at stake: the first
-            // was decided above and stays.
+            // The sentence that would lead had nothing been learned, for the second place (KeepUntaught).
             {
-              const an<Sentence> led = cands[win].sent;
-              const auto is_built = [&](const an<Sentence>& s) {
-                return built && std::find(built->begin(), built->end(), s) != built->end();
-              };
-              const bool led_built = is_built(led);
-              const vector<double> spoken = taught_words(*led, led_built);
-              if (taught_neural[win] > 1e-9 || std::any_of(spoken.begin(), spoken.end(), [](double n) { return n > 0; })) {
-                an<Sentence> best;
-                double best_value = -std::numeric_limits<double>::infinity();
-                for (size_t j = 0; j < cands.size(); ++j) {
-                  if (!std::isfinite(neural[j]) || corrected(cands[j].sent)) continue;
-                  // A piece only learning made is read whole, at its own weight: a new install has no such piece to compare.
-                  const auto& pieces = cands[j].sent->components();
-                  if (std::any_of(pieces.begin(), pieces.end(), OnlyLearned)) continue;
-                  const auto parts = taught_words(*cands[j].sent, is_built(cands[j].sent));
-                  const double value = cands[j].eng_score - std::accumulate(parts.begin(), parts.end(), 0.0) +
-                                       kv_opts->weight * (neural[j] - taught_neural[j]) - held_back(j);
-                  if (value > best_value) { best_value = value; best = cands[j].sent; }
-                }
-                // The same sentence with one of the words learning speaks for most given back, by the words' weights and by
-                // what the user's characters add to the sentence model (learned_characters.h).
-                vector<double> speaks = spoken;
-                if (taught_neural[win] > 0) {
-                  string text;
-                  double before = 0;
-                  for (size_t i = 0; i < speaks.size(); ++i) {
-                    text += led->components()[i].text;
-                    const double here = learned_context->CharacterGain(learned_before, text);
-                    speaks[i] += kv_opts->weight * T9LearnedCharactersShare() * std::max(0.0, here - before);
-                    before = here;
-                  }
-                }
-                vector<size_t> places;
-                for (size_t i = 0; i < speaks.size(); ++i) if (speaks[i] > kTaughtEnough) places.push_back(i);
-                std::stable_sort(places.begin(), places.end(), [&](size_t x, size_t y) { return speaks[x] > speaks[y]; });
-                if (places.size() > 3) places.resize(3);
-                vector<std::pair<double, an<Sentence>>> made;
-                for (const size_t place : places)
-                  for (const auto& other : UntaughtCounterparts(q, *led, sentence_graph, place)) {
-                    if (corrected(other) || (plain && needs_fuzzy(other)) || !kv_ok(other) || has_misread(*other) ||
-                        seen_txt.count(other->text()) ||
-                        std::any_of(made.begin(), made.end(), [&](const auto& m) { return m.second->text() == other->text(); }))
-                      continue;
-                    const auto parts = taught_words(*other, led_built);
-                    made.emplace_back(total(*other) + (led_built ? built_rime_weight * (other->weight() - chosen->weight()) : 0.0) -
-                                          std::accumulate(parts.begin(), parts.end(), 0.0), other);
-                  }
-                std::stable_sort(made.begin(), made.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
-                if (made.size() > 4) made.resize(4);
-                if (!made.empty()) {
-                  // Asked with the one that leads, so that what the last key adds is measured alike.
-                  vector<string> again{led->text()};
-                  for (const auto& m : made) again.push_back(m.second->text());
-                  vector<double> read;
-                  if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, again, &read) && read.size() == again.size() &&
-                      std::isfinite(read[0])) {
-                    const auto sentence_at = [&](size_t j) -> const Sentence& { return j ? *made[j - 1].second : *led; };
-                    T9HelpUnreadSentences(kv_opts->model, kv_ctx, ngram, again, sentence_at, &read);
-                    T9WeighLastKey(kv_opts->model, kv_ctx, q.input, q.start, q.translator ? q.translator->dict() : nullptr, again,
-                                   sentence_at, kv_opts->last_key_begun, &read);
-                    const double same = (neural[win] - taught_neural[win]) - read[0];
-                    for (size_t j = 1; j < again.size(); ++j) {
-                      if (!std::isfinite(read[j])) continue;
-                      const double value = made[j - 1].first + kv_opts->weight * (read[j] + same) +
-                                           static_cast<int>(lead_misread) * T9MisreadMargin();
-                      if (value > best_value) { best_value = value; best = made[j - 1].second; }
-                    }
-                  }
-                }
-                if (best && best->text() != led->text()) {
-                  keep_untaught.taught = led;
-                  keep_untaught.untaught = best;
-                }
-              }
+              vector<Untaught> read;
+              for (size_t j = 0; j < cands.size(); ++j)
+                if (std::isfinite(neural[j]))
+                  read.push_back({cands[j].sent, cands[j].eng_score, neural[j] - taught_neural[j]});
+              keep_second(cands[win].sent, read, true);
             }
             read_lead = incumbent;
             read_winner = cands[win].sent;

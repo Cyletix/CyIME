@@ -101,7 +101,9 @@ def main() -> None:
         spots = [i for i in range(1, len(parts)) if parts[i] in words and parts[i - 1] in readings]
         rng.shuffle(spots)
         for i in spots:
-            before, word = "".join(part for part in parts[max(0, i - 2):i]), parts[i]
+            before, word = "".join(parts[max(0, i - 2):i]), parts[i]
+            if before + word == text:  # 整句一字不差地打过，那是他要的，不算带偏
+                continue
             if any(part not in readings for part in parts[max(0, i - 2):i]):
                 continue
             others = [other for other in same_keys[keys(words[word][0])] if other != word]
