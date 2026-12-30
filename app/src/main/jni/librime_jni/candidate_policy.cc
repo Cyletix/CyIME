@@ -2985,7 +2985,8 @@ class CandidatePolicy : public Filter {
     if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
                                  (!at_start && !NewClause(typed_before)))) return {};
     static const auto tried = [](const char* name, double usual) { const char* v = std::getenv(name); return v ? std::atof(v) : usual; };
-    static const double kAfterMarkWeight = tried("CYIME_MARK_WEIGHT", 1.0);  // 0.5, 0.75, 1, 1.3 tried
+    static const double kMarkWeight = tried("CYIME_MARK_WEIGHT", 1.0), kStartWeight = tried("CYIME_START_WEIGHT", 1.0);
+    const double kAfterMarkWeight = at_start ? kStartWeight : kMarkWeight;
     static const double kStartMargin = tried("CYIME_START_MARGIN", 1.0);      // 0, 0.5, 1 tried
     static const double kMarkMargin = tried("CYIME_MARK_MARGIN", 0.0);
     constexpr size_t kUnlisted = 6, kCharacters = 3;

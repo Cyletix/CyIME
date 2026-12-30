@@ -1,9 +1,10 @@
 {
- "cases": "start-cases.tsv",
- "half": "tune",
+ "cases": "mark-cases.tsv",
+ "half": "final",
  "every": 1,
  "shards": 10,
- "list": 15,
+ "list": 25,
+ "dump": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
@@ -15,18 +16,7 @@
    }
   },
   {
-   "tag": "w1.5",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_MARK_WEIGHT": "1.5"
-   }
-  },
-  {
-   "tag": "w2",
+   "tag": "mark2",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
@@ -37,18 +27,7 @@
    }
   },
   {
-   "tag": "w2.5",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_MARK_WEIGHT": "2.5"
-   }
-  },
-  {
-   "tag": "w2sm2",
+   "tag": "both2",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
@@ -56,12 +35,11 @@
    },
    "env": {
     "CYIME_MARK_WEIGHT": "2",
-    "CYIME_START_MARGIN": "2",
-    "CYIME_MARK_MARGIN": "1"
+    "CYIME_START_WEIGHT": "2"
    }
   },
   {
-   "tag": "w1.5sm2",
+   "tag": "both1.5",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
@@ -69,8 +47,7 @@
    },
    "env": {
     "CYIME_MARK_WEIGHT": "1.5",
-    "CYIME_START_MARGIN": "2",
-    "CYIME_MARK_MARGIN": "1"
+    "CYIME_START_WEIGHT": "1.5"
    }
   }
  ]
