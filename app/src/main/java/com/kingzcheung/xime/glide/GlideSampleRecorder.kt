@@ -23,8 +23,15 @@ object GlideSampleRecorder {
 
     @Volatile var listener: ((Stroke) -> Unit)? = null
 
+    /**
+     * 键盘现在接的输入框是不是 CyIME 自己的（输入法 onStartInput 时记下）。贡献页退到后台、分屏时别的应用在前面，
+     * 页面里那个框在 Compose 里照样算有焦点，只看页面那边会把别的应用里滑的也收下、传出去（12-30 查出）。
+     */
+    @Volatile var editorInOwnApp: Boolean = false
+
     fun record(layout: String, keys: Map<Char, LetterKeyRect>, xs: FloatArray, ys: FloatArray, ts: LongArray) {
         val l = listener ?: return
+        if (!editorInOwnApp) return
         if (keys.isEmpty() || xs.isEmpty() || xs.size != ys.size || ys.size != ts.size) return
         l(Stroke(layout, keys, xs, ys, ts))
     }
