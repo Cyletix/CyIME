@@ -1388,8 +1388,8 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
-    ListOtherPronoun(context, numeric);
     PutOtherVerbNext(context, numeric);
+    ListOtherPronoun(context, numeric);
     PutReadRightNext(context, numeric);
     ListPieces(context);
     ListBeginnings(context);
@@ -1537,18 +1537,31 @@ class PolicyTranslation : public Translation {
     }
   }
   // 发你 and 打你, 发我 and 打我 are on the same keys (nine and 14) and fit most of the same places: 外卖到了让他打我, 我半小时后打你. What stands
-  // first is 发 since these are words of modern_words.h, unless the sentence tells of hitting or calling (thing_sent.h). So the same
-  // sentence with the other one stands right behind: of 100 sentences with 打 on 14 keys 58 are first now (72 before 2026-12-30), 81
-  // among the first two (75), and those with 发 gain too. Not on nine keys: they list two sentences, and as often as not the one
-  // it took the place of was the one meant.
+  // first is mostly 发 since these are words of modern_words.h. So the same sentence with the other one stands right behind: of 250
+  // sentences with 打 on 14 keys 145 are first now (158 before 2026-12-30), 182 among the first two (169), and those with 发 gain too. Not on nine keys: they list two sentences, and as often as not the one
+  // it took the place of was the one meant. Not behind 收款码发我, where 打 is never meant, nor one far behind. 他 or 她 in it: that one goes
+  // before (ListOtherPronoun).
+  static double OtherVerbFar() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons: CYIME_OTHER_VERB=-99 lists none.
+    static const double far = [] { const char* v = std::getenv("CYIME_OTHER_VERB"); return v && *v ? std::atof(v) : kOtherVerbFar; }();
+    return far;
+#else
+    return kOtherVerbFar;
+#endif
+  }
+  static constexpr double kOtherVerbFar = 12.0;  // ln units, both models together
   void PutOtherVerbNext(const PhraseContext& context, bool nine_keys) {
     if (nine_keys || context.nine_keys || !context.weighed || head_.empty() || head_.front()->end() != end_) return;
     const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
-    const string other = first ? cyime::OtherVerb(first->text()) : string();
+    const string other = first && !cyime::SaysThingSent(first->text()) ? cyime::OtherVerb(first->text()) : string();
     const auto weighed = other.empty() || hidden.count(other) ? nullptr : context.weighed();
     if (!weighed) return;
+    double leads = std::numeric_limits<double>::infinity();
     for (const auto& item : weighed->sentences)
-      if (item.first->text() == other) return PutSecond(context, *weighed, item.first, false);
+      if (item.first->text() == first->text()) leads = item.second;
+    for (const auto& item : weighed->sentences)
+      if (item.first->text() == other && leads - item.second <= OtherVerbFar()) return PutSecond(context, *weighed, item.first, false);
   }
   void PutReadRightNext(const PhraseContext& context, bool nine_keys) {
     if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;

@@ -92,58 +92,26 @@ inline bool SaysThingSent(std::string_view text) {
   return false;
 }
 
-// 发你, 发我 are words of modern_words.h since 2026-12-30, and with that weight they also come before 打你, 打我 on the same keys where somebody
-// is hit or called: 他故意发我, 昨晚发你怎么没接. A sentence that tells of that pays for its 发.
-//
-// The words were chosen so that nothing that is sent goes with them. Taken out again: 不小心 (不小心发你了), 对方 (对方发我的合同), 突然, 谁 with
-// something between, 头 (发我头像), 没有 with something between (有没有模板发我).
-constexpr double kHitLoss = 6.0;
-
-inline double HitLoss() {
-#if defined(CYIME_T9_WORK_COUNTERS)
-  // Host comparisons only: CYIME_HIT=0 is the engine without this.
-  static const double loss = [] {
-    const char* v = std::getenv("CYIME_HIT");
-    return v && *v ? std::atof(v) : kHitLoss;
-  }();
-  return loss;
-#else
-  return kHitLoss;
-#endif
-}
-
-// Whether `text` says 发你, 发我, 发他 where the rest of it tells of hitting or calling somebody.
-inline bool SendsForHits(std::string_view text) {
-  constexpr std::size_t kOne = 3;  // bytes of 发, 你, 我, 他, 她
-  for (std::size_t at = 0; at + 2 * kOne <= text.size(); ++at) {
-    const std::string_view whom = text.substr(at + kOne, kOne);
-    if (text.substr(at, kOne) != "发" || (whom != "你" && whom != "我" && whom != "他" && whom != "她")) continue;
-    const std::string_view before = text.substr(0, at), behind = text.substr(at + 2 * kOne);
-    if (SaysHit(before, behind)) return true;
-    for (const std::string_view say : {"故意", "梦里", "敢", "舍得", "信不信", "手劲", "打野", "打球", "踢球", "再不", "再闹", "不听话", "欺负", "座机", "叫不醒",
-                                       "动手", "伸手", "上来就", "还手", "一巴掌", "拳", "疼"})
-      if (before.find(say) != std::string_view::npos) return true;
-    for (const std::string_view say : {"谁", "没有", "不能", "打完还"})  // right before it
-      if (before.size() >= say.size() && before.substr(before.size() - say.size()) == say) return true;
-    for (const std::string_view say : {"没接", "不接", "没人接", "关机", "占线", "屁股", "头上", "疼", "干啥", "干吗", "一拳", "两拳", "一巴掌", "骂我", "骂你", "还手"})
-      if (behind.find(say) != std::string_view::npos) return true;
-    // Right behind it; 收集 and the like are 手机, 座机 on the same keys, where the call itself has lost its place: 看到信息发我收集.
-    for (const std::string_view say : {"试试", "不通", "两下", "几下", "收集", "受理", "坐几", "做几", "做记"})
-      if (behind.substr(0, say.size()) == say) return true;
-  }
-  return false;
+// Where 发 in `text` at `at` is said to 你, 我, 他, 她 as a word of its own (not 头发你, 沙发我).
+inline bool VerbToSomebody(std::string_view text, std::size_t at, std::string_view verb) {
+  constexpr std::size_t kOne = 3;  // bytes of a Han character
+  if (text.substr(at, kOne) != verb) return false;
+  const std::string_view whom = text.substr(at + kOne, kOne), last = at >= kOne ? text.substr(at - kOne, kOne) : std::string_view();
+  for (const std::string_view other : {"头", "沙", "爆", "批", "开", "出"})
+    if (last == other && !(at >= 2 * kOne && text.substr(at - 2 * kOne, 2 * kOne) == "回头")) return false;
+  return whom == "你" || whom == "我" || whom == "他" || whom == "她";
 }
 
 // `text` with the 发 of its first 发你, 发我, 发他, 发她 turned into 打, or the 打 of 打你 … into 发; empty: it says neither.
 inline std::string OtherVerb(std::string_view text) {
-  constexpr std::size_t kOne = 3;
-  for (std::size_t at = 0; at + 2 * kOne <= text.size(); ++at) {
-    const std::string_view verb = text.substr(at, kOne), whom = text.substr(at + kOne, kOne);
-    if ((verb != "发" && verb != "打") || (whom != "你" && whom != "我" && whom != "他" && whom != "她")) continue;
-    std::string other(text);
-    other.replace(at, kOne, verb == "发" ? "打" : "发");
-    return other;
-  }
+  for (std::size_t at = 0; at < text.size(); ++at)
+    for (const bool send : {true, false}) {
+      const std::string_view verb = send ? "发" : "打", other = send ? "打" : "发";
+      if (!VerbToSomebody(text, at, verb)) continue;
+      std::string swapped(text);
+      swapped.replace(at, verb.size(), other);
+      return swapped;
+    }
   return std::string();
 }
 
