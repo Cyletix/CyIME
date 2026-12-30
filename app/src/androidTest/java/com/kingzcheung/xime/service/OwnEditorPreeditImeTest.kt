@@ -102,8 +102,11 @@ class OwnEditorPreeditImeTest {
     /** 搜剪贴板，长按一条结果点「分词」：打开分词面板，返回到剪贴板（#1370：以前点了没反应）。 */
     @Test fun splittingASearchResultOpensTheSplitPanel() = withKeyboard(emptyList()) {
         val record = "明天下午三点开会"
-        onMain { service.clipboardManager.addItem(record); service.openClipboardSearch() }
+        onMain { service.clipboardManager.addItem(record) }
+        waitFor("记进剪贴板", 10_000) { service.clipboardManager.clipboardItems.value.any { it.text == record } }
+        onMain { service.openClipboardSearch() }
         waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
+        SystemClock.sleep(800)
         onMain { ToolPanelEditTextHolder.editText!!.setText("开会") }
         waitFor("搜到那一条", 10_000) { onScreen(record) != null }
         SystemClock.sleep(800)

@@ -6053,12 +6053,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
         val previousDeletionRecovery = candidateState.value.deletionRecovery
         val previousCommittedBeforeDelete = predictionManager.lastCommittedText
-        // 上屏引起的重启（AssociationRestart）：显示着的联想，和还在等的（请求发出去了，或者上屏后还没轮到发）。
-        val previousAssociations = candidateState.value.let {
-            // 上屏以后收起编码要再等一次 Main，联想可能先到：编码还挂着也算，打了新的字母联想自己会清。
-            if (it.pendingEnglishText.isNotEmpty() || it.isDeletionRecovery) emptyList()
-            else it.associationCandidates }
-        val predictionWaiting = predictionManager.transitionPending.value
         predictionManager.clearCommittedText()
         // 换了输入框（QQ 收起键盘后再点回草稿）：上一个输入框里还没回来的联想、按下退格时留的「在等联想」一并作废。
         // 不作废的话，回来后的第一下退格会被当成「取消联想」吞掉，看起来就是要按两下（用户 11-02）。同一输入框重启不动。
@@ -6151,7 +6145,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
         clipboardBarObserver.update(imeWindowShown, ::clipboardManager.isInitialized)
         if (previousDeletionRecovery.isNotEmpty() && sameField) {
-            val liveBefore = initialTextBefore(attribute, startConnection)
+            val liveBefore = ((if (AndroidPlatform.initialSurroundingText)
+                attribute?.getInitialTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) else null)
+                ?: runCatching { startConnection?.getTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) }.getOrNull())?.toString()
             if (DeletionRecovery.keepAcrossSameFieldRestart(
                     sameField = sameField,
                     secretOrTerminal = editorSecret || TerminalEditor.active,
@@ -6172,18 +6168,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     if (sessionOwner == uiState.value.inputSessionId) keyRouter.dismissDeletionRecovery(previousDeletionRecovery)
                 }, DeletionRecovery.VISIBLE_MS)
             }
-        } else if (candidateState.value.smsVerificationCode == null &&
-            AssociationRestart.keeps(sameField, wanted = previousAssociations.isNotEmpty() || predictionWaiting,
-                selStart = attribute?.initialSelStart ?: -1, selEnd = attribute?.initialSelEnd ?: -1,
-                known = previousCommittedBeforeDelete,
-                allowed = { !uiState.value.isAsciiMode && (!editorSecret || isUntypedTextBox()) },
-                live = { initialTextBefore(attribute, startConnection) })) {
-            predictionManager.replaceCommittedText(previousCommittedBeforeDelete)
-            // 刚复制的内容打字前已经给过了，不因为重启又占回候选栏。
-            candidateState.value = CandidateState(associationCandidates = if (predictionWaiting) emptyList() else previousAssociations)
-            // 请求已经发出去的，回来照样显示；还没轮到发的，那一次只认重启前的输入，这里替它发。
-            if (predictionWaiting && !predictionManager.hasPendingPrediction)
-                getPredictionFromPlugin(previousCommittedBeforeDelete, reservedPredictionWhole, reservedPredictionChained)
         }
 
         // 引擎准备（换方案、读方案列表、恢复开关，平板每次 150–340 ms）等键盘真弹出来再做：键盘收着时每换一次应用
@@ -6201,12 +6185,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         adoptInlineHandoff(attribute)
         tryCommitPendingOcrText(attribute)
     }
-
-    /** 开始输入时光标前的字：系统随 EditorInfo 带来的那份，没有就问输入框。 */
-    private fun initialTextBefore(attribute: EditorInfo?, connection: InputConnection?): String? =
-        ((if (AndroidPlatform.initialSurroundingText)
-            attribute?.getInitialTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) else null)
-            ?: runCatching { connection?.getTextBeforeCursor(DeletionRecovery.CONTEXT_WINDOW, 0) }.getOrNull())?.toString()
 
     private suspend fun collectClipboardSuggestions() {
         combine(clipboardManager.clipboardItems, clipboardManager.verificationCode, clipboardManager.images.preview) { _, _, _ -> Unit }.collect {
@@ -8750,10 +8728,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         return result
     }
 
-    /** 最近一次上屏登记的联想要不要按整段、连着选的算；重启输入时替它发请求用（[AssociationRestart]）。只在主线程用。 */
-    private var reservedPredictionWhole = false
-    private var reservedPredictionChained = false
-
     /** [chained]: [text] 是选中的联想词，接着出的联想要够有把握才出（[continuesAssociationChain]）。 */
     internal fun commitTextAndPredict(text: String, isPaste: Boolean, allowPrediction: Boolean = true,
         caret: CommitCaret = CommitCaret.NONE, chained: Boolean = false): TextCommitResult {
@@ -8772,8 +8746,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val predictionAdmission = inputReadiness.ticket()
             val predictionEditor = uiState.value.inputSessionId
             val predictionRevision = predictionManager.reservePrediction()
-            reservedPredictionWhole = endsWithWholeWord(text)
-            reservedPredictionChained = chained
             mainHandler.post {
                 if (predictionAdmission != null && inputReadiness.accepts(predictionAdmission) &&
                     uiState.value.inputSessionId == predictionEditor && !uiState.value.isAsciiMode &&

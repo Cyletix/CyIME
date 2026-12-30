@@ -34,6 +34,8 @@ class AssociationHostImeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var service: XimeInputMethodService
     private lateinit var editor: EditText
+    /** 框自己要过几次重启；和 session 对着看，键盘真的重新开始了几次。 */
+    @Volatile private var restarts = 0
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
     private enum class Host { PLAIN, UNTYPED, RESTARTS, UNTYPED_RESTARTS }
@@ -48,7 +50,7 @@ class AssociationHostImeTest {
             if (host == Host.RESTARTS || host == Host.UNTYPED_RESTARTS) addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                override fun afterTextChanged(text: Editable?) { imm.restartInput(this@apply) }
+                override fun afterTextChanged(text: Editable?) { restarts++; imm.restartInput(this@apply) }
             })
         }
 
@@ -101,7 +103,7 @@ class AssociationHostImeTest {
                     val committed = text()
                     // 键盘记的「光标前」是不是框里的字；退格第一下只收联想。
                     Log.i(TAG, "RESULT host=$host round=$round type=0x${Integer.toHexString(service.currentInputEditorInfo?.inputType ?: -1)} " +
-                        "text=$committed known=${service.predictionManager.lastCommittedText} words=$words")
+                        "session=${service.uiState.value.inputSessionId % 1_000_000_000_000} restarts=$restarts text=$committed known=${service.predictionManager.lastCommittedText} words=$words")
                     if (round == 0) continue
                     if (committed != "我们") failures += "$host 第 $round 遍上屏「$committed」"
                     if (words.isEmpty()) failures += "$host 第 $round 遍没有联想"
