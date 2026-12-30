@@ -26,6 +26,18 @@
 #include <sys/system_properties.h>
 #endif
 
+namespace {
+// Host comparisons (CYIME_RECALL_WIDE=1, tools/ime_lab/recall): how far the budgets may be opened to see what is lost.
+int T9BudgetMost(int usual) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const bool wide = std::getenv("CYIME_RECALL_WIDE") != nullptr;
+  return wide ? 1024 : usual;
+#else
+  return usual;
+#endif
+}
+}  // namespace
+
 namespace rime {
 
 T9ScriptOptions::T9ScriptOptions() = default;
@@ -244,16 +256,16 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
       config->GetInt(key, &configured);
       value = static_cast<size_t>(std::max(minimum, std::min(maximum, configured)));
     };
-    budget("t9/source_budget", t9_source_budget_, 8, 128);
-    budget("t9/pool_budget", t9_pool_budget_, 8, 64);
-    budget("t9/dictionary_beam", t9_dictionary_beam_, 8, 64);
-    budget("t9/sentence_beam", t9_sentence_beam_, 8, 128);
+    budget("t9/source_budget", t9_source_budget_, 8, T9BudgetMost(128));
+    budget("t9/pool_budget", t9_pool_budget_, 8, T9BudgetMost(64));
+    budget("t9/dictionary_beam", t9_dictionary_beam_, 8, T9BudgetMost(64));
+    budget("t9/sentence_beam", t9_sentence_beam_, 8, T9BudgetMost(128));
     config->GetInt("t9/search_lines", &t9_search_lines_);
     config->GetInt("t9/search_tried", &t9_search_tried_);
     config->GetInt("t9/search_beside", &t9_search_beside_);
     t9_search_lines_ = std::clamp(t9_search_lines_, 0, 32);
     t9_search_tried_ = std::clamp(t9_search_tried_, std::max(1, t9_search_lines_), 96);
-    budget("t9/result_budget", t9_result_budget_, 3, 64);
+    budget("t9/result_budget", t9_result_budget_, 3, T9BudgetMost(64));
     int display = static_cast<int>(t9_display_sentences_);
     config->GetInt("t9/display_sentences", &display);
     { int keys = 0; config->GetInt("t9/more_sentences_min_keys", &keys);

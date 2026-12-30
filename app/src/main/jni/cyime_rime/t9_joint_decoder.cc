@@ -94,6 +94,13 @@ struct T9Line {
   an<T9Line> other_cut;
 };
 
+#if defined(CYIME_T9_WORK_COUNTERS)
+#include "t9_recall_trace.h"
+#else
+constexpr int T9RecallMost(int usual, int) { return usual; }
+inline void T9KeepLines(vector<an<T9Line>>* target, const an<T9Line>&, size_t beam) { if (target->size() > beam) target->pop_back(); }
+#endif
+
 // How far behind the other cut may be. (Host comparisons: CYIME_OTHER_CUT, 0 off.)
 double OtherCutMargin() {
   static const double margin = [] { const char* v = std::getenv("CYIME_OTHER_CUT"); return v && *v ? std::atof(v) : 12.0; }();
@@ -1086,7 +1093,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   T9JointCache* cache = nullptr;
   const bool kv = o.t9_joint_ && !shorthand && T9UsesKvScorer(o.t9_sentence_model_) &&
                   T9SentenceModelAvailable(o.t9_sentence_model_);
-  const size_t max_kv_cands = static_cast<size_t>(std::max(2, std::min(32, o.t9_sentence_max_candidates_)));
+  const size_t max_kv_cands = static_cast<size_t>(std::max(2, std::min(T9RecallMost(32, 256), o.t9_sentence_max_candidates_)));
   const size_t effective_result_budget = (kv && !single_t9_key && total >= 8)
       ? std::max(o.t9_result_budget_, max_kv_cands)
       : o.t9_result_budget_;
@@ -2483,7 +2490,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               target.erase(std::next(std::find_if(target.rbegin(), target.rend(), [&](const auto& other) {
                 return other->halfway == halfway; })).base());
           } else if (!correction_quota || search) {
-            if (target.size() > beam) target.pop_back();
+            T9KeepLines(&target, line, beam);
           } else {
             for (const bool kind : {false, true}) {
               const size_t cap = kind ? kCorrectedLines : o.t9_sentence_beam_;
@@ -2502,6 +2509,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   };
   extend(graph, states, false, 0);
+#if defined(CYIME_T9_WORK_COUNTERS)
+  const size_t from_words = states.count(total) ? states.at(total).size() : 0;  // T9TraceRecall
+#endif
   cyime::WordSpans spans;
   // (Not from the wider taps of a pause: the note of the keys as typed stands, and the order the user is looking at.)
   if (!shorthand && !slip_sentences && !making_pieces && !wide_slips && cyime::RestOfKeysNotes::Shared().wanted()) {
@@ -3137,6 +3147,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (final.empty()) return false;
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+#if defined(CYIME_T9_WORK_COUNTERS)
+  if (searching && !shorthand && !slip_sentences && !making_pieces) T9TraceRecall(input, total, graph, states, final, from_words);
+#endif
   if (slip_sentences) {
     // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them. First the
     // ones the search by both models found: they are the likeliest to lead.
