@@ -359,31 +359,57 @@ class LearnedContext {
     std::vector<std::string> changed;
     const double amount = std::min(uses, kPieceUses);
     if (word.empty() || !(amount > 0)) return changed;
-    for (auto& place : places_) {
-      // A key is the number of characters, then the characters ("^": the start of a text).
-      const std::string& key = place.first;
+    const auto ends = [](const std::string& text, const std::string& tail) {
+      return text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    // A key is the number of characters, then the characters ("^": the start of a text).
+    const auto before_of = [](const std::string& key, bool* at_start) {
       size_t p = key.empty() ? 0 : 1;
-      bool at_start = false;
-      while (p < key.size() && key[p] == '^') { at_start = true; ++p; }
-      const std::string before = key.substr(p);
+      *at_start = false;
+      while (p < key.size() && key[p] == '^') { *at_start = true; ++p; }
+      return key.substr(p);
+    };
+    // Before all of a word of three characters or more (陌 after 刘紫, 紫陌 after 叫刘) the piece came from typing this word:
+    // all its uses go there. What it holds there is also what picking this word added after fewer characters (陌 after 紫),
+    // where other words count too: that much goes there, kPieceUses at least. With kPieceUses alone, a name picked a piece at
+    // a time four times or more was built again first after it was forgotten (2026-12-30 review: 小马酒 on nine keys from 酒
+    // after 马, 陈皓宇 and 李璟萱 after ten picks). 天下 has no such place, and 下 after 天 of 明天下午 loses kPieceUses at most.
+    const bool long_word = std::count_if(word.begin(), word.end(), [](char c) { return (c & 0xC0) != 0x80; }) >= 3;
+    std::unordered_map<std::string, double> own_amount;  // last piece -> most it holds after all of the word before it
+    if (long_word) {
+      for (const auto& place : places_) {
+        bool at_start;
+        const std::string before = before_of(place.first, &at_start);
+        if (before.empty()) continue;
+        for (const auto& entry : place.second.words) {
+          const std::string& piece = entry.first;
+          if (piece.empty() || piece.size() >= word.size() || !ends(word, piece)) continue;
+          if (!ends(before, word.substr(0, word.size() - piece.size()))) continue;
+          auto& most = own_amount[piece];
+          most = std::max(most, entry.second);
+        }
+      }
+    }
+    for (auto& place : places_) {
+      bool at_start;
+      const std::string before = before_of(place.first, &at_start);
       if (before.empty()) continue;
       bool any = false;
       for (auto& entry : place.second.words) {
         const std::string& piece = entry.first;
-        if (piece.empty() || piece.size() >= word.size() ||
-            word.compare(word.size() - piece.size(), piece.size(), piece) != 0) continue;
+        if (piece.empty() || piece.size() >= word.size() || !ends(word, piece)) continue;
         // What came before the last piece: inside the word (紫 of 刘紫 before 陌), or reaching back past its start (叫刘).
         const std::string rest = word.substr(0, word.size() - piece.size());
-        const auto ends = [](const std::string& text, const std::string& tail) {
-          return text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0;
-        };
         if (!(ends(rest, before) && (!at_start || before == rest)) && !ends(before, rest)) continue;
-        entry.second = std::max(0.0, entry.second - amount);
+        const bool own = long_word && ends(before, rest);
+        const auto added = own_amount.find(piece);
+        const double taken = own ? uses : std::max(amount, std::min(uses, added == own_amount.end() ? 0.0 : added->second));
+        entry.second = std::max(0.0, entry.second - taken);
         any = true;
       }
       if (!any) continue;
       Trim(&place.second, std::string());
-      changed.push_back(key);
+      changed.push_back(place.first);
     }
     for (const auto& key : changed) EraseIfEmpty(key);
     if (!changed.empty()) stale_ = true;
