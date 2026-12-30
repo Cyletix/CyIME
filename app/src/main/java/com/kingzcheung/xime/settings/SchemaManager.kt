@@ -1615,6 +1615,77 @@ object SchemaManager {
     }
 
     /**
+     * 把一个版本的全部文件下到旁边，都下完了才整个换掉 market/{schemeId}/，返回最后一个结果（失败时是失败的那个）。
+     * 包名里常带版本号：直接下进去，旧版的包还在，安装时两版都解开，装上的可能还是旧版；
+     * 中途断网也会把原来存着的包弄没。
+     */
+    internal suspend fun <T> downloadSchemeFiles(
+        context: Context,
+        schemeId: String,
+        items: List<T>,
+        download: suspend (T, File) -> DownloadResult,
+    ): DownloadResult {
+        // 不放缓存目录：系统或用户清缓存会把下了一半的删掉，挪进数据目录在有的手机上也不行
+        val incoming = marketIncoming(context)
+        val turn = UUID.randomUUID().toString()
+        val fresh = File(incoming, turn)
+        try {
+            fresh.mkdirs()
+            var verified = false
+            for (item in items) {
+                val result = download(item, fresh)
+                if (!result.success) return result
+                if (result.sha256Verified == true) verified = true
+            }
+            // 正在装同一个包时等它装完，别让它读到换了一半的
+            val replaced = SchemaManifestManager.packageMutex.withLock {
+                replaceMarketDir(getMarketDir(context, schemeId), fresh, File(incoming, "$schemeId.$turn$MARKET_PREVIOUS"))
+            }
+            return if (replaced) DownloadResult(true, if (verified) true else null) else DownloadResult(false)
+        } finally {
+            deleteArchives(fresh)
+        }
+    }
+
+    private const val MARKET_PREVIOUS = ".previous"
+
+    /** 方案包下载途中放的地方，和 market/ 同级；不放 market/ 里，那里每个子目录都当成一个包列出来。 */
+    private fun marketIncoming(context: Context): File = File(context.filesDir, "market-incoming")
+
+    /** 删掉 [dir] 里的包和它自己。包都直接放在这一层，不往下面的目录里删；有不认识的子目录就留着。 */
+    private fun deleteArchives(dir: File) {
+        dir.listFiles { file -> file.isFile }?.forEach { it.delete() }
+        dir.delete()
+    }
+
+    /** 用 [fresh] 整个换掉 [target]；换不上时原来的放回去。 */
+    private fun replaceMarketDir(target: File, fresh: File, previous: File): Boolean {
+        target.parentFile?.mkdirs()
+        val hadOld = target.exists()
+        if (hadOld && !target.renameTo(previous)) return false
+        val ok = fresh.renameTo(target)
+        if (!ok && hadOld) previous.renameTo(target)
+        if (ok) deleteArchives(previous)
+        return ok
+    }
+
+    /** 启动时、开始任何下载之前调用：换到一半被杀的，把原来的包放回去；下了一半的删掉。 */
+    internal fun recoverMarketDownloads(context: Context) {
+        val incoming = marketIncoming(context)
+        for (dir in incoming.listFiles().orEmpty()) {
+            if (dir.name.endsWith(MARKET_PREVIOUS)) {
+                val target = getMarketDir(context, dir.name.removeSuffix(MARKET_PREVIOUS).substringBeforeLast('.'))
+                if (!target.exists()) {
+                    // 放不回去就先留着，下次启动再试
+                    if (!dir.renameTo(target)) FileLogger.w(TAG, "recoverMarketDownloads: cannot restore ${target.name}")
+                    continue
+                }
+            }
+            deleteArchives(dir)
+        }
+    }
+
+    /**
      * 从 URL 下载文件到 market/{schemeId}/ 目录（仅下载，不解压）。
      * 支持任意文件类型（zip、tar.gz、yaml 等）。
      */
@@ -1627,6 +1698,7 @@ object SchemaManager {
         schemeId: String,
         fileName: String,
         expectedSha256: String? = null,
+        schemeDir: File = getMarketDir(context, schemeId),
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): DownloadResult = withContext(Dispatchers.IO) {
         val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -1634,7 +1706,6 @@ object SchemaManager {
         wakeLock.setReferenceCounted(false)
         wakeLock.acquire(5 * 60 * 1000L)
         try {
-            val schemeDir = getMarketDir(context, schemeId)
             if (!schemeDir.exists()) schemeDir.mkdirs()
             val targetFile = File(schemeDir, fileName)
 
@@ -1682,7 +1753,6 @@ object SchemaManager {
             }
         } catch (e: Exception) {
             Log.e(TAG, "downloadToMarket failed: $url", e)
-            val schemeDir = getMarketDir(context, schemeId)
             val targetFile = File(schemeDir, fileName)
             if (targetFile.exists()) targetFile.delete()
             if (schemeDir.exists() && schemeDir.listFiles().isNullOrEmpty()) {

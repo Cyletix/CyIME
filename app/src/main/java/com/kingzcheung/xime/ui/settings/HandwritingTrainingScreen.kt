@@ -244,6 +244,7 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                 // 读写不了（存储写满、文件坏了）时照样能打开这一页，只是数不出已有的样本
                 runCatching { misses = store.retainMisses { enforcesCheck(it.prompt) } }
                     .onFailure { Log.w(TRAINING_TAG, "read misses failed", it) }
+                runCatching { store.removeOldSnapshots() }
                 store.loadFormulaBank() to runCatching { store.countsByPrompt() }
                     .onFailure { Log.w(TRAINING_TAG, "count samples failed", it) }.getOrDefault(emptyMap())
             }

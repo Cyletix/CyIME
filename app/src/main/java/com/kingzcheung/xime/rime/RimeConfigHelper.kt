@@ -4,6 +4,7 @@ import com.kingzcheung.xime.util.FileLogger
 import android.content.Context
 import android.util.Log
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.settings.CellDictionaryStore
 import com.kingzcheung.xime.settings.PersonalDictManager
 import com.kingzcheung.xime.settings.SchemaConfigHelper
 import com.kingzcheung.xime.settings.SchemaManifestManager
@@ -1206,8 +1207,10 @@ object RimeConfigHelper {
         if (copied) {
             seedBuiltinPackageVersion(context)
             val custom = File(targetDir, ASSETS_DEFAULT_CUSTOM)
-            if (previousCustom != null) custom.writeBytes(previousCustom)
-            else context.assets.open(ASSETS_DEFAULT_CUSTOM).use { input ->
+            if (previousCustom != null) {
+                // 复制时本来就跳过已有的 custom 文件：真变了才写回，平时不碰用户的补丁
+                if (!custom.isFile || !custom.readBytes().contentEquals(previousCustom)) custom.writeBytes(previousCustom)
+            } else context.assets.open(ASSETS_DEFAULT_CUSTOM).use { input ->
                 custom.outputStream().use { input.copyTo(it) }
             }
         }
@@ -1239,7 +1242,7 @@ object RimeConfigHelper {
                 // 模板基线（20）与用户设置不一致时（如 slider 调过）以设置为准
                 val aligned = patchDefaultCustomContent(target.readText(), pageSize)
                 if (aligned != null) {
-                    target.writeText(aligned)
+                    CellDictionaryStore.writeAtomic(target, aligned)
                 }
                 prefs.edit().putBoolean(PREF_DEFAULT_CUSTOM_MIGRATED_V1, true).apply()
                 return
@@ -1252,7 +1255,8 @@ object RimeConfigHelper {
             }
             patchDefaultCustomContent(content, pageSize)?.let { content = it; changed = true }
             if (!changed) return
-            target.writeText(content)
+            // 里面有启用的方案和用户自己写的补丁：直接覆盖时存储满了或进程被杀，留下的是空文件
+            CellDictionaryStore.writeAtomic(target, content)
             Log.i(TAG, "Aligned ${target.name} menu/page_size=$pageSize")
         } catch (e: IOException) {
             FileLogger.e(TAG, "Failed to sync $ASSETS_DEFAULT_CUSTOM", e)

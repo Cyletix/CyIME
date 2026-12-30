@@ -570,7 +570,7 @@ object PersonalDictManager {
             .replace(Regex("\n{3,}"), "\n\n")
             .trimEnd('\n', '\r', ' ') + "\n"
         if (cleaned != text) {
-            customFile.writeText(cleaned, Charsets.UTF_8)
+            CellDictionaryStore.writeAtomic(customFile, cleaned)
         }
     }
 

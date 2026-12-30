@@ -147,6 +147,9 @@ object StorageHousekeeping {
                 // 拍照识别模型改为直接映射安装包后，以前解出来的副本（约 21 MB）。
                 listOfNotNull(com.kingzcheung.xime.ocr.OcrModelFiles.obsoleteExtractedDir(context))).distinct()
         }.getOrDefault(emptyList())
+        // 要赶在任何下载之前，所以不放后台；平时那里是空的
+        runCatching { SchemaManager.recoverMarketDownloads(context) }
+            .onFailure { FileLogger.w(TAG, "放回换到一半的方案包失败：${it.message}") }
         scope.launch {
             if (leftovers.isNotEmpty()) runCatching { removeLeftovers(leftovers) }
                 .onSuccess { FileLogger.i(TAG, "清掉上次中断留下的临时文件 ${leftovers.size} 项，共 ${it / 1024 / 1024} MB") }
