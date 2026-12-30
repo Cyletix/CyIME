@@ -64,7 +64,13 @@ CASES = [
     (None, "lianjiefanile", "链接发你了", LETTERS), (None, "tadongshoudawo", "他动手打我", ALL), (None, "youshidawodianhua", "有事打我电话", LETTERS), (None, "womadawo", "我妈打我", LETTERS),
     # 看到消息是叫他打电话，手里拿着的东西是拿来打人的（2026-12-29）
     (None, "kandaoxinxidawoshouji", "看到信息打我手机", ALL), (None, "shoudaoxiaoxidawoshouji", "收到消息打我手机", ALL), (None, "yanzhengmafawoshouji", "验证码发我手机", ALL),
-    (None, "chongdianxianjiewoyongyong", "充电线借我用用", ALL)]
+    (None, "chongdianxianjiewoyongyong", "充电线借我用用", ALL),
+    # 发你、发我、转你（modern_words.h，2026-12-30）：九键不写成 放、当，14 键不写成 打你；说的是打人、打电话的照旧，放、当 也照旧。
+    (None, "womashangfani", "我马上发你", ALL), (None, "wodaihuifani", "我待会发你", ALL), (None, "baojiadanfanile", "报价单发你了", ALL),
+    (None, "zuotianjiufanile", "昨天就发你了", LETTERS), (None, "yunfeiwozhuanniba", "运费我转你吧", ALL), (None, "nibaqianzhuanwo", "你把钱转我", ALL),
+    (None, "taguyidawo", "他故意打我", ALL), (None, "zuowandanizenmemeijiea", "昨晚打你怎么没接啊", ("26键",)),
+    (None, "fanixiwan", "罚你洗碗", LETTERS), (None, "laoshifawochaokewen", "老师罚我抄课文", ALL), (None, "jiuxiangzhuannideqian", "就想赚你的钱", ALL),
+    (None, "shuilaidangbanzhang", "谁来当班长", ALL), (None, "mingtianjiufangjiale", "明天就放假了", ALL)]
 
 
 def main() -> int:

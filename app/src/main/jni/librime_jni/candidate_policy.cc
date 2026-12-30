@@ -1388,6 +1388,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
+    PutOtherVerbNext(context, numeric);
     ListOtherPronoun(context, numeric);
     PutReadRightNext(context, numeric);
     ListPieces(context);
@@ -1510,15 +1511,10 @@ class PolicyTranslation : public Translation {
     return 2.8;
 #endif
   }
-  void PutReadRightNext(const PhraseContext& context, bool nine_keys) {
-    if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;
-    const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
-    const auto weighed = first ? context.weighed() : nullptr;
-    if (!weighed) return;
-    const auto found = weighed->read_right.find(first->text());
-    if (found == weighed->read_right.end() || hidden.count(found->second.sentence->text())) return;
-    const auto& right = found->second.sentence;
-    const string& text = right->text();
+  // `sentence` of those the pause weighed stands second. Nine keys list two sentences over all the keys at most: it takes the place of
+  // the other one, unless that is what led while typing; then it is not put in.
+  void PutSecond(const PhraseContext& context, const T9Weighed& weighed, const an<Sentence>& sentence, bool nine_keys) {
+    const string& text = sentence->text();
     const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
     if (old != head_.end() && (*old)->end() == end_) {
       if (old > head_.begin() + 1) std::rotate(head_.begin() + 1, old, old + 1);
@@ -1536,9 +1532,46 @@ class PolicyTranslation : public Translation {
         }
       }
       seen_.insert(text);
-      weighed->describe(right);
-      head_.insert(head_.begin() + 1, right);
+      weighed.describe(sentence);
+      head_.insert(head_.begin() + 1, sentence);
     }
+  }
+  // 发你 and 打你, 发我 and 打我 are on the same keys (nine and 14) and fit most of the same places: 外卖到了让他打我, 我半小时后打你. What stands
+  // first is mostly 发 since these are words of modern_words.h. So the same sentence with the other one stands right behind: of 250
+  // sentences with 打 on 14 keys 139 are first now (158 before 2026-12-30), 181 among the first two (169), and those with 发 gain too. Not on nine keys: they list two sentences, and as often as not the one
+  // it took the place of was the one meant. Not behind 收款码发我, where 打 is never meant, nor one far behind. 他 or 她 in it: that one goes
+  // before (ListOtherPronoun).
+  static double OtherVerbFar() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons: CYIME_OTHER_VERB=-99 lists none.
+    static const double far = [] { const char* v = std::getenv("CYIME_OTHER_VERB"); return v && *v ? std::atof(v) : kOtherVerbFar; }();
+    return far;
+#else
+    return kOtherVerbFar;
+#endif
+  }
+  static constexpr double kOtherVerbFar = 12.0;  // ln units, both models together
+  void PutOtherVerbNext(const PhraseContext& context, bool nine_keys) {
+    if (nine_keys || context.nine_keys || !context.weighed || head_.empty() || head_.front()->end() != end_) return;
+    const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+    const string other = first && !cyime::SaysThingSent(first->text()) ? cyime::OtherVerb(first->text()) : string();
+    const auto weighed = other.empty() || hidden.count(other) ? nullptr : context.weighed();
+    if (!weighed) return;
+    double leads = std::numeric_limits<double>::infinity();
+    for (const auto& item : weighed->sentences)
+      if (item.first->text() == first->text()) leads = item.second;
+    for (const auto& item : weighed->sentences)
+      if (item.first->text() == other && leads - item.second <= OtherVerbFar()) return PutSecond(context, *weighed, item.first, false);
+  }
+  void PutReadRightNext(const PhraseContext& context, bool nine_keys) {
+    if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;
+    const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+    const auto weighed = first ? context.weighed() : nullptr;
+    if (!weighed) return;
+    const auto found = weighed->read_right.find(first->text());
+    if (found == weighed->read_right.end() || hidden.count(found->second.sentence->text())) return;
+    const string& text = found->second.sentence->text();
+    PutSecond(context, *weighed, found->second.sentence, nine_keys);
     // What is typed right goes first (the author's rule) where the word read right is a common one and the misread sentence is
     // not far ahead; the misread one follows. Letters: once it is picked the word counts as misread no more (T9Misread). Nine
     // keys learn the sentence whole and not its words, so there that holds for the same keys and after the same character.

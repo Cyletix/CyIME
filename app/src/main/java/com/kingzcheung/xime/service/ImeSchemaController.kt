@@ -413,8 +413,17 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     JapaneseKanaAction.Modify -> {
                         withContext(Dispatchers.Main) {
                             if (service.currentInputConnection !== original || service.uiState.value.inputSessionId != inputSession) return@withContext
-                            val last = runCatching { original.getTextBeforeCursor(1, 0) }.getOrNull()?.firstOrNull() ?: return@withContext
+                            // 焦点在键盘自己的框里（编辑剪贴板、搜索、翻译栏）时改那个框的字，不能去删后面应用里的。
+                            val own = service.uiState.value.inputTarget
+                            val before = if (own.isInternal) own.editText()?.let { box ->
+                                box.text?.getOrNull(box.selectionStart - 1)
+                            } else runCatching { original.getTextBeforeCursor(1, 0) }.getOrNull()?.firstOrNull()
+                            val last = before ?: return@withContext
                             val next = com.kingzcheung.xime.rime.JapaneseDirectKana.cycleKanaModifier(last) ?: return@withContext
+                            if (own.isInternal) {
+                                service.replaceBeforeCursor(last.toString(), next.toString())
+                                return@withContext
+                            }
                             original.deleteSurroundingText(1, 0)
                             service.commitText(next.toString())
                         }

@@ -47,7 +47,8 @@ import kotlin.math.roundToInt
 /**
  * 输入法窗口的子浮窗（拼音气泡、拼音小签用），代替 Compose 的 Popup（12-14）。
  *
- * 和 Popup 一样：TYPE_APPLICATION_PANEL 子窗口，挂在输入法窗口上，共用外层组合（CompositionLocal 照样往里传），
+ * 和 Popup 一样：TYPE_APPLICATION_SUB_PANEL 子窗口（12-15 起误写成低一层的 PANEL，编辑剪贴板、常用语的框是 Popup，
+ * 不管谁先开都盖在拼音上面，#1182；同一层才是后开的在上），挂在输入法窗口上，共用外层组合（CompositionLocal 照样往里传），
  * 位置由 [PopupPositionProvider] 按锚点（调用处的父布局在输入法窗口里的位置）算，坐标系、窗口尺寸取法都同 Popup。
  *
  * 和 Popup 不一样的只有两处：
@@ -106,7 +107,7 @@ private class ImeChildWindowView(private val host: View) : AbstractComposeView(h
     private val windowManager = host.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val params = WindowManager.LayoutParams().apply {
         gravity = Gravity.START or Gravity.TOP
-        type = WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
+        type = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
         width = WindowManager.LayoutParams.WRAP_CONTENT
         height = WindowManager.LayoutParams.WRAP_CONTENT
         format = PixelFormat.TRANSLUCENT
