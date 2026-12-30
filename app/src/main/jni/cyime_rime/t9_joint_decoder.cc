@@ -3578,6 +3578,19 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
     }
   }
+  // A word still being typed (tail_syllables) that a new install has first and a word picked here before passed in the
+  // beam: the rules above saw the picked word lead from the start and nothing displaced. No other candidate spells a word
+  // the keys do not finish, so on short input it was gone from the menu (2026-12-30, nine keys 6232: 麻烦 after 马达 was
+  // picked). It follows the picked word, as one passed by LearnedKeysScore does. Longer input shows a second sentence anyway.
+  if (nine_keys && !displaced_line && final.size() > 1 && !tail_syllables.empty() && learned_whole.count(total) &&
+      total < o.t9_more_sentences_min_keys_) {
+    const auto free = [](const auto& ranked) { return ranked.second->score - ranked.second->picked; };
+    const auto unpicked = std::max_element(final.begin(), final.end(), [&](const auto& a, const auto& b) { return free(a) < free(b); });
+    const auto& line = *unpicked->second;
+    if (unpicked != final.begin() && !line.corrected && line.matched_length + 1e-9 < total && !line.code.empty() &&
+        tail_syllables.count(line.code.back()) && final.front().second->picked > 0)
+      displaced_line = &line;
+  }
   // Input that can end in a sentence-final particle (吗, 呢, 吧…: one of the first sentences ends with one) is
   // most likely typed to its end, so the end of the sentence counts there: 我们吗 over 我们那, 礼貌吗 over
   // 礼貌嘛. Other input keeps t9/ngram_eos_weight; it may still be typed on.

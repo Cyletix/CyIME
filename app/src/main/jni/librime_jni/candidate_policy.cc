@@ -379,6 +379,12 @@ bool TypedInFull(const an<Phrase>& phrase, size_t end) {
 bool WholeWord(const an<Sentence>& sentence, size_t end) {
   return sentence && sentence->components().size() == 1 && TypedInFull(sentence, end);
 }
+// Nine keys: a sentence whose last syllable the keys only begin (63448: 美国, guo still to come; t9/tail_completion_weight).
+// The syllables of the input have none that reads so, and there are no ends to list. No other candidate spells it.
+bool FinishesLastSyllable(const an<Phrase>& phrase, size_t end) {
+  return As<Sentence>(phrase) && phrase->end() == end && !Corrected(phrase) && SpellingCoverage(phrase) < 1.0 &&
+         SyllableEnds(phrase).empty();
+}
 
 // Kinds of single edit a nine-key lookup may offer (the keyboard's 拼音纠错 switches, see RefineOmission).
 enum : int { kEditOmission = 1, kEditSwap = 2, kEditTap = 4, kEditAll = 7, kEditExtra = 8 };
@@ -739,9 +745,12 @@ class PolicyTranslation : public Translation {
       // read as typed stays right behind it, however its syllables end (2026-12-22).
       // One dictionary word typed in full is no composition (2026-12-23, nine keys 482648264: 观光 first, 荒唐 the second
       // sentence and so taken out of the words, came 64th, behind every prefix, with the rare 黄汤 second).
+      // So is the word still being typed that gave way to one typed in full (2026-12-30, nine keys 63448: 美国 first on a new
+      // install; 美股 picked twice led from then on and 美国, handed on as the second, went behind every prefix to the 50th
+      // place, where no number of picks brought it back).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
           !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
-          !(behind_word && TypedInFull(p, end_))) {
+          !(behind_word && (TypedInFull(p, end_) || FinishesLastSyllable(p, end_)))) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
         else if (corrected_beside && p->end() == end_ && Corrected(p)) corrected_beside = false;
         else group = 2;
