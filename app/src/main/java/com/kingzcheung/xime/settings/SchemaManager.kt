@@ -1615,6 +1615,53 @@ object SchemaManager {
     }
 
     /**
+     * 把一个版本的全部文件下到旁边，都下完了才整个换掉 market/{schemeId}/，返回最后一个结果（失败时是失败的那个）。
+     * 包名里常带版本号：直接下进去，旧版的包还在，安装时两版都解开，装上的可能还是旧版；
+     * 中途断网也会把原来存着的包弄没。
+     */
+    internal suspend fun <T> downloadSchemeFiles(
+        context: Context,
+        schemeId: String,
+        items: List<T>,
+        download: suspend (T, File) -> DownloadResult,
+    ): DownloadResult {
+        // 和安装时的暂存目录同一个前缀：进程被杀留下的由 StorageHousekeeping 一起清
+        val fresh = File(context.cacheDir, "schema-install-${UUID.randomUUID()}")
+        try {
+            fresh.mkdirs()
+            var verified = false
+            for (item in items) {
+                val result = download(item, fresh)
+                if (!result.success) return result
+                if (result.sha256Verified == true) verified = true
+            }
+            return if (replaceMarketDir(context, schemeId, fresh)) DownloadResult(true, if (verified) true else null)
+            else DownloadResult(false)
+        } finally {
+            fresh.deleteRecursively()
+        }
+    }
+
+    /** 用 [fresh] 整个换掉 market/{schemeId}/；换不上时原来的放回去。 */
+    private fun replaceMarketDir(context: Context, schemeId: String, fresh: File): Boolean {
+        val target = getMarketDir(context, schemeId)
+        val old = File(context.cacheDir, "schema-install-${UUID.randomUUID()}")
+        target.parentFile?.mkdirs()
+        val hadOld = target.exists()
+        if (hadOld && !target.renameTo(old)) return false
+        // 复制而不是挪过去：从缓存目录挪出来的文件，系统仍算成缓存（StorageHousekeeping.reclaimCacheAccounting）
+        val ok = runCatching { fresh.copyRecursively(target) }
+            .onFailure { FileLogger.w(TAG, "replaceMarketDir: $schemeId: ${it.message}") }.getOrDefault(false)
+        if (ok) {
+            old.deleteRecursively()
+        } else {
+            target.deleteRecursively()
+            if (hadOld) old.renameTo(target)
+        }
+        return ok
+    }
+
+    /**
      * 从 URL 下载文件到 market/{schemeId}/ 目录（仅下载，不解压）。
      * 支持任意文件类型（zip、tar.gz、yaml 等）。
      */
@@ -1627,6 +1674,7 @@ object SchemaManager {
         schemeId: String,
         fileName: String,
         expectedSha256: String? = null,
+        schemeDir: File = getMarketDir(context, schemeId),
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): DownloadResult = withContext(Dispatchers.IO) {
         val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -1634,7 +1682,6 @@ object SchemaManager {
         wakeLock.setReferenceCounted(false)
         wakeLock.acquire(5 * 60 * 1000L)
         try {
-            val schemeDir = getMarketDir(context, schemeId)
             if (!schemeDir.exists()) schemeDir.mkdirs()
             val targetFile = File(schemeDir, fileName)
 
@@ -1682,7 +1729,6 @@ object SchemaManager {
             }
         } catch (e: Exception) {
             Log.e(TAG, "downloadToMarket failed: $url", e)
-            val schemeDir = getMarketDir(context, schemeId)
             val targetFile = File(schemeDir, fileName)
             if (targetFile.exists()) targetFile.delete()
             if (schemeDir.exists() && schemeDir.listFiles().isNullOrEmpty()) {

@@ -324,6 +324,45 @@ class SchemaPackageSafetyTest {
         }
     }
 
+    /** 包名带版本号的方案更新以后，以前旧版的包还在，两版都解开，装上的可能是旧版。 */
+    @Test fun updatingAMarketSchemeLeavesOnlyTheNewArchive() = runBlocking {
+        fun zip(dir: File, name: String, title: String) = java.util.zip.ZipOutputStream(File(dir, name).outputStream()).use {
+            it.putNextEntry(java.util.zip.ZipEntry("wb.schema.yaml"))
+            it.write("schema:\n  schema_id: wb\n  name: $title".toByteArray())
+            it.closeEntry()
+        }
+        val market = SchemaManager.getMarketDir(context, "wb")
+        // 换个名字顺序再来一遍：先后靠目录里的次序，不能只碰巧对
+        for ((old, new) in listOf("1.0.zip" to "2.0.zip", "b9.zip" to "a1.zip")) {
+            suspend fun get(name: String, title: String) = SchemaManager.downloadSchemeFiles(context, "wb", listOf(name)) { item, dir ->
+                zip(dir, item, title); SchemaManager.DownloadResult(true, sha256Verified = true)
+            }
+            assertTrue(get(old, "Old").success)
+            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", fromMarket = true, switchEnabled = false).success)
+            assertEquals(true, get(new, "New").sha256Verified)
+            assertEquals(listOf(new), market.list()!!.toList())
+            assertTrue(SchemaManager.installPackageFromMarketDir(context, "wb", "wb", fromMarket = true, switchEnabled = false).success)
+            assertTrue(File(rime, "wb.schema.yaml").readText().endsWith("New"))
+        }
+    }
+
+    /** 更新时第二个文件没下成：原来存着的包一个不少，也不留下一半的。 */
+    @Test fun failedMarketDownloadKeepsTheStoredArchives() = runBlocking {
+        val market = SchemaManager.getMarketDir(context, "wb").apply { mkdirs() }
+        File(market, "wb.schema.yaml").writeText("old schema")
+        File(market, "wb.dict.yaml").writeText("old dict")
+        val result = SchemaManager.downloadSchemeFiles(context, "wb", listOf("wb.schema.yaml", "wb.dict.yaml")) { item, dir ->
+            File(dir, item).writeText("new")
+            if (item.endsWith(".dict.yaml")) SchemaManager.DownloadResult(false, sha256Verified = false)
+            else SchemaManager.DownloadResult(true)
+        }
+        assertFalse(result.success)
+        assertEquals(false, result.sha256Verified)
+        assertEquals("old schema", File(market, "wb.schema.yaml").readText())
+        assertEquals("old dict", File(market, "wb.dict.yaml").readText())
+        assertTrue(context.cacheDir.list()!!.none { it.startsWith("schema-install-") })
+    }
+
     @Test fun reimportedZipDetectsUserConfigConflictAndSupportsKeepOrReplace() = runBlocking {
         val schema = "double_pinyin_luan17.schema.yaml" to "schema:\n  schema_id: double_pinyin_luan17\n  name: Luan17"
         write("default.custom.yaml", "patch:\n  schema_list: [{schema: rime_ice}]")

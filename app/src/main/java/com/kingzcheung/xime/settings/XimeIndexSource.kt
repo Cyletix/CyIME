@@ -317,15 +317,14 @@ object XimeIndexSource {
         val items = v.downloadUrls.filter { it.url.isNotBlank() }
         val totalBytesAll = items.sumOf { it.sizeBytes }
         var accumulatedBytes = 0L
-        var anyVerified = false
 
-        for (dl in items) {
+        val downloaded = SchemaManager.downloadSchemeFiles(context, scheme.id, items) { dl, dir ->
             val sha = dl.sha256?.takeIf { it.isNotBlank() }
             // 带 sha256 的文件按地区换线路（国内先魔搭转存）；文件名始终取原地址的，安装时按名字找。
             var result = SchemaManager.DownloadResult(false)
             for (url in StoreMirrors.fileCandidates(context, dl.url, sha)) {
                 result = SchemaManager.downloadToMarket(
-                    context, url, scheme.id, dl.fileName, sha,
+                    context, url, scheme.id, dl.fileName, sha, schemeDir = dir,
                     onProgress = { read, _ ->
                         val overall = accumulatedBytes + read
                         if (totalBytesAll > 0) onDownloadProgress(overall, totalBytesAll)
@@ -334,19 +333,15 @@ object XimeIndexSource {
                 if (result.success) break
             }
             accumulatedBytes += dl.sizeBytes
-            if (!result.success) {
-                val schemeDir = SchemaManager.getMarketDir(context, scheme.id)
-                if (schemeDir.exists()) schemeDir.deleteRecursively()
-                val reason = if (result.sha256Verified == false)
-                    "文件校验失败(sha256 不匹配)，文件可能不完整" else "下载失败"
-                return@withContext InstallResult(
-                    false, failureReason = reason, sha256Status = result.sha256Verified
-                )
-            } else if (result.sha256Verified == true) {
-                anyVerified = true
-            }
+            result
         }
-        InstallResult(success = true, sha256Status = if (anyVerified) true else null)
+        if (!downloaded.success) return@withContext InstallResult(
+            false,
+            failureReason = if (downloaded.sha256Verified == false)
+                "文件校验失败(sha256 不匹配)，文件可能不完整" else "下载失败",
+            sha256Status = downloaded.sha256Verified,
+        )
+        InstallResult(success = true, sha256Status = downloaded.sha256Verified)
     }
 
     /**
