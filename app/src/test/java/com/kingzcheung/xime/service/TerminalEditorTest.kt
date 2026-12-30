@@ -61,6 +61,22 @@ class TerminalEditorTest {
         assertEquals(false, TerminalEditor.readableTextBox(termius, textBox))
     }
 
+    @Test fun `a TYPE_NULL text box still gets associations, a real terminal and a password do not`() {
+        // #1360 抖音直播间评论框：打完「我们」没有联想，因为按终端办了。
+        val textBox = mock<InputConnection> {
+            on { getExtractedText(any(), any()) } doReturn android.view.inputmethod.ExtractedText().also { it.text = "" }
+        }
+        assertEquals("空框也算", true, TerminalEditor.predictsLikeTextBox(android.text.InputType.TYPE_NULL, textBox))
+        // 少写了文本类别的（谷歌通讯录 0x2060）。
+        assertEquals(true, TerminalEditor.predictsLikeTextBox(0x2060, textBox))
+        assertEquals("读不出文字的真终端", false, TerminalEditor.predictsLikeTextBox(android.text.InputType.TYPE_NULL, mock()))
+        for (password in listOf(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD, android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD)) {
+            assertEquals("只写了密码、没写类别", false, TerminalEditor.predictsLikeTextBox(password, textBox))
+            assertEquals("平常的密码框", false, TerminalEditor.predictsLikeTextBox(android.text.InputType.TYPE_CLASS_TEXT or password, textBox))
+        }
+    }
+
     @Test fun `a refused key stops without reporting a step`() {
         val ic = mock<InputConnection> { on { sendKeyEvent(any()) } doReturn false }
         var steps = 0

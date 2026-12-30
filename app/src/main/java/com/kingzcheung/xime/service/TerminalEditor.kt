@@ -65,6 +65,19 @@ internal object TerminalEditor {
     }
 
     /**
+     * [readableTextBox] 里上屏以后照样出联想（#1360 抖音直播间评论框：打完「我们」什么都没有）。它没说自己是什么框，
+     * 所以只出联想：不学习、不记前文给别处用，照旧按 [EditorInfoClassifier.isSecretEditor] 办。标着密码的不出。
+     */
+    fun predictsLikeTextBox(inputType: Int, ic: InputConnection): Boolean {
+        val password = when (inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_NUMBER_VARIATION_PASSWORD -> true
+            else -> false
+        }
+        return !password && readableTextBox(inputType, ic)
+    }
+
+    /**
      * 编辑面板的动作在 [readableTextBox] 里按普通输入框做：全选、选择（#772），还有移光标的方向键、行首行尾（#403）——
      * 这类框收到文末的右键会把焦点交给别的控件、收起键盘，按普通输入框走才有到头就停的判断。粘贴、复制、撤销照旧按终端。
      */

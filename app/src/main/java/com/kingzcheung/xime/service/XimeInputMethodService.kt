@@ -2948,6 +2948,16 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         textCommit.selectClipboardItem(text)
     }
 
+    /**
+     * 搜索结果长按「分词」（#1370：以前点了没反应）。分词面板和剪贴板是同一层，搜索开着时没有这一层，先收起搜索；
+     * 分词面板按返回到剪贴板。搜的词不留：从分词面板有好几条路直接走开，留着的话下次打开剪贴板还按旧词筛，像丢了记录。
+     */
+    internal fun splitClipboardSearchResult(text: String) {
+        if (text.isBlank()) return
+        closeClipboardSearch(openBoard = true)
+        keyboardViewModel.pushOverlay(OverlayRoute.SplitWords(text))
+    }
+
     /** 正对着键盘自己的框（翻译栏、剪贴板搜索）说话时把框关了：这次语音跟着结束，后面的字不再写进关掉的框。 */
     private fun stopVoiceForClosedEditor(box: android.widget.EditText?) {
         if (box == null || voiceTarget.editor !== box || !(uiState.value.isVoiceMode || voiceRecordingStarted)) return
@@ -7868,6 +7878,17 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     internal fun isSecretEditor(): Boolean = editorSecret
 
+    /** 声明成 TYPE_NULL、其实是文本框的（[TerminalEditor.predictsLikeTextBox]）；每次输入问一次宿主，记住。主线程用。 */
+    private var untypedTextBox: Pair<Long, Boolean>? = null
+    private fun isUntypedTextBox(): Boolean {
+        if (!isTerminalEditor()) return false
+        val session = uiState.value.inputSessionId
+        untypedTextBox?.let { (known, box) -> if (known == session) return box }
+        val ic = currentInputConnection ?: return false
+        return TerminalEditor.predictsLikeTextBox(currentInputEditorInfo?.inputType ?: return false, ic)
+            .also { untypedTextBox = session to it }
+    }
+
     /**
      * 整句的前文：光标前 [SENTENCE_CONTEXT_CHARS] 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
      * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
@@ -8715,7 +8736,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
-        if (isSecretEditor() || editorInputPolicy.directInput) return result
+        if (isSecretEditor() && !isUntypedTextBox() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
             predictionManager.invalidatePendingPredictions()
             candidateState.value = candidateState.value.copy(associationCandidates = emptyList(), pendingEnglishText = "")
@@ -8821,7 +8842,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             (connection as? TrackedInputConnection)?.typed?.clear()
         }
         if (inlineComposition.text != null) inlineComposition.ended()
-        if (isSensitive || isSecretEditor()) return TextCommitResult.ACCEPTED_HOST
+        if (isSensitive) return TextCommitResult.ACCEPTED_HOST
+        if (isSecretEditor()) {
+            // 没说自己是什么框的文本框只记联想用的前文，别的（学习、统计、插件）照旧不做。
+            if (isChineseMode && isUntypedTextBox()) predictionManager.committedToEditor(delivered,
+                runCatching { connection.getTextBeforeCursor(25, 0)?.toString() }.getOrNull())
+            return TextCommitResult.ACCEPTED_HOST
+        }
         pluginEvents.onTextCommitted(delivered, isPaste)
         // 选词记录里「前面的字」只认在这里打过的（见 RimeEngine.noteTypedText）。
         if (!isPaste && !com.kingzcheung.xime.settings.IncognitoState.active) runCatching { rimeEngine.noteTypedText(delivered) }

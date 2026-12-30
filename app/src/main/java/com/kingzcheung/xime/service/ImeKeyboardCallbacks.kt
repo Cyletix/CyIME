@@ -656,6 +656,7 @@ internal fun rememberImeKeyboardCallbacks(
                 onClipboardSearchClose = { service.closeClipboardSearch(openBoard = true) },
                 onClipboardSearchSubmit = { service.submitClipboardSearch() },
                 onClipboardSearchSelect = { text -> service.selectClipboardSearchResult(text, view) },
+                onClipboardSearchSplit = { text -> service.splitClipboardSearchResult(text) },
                 onEmojiSearchOpen = { service.openClipboardSearch(emoji = true) },
                 onEmojiSearchSelect = { emoji -> service.selectEmojiSearchResult(emoji) },
                 onClipboardSearchImageSelect = { image ->
