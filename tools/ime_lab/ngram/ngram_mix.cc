@@ -12,7 +12,10 @@
 // (default 0.5), so the file grows by what changes the scores. --lambda 1 rewrites the base model through the same
 // code (a check: the output should score as the input does).
 //
-// Usage: ngram_mix base.lm add.lm out.lm [--lambda 0.8] [--gain 0.5] [--format 3|2]
+// --max-added2 N / --max-added3 N keep only the N added bigrams / trigrams that matter most (probability of the
+// n-gram in the added model times the nats it gains, as relative-entropy pruning ranks them): a size cap.
+//
+// Usage: ngram_mix base.lm add.lm out.lm [--lambda 0.8] [--gain 0.5] [--max-added2 N] [--max-added3 N] [--format 3|2]
 //
 // 2026-12-31: the word model was trained on comments and chat and has never seen everyday family talk (学校、带娃、
 // 装修、做饭); the base file's corpus is not public, so instead of rebuilding it a model of public everyday text is
@@ -24,6 +27,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -167,6 +171,13 @@ bool Load(const char* path, Model* m) {
   return true;
 }
 
+// The score the max-th best of scores has (everything at or above it is kept); -inf keeps all.
+double Threshold(std::vector<double> scores, uint64_t max) {
+  if (!max || scores.size() <= max) return -std::numeric_limits<double>::infinity();
+  std::nth_element(scores.begin(), scores.begin() + (max - 1), scores.end(), std::greater<double>());
+  return scores[max - 1];
+}
+
 double LogMix(double lambda, double a, double b) {
   if (lambda >= 1) return a;
   const double x = std::log(lambda) + a, y = std::log1p(-lambda) + b;
@@ -177,13 +188,16 @@ double LogMix(double lambda, double a, double b) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 4) { std::cerr << "usage: ngram_mix base.lm add.lm out.lm [--lambda 0.8] [--gain 0.5] [--format 3|2]\n"; return 2; }
+  if (argc < 4) { std::cerr << "usage: ngram_mix base.lm add.lm out.lm [--lambda 0.8] [--gain 0.5] [--max-added2 N] [--max-added3 N] [--format 3|2]\n"; return 2; }
   double lambda = 0.8, gain = 0.5;
+  uint64_t max_added2 = 0, max_added3 = 0;
   uint32_t format = kVersion3;
   for (int i = 4; i < argc; ++i) {
     std::string a = argv[i];
     if (a == "--lambda") lambda = std::stod(argv[++i]);
     else if (a == "--gain") gain = std::stod(argv[++i]);
+    else if (a == "--max-added2") max_added2 = std::stoull(argv[++i]);
+    else if (a == "--max-added3") max_added3 = std::stoull(argv[++i]);
     else if (a == "--format") format = static_cast<uint32_t>(std::stoul(argv[++i]));
     else { std::cerr << "unknown option " << a << "\n"; return 2; }
   }
@@ -232,7 +246,23 @@ int main(int argc, char** argv) {
     out.entries[w].ln_backoff = 0;
     out.entries[w].reserved = 0;
   }
-  // Bigrams.
+  // Bigrams. First the scores of the candidates only the added model has, for --max-added2.
+  auto ml_add = [&](int64_t a) { return a < 0 ? add.t.unseen_ml : add.t.entries[a].ln_ml; };
+  double threshold2 = -std::numeric_limits<double>::infinity();
+  if (max_added2 && lambda < 1) {
+    std::vector<double> scores;
+    for (uint32_t v = 0; v < M; ++v) {
+      const int64_t av = to_add[v];
+      if (av < 0) continue;
+      for (uint32_t i = add.t.begin[av]; i < add.t.begin[av + 1]; ++i) {
+        const int64_t w = to_base[add.t.next[i]];
+        if (w < 0 || base.BigramIndex(v, w) >= 0) continue;
+        const double old = base.Bigram(v, w), mixed = LogMix(lambda, old, add.t.logp[i]);
+        if (mixed - old >= gain) scores.push_back(std::exp(ml_add(av) + add.t.logp[i]) * (mixed - old));
+      }
+    }
+    threshold2 = Threshold(std::move(scores), max_added2);
+  }
   uint64_t added2 = 0, fallback2 = 0;
   double backoff_change = 0;
   out.begin.assign(M + 1, 0);
@@ -254,6 +284,7 @@ int main(int argc, char** argv) {
         const double old = base.Bigram(v, w);
         const double mixed = LogMix(lambda, old, add.t.logp[i]);
         if (mixed - old < gain) continue;
+        if (std::exp(ml_add(av) + add.t.logp[i]) * (mixed - old) < threshold2) continue;
         row.emplace_back(static_cast<uint32_t>(w), static_cast<float>(mixed));
         ++added2;
       }
@@ -279,7 +310,35 @@ int main(int argc, char** argv) {
     if (f != e && *f == static_cast<uint32_t>(w)) return out.logp[f - out.next.begin()];
     return out.entries[v].ln_backoff + lower;
   };
-  // Trigrams, under every kept bigram (u, v).
+  // Trigrams, under every kept bigram (u, v). The candidates only the added model has, scored for --max-added3.
+  auto tri_score = [&](int64_t au, int64_t av, uint32_t i, double gained) {
+    return std::exp(ml_add(au) + add.Bigram(au, av) + add.t.tri_logp[i]) * gained;
+  };
+  double threshold3 = -std::numeric_limits<double>::infinity();
+  if (max_added3 && lambda < 1) {
+    std::vector<double> scores;
+    for (uint32_t u = 0; u < M; ++u) {
+      const int64_t au = to_add[u];
+      if (au < 0) continue;
+      for (uint32_t b = out.begin[u]; b < out.begin[u + 1]; ++b) {
+        const uint32_t v = out.next[b];
+        const int64_t av = to_add[v], ab = add.BigramIndex(au, av), bb = base.BigramIndex(u, v);
+        if (ab < 0) continue;
+        for (uint32_t i = add.t.tri_begin[ab]; i < add.t.tri_begin[ab + 1]; ++i) {
+          const int64_t w = to_base[add.t.tri_next[i]];
+          if (w < 0) continue;
+          if (bb >= 0) {
+            const auto s = base.t.tri_next.begin() + base.t.tri_begin[bb], e = base.t.tri_next.begin() + base.t.tri_begin[bb + 1];
+            const auto f = std::lower_bound(s, e, static_cast<uint32_t>(w));
+            if (f != e && *f == static_cast<uint32_t>(w)) continue;
+          }
+          const double old = base.Trigram(u, v, w), mixed = LogMix(lambda, old, add.t.tri_logp[i]);
+          if (mixed - old >= gain) scores.push_back(tri_score(au, av, i, mixed - old));
+        }
+      }
+    }
+    threshold3 = Threshold(std::move(scores), max_added3);
+  }
   uint64_t added3 = 0, fallback3 = 0;
   out.bigram_backoff.assign(kept, 0.0f);
   out.tri_begin.assign(kept + 1, 0);
@@ -309,6 +368,7 @@ int main(int argc, char** argv) {
           const double old = base.Trigram(u, v, w);
           const double mixed = LogMix(lambda, old, add.t.tri_logp[i]);
           if (mixed - old < gain) continue;
+          if (tri_score(au, av, i, mixed - old) < threshold3) continue;
           tri.emplace_back(static_cast<uint32_t>(w), static_cast<float>(mixed));
           ++added3;
         }
