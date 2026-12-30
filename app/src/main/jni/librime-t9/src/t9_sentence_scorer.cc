@@ -1707,6 +1707,8 @@ bool T9InPause() { return refining; }
 bool T9KeyCame() {
   return refining && (KeyWaits() || (!awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before));
 }
+T9TimeAside::T9TimeAside() : began(Clock::now()) {}
+T9TimeAside::~T9TimeAside() { search_began += Clock::now() - began; }
 T9WholePause::T9WholePause() { ++whole_pause; }
 T9WholePause::~T9WholePause() { --whole_pause; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
