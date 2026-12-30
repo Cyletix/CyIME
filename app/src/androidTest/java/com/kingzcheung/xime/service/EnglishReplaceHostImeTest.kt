@@ -88,9 +88,24 @@ class EnglishReplaceHostImeTest {
         ?: script("t.value")
 
     private fun clear() {
-        (field as? EditText)?.let { box -> onMain { box.setText("") } } ?: script("t.value='';seen=0;''")
-        SystemClock.sleep(400); settle()
+        fun empty() {
+            (field as? EditText)?.let { box -> onMain { box.setText("") } } ?: script("t.value='';seen=0;''")
+            SystemClock.sleep(600); settle()
+        }
+        val pending = service.candidateState.value.pendingEnglishText
+        empty()
+        // 网页自己把框清空（点了发送）：键盘记着的半个词要跟着放下，不然接着打的字都接在它后面，没有候选。
+        val left = service.candidateState.value.pendingEnglishText
+        var known = ""
+        onMain { known = "tracked=${service.currentInputConnection?.getTextBeforeCursor(20, 0)} " +
+            "host=${(service.currentInputConnection as? TrackedInputConnection)?.base?.getTextBeforeCursor(20, 0)}" }
+        Log.i(TAG, "RESULT cleared ${field.javaClass.simpleName} pending=$pending left=$left $known")
+        if (left.isNotEmpty()) {
+            stale += "${field.id - 800} 清空以后还记着「$left」"
+            press("space"); empty()
+        }
     }
+    private val stale = mutableListOf<String>()
 
     private fun keyboardShown(): Boolean {
         var shown = false
@@ -176,6 +191,7 @@ class EnglishReplaceHostImeTest {
             }
         }
         assertTrue("一共只试到 $tried 个要换字的候选", tried >= 6)
+        failures += stale
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
