@@ -116,6 +116,31 @@ class PreeditTabTest {
         assertEquals(2, opened)
     }
 
+    /** #1182：系统先按窗口的层、再按先后叠。拼音小窗口要和编辑框（Compose 的 Popup）同一层，低一层就永远被压在下面。 */
+    @Test fun bubbleWindowIsOnTheSameLayerAsThePopupEditors() {
+        val center = object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize) =
+                androidx.compose.ui.unit.IntOffset.Zero
+        }
+        rule.setContent {
+            Box(Modifier.fillMaxWidth().height(44.dp)) {
+                androidx.compose.ui.window.Popup(center) { Box(Modifier.width(80.dp).height(32.dp)) }
+                com.kingzcheung.xime.ui.keyboard.ImeChildWindow(center,
+                    com.kingzcheung.xime.ui.keyboard.preeditWindowFlags(false), hidden = false) { Box(Modifier.width(80.dp).height(32.dp)) }
+            }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            val windows = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                .mapNotNull { it.layoutParams as? android.view.WindowManager.LayoutParams }
+                .filter { it.type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW }
+            val (bubble, popups) = windows.partition { it.title == "CyIME preedit" }
+            assertEquals("一个拼音小窗口、一个 Popup：${windows.map { "${it.title} ${it.type}" }}", 1 to 1, bubble.size to popups.size)
+            assertEquals(popups.single().type, bubble.single().type)
+        }
+    }
+
     /** #1182：打过字、气泡窗口还留着时去编辑剪贴板：要换新的气泡窗口，不然编辑框一直压在拼音上面。 */
     @Test fun bubbleWindowOpenedBeforeTheClipboardEditorIsNotReusedUnderIt() {
         val composing = mutableStateOf(true)

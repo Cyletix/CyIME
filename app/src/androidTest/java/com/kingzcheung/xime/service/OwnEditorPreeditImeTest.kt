@@ -197,7 +197,7 @@ class OwnEditorPreeditImeTest {
                 val params = view.layoutParams as? WindowManager.LayoutParams ?: return@forEach
                 val at = IntArray(2).also(view::getLocationOnScreen)
                 val area = Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-                windows += "${params.title}$area/${params.alpha}"
+                windows += "${params.title}$area/a${params.alpha}/t${params.type}"
                 if (params.title == "CyIME preedit" && params.alpha > 0f) bubble = area
             }
         }
@@ -205,13 +205,19 @@ class OwnEditorPreeditImeTest {
         SystemClock.sleep(700)
         val without = shot()
         var changed = 0
+        val ink = Rect(with.width, with.height, 0, 0)
         bubble?.let { area ->
             area.intersect(0, 0, with.width, with.height)
             for (y in area.top until area.bottom) for (x in area.left until area.right)
-                if (with.getPixel(x, y) != without.getPixel(x, y)) changed++
+                if (with.getPixel(x, y) != without.getPixel(x, y)) {
+                    changed++
+                    ink.set(minOf(ink.left, x), minOf(ink.top, y), maxOf(ink.right, x), maxOf(ink.bottom, y))
+                }
         }
-        val seen = typed && changed > 200  // 「ni hao」几个字母的笔画就有上千个像素
-        results += "RESULT $what typed=$typed changed=$changed bubble=$bubble ${if (seen) "看得见" else "看不见"} windows=$windows"
+        // 字母要露出来：变了的地方至少有「ni hao」那么宽、一行字那么高。只露一个角（12-30 量到 450 个像素）不算。
+        val density = service.resources.displayMetrics.density
+        val seen = typed && changed > 800 && ink.width() > 36 * density && ink.height() > 10 * density
+        results += "RESULT $what typed=$typed changed=$changed ink=$ink bubble=$bubble ${if (seen) "看得见" else "看不见"} windows=$windows"
         if (!seen) unseen += what
         if (pictures.add(what.substringAfter(' '))) log(what, with, bubble ?: Rect(0, with.height / 2, with.width, with.height / 2))
     }
