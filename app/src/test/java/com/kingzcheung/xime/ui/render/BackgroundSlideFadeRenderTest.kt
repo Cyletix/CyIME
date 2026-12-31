@@ -76,8 +76,7 @@ class BackgroundSlideFadeRenderTest {
     private fun capture(): Bitmap {
         lateinit var out: Bitmap
         rule.runOnIdle {
-            val content = rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content)
-            val view = content.getChildAt(0) ?: content
+            val view = rule.activity.window.decorView
             out = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(out))
         }
@@ -121,15 +120,25 @@ class BackgroundSlideFadeRenderTest {
             }
         }
         // 第一张图解出来，下一张也提前备好。
-        fun red() = capture().let { it.getPixel(it.width / 2, it.height - 100) }
-        rule.waitForIdle()
-        rule.waitUntil(20_000) { rule.mainClock.advanceTimeBy(200); AndroidColor.blue(red()) < 90 }
+        fun probe() = capture().let { it.getPixel(it.width / 2, it.height - STRIP - CARD / 2) }
+        fun hex(color: Int) = Integer.toHexString(color)
+        var last = 0
+        try {
+            rule.waitUntil(20_000) {
+                rule.mainClock.advanceTimeBy(200)
+                last = probe()
+                AndroidColor.red(last) in 100..200 && AndroidColor.blue(last) < 90
+            }
+        } catch (e: Throwable) {
+            throw AssertionError("$tag 第一张没出来，中间是 ${hex(last)}，画面 ${capture().let { "${it.width}×${it.height}" }}", e)
+        }
         repeat(20) { rule.mainClock.advanceTimeBy(200); Thread.sleep(30); rule.waitForIdle() }
 
         val problems = mutableListOf<String>()
         var before: Bitmap? = null
         var oldLeft: Int? = null
         var seen = 0
+        val trail = StringBuilder()
         // 从换图前 1.5 秒走到换完以后 1 秒；放大、缩小、平移、组合一圈长短不同，直接走到第二张完全出来为止。
         val cycle = when (effect) { BackgroundMotionEffect.PAN -> 2; BackgroundMotionEffect.CYCLE -> 3; else -> 1 } * shot
         rule.runOnIdle { repeat(((cycle - 1_500) / step).toInt()) { motion.advance(step) } }
@@ -138,6 +147,7 @@ class BackgroundSlideFadeRenderTest {
             val mid = now.height - STRIP - CARD / 2
             val center = now.getPixel(now.width / 2, mid)
             val name = "$tag 第 $frame 帧"
+            if (frame % 8 == 0) trail.append(" ${hex(center)}")
             System.getenv("CYIME_RENDER_OUT")?.let { dir ->
                 File(dir).mkdirs()
                 File(dir, "slide-$tag-%02d.png".format(frame)).outputStream().use { now.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -171,7 +181,7 @@ class BackgroundSlideFadeRenderTest {
             before = now
             rule.runOnIdle { motion.advance(step) }
         }
-        assertTrue("$tag 第二张没出来", seen > 10)
+        assertTrue("$tag 第二张没出来：现在轮到 ${motion.slideSource}，中间依次是$trail", seen > 10)
         assertTrue("${problems.size} 处：\n" + problems.take(25).joinToString("\n"), problems.isEmpty())
     }
 

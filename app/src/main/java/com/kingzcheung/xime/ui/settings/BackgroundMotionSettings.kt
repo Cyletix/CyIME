@@ -151,6 +151,7 @@ private fun MotionSpeedRow(selected: BackgroundMotionSpeed, onSelect: (Backgroun
  * （用户 11-13：离得太远，以为没设置图片，删除不知道在哪删）。
  * 点第一张弹出「调整位置」「换一张」。点后面的图弹出「调整位置」（11-15 起轮播图也能调，没调过的铺满居中），
  * 不止一张时还有「其余几张也这样摆」，一次让所有轮播图用同一个摆放。
+ * 有好几张时每张的菜单里还有「往前移」「往后移」，照这个顺序轮流显示（#1416）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -166,6 +167,8 @@ internal fun BackgroundImageStrip(
     onRemoveSlide: (String) -> Unit,
     onAdjustSlide: (String) -> Unit = {},
     onApplySlideToOthers: (String) -> Unit = {},
+    /** 和前一张（false）或后一张（true）换位置。 */
+    onMove: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     Column(Modifier.settingsSearchAnchor("轮播图片").fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         // 一行四张、全部摊开，不横向滚动：最多 9 张加一格 ＋ 三行内看全，＋ 总在看得见的地方。
@@ -183,9 +186,10 @@ internal fun BackgroundImageStrip(
                             modifier = Modifier.testTag("background-image-adjust"))
                         DropdownMenuItem(text = { Text("换一张") }, onClick = { menu = false; onReplace() },
                             modifier = Modifier.testTag("background-image-replace"))
+                        if (slides.isNotEmpty()) MoveItem(main, true) { menu = false; onMove(main, true) }
                     }
                 }
-                slides.forEach { src ->
+                slides.forEachIndexed { index, src ->
                     var slideMenu by remember(src) { mutableStateOf(false) }
                     Box {
                         SlideThumb(src, tileWidth, tileHeight, onClick = { slideMenu = true },
@@ -196,6 +200,8 @@ internal fun BackgroundImageStrip(
                             if (slides.size > 1) DropdownMenuItem(text = { Text("将此布局应用到其余图片") },
                                 onClick = { slideMenu = false; onApplySlideToOthers(src) },
                                 modifier = Modifier.testTag("background-slide-apply-all:$src"))
+                            MoveItem(src, false) { slideMenu = false; onMove(src, false) }
+                            if (index < slides.lastIndex) MoveItem(src, true) { slideMenu = false; onMove(src, true) }
                         }
                     }
                 }
@@ -213,6 +219,12 @@ internal fun BackgroundImageStrip(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp).testTag("background-image-hint"))
     }
+}
+
+@Composable
+private fun MoveItem(src: String, forward: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(if (forward) "往后移" else "往前移") }, onClick = onClick,
+        modifier = Modifier.testTag("background-image-move-${if (forward) "later" else "earlier"}:$src"))
 }
 
 /** 图片排下面那行字：按现在的状态只说下一步该做什么。 */

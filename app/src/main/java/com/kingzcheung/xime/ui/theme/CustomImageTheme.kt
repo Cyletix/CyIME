@@ -263,6 +263,57 @@ object CustomImageTheme {
         return true
     }
 
+    /**
+     * 把 [src]（第一张或后面任意一张）和它前一张（[forward] 为假）或后一张换个位置，各自的摆放跟着图走（#1416）。
+     * 换到第一张时它成为主图、原来的主图排到第二，配色和遮罩不变。到头了返回 false。在 IO 线程调用。
+     */
+    fun moveImage(context: Context, src: String, forward: Boolean): Boolean {
+        val motion = com.kingzcheung.xime.settings.BackgroundMotionPreferences
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val main = imageSource(context) ?: return false
+        val settings = motion.read(context)
+        val order = listOf(main) + slides(context, settings.slides)
+        val from = order.indexOf(src)
+        val to = if (forward) from + 1 else from - 1
+        if (from < 0 || to !in order.indices) return false
+        if (from > 0 && to > 0) {
+            motion.setSlides(context, order.drop(1).toMutableList().apply { add(to - 1, removeAt(from - 1)) })
+            return true
+        }
+        // 第一张和第二张对调。主图、轮播图按文件名分开管（换主图时删旧的主图文件）：先各另存一份，设置一次写完，再删原来的；
+        // 中途被杀，设置里要么还是原来的两张，要么已经是新的两张，图都在。
+        val second = order[1]
+        val dir = themesDir(context)
+        fun copy(from: String, prefix: String): String {
+            val extension = if (from.endsWith(".gif", ignoreCase = true)) "gif" else "jpg"
+            val name = "$prefix${System.currentTimeMillis()}-${(0..99999).random()}.$extension"
+            val target = File(dir, name)
+            try {
+                File(dir, from.removePrefix("themes/")).copyTo(target)
+            } catch (e: Exception) {
+                target.delete()
+                throw e
+            }
+            return "themes/$name"
+        }
+        val newMain = copy(second, FILE_PREFIX)
+        val newSecond = try { copy(main, SLIDE_PREFIX) } catch (e: Exception) { discard(context, newMain); throw e }
+        val placements = settings.slidePlacements.mapValues { ThemeImagePlacement.decode(it.value) } - second +
+            (newSecond to placement(context))
+        val saved = prefs.edit()
+            .putString(KEY_SRC, newMain)
+            .putString(KEY_PLACEMENT, ThemeImagePlacement.decode(settings.slidePlacements[second]).encode())
+            .putString(motion.KEY_SLIDES, motion.encodeSlides(listOf(newSecond) + order.drop(2)))
+            .putString(motion.KEY_SLIDE_PLACEMENTS, motion.encodePlacements(placements))
+            .commit()
+        if (!saved) {
+            listOf(newMain, newSecond).forEach { File(dir, it.removePrefix("themes/")).delete() }
+            error("无法保存设置")
+        }
+        listOf(main, second).forEach { File(dir, it.removePrefix("themes/")).delete() }
+        return true
+    }
+
     /** 清空轮播图片（主图不动）。在 IO 线程调用。 */
     fun clearSlides(context: Context) {
         com.kingzcheung.xime.settings.BackgroundMotionPreferences.setSlides(context, emptyList())
