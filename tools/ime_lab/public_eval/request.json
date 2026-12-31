@@ -13,46 +13,52 @@
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
-   "env": {
-    "CYIME_AFTER_SHARE": "1"
-   },
-   "java": {}
+   "env": {}
   },
   {
-   "tag": "s1.5",
+   "tag": "s0.75",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_AFTER_SHARE": "1.5"
-   },
-   "java": {}
+    "CYIME_AFTER_SHARE": "0.75"
+   }
   },
   {
-   "tag": "s2",
+   "tag": "s0.5",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_AFTER_SHARE": "2"
-   },
-   "java": {}
+    "CYIME_AFTER_SHARE": "0.5"
+   }
   },
   {
-   "tag": "s3",
+   "tag": "g0.3",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_AFTER_SHARE": "3"
+    "CYIME_AFTER_GAP": "0.3"
+   }
+  },
+  {
+   "tag": "g0.03",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
-   "java": {}
+   "env": {
+    "CYIME_AFTER_GAP": "0.03"
+   }
   }
- ]
+ ],
+ "dump": true
 }
