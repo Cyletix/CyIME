@@ -2382,7 +2382,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
           // it did costs less by what the point says.
           // For `slip_sentences` T9RescoreSentences takes the penalty for each slip.
-          const double entry_cost = entry_corrected ? corrected_cost[static_cast<size_t>(&entry - end.second.data())] : 0.0;
+          // Only the first edit of a sentence is looked for at the lower price (t9/pause_edit_offer), a second pays in full at once:
+          // the many pairs of them took the places of the sentences with one.
+          const bool again = edit && part != 3 && previous->edited > 0 && edit_read->second.owed > 0;
+          const double entry_cost = !entry_corrected ? 0.0 : corrected_cost[static_cast<size_t>(&entry - end.second.data())] +
+                                    (again ? edit_read->second.owed / std::max(1e-6, o.t9_pause_slip_weight_) : 0.0);
           // (The other half of a swapped pair was paid for with the first.)
           const double charge = !entry_corrected || part == 3 ? 0.0 : slip_sentences ? entry_cost : slip_charge(entry_cost);
           score -= charge;
@@ -2475,7 +2479,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->picked = picked;
           line->corrected = line_corrected;
           line->edited = previous->edited + (edit && part != 3 ? 1 : 0);
-          line->owed = previous->owed + (edit ? edit_read->second.owed : 0.0);
+          line->owed = previous->owed + (edit && !again ? edit_read->second.owed : 0.0);
           line->halfway = part == 2;
           line->crossed = part > 0;
           line->slip_cost = line_cost;
