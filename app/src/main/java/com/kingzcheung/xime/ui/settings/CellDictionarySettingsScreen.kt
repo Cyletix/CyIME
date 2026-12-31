@@ -123,14 +123,19 @@ fun CellDictionarySettingsPanel(
     val total = CellDictionaryCost.slowdown(selectedEntries, curve)
     val totalLevel = CellDictionaryCost.level(total)
     val large = totalLevel == CellDictionaryCost.Level.HEAVY
+    val listState = rememberLazyListState()
+    // 进度和失败原因写在列表顶上；往下翻着点「下载」时顶上看不见，像点了没反应（#1407），这时写到底部。
+    val messageOffTop by remember { derivedStateOf { listState.firstVisibleItemIndex > MESSAGE_ROW } }
+    val bottomMessage = state.message.takeIf { messageOffTop }
     Scaffold(topBar = {
         if (!embedded) TopAppBar(title = { Text("导入的词库") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
         })
     }, bottomBar = {
-        if (dictionaries.pending || dictionaries.selected.isNotEmpty()) Surface(tonalElevation = 3.dp) {
+        if (dictionaries.pending || dictionaries.selected.isNotEmpty() || bottomMessage != null) Surface(tonalElevation = 3.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                bottomMessage?.let { DictionaryMessage(it, state, Modifier.testTag("cell-dictionary-bottom-message")) }
                 if (dictionaries.selected.isNotEmpty()) Text("开着 ${dictionaries.selected.size} 个词库，${words(selectedEntries)}，" +
                     "打字最多慢 ${CellDictionaryCost.format(total)}" + when (totalLevel) {
                         CellDictionaryCost.Level.NORMAL -> ""
@@ -146,7 +151,6 @@ fun CellDictionarySettingsPanel(
             }
         }
     }) { padding ->
-        val listState = rememberLazyListState()
         LazyColumn(state = listState, modifier = Modifier.settingsGutterScroll(listState).fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             // 顶上只留搜索和导入一行，词库列表紧跟着；开关和说明放到列表下面（11-03「占了半个屏幕」）。
@@ -163,11 +167,7 @@ fun CellDictionarySettingsPanel(
                 }
             }
             state.message?.let { message -> item(key = "message") {
-                Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                    if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text(message, style = MaterialTheme.typography.bodySmall,
-                        color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                }
+                DictionaryMessage(message, state, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
             } }
             if (rows.isEmpty()) item {
                 DictionaryEmptyLine("没有找到词库")
@@ -234,6 +234,18 @@ fun CellDictionarySettingsPanel(
 }
 
 private const val MY_IMPORTS = "我导入的"
+
+/** 列表里那句进度、失败原因的位置（搜索一行的下面）。 */
+private const val MESSAGE_ROW = 1
+
+@Composable
+private fun DictionaryMessage(message: String, state: CellDictionaryUiState, modifier: Modifier) {
+    Column(modifier) {
+        if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(message, style = MaterialTheme.typography.bodySmall,
+            color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    }
+}
 
 private data class DictionaryItem(
     val id: String, val name: String, val category: String,

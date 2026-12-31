@@ -1778,6 +1778,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           constexpr double share = 1.0;
 #endif
           double second_gain = share * kv_opts->weight;
+          vector<double> gains(weighed.size(), -std::numeric_limits<double>::infinity());
           for (size_t j = 0; j < weighed.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
             double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
@@ -1787,6 +1788,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
                 gain -= std::max(0.0, edit_margin - margin);
             }
+            gains[j] = gain;
             if (gain > std::min(best_gain, second_gain) &&
                 T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram, !corrected(lead))) {
               if (gain > best_gain) { best_gain = gain; winner = weighed[j].sentence; }
@@ -1798,6 +1800,30 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             put.sentence = second;
             for (const auto& s : {typed_led, near_led, read_lead, chosen})
               if (s) put.led.insert(s->text());
+          }
+          // One of them leads: the next best goes behind what led (2026-12-31). The keys then hardly read, and what they spell filled the
+          // menu, while the reading that was meant, one syllable off the first, was nowhere in it (快递地址改成新加的, 新家的).
+#if defined(CYIME_T9_WORK_COUNTERS)
+          static const bool offer_next = [] { const char* v = std::getenv("CYIME_SLIP_NEXT"); return !v || std::atoi(v); }();
+#else
+          constexpr bool offer_next = true;
+#endif
+          if (winner && offer_next) {
+            an<Sentence> next;
+            double next_gain = kv_opts->weight;
+            const string removed = T9TextRemovedAt(kv_opts->use_context ? left_context : string());  // just deleted: not offered again
+            for (size_t j = 0; j < weighed.size(); ++j)
+              if (gains[j] > next_gain && weighed[j].sentence != winner && weighed[j].sentence->text() != removed &&
+                  T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram, !corrected(lead))) {
+                next_gain = gains[j];
+                next = weighed[j].sentence;
+              }
+            if (next) {
+              SlipSecond& put = SlipSecondHere();
+              put.sentence = next;
+              for (const auto& s : {lead, typed_led, near_led, read_lead, chosen})
+                if (s) put.led.insert(s->text());
+            }
           }
           if (winner) {
             // The rules below go on: the sentence that led at the key, itself perhaps a correction, follows this one

@@ -45,8 +45,24 @@ object CellDictionaryManager {
 
     suspend fun download(context: Context, offer: CellDictionaryOffer): ByteArray {
         if (!canDownload(context)) throw NetworkDenied()
-        return downloadBytes(Request.Builder().url(offer.downloadUrl).header("Referer", offer.sourceUrl).build(),
-            ScelDictionary.MAX_BYTES, "搜狗暂时无法下载，可从来源页下载后导入")
+        return try {
+            downloadBytes(Request.Builder().url(offer.downloadUrl).header("Referer", offer.sourceUrl).build(),
+                ScelDictionary.MAX_BYTES, "搜狗暂时无法下载，可从来源页下载后导入")
+        } catch (e: IOException) { throw readable(e, SOGOU_UNREACHABLE) }
+    }
+
+    internal const val SOGOU_UNREACHABLE = "连不上搜狗词库网站，请换个网络或过一会儿再试；手上有词库文件的可以点「导入文件」"
+    internal const val UPDATES_UNREACHABLE = "连不上词库更新服务器，请检查网络后重试"
+
+    /** 连不上、等不到数据时系统给的是英文（timeout、Unable to resolve host…），换成 [text]；已经是中文说明的原样（#1407）。 */
+    internal fun readable(error: IOException, text: String): IOException {
+        val chain = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
+        // OkHttp 整次请求超时抛的是 InterruptedIOException("timeout")，SocketTimeoutException 是它的子类。
+        val network = chain.any { it is java.net.UnknownHostException || it is java.net.SocketException ||
+            it is java.io.InterruptedIOException || it is java.net.ProtocolException ||
+            it is java.io.EOFException || it is javax.net.ssl.SSLException } ||
+            chain.any { it.message.orEmpty().startsWith("unexpected end of stream") }
+        return if (network && error !is NetworkDenied) IOException(text, error) else error
     }
 
     private suspend fun downloadBytes(request: Request, limit: Int, failure: String): ByteArray = suspendCancellableCoroutine { continuation ->
@@ -113,7 +129,8 @@ object CellDictionaryManager {
         catch (e: NetworkDenied) { throw e }
         catch (e: Exception) { if (lastError == null) lastError = e }
 
-        if (!anySourceReached) throw lastError ?: IOException("词库更新源暂不可用")
+        if (!anySourceReached) throw lastError?.let { if (it is IOException) readable(it, UPDATES_UNREACHABLE) else it }
+            ?: IOException("词库更新源暂不可用")
         return changed
     }
 

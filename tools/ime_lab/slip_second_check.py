@@ -5,7 +5,9 @@ fixtures/slip_second_20261231.tsv 每行一句：方案、按到的键、想打�
 
 用法：先跑一次 host_replay/cloud_setup.sh（小鹤要 public_eval/ci_prepare.sh 备的 tpl4，没有就跳过），然后
     python3 tools/ime_lab/slip_second_check.py 工作目录
-想要的在前两个就算过（换了模型排到第一更好）。例句照 67 MB v11b + r7-pro 挑的，换别的模型会有几句不在，看是不是一多半都没了。
+fixtures/slip_next_20261231.tsv 同样的写法：纠出来的排第一、却差一个字，要的是第二好的那句（卖辣条 排在 买辣条 后面），以前也是整个列表都没有，现在要在前三个。
+
+想要的在前两个（后一份前三个）就算过（换了模型排到第一更好）。例句照 67 MB v11b + r7-pro 挑的，换别的模型会有几句不在，看是不是一多半都没了。
 """
 from pathlib import Path
 import os
@@ -20,7 +22,11 @@ def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
-    rows = [line.split("\t") for line in (HERE / "fixtures/slip_second_20261231.tsv").read_text(encoding="utf-8").splitlines()]
+    rows, places = [], []
+    for name, place in (("slip_second_20261231.tsv", 2), ("slip_next_20261231.tsv", 3)):
+        added = [line.split("\t") for line in (HERE / "fixtures" / name).read_text(encoding="utf-8").splitlines()]
+        rows += added
+        places += [place] * len(added)
     with tempfile.TemporaryDirectory(dir=work) as directory:
         run = Path(directory)
         subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run), str(HERE / "android_replay/RimeEngine.java"),
@@ -40,7 +46,7 @@ def main() -> int:
             for line in out.read_text(encoding="utf-8").splitlines():
                 f = line.split("\t")
                 count += 1
-                if not 0 <= int(f[3]) < 2:
+                if not 0 <= int(f[3]) < places[int(f[0])]:
                     bad += 1
                     print(f"没过：{schema} {f[2]} 在第 {int(f[3]) + 1 or '（没有）'}，前三 {'、'.join(f[10].split('|')[:3])}")
             out.unlink(), log.unlink()
