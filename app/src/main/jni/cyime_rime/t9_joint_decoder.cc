@@ -2838,19 +2838,21 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const bool shifted = o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_;
       if (shifted && input.find('\'') != string::npos) return;  // where a syllable ends is said, not counted
       if (!has_time()) { slips_partial = true; return; }
-      // t9/pause_edit_offer: 0 (off) as before 2026-12-31, and so where the time left is short. The letter layouts weigh their
-      // own (`slip_sentences`). Looking so much further takes about as long as what the search took before it, and one cut
-      // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200).
+      // Looking further for them (2026-12-31): one edit to a word and nothing else amiss in it, many more such syllables followed
+      // in the dictionary, and a word weighed with what stands on both sides of it. And t9/pause_edit_offer (nine keys; the
+      // letter layouts weigh their own, `slip_sentences`), which takes about as long as the search took before it. One cut
+      // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200), so with less time left
+      // it is done as before.
       const double offer = slip_sentences || !T9SearchHasTimeFor(1.0) ? 0.0 : o.t9_pause_edit_offer_;
-      const bool offers = offer > 0;
-      const size_t edits_weighed = offers ? 1500 : 400, edits_read = offers ? 90 : 45, edits_per_span = offers ? 16 : 6;
+      const bool offers = offer > 0, thorough = offers || T9SearchHasTimeFor(0.5);
+      const size_t edits_weighed = thorough ? 1500 : 400, edits_read = thorough ? 90 : 45, edits_per_span = thorough ? 16 : 6;
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
       const double doubt = o.t9_pause_edit_doubt_ * std::max(0.0, reads - o.t9_pause_edit_reads_);
       edited.cyime_word_correction_most = -1;
       edited.cyime_corrected_word_min_syllables = 1;
       edited.cyime_max_word_corrections = 2;
-      if (offers) {
+      if (thorough) {
         // One edit to a word and nothing else amiss in it: then what goes on from the syllable with the edit is as typed, and
         // many such syllables can be followed in the time four took.
         edited.cyime_max_word_corrections = 1;
@@ -2919,7 +2921,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       struct NextWord { double value; int32_t id; };
       map<size_t, vector<NextWord>> next_words;
       const auto promised = [&](const an<DictEntry>& entry, size_t to) {
-        if (!offers || to >= total || !std::isfinite(after[to])) return 0.0;
+        if (!thorough || to >= total || !std::isfinite(after[to])) return 0.0;
         const auto& lm = lm_entry_of(entry);
         const int32_t last = lm.parts.empty() ? lm.id : lm.parts.back();
         if (last == ::T9NgramModel::kUnseen) return 0.0;
@@ -2952,7 +2954,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       };
       const auto fits = [&](const an<DictEntry>& entry, size_t from) {
         const auto at = states.find(from);
-        if (!offers || !from || at == states.end() || at->second.empty()) return 0.0;
+        if (!thorough || !from || at == states.end() || at->second.empty()) return 0.0;
         const auto& lm = lm_entry_of(entry);
         const int32_t id = lm.parts.empty() ? lm.id : lm.parts.front();
         if (id == ::T9NgramModel::kUnseen) return 0.0;
@@ -3038,7 +3040,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (!has_time()) { slips_partial = true; return; }
         map<int, DictEntryList> found;
         const size_t most = std::min(edits_per_span, static_cast<size_t>(o.t9_source_budget_));
-        if (offers)  // only what is read through one edit takes a place
+        if (thorough)  // only what is read through one edit takes a place
           T9Collect(found, start.second, most, [&](int to) { return static_cast<size_t>(to) <= total && std::isfinite(after[static_cast<size_t>(to)]); },
                     [&](int to, const DictEntry& entry) {
                       return !entry.IsPredictiveMatch() && T9Edits(edited, entry.code, start.first, static_cast<size_t>(to)) == 1; });
@@ -3084,7 +3086,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       WordGraph words = *typed_words;
       for (const auto& edit : found_edits) {
         words[edit.from][edit.to].push_back(edit.entry);
-        edits[edit.entry.get()] = {edit.cost, edit.part, edit.owed, (1 + o.t9_sentence_weight_) * edit.promise};
+        edits[edit.entry.get()] = {edit.cost, edit.part, edit.owed, offers ? (1 + o.t9_sentence_weight_) * edit.promise : 0.0};
       }
       read_edited();
       const size_t known = states[total].size();
