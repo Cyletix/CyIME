@@ -3253,9 +3253,9 @@ class CandidatePolicy : public Filter {
     }, &scores);
     // A word with a character the model does not know, never picked, gets nothing from it over the first (T9KnowsCharacters): since the text before counts
     // for 2 (2026-12-31), 9040 first words after a message had 18 such first, none of them wanted (㖏㖏㖏 before 别别别 13 times).
-    if (std::isfinite(scores[0]) && T9KnowsCharacters(word_model_, words[0]))
+    if (std::isfinite(scores[0]) && !deleted(words[0]) && T9KnowsCharacters(word_model_, words[0]))
       for (size_t i = 1; i < words.size(); ++i)
-        if (scores[i] > scores[0] && !(picks[i] > 0) && !T9KnowsCharacters(word_model_, words[i])) scores[i] = scores[0];
+        if (scores[i] > scores[0] && !(picks[i] > 0) && !hand[i] && !T9KnowsCharacters(word_model_, words[i])) scores[i] = scores[0];
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       // 餐馆 just deleted here is not what is wanted, however often people say it (everyday_words.h).

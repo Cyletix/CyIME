@@ -664,6 +664,18 @@ bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9Ngr
   return true;
 }
 
+namespace {
+// What T9PutSlipSecond puts in the menu once it is whole, and the sentences that led while typing.
+struct SlipSecond {
+  an<Sentence> sentence;
+  std::set<string> led;
+};
+SlipSecond& SlipSecondHere() {
+  thread_local SlipSecond second;
+  return second;
+}
+}  // namespace
+
 void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool ngram_sentence_start,
                         size_t keys_per_syllable, double rime_weight, double tail_correction_margin,
                         double slip_margin, int initials_choices, double initials_margin,
@@ -683,6 +695,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     cyime::AddWordSpans(*sentence_graph, &spans);
     cyime::RestOfKeysNotes::Shared().Put(q.input, cyime::RestOfKeys(spans, q.input.size()));
   }
+  SlipSecondHere() = {};
   // translator/max_sentences gave the n-best to choose from; the menu keeps one sentence, as with
   // max_sentences: 1 (followed by Rime's best when that one is a correction).
   auto corrected = [&](const an<Sentence>& sentence) {
@@ -714,18 +727,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     deque<an<Sentence>>* list;
     an<Sentence> winner;
     std::set<string> behind;  // corrected sentences better than `winner`: where a rule puts one of them first, it stays there
-    // Without a winner: the reading through slips both models prefer to what leads, by less than its margin. It follows what
-    // leads and, where the pause put another first, what led while typing (`led`).
-    an<Sentence> second;
-    std::set<string> led;
     ~PutFirst() {
-      if (!winner && second && !list->empty() && list->front()->text() != second->text()) {
-        list->erase(std::remove_if(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == second->text(); }),
-                    list->end());
-        size_t at = 1;
-        while (at < list->size() && led.count((*list)[at]->text())) ++at;
-        list->insert(list->begin() + static_cast<std::ptrdiff_t>(at), second);
-      }
       if (!winner) return;
       if (!list->empty() && behind.count(list->front()->text())) {
         if (std::none_of(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }))
@@ -736,7 +738,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   list->end());
       list->push_front(winner);
     }
-  } joint{sentences, nullptr, {}, nullptr, {}};
+  } joint{sentences, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
@@ -1792,9 +1794,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
           }
           if (!winner && second && !corrected(lead)) {
-            joint.second = second;
-            for (const auto& s : {typed_led, near_led, read_lead})
-              if (s) joint.led.insert(s->text());
+            SlipSecond& put = SlipSecondHere();
+            put.sentence = second;
+            for (const auto& s : {typed_led, near_led, read_lead, chosen})
+              if (s) put.led.insert(s->text());
           }
           if (winner) {
             // The rules below go on: the sentence that led at the key, itself perhaps a correction, follows this one
@@ -2135,6 +2138,22 @@ double T9TextLogProb(const T9NgramModel* ngram, const string& text) {
 string& T9UntaughtText() {
   thread_local string text;
   return text;
+}
+
+void T9PutSlipSecond(deque<an<Sentence>>* sentences) {
+  const SlipSecond put = std::move(SlipSecondHere());
+  SlipSecondHere() = {};
+  if (!put.sentence || sentences->empty() || sentences->front()->text() == put.sentence->text()) return;
+  const string& untaught = T9UntaughtText();
+  size_t at = 1;
+  for (size_t i = 1; i < sentences->size() && i < 3; ++i) {
+    const string& text = (*sentences)[i]->text();
+    if (text == put.sentence->text()) return;  // there already, near enough
+    if (put.led.count(text) || (!untaught.empty() && text == untaught)) at = i + 1;
+  }
+  sentences->erase(std::remove_if(sentences->begin(), sentences->end(),
+                                  [&](const an<Sentence>& s) { return s->text() == put.sentence->text(); }), sentences->end());
+  sentences->insert(sentences->begin() + static_cast<std::ptrdiff_t>(at), put.sentence);
 }
 
 void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, double margin,
