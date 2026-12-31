@@ -1,1 +1,1 @@
-{"models": ["frames", "sense", "xasr", "xstream", "para", "zip", "qwen3"], "from": 52310739521}
+{"clips": 53046713657, "only": "yue", "parts": 10, "models": ["frames", "sense", "xasr", "xstream", "para"]}
