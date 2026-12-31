@@ -1,1 +1,1 @@
-{"models": ["frames", "sense", "xasr", "xstream", "para", "zip", "qwen3"], "from": 52310739521}
+{"groups": ["yuefleurs", "yuecv", "wild", "ascend", "fleurs", "aishell", "cv"], "more": 1, "parts": 10, "models": ["tongues", "xasr", "xstream", "para"]}
