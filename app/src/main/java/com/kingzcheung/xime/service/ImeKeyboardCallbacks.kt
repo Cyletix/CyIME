@@ -77,7 +77,7 @@ internal fun rememberImeKeyboardCallbacks(
                     val handler: (Int) -> Unit = { distance ->
                         if (!cleared && distance != 0) {
                             cleared = true
-                            clearSentence()
+                            clearSentence?.invoke()
                         }
                     }
                     handler

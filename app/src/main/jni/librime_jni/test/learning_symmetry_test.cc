@@ -146,6 +146,23 @@ int main(int argc, char** argv) {
   user.LearnContext("", "密语", 1.0);
   user.EndContextCommit("密语");
   if (other.TypedHere("密语") != "密语") return 54;
+  string place;
+  // 2026-12-31: a line typed in pieces is deleted from its end: every piece's places go, not only the last one's.
+  for (const char* before : {"甲", "乙"}) {
+    if (!user.NewTransaction()) return 60;
+    user.NoteCommit(before == string("甲") ? "吗" : "妈");
+    user.LearnContext(before, before == string("甲") ? "吗" : "妈", 1.0);
+    user.EndContextCommit(before == string("甲") ? "吗" : "妈");
+    if (!user.CommitPendingTransaction()) return 61;
+  }
+  const auto counted = [&] {
+    return (db->MetaFetch("/x/1甲", &place) && !place.empty()) + 2 * (db->MetaFetch("/x/1乙", &place) && !place.empty());
+  };
+  if (counted() != 3) return 62;
+  other.Unlearn("妈", 1);
+  if (counted() != 1) return 63;
+  other.Unlearn("吗", 1);
+  if (counted() != 0) return 64;
   // 2026-12-23: a word deleted here does not come back after the characters a backup has it at; the others there do.
   if (!user.UpdateEntry(entry("骂"), 1) || !user.UpdateEntry(entry("骂"), -1)) return 55;
   if (UserDbValue(row("骂")).commits >= 0) return 56;
@@ -153,7 +170,6 @@ int main(int argc, char** argv) {
     UserDbMerger merger(db.get());
     if (!merger.MetaPut("/x/1妈", "5\x1f骂\x1f""3\x1f吗\x1f""2")) return 57;
   }
-  string place;
   if (!db->MetaFetch("/x/1妈", &place) || place.find("吗") == string::npos || place.find("骂") != string::npos) return 58;
   std::cout << "learning symmetry checks passed\n";
   return 0;

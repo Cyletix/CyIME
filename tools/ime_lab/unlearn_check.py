@@ -2,6 +2,7 @@
 
 2026-12-23：以前只把选中的词减回一次，同一串键上别的学过的词让掉的 5%、整句里每个词加的一点都不退，没学过的词留一条空记录；
 错几次以后，学好的顺序就磨掉了。现在一次上屏写过的每一条都放回原样（UserDictionary::Unlearn）。
+2026-12-31（#1403）：一句话分几段打、一路删回去，每段都要退干净，连「跟在哪几个字后面选过」也退；以前只退最后一段。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/unlearn_check.py 工作目录
@@ -22,14 +23,20 @@ LEARNED = [("zige", "资格", 4), ("yige", "一个", 4), ("zhengshi", "正式", 
 REJECTED = [("zige", "资格"), ("yige", "一个"), ("zhengshi", "正是"), ("zhengshi", "正式"), ("women", "我们"),
             ("mingtianxiawuyiqichifan", "明天下午一起吃饭")]
 TIMES = 6
+# 分几段打的一句，从后往前删：（光标前的字、几段）。
+PIECES = [("", [("mingtian", "明天"), ("zige", "自个"), ("chifan", "吃饭")]),
+          ("我们", [("zige", "自个"), ("zhengshi", "正是"), ("yige", "一个"), ("women", "我们")])]
 
 
 def entries(file: Path) -> dict[str, str]:
-    """选词记录逐条；不比计数用的表头。「#+ 」接着上一条。"""
+    """选词记录逐条，和「跟在哪几个字后面选过」（#@/x/）；不比计数用的表头。「#+ 」接着上一条。"""
     found, last = {}, None
     for line in file.read_text(encoding="utf-8").splitlines():
         if line.startswith("#+ ") and last:
             found[last] += line[2:]
+        elif line.startswith("#@/x/"):
+            last, value = line.split("\t", 1)
+            found[last] = value
         elif line and not line.startswith("#"):
             last, value = line.rsplit("\t", 1)
             found[last] = value
@@ -52,6 +59,12 @@ def main() -> int:
             for n, (code, text) in enumerate(REJECTED):
                 rows += [f"T\t{keys(code)}\t{text}", f"S\t{shot(f'{n}-typed')}", f"U\t{text}"]
                 rows += [f"R\t1\t{keys(code)}\t{text}", f"U\t{text}"] * (TIMES - 1) + [f"S\t{shot(n)}"]
+            for n, (before, pieces) in enumerate(PIECES):
+                at = before
+                for code, text in pieces:
+                    rows += [f"C\t{at}", f"T\t{keys(code)}\t{text}"]
+                    at += text
+                rows += [f"S\t{shot(f'p{n}-typed')}"] + [f"U\t{text}" for _, text in reversed(pieces)] + [f"S\t{shot(f'p{n}')}"]
             probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
             done = [line.split("\t") for line in (run_dir / f"{schema}.out").read_text(encoding="utf-8").splitlines()]
             typed = {row[2]: row[3] for row in done if row[0] == "T"}
@@ -65,8 +78,17 @@ def main() -> int:
                     print(f"{name} 打了又删「{text}」{TIMES} 次：" + ("没打出来或没记下" if not typed.get(text) or wrote == before else "变了"))
                     for key in changed:
                         print(f"    {key!r}：{before.get(key)} → {now.get(key)}")
+            for n, (_, pieces) in enumerate(PIECES):
+                count += 1
+                now, wrote = entries(shot(f"p{n}")), entries(shot(f"p{n}-typed"))
+                changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
+                if not all(typed.get(text) for _, text in pieces) or wrote == before or changed:
+                    bad += 1
+                    print(f"{name} 分段打了又一路删掉「{'｜'.join(text for _, text in pieces)}」：" + ("变了" if changed else "没打出来或没记下"))
+                    for key in changed:
+                        print(f"    {key!r}：{before.get(key)} → {now.get(key)}")
     print(f"{count - bad} / {count} 条对")
-    return 1 if bad or count != len(LAYOUTS) * len(REJECTED) else 0
+    return 1 if bad or count != len(LAYOUTS) * (len(REJECTED) + len(PIECES)) else 0
 
 
 if __name__ == "__main__":
