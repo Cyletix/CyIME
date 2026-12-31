@@ -2984,7 +2984,12 @@ class CandidatePolicy : public Filter {
     choice->open = after_mark;
     if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
                                  (!at_start && !NewClause(typed_before)))) return {};
-    constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
+    // Right after a mark 2 since 2026-12-31: 1 was set for the 34 MB model of that week (0.5, 0.75, 1, 1.3 tried). With r7-pro and
+    // the 67 MB word model, host engine, the half not tuned on, two or three characters after a mark, 9035 pieces, first choice
+    // right: 14 keys 6542 -> 6661 (190 righted, 71 lost), full pinyin 7306 -> 7367 (119, 58), Xiaohe 7356 -> 7419; words as often
+    // as they are typed, 2935: 2710 -> 2716, 2740 -> 2752 (13, 1). 2.5 rights a few more and loses nearly as many. At the start of
+    // a sentence 2 changed twice as many first words for hardly more right; after a previous message it was not measured.
+    const double kAfterMarkWeight = at_start || after_message ? 1.0 : 2.0;
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
