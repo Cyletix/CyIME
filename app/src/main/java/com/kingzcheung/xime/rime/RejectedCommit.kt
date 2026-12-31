@@ -13,28 +13,29 @@ package com.kingzcheung.xime.rime
 internal class RejectedCommit {
     private class Kept(val text: String) {
         var deleted = 0
+        var pairs: EditedPairs? = null
         val left get() = text.substring(0, text.length - deleted)
     }
 
     /** 从旧到新。 */
     private val kept = ArrayDeque<Kept>()
-    private var pairs: EditedPairs? = null
+    /** 刚整个删掉的几段改句时顺带学的词，等 [takePairUndo] 来取。 */
+    private val gonePairs = ArrayList<EditedPairs>()
 
     @Synchronized fun rememberPairs(value: EditedPairs) {
-        if (kept.lastOrNull()?.text == value.sentence) pairs = value
+        kept.lastOrNull()?.takeIf { it.text == value.sentence }?.pairs = value
     }
 
     @Synchronized fun takePairUndo(word: String): String {
-        val match = pairs
-        pairs = null
-        if (match?.sentence != word) return ""
+        val match = gonePairs.firstOrNull { it.sentence == word } ?: return ""
+        gonePairs.remove(match)
         return match.rows.joinToString("") { "\n" + it.substringBefore('\t') + "\t1" }
     }
 
     /** Rime 刚交出一段上屏文字；[learned] 为 false（无痕）时这次本来就没学，不跟踪。 */
     @Synchronized fun committed(text: String, learned: Boolean) {
-        pairs = null
         if (!learned) return clear()
+        gonePairs.clear()
         // 标点、英文没有要减的；它们隔没隔断，删的时候看输入框里的字。
         if (!hasHan(text)) return
         kept.addLast(Kept(text))
@@ -42,7 +43,7 @@ internal class RejectedCommit {
     }
 
     @Synchronized fun clear() {
-        pairs = null
+        gonePairs.clear()
         kept.clear()
     }
 
@@ -68,6 +69,7 @@ internal class RejectedCommit {
     /** 光标前的 [units] 个字（UTF-16）一次删掉：整个在里面的几段，从后往前。 */
     @Synchronized fun beforeRemoval(textBeforeCursor: CharSequence, units: Int): List<String> {
         val gone = ArrayList<String>(1)
+        gonePairs.clear()
         var before = textBeforeCursor.toString()
         var rest = units
         while (rest > 0) {
@@ -80,13 +82,14 @@ internal class RejectedCommit {
                 }
                 kept.removeLast()
                 learnedWord(last.text)?.let(gone::add)
+                last.pairs?.let(gonePairs::add)
                 before = before.dropLast(left.length)
                 rest -= left.length
                 continue
             }
             val between = marksAtEnd(before)
             if (between == 0 || !before.endsWith(left + before.substring(before.length - between))) {
-                clear()
+                kept.clear()  // 前面已经整个删掉的几段照退
                 break
             }
             before = before.dropLast(between)

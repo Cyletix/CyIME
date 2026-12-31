@@ -5799,8 +5799,8 @@ index 953c59c..f3d3c19 100644
 +    string value;
 +    for (const string& key : context_->pending)
 +      context_->places.Restore(key, db_->MetaFetch(kContextMeta + key, &value) ? value : string());
-+    if (!context_->pending.empty() && !context_->commits.empty()) context_->commits.pop_back();
 +    context_->pending.clear();
++    context_->commits.clear();
 +    context_->counting.clear();
 +  }
 +  return aborted;

@@ -3754,16 +3754,23 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     private fun tracksRejected() =
         SettingsPreferences.isUnlearnRejectedCommit(service) || com.kingzcheung.xime.report.TypoReports.tracking()
 
-    /** 左滑删字松手了：[before] 是滑以前光标前的字，删掉了末尾 [units] 个（UTF-16）。输入队列里调用。 */
+    /**
+     * 左滑删字松手了：[before] 是滑以前光标前的字，删掉了末尾 [units] 个（UTF-16）。输入队列里调用。
+     * 滑掉的还能下滑撤回，不当成「打错了删掉重打」去记。
+     */
     internal fun unlearnSwiped(before: String, units: Int) {
         val tracker = service.rimeEngine.rejectedCommit
         if (units <= 0 || tracker.neededLength() == 0) return
-        if (tracksRejected()) tracker.beforeRemoval(before, units).forEach(::unlearnRejectedCommit) else tracker.clear()
+        if (tracksRejected()) tracker.beforeRemoval(before, units).forEach(::takeBackLearning) else tracker.clear()
     }
 
     /** 刚上屏的一段被整段删掉：记进「打错的句子」；开着「删掉刚打的词不学习」时在引擎线程上减去这一次学习。 */
     private fun unlearnRejectedCommit(word: String) {
         com.kingzcheung.xime.report.TypoReports.onWholeDeleted(word)
+        takeBackLearning(word)
+    }
+
+    private fun takeBackLearning(word: String) {
         if (!SettingsPreferences.isUnlearnRejectedCommit(service)) return
         // 繁体输出时词库里记的是简体（#698），减学习按简体对；输入框里比对仍用显示的 word。
         val taken = service.rimeEngine.unlearn("${service.rimeEngine.learnedText(word)}\t1" +

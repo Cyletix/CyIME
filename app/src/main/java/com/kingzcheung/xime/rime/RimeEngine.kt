@@ -1971,13 +1971,17 @@ class RimeEngine {
 
     /** Learn exactly the selected native syllable codes; never infer them from display comments. */
     fun t9MemorizeSelection(text: String): Boolean {
-        // 九键由编辑器确认后才写词库，不经过普通上屏回调。先作废上一次，
-        // 以免锁忙或写入失败后误撤销同名旧词。
-        rejectedCommit.clear()
-        return tryMutating(false) {
-            // 繁体输出时按简体写进词库（#698）；记下的上屏仍是显示的字，退格时才对得上输入框。
-            nativeT9Memorize(learnedText(text), "").also { if (it) noteCommit(text) }
+        // 九键由编辑器确认后才写词库，不经过普通上屏回调。锁忙或写入失败时前面几段都作废，以免误撤销同名旧词。
+        var learned = false
+        try {
+            learned = tryMutating(false) {
+                // 繁体输出时按简体写进词库（#698）；记下的上屏仍是显示的字，退格时才对得上输入框。
+                nativeT9Memorize(learnedText(text), "").also { if (it) noteCommit(text) }
+            }
+        } finally {
+            if (!learned) rejectedCommit.clear()
         }
+        return learned
     }
 
     /**

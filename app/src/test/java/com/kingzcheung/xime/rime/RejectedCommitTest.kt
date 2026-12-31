@@ -149,4 +149,18 @@ class RejectedCommitTest {
         assertNull(tracker.beforeBackspace(rare, false))
         assertEquals(rare, tracker.beforeBackspace(String(Character.toChars(0x20000)), false))
     }
+
+    // 改句时顺带学的词跟着自己那段退，后面又打了一段、再往前对不上，都不漏。
+    @Test fun editedPairsGoWithTheirOwnPiece() {
+        val pairs = EditedPairs("抱猫", listOf("抱猫\tbao mao\t1"))
+        val tracker = RejectedCommit()
+        tracker.committed("今天", learned = true)
+        tracker.committed("抱猫", learned = true)
+        tracker.rememberPairs(pairs)
+        tracker.committed("很号", learned = true)
+        assertEquals(listOf("很号", "抱猫"), tracker.beforeClear("今天ok抱猫很号"))
+        assertEquals("", tracker.takePairUndo("很号"))
+        assertEquals("\n抱猫\t1", tracker.takePairUndo("抱猫"))
+        assertEquals(0, tracker.neededLength())
+    }
 }
