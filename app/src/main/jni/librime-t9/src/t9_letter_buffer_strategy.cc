@@ -52,10 +52,15 @@ ExtraSyllableCommitCheck LetterBufferStrategy::CheckExtraSyllableCommit(
     //   是不同的音节，多出的数字（n→6）用户从未输入（RIME completion
     //   候选），不视为覆盖，否则半提交被误判为 full commit（phantom
     //   consumption，如 5143 左选 k+he 右选"可恨"）。
+    //   左栏的 zh、ch、sh（#1399，两个键当一个声母）也是简拼声母：「好事」盖住 hao、sh 两段，
+    //   以前当成全拼，只算 s 一个键，选完还剩一个 4。
+    const std::string& last_pick = prev_selected_option.pinyin;
+    const bool initial_only = last_pick.size() == 1 ||
+        (last_pick.size() == 2 && last_pick[1] == 'h' &&
+         (last_pick[0] == 'z' || last_pick[0] == 'c' || last_pick[0] == 's'));
     check.last_syl_covers_prev_opt =
-        syl_covering_prev_opt == prev_selected_option.pinyin ||
-        (prev_selected_option.pinyin.size() == 1 &&
-         StartsWith(syl_covering_prev_opt, prev_selected_option.pinyin));
+        syl_covering_prev_opt == last_pick ||
+        (initial_only && StartsWith(syl_covering_prev_opt, last_pick));
     // 公共前缀长度：末音节是末选择真前缀（如 'gu' ⊂ 'gua'）时，
     // 该长度决定退还未消费位数（initials-only 分支据此计算，替代固定 digit_length-1）。
     // T9 数字码与拼音字母 1:1，字母前缀长度即已消费的数字位数。
