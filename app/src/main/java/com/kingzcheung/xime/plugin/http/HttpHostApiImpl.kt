@@ -8,6 +8,7 @@ import com.kingzcheung.xime.plugin.PluginNetworkAuthHelper
 import com.kingzcheung.xime.plugin.core.lua.http.HttpHostApi
 import com.kingzcheung.xime.plugin.core.lua.http.HttpResponse
 import com.kingzcheung.xime.plugin.core.lua.ws.NetworkPolicy
+import com.kingzcheung.xime.plugin.core.model.PluginCategory
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.plugin.core.security.PluginErrorLog
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -96,9 +97,10 @@ class HttpHostApiImpl(
                 it.key.equals("Content-Type", ignoreCase = true)
             }?.value ?: "application/octet-stream"
             val requestBody = (body ?: ByteArray(0)).toRequestBody(contentType.toMediaType())
+            val hasBody = body != null && body.isNotEmpty()
             when (method.uppercase()) {
                 "GET" -> requestBuilder.get()
-                "DELETE" -> requestBuilder.delete()
+                "DELETE" -> if (hasBody) requestBuilder.delete(requestBody) else requestBuilder.delete()
                 "HEAD" -> requestBuilder.head()
                 "PUT" -> requestBuilder.put(requestBody)
                 "POST" -> requestBuilder.post(requestBody)
@@ -107,8 +109,11 @@ class HttpHostApiImpl(
                 "PROPFIND" -> requestBuilder.method("PROPFIND", null)
                 else -> requestBuilder.get()
             }
+            // 剪贴板请求只发往用户选定的地址。其他插件也不向 307/308 目标重发 DELETE 正文。
+            val hasDeleteBody = method.equals("DELETE", ignoreCase = true) && hasBody
+            val followRedirects = pluginInfo != null && pluginInfo.category != PluginCategory.CLIPBOARD_SYNC && !hasDeleteBody
             val authorizedClient = client.newBuilder()
-                .addInterceptor(AuthorizedRedirectInterceptor { target ->
+                .addInterceptor(AuthorizedRedirectInterceptor(followRedirects) { target ->
                     NetworkPolicy.check(target, emptySet(), declaredHosts, authorizedHosts, customHosts)
                 }).build()
             val effectiveClient = if (timeoutMillis != null && timeoutMillis > 0) {

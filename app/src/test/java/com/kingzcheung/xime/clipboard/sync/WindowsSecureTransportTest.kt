@@ -19,7 +19,7 @@ class WindowsSecureTransportTest {
         for (code in listOf(401, 409, 413, 503)) {
             val transport = WindowsSecureTransport({ _, _, _, _, _ -> code to null }, { device })
             for (push in listOf(false, true)) {
-                val error = runCatching { if (push) transport.push(ClipboardProfile.fromText("fixture")) else transport.pull() }.exceptionOrNull()
+                val error = runCatching { if (push) transport.push(ClipboardProfile.fromText("fixture"), java.util.UUID.randomUUID().toString()) else transport.pull() }.exceptionOrNull()
                 assertTrue(error is WindowsSecureTransport.TransferFailure)
                 assertEquals(code, (error as WindowsSecureTransport.TransferFailure).status)
                 assertFalse(error.message.orEmpty().contains("fixture"))
@@ -44,7 +44,7 @@ class WindowsSecureTransportTest {
         assertNull(transport.testConnection())
         assertFalse(transport.sendAllowed)
         assertTrue(transport.receiveAllowed)
-        try { transport.push(ClipboardProfile.fromText("不能发送")); fail("forbidden push was acknowledged") }
+        try { transport.push(ClipboardProfile.fromText("不能发送"), java.util.UUID.randomUUID().toString()); fail("forbidden push was acknowledged") }
         catch (_: WindowsSecureTransport.SyncPaused) { }
         sendOnComputer = false
         assertNull(transport.pull())
@@ -124,6 +124,63 @@ class WindowsSecureTransportTest {
         session.close()
     }
 
+    @Test fun hiddenKeyboardAndFailedWriteLeaveDeliveryAvailableForRetry() = runBlocking {
+        val local = ClipboardProfile.fromText("本机 ${System.nanoTime()}")
+        val remote = ClipboardProfile.fromText("电脑 ${System.nanoTime()}")
+        ClipboardClock.noteLocal(local.hash, 1)
+        var visible = true
+        val requests = mutableListOf<String?>()
+        val transport = WindowsSecureTransport({ _, _, body, _, etag ->
+            assertNull(body)
+            requests += etag
+            if (requests.size == 1) visible = false
+            if (etag == remote.hash) 304 to null else 200 to json(remote.text).put("stamp", 2L)
+        }, { device })
+        var writes = 0
+        val port = object : SyncClipboardPort {
+            private var snapshot = SyncClipboardSnapshot(local.text, 1)
+            override fun read() = snapshot
+            override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
+                if (++writes == 1) return false
+                snapshot = SyncClipboardSnapshot(text, 3)
+                ClipboardClock.noteLocal(remote.hash, 3) // Synchronous system notification.
+                return true
+            }
+        }
+        val session = ClipboardSyncSession(transport, port, { 0L })
+        session.pump { visible }
+        assertEquals(0, writes)
+        assertTrue(ClipboardClock.isCurrent(local.hash))
+        visible = true
+        session.pump { visible }
+        assertEquals(1, writes)
+        assertTrue(ClipboardClock.isCurrent(local.hash))
+        session.pump { visible }
+        assertEquals(remote.text, port.read().text)
+        assertTrue(ClipboardClock.isReceived(remote.hash))
+        assertEquals(2L, ClipboardClock.noteLocal(remote.hash, 3))
+        session.pump { visible }
+        assertEquals(listOf(null, null, null, remote.hash), requests)
+        assertEquals(2, writes)
+        session.close()
+    }
+
+    @Test fun aReceiptCannotCrossPairings() = runBlocking {
+        val local = ClipboardProfile.fromText("本机 ${System.nanoTime()}")
+        ClipboardClock.noteLocal(local.hash, 1)
+        var paired = device
+        val text = "新内容 ${System.nanoTime()}"
+        val transport = WindowsSecureTransport({ _, _, _, _, etag ->
+            assertNull(etag)
+            200 to json(text).put("stamp", 2L)
+        }, { paired })
+        val old = requireNotNull(transport.pull())
+        paired = device.copy(token = "c".repeat(43))
+        old.acknowledge(true)
+        assertTrue(ClipboardClock.isCurrent(local.hash))
+        assertEquals(text, transport.pull()?.profile?.text)
+    }
+
     @Test fun changingDeviceWhileTheRequestIsInFlightRejectsItsReply() = runBlocking {
         val peer = AtomicReference(device)
         val entered = CountDownLatch(1)
@@ -158,7 +215,7 @@ class WindowsSecureTransportTest {
             }
         }, { device })
         val profile = ClipboardProfile.fromText("测试内容")
-        assertTrue(transport.push(profile))
+        assertTrue(transport.push(profile, java.util.UUID.randomUUID().toString()))
         assertNull(transport.testConnection())
         assertNull(transport.pull())
         assertEquals(profile.hash, actualTag)

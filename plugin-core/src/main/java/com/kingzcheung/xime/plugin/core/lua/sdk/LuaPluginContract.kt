@@ -91,6 +91,11 @@ package com.kingzcheung.xime.plugin.core.lua.sdk
  * - `host.translate.cancel(id)`：不再要这个结果
  *   语言代码：zh、en。未声明该能力的插件 `host.translate` 为 nil。
  *
+ * ### clipboard_sync 剪贴板同步（详见 docs/clipboard-sync-lua.md）
+ * - `push(profile, event_id)` -> true 表示已接收该次复制，重试沿用同一 ID
+ * - `pull()` -> 带 event_id、text、hash 的表，无变更返回 nil
+ * - `acknowledgePull(event_id, written)` -> true 表示已确认，失败只重试确认
+ *
  * ### backup 备份（manifest.type = backup，capabilities.backup 声明协议）
  * 宿主负责备份包的生成（zip）与恢复（校验落盘），插件只承载传输协议，
  * 用 `host.http` + `host.crypto` 实现，服务器配置由 getSettingsSchema 表单承载：

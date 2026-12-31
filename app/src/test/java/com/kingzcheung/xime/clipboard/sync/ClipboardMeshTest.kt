@@ -42,14 +42,41 @@ class ClipboardMeshTest {
         val now = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("手机原有")).hash, 0)
         val fromComputer = unique("电脑的")
         val fromTablet = unique("平板的")
-        val transport = WindowsSecureTransport({ peer, path, body, _, _ ->
+        val tags = Collections.synchronizedMap(mutableMapOf<String, String?>())
+        val transport = WindowsSecureTransport({ peer, path, body, _, etag ->
             assertEquals("/api/clipboard", path); assertNull(body)
-            if (peer.id == computer.id) 200 to json(fromComputer, now + 1_000) else 200 to json(fromTablet, now + 2_000)
+            tags[peer.id] = etag
+            val item = if (peer.id == computer.id) json(fromComputer, now + 1_000) else json(fromTablet, now + 2_000)
+            if (etag == item.getString("hash")) 304 to null else 200 to item
         }, { computer }, { listOf(computer, tablet) })
-        assertEquals(fromTablet, transport.pull()?.text)
-        assertEquals("not written yet, so it is offered again", fromTablet, transport.pull()?.text)
-        transport.acknowledgePull(ClipboardProfile.fromText(fromTablet).hash)
+        assertEquals(fromTablet, transport.pull()?.profile?.text)
+        val retry = requireNotNull(transport.pull())
+        assertEquals(fromTablet, retry.profile.text)
+        assertEquals(mapOf(computer.id to null, tablet.id to null), tags)
+        assertFalse(ClipboardClock.isCurrent(retry.profile.hash))
+        retry.acknowledge(true)
+        assertTrue(ClipboardClock.isReceived(retry.profile.hash))
+        assertEquals(now + 2_000, ClipboardClock.noteLocal(retry.profile.hash, now + 5_000))
+        assertTrue(transport.push(retry.profile, java.util.UUID.randomUUID().toString()))
         assertNull("both are now seen and the newest is held", transport.pull())
+        assertEquals(mapOf(computer.id to ClipboardProfile.fromText(fromComputer).hash,
+            tablet.id to retry.profile.hash), tags)
+    }
+
+    @Test fun changedSecondaryPairingInvalidatesItsReceipt() = runBlocking {
+        val original = ClipboardProfile.fromText(unique("本机"))
+        ClipboardClock.noteLocal(original.hash, 1)
+        val incoming = unique("平板")
+        var secondary = tablet
+        val transport = WindowsSecureTransport({ target, _, _, _, etag ->
+            assertNull(etag)
+            if (target == computer) 204 to null else 200 to json(incoming, 2)
+        }, { computer }, { listOf(secondary) })
+        val stale = requireNotNull(transport.pull())
+        secondary = tablet.copy(token = "e".repeat(43))
+        stale.acknowledge(true)
+        assertTrue(ClipboardClock.isCurrent(original.hash))
+        assertEquals(incoming, transport.pull()?.profile?.text)
     }
 
     @Test fun aCopyGoesToEveryDeviceButAReceivedOneIsNotSentOn() = runBlocking {
@@ -61,13 +88,13 @@ class ClipboardMeshTest {
         }, { computer }, { listOf(computer, tablet) })
         val copy = ClipboardProfile.fromText(unique("手机复制"))
         ClipboardClock.noteLocal(copy.hash, 0)
-        assertTrue(transport.push(copy))
+        assertTrue(transport.push(copy, java.util.UUID.randomUUID().toString()))
         assertTrue("the tablet gets it too", tabletGot.await(3, TimeUnit.SECONDS))
         assertEquals(setOf(computer.id, tablet.id), sent.toSet())
         sent.clear()
         val received = ClipboardProfile.fromText(unique("平板推来的"))
         assertTrue(ClipboardClock.accept(received.hash, System.currentTimeMillis() + 60_000))
-        assertTrue(transport.push(received))
+        assertTrue(transport.push(received, java.util.UUID.randomUUID().toString()))
         Thread.sleep(200)
         assertTrue("nothing is forwarded", sent.isEmpty())
     }
@@ -110,6 +137,16 @@ class ClipboardMeshTest {
         phone.failWrites = false
         phone.session.pump { true }
         assertEquals(copied, phone.clip.text)
+    }
+
+    @Test fun synchronousWriteNotificationDoesNotTurnAnIncomingCopyIntoALocalOne() {
+        val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("本机")).hash, 0) + 10
+        val remote = ClipboardProfile.fromText(unique("收到的"))
+        assertTrue(ClipboardClock.receive(remote.hash, stamp) {
+            ClipboardClock.noteLocal(remote.hash, stamp + 1)
+        })
+        assertTrue(ClipboardClock.isReceived(remote.hash))
+        assertEquals(stamp, ClipboardClock.stampOf(remote.hash))
     }
 
     @Test fun aPushedCopyCountsAsReceivedOnlyOnceWritten() {

@@ -8,6 +8,7 @@ import com.charleskorn.kaml.YamlConfiguration
 import com.kingzcheung.xime.plugin.core.model.PluginInfo
 import com.kingzcheung.xime.plugin.core.model.PluginSource
 import com.kingzcheung.xime.plugin.core.model.PluginToolbarButton
+import com.kingzcheung.xime.plugin.core.util.VersionUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -398,9 +399,11 @@ class InstallerManager(
             return InstallResult.Failure("同名插件已从其他来源安装，请在插件管理中查看")
         }
 
-        // Lua 插件无版本号概念：只有首次安装或强制覆盖才重新解压
+        // 随包脚本要与宿主接口一起升级，不覆盖文件导入的同名插件，也不降级。
         if (!forceOverwrite && existingPlugin != null) {
-            return InstallResult.Success(existingPlugin)
+            val bundledUpdate = source == PluginSource.ASSET && existingPlugin.source == PluginSource.ASSET &&
+                VersionUtil.compare(pluginConfig.version, existingPlugin.version) > 0
+            if (!bundledUpdate) return InstallResult.Success(existingPlugin)
         }
 
         val staging = File(pluginsDir, ".$pluginId.installing")

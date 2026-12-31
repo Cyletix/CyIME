@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.plugin.core.sync
 
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
@@ -19,9 +20,12 @@ class ClipboardSyncSessionTest {
         var pulls = 0
         override fun onLoad(context: PluginContext) {}
         override fun onUnload() {}
-        override suspend fun push(profile: ClipboardProfile): Boolean { sent += profile.text; return pushAction() }
-        override suspend fun pull(): ClipboardProfile? { pulls++; pullAction(); return remote }
-        override suspend fun acknowledgePull(hash: String) { acknowledged += hash }
+        override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean { sent += profile.text; return pushAction() }
+        override suspend fun pull(): ClipboardDelivery? {
+            pulls++
+            pullAction()
+            return remote?.let { profile -> ClipboardDelivery(profile) { acknowledged += profile.hash } }
+        }
         override suspend fun testConnection(): String? = null
     }
     private class Port : SyncClipboardPort {
@@ -91,6 +95,36 @@ class ClipboardSyncSessionTest {
         f.transport.pullAction = { throw java.net.SocketTimeoutException() }
         session.pump { true }
         assertEquals("success starts the fixed waits over", 30_000L, session.retryInMs)
+    }
+
+    @Test fun newCopyRestartsExhaustedFixedRetriesEvenDuringTheLastAttempt() = runBlocking {
+        for (duringAttempt in listOf(false, true)) {
+            val f = Fixture()
+            val session = ClipboardSyncSession(f.transport, f.port, { f.clock }, retryDelaysMs = longArrayOf(30))
+            fun copy(text: String) {
+                f.port.copy(text)
+                session.localChanged(f.port.value)
+            }
+            f.transport.pushAction = { false }
+            copy("first")
+            session.pump { false }
+            assertEquals(30L, session.retryInMs)
+            f.clock += 30
+            f.transport.pushAction = {
+                if (duringAttempt) copy("next")
+                false
+            }
+            session.pump { false }
+            if (!duringAttempt) {
+                session.localChanged(f.port.value) // A duplicate notification must not restart the timer.
+                session.pump { false }
+                copy("next")
+            }
+            f.transport.pushAction = { false }
+            session.pump { false }
+            assertEquals(listOf("first", "first", "next"), f.transport.sent)
+            assertEquals(30L, session.retryInMs)
+        }
     }
 
     @Test fun `remote applies once acknowledges and does not echo`() = runBlocking {
@@ -183,6 +217,24 @@ class ClipboardSyncSessionTest {
         assertEquals(listOf("old"), f.transport.sent)
         assertEquals(0, f.transport.pulls)
         assertEquals("secret", f.port.value.text)
+    }
+
+    @Test fun `leaving a private field does not enqueue old text and a real new copy still sends`() = runBlocking {
+        val f = Fixture()
+        f.copy("unchanged")
+        f.port.value = f.port.value.copy(sensitive = true)
+        f.session.localChanged(f.port.value)
+        f.session.pump { true }
+        assertEquals(0, f.transport.pulls)
+        f.port.value = f.port.value.copy(sensitive = false)
+        f.session.localChanged(f.port.value)
+        f.transport.remote = null
+        f.session.pump { true }
+        assertEquals(1, f.transport.pulls)
+        assertTrue(f.transport.sent.isEmpty())
+        f.copy("unchanged")
+        f.session.pump { false }
+        assertEquals(listOf("unchanged"), f.transport.sent)
     }
 
     @Test fun `invalid hash and unsupported remote cannot touch clipboard`() = runBlocking {

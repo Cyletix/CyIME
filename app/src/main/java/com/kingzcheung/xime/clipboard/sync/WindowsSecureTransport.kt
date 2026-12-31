@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.clipboard.sync
 
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
@@ -44,9 +45,22 @@ class WindowsSecureTransport internal constructor(
     constructor(peer: () -> WindowsPeer?) : this(Companion::request, peer)
     constructor(peer: () -> WindowsPeer?, others: () -> List<WindowsPeer>, onUnreachable: (WindowsPeer) -> Unit) :
         this(Companion::request, peer, others, onUnreachable)
-    private class Remote(val peer: WindowsPeer, val profile: ClipboardProfile, val stamp: Long, val seen: () -> Unit)
-    @Volatile var onImagePulled: (suspend (ClipboardProfile, ByteArray) -> Boolean)? = null
-    /** ETags of the other devices, by pairing. */
+
+    private class Remote(val peer: WindowsPeer, body: JSONObject) {
+        val profile = WindowsPairingProtocol.profileOrImage(body)
+        // Older devices have no sequence number. Comparing a reply must not advance the clock.
+        val stamp = WindowsPairingProtocol.stamp(body).takeIf { it > 0 } ?: ClipboardClock.nextStamp()
+    }
+
+    /** Capture the host state before the first network suspension, not after downloading the blob. */
+    internal class ImageReceiver(
+        val canWrite: () -> Boolean,
+        val write: suspend (
+            profile: ClipboardProfile, bytes: ByteArray, canWrite: () -> Boolean, confirm: () -> Unit,
+        ) -> Unit,
+    )
+    @Volatile internal var beginImagePull: (() -> ImageReceiver)? = null
+    /** ETag of each device, by pairing. */
     private val etags = ConcurrentHashMap<String, String>()
     /** Other devices whose last push failed every retry; they catch up on their own when back. */
     private val pushFailed = ConcurrentHashMap.newKeySet<String>()
@@ -61,10 +75,6 @@ class WindowsSecureTransport internal constructor(
     val hasOthers: Boolean get() = peer()?.id.let { active -> others().any { it.id != active } }
     /** True when the latest copy did not reach [deviceId] (an older CyIME then keeps polling this one). */
     fun pushFailed(deviceId: String): Boolean = deviceId in pushFailed
-    private var acceptedHash: String? = null
-    /** 拉到了、还没写进剪贴板的那一条；写进去后由 [acknowledgePull] 记成收到。 */
-    private var offered: Remote? = null
-    private var identity: String? = null
     var sendAllowed: Boolean = true
         private set
     var receiveAllowed: Boolean = true
@@ -74,7 +84,7 @@ class WindowsSecureTransport internal constructor(
     private var permissionIdentity: String? = null
     private fun permissions(p: WindowsPeer, body: JSONObject?) {
         if (body?.optInt("v") != 2) return
-        permissionIdentity = p.id + p.fingerprint + p.token
+        permissionIdentity = key(p)
         // Server directions are relative to the computer.
         sendAllowed = body.optBoolean("receive_enabled", true)
         receiveAllowed = body.optBoolean("send_enabled", true)
@@ -90,7 +100,7 @@ class WindowsSecureTransport internal constructor(
         else -> "电脑暂时无法同步（$status）"
     })
     override fun onLoad(context: PluginContext) {}
-    override fun onUnload() { acceptedHash = null }
+    override fun onUnload() { etags.clear() }
     companion object {
         /** First try, then 30 s, 2 min and 10 min (the CySync waits). */
         private val PUSH_RETRIES = longArrayOf(0, 30_000, 120_000, 600_000)
@@ -218,75 +228,81 @@ class WindowsSecureTransport internal constructor(
         private fun close(client: OkHttpClient) { client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
     }
     private fun current(): WindowsPeer = requireNotNull(peer()) { "请先连接电脑" }.also {
-        val key = it.id + it.fingerprint + it.token
-        if (identity != key) { identity = key; acceptedHash = null }
+        val key = key(it)
         if (permissionIdentity != key) { permissionIdentity = key; sendAllowed = true; receiveAllowed = true }
     }
-    override suspend fun pull(): ClipboardProfile? = coroutineScope {
+    override suspend fun pull(): ClipboardDelivery? = coroutineScope {
         val p = current()
+        val unchanged = ClipboardClock.watch()
+        val receiver = beginImagePull?.invoke()
         // 上线报到：其他设备也一起读，谁的最新用谁的；读不到的不算失败。
         val extra = others().filter { it.id != p.id }.map { o ->
             async(Dispatchers.IO) { runCatching { pullOther(o) }.getOrElse { if (it is CancellationException) throw it; null } }
         }
         val primary = pullPrimary(p)
-        val remotes = listOfNotNull(primary) + extra.mapNotNull { it.await() }
-        val newest = remotes.maxByOrNull { it.stamp }
-        remotes.forEach { if (it !== newest) it.seen() }
-        offered = null
-        if (newest == null) return@coroutineScope null
-        if (newest.profile.type == "image") {
-            if (!ClipboardClock.wouldAccept(newest.profile.hash, newest.stamp)) {
-                newest.seen()
-                return@coroutineScope null
-            }
-            val bytes = withContext(Dispatchers.IO) { fetchBlob(newest.peer, newest.profile.hash, newest.profile.size) }
-                ?: throw TransferFailure(502)
-            val handler = onImagePulled ?: throw TransferFailure(503)
-            val outcome = ClipboardClock.receiveChecked(newest.profile.hash, newest.stamp) {
-                handler.invoke(newest.profile, bytes)
+        val replies = listOfNotNull(primary) + extra.mapNotNull { it.await() }
+        // A pairing can change while we await other devices, or before the host accepts.
+        check(peer() == p) { "连接已更改" }
+        val paired = others() + p
+        val remotes = replies.filter { it.peer in paired }
+        val newest = remotes.maxByOrNull { it.stamp } ?: return@coroutineScope null
+        val source = newest.peer
+        val profile = newest.profile
+        val tags = remotes.associate { it.peer to it.profile.hash }
+        fun markSeen(devices: List<WindowsPeer>) {
+            for ((device, hash) in tags) if (device in devices) etags[key(device)] = hash
+        }
+
+        fun stillPaired() = (others() + p).takeIf { peer() == p && source in it }
+
+        if (profile.type == "image") {
+            if (!unchanged()) return@coroutineScope null
+            fun canWrite() = unchanged() && stillPaired() != null && receiver != null && receiver.canWrite()
+            val outcome = ClipboardClock.receiveConfirmed(profile.hash, newest.stamp) { confirm ->
+                val target = receiver ?: throw TransferFailure(503)
+                val bytes = withContext(Dispatchers.IO) { fetchBlob(source, profile.hash, profile.size) }
+                    ?: throw TransferFailure(502)
+                if (!canWrite()) return@coroutineScope null
+                target.write(profile, bytes, ::canWrite, confirm)
             }
             if (outcome == ClipboardClock.ReceiveOutcome.WRITE_FAILED) {
+                if (!canWrite()) return@coroutineScope null
                 throw TransferFailure(503)
             }
-            newest.seen()
+            stillPaired()?.let(::markSeen)
             return@coroutineScope null
         }
-        // Older than what this device holds, or the same text: leave the clipboard alone.
-        if (!ClipboardClock.isNewer(newest.profile.hash, newest.stamp)) {
-            ClipboardClock.accept(newest.profile.hash, newest.stamp)
-            newest.seen()
+
+        val receive = ClipboardClock.offer(profile.hash, newest.stamp)
+        if (receive == null) {
+            markSeen(paired) // All items are already held or older.
             return@coroutineScope null
         }
-        // 这里还不算收到：键盘这时收起，这一条就不会写进剪贴板。先记成收到的话，之后电脑只答「没变」，再也拿不到它。
-        offered = newest
-        newest.profile
+        ClipboardDelivery(profile) { written ->
+            stillPaired()?.let { devices ->
+                receive(written)
+                markSeen(devices)
+            }
+        }
     }
 
     private suspend fun pullPrimary(p: WindowsPeer): Remote? {
-        val etag = acceptedHash
+        val etag = etags[key(p)]
         val (status, json) = withContext(Dispatchers.IO) {
             exchange(p, "/api/clipboard", null, true, etag)
         }
         check(peer() == p) { "连接已更改" }
         if (status == 403 && json?.optBoolean("sync_paused") == true) { permissions(p, json); return null }
-        if (status == 204) { acceptedHash = null; return null }
+        if (status == 204) { etags.remove(key(p)); return null }
         if (status == 304) return null
         if (status != 200) throw TransferFailure(status)
-        val body = requireNotNull(json)
-        val profile = WindowsPairingProtocol.profileOrImage(body)
-        // An older computer sends no number: what it hands out is its newest copy, as before.
-        return Remote(p, profile, WindowsPairingProtocol.stamp(body).takeIf { it > 0 } ?: ClipboardClock.now()) { acceptedHash = profile.hash }
+        return Remote(p, requireNotNull(json))
     }
-    override suspend fun acknowledgePull(hash: String) {
-        val taken = offered?.takeIf { it.profile.hash == hash } ?: return
-        offered = null
-        ClipboardClock.accept(hash, taken.stamp)
-        taken.seen()
-    }
-    override suspend fun push(profile: ClipboardProfile): Boolean {
+
+    override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean {
         val p = current()
         // 收到的不再转发：每台只推自己复制的，几台之间不会来回推。
-        if (ClipboardClock.isReceived(profile.hash)) { acceptedHash = profile.hash; return true }
+        if (ClipboardClock.isReceived(profile.hash)) return true
         val stamp = ClipboardClock.stampOf(profile.hash) ?: ClipboardClock.noteLocal(profile.hash, 0)
         val json = JSONObject().put("type", "text").put("text", profile.text).put("hash", profile.hash)
             .put("size", profile.size).put("has_data", false).put("data_name", JSONObject.NULL).put("source", "CyIME-Android")
@@ -304,7 +320,7 @@ class WindowsSecureTransport internal constructor(
         check(peer() == p) { "连接已更改" }
         if (status != 200) throw TransferFailure(status)
         check(WindowsPairingProtocol.profile(requireNotNull(response)).hash == profile.hash) { "电脑未确认收到相同文字" }
-        acceptedHash = profile.hash
+        etags[key(p)] = profile.hash
         return true
     }
 
@@ -312,7 +328,7 @@ class WindowsSecureTransport internal constructor(
     suspend fun pushImage(profile: ClipboardProfile, bytes: ByteArray, stamp: Long): Boolean {
         if (!profile.isValidImageOffer() || bytes.size.toLong() != profile.size) return false
         val p = current()
-        if (ClipboardClock.isReceived(profile.hash)) { acceptedHash = profile.hash; return true }
+        if (ClipboardClock.isReceived(profile.hash)) return true
         val json = JSONObject().put("type", "image").put("text", "").put("hash", profile.hash)
             .put("size", profile.size).put("has_data", true).put("data_name", profile.dataName ?: "clipboard.png")
             .put("source", "CyIME-Android").put("stamp", stamp)
@@ -327,9 +343,10 @@ class WindowsSecureTransport internal constructor(
         if (status != 200) throw TransferFailure(status)
         if (response?.optBoolean("need_blob") == true) {
             val blobStatus = withContext(Dispatchers.IO) { uploadBlob(p, profile.hash, bytes) }
+            check(peer() == p) { "连接已更改" }
             if (blobStatus != 200) throw TransferFailure(blobStatus)
         }
-        acceptedHash = profile.hash
+        etags[key(p)] = profile.hash
         return true
     }
 
@@ -416,9 +433,8 @@ class WindowsSecureTransport internal constructor(
     private fun pullOther(o: WindowsPeer): Remote? {
         val k = key(o)
         val (status, json) = exchange(o, "/api/clipboard", null, true, etags[k])
+        if (status == 204) etags.remove(k)
         if (status != 200 || json == null) return null
-        val profile = WindowsPairingProtocol.profileOrImage(json)
-        return Remote(o, profile, WindowsPairingProtocol.stamp(json).takeIf { it > 0 } ?: ClipboardClock.now()) { etags[k] = profile.hash }
+        return Remote(o, json)
     }
-
 }

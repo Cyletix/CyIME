@@ -70,6 +70,8 @@ class NoopPluginConfigStoreTest {
         val store = NoopPluginConfigStore
         assertNull(store.get("any"))
         store.set("any", "value")
+        assertFalse(store.commit("any", "value"))
+        assertFalse(store.commit("any", null))
         assertNull(store.get("any"))
         assertTrue(store.keys().isEmpty())
     }

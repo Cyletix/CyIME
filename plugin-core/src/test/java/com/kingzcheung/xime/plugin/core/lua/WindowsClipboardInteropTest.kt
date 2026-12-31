@@ -55,19 +55,19 @@ class WindowsClipboardInteropTest {
             WindowsSyncHarness(http).use { h ->
                 h.store.set("serverUrl", server.address)
                 assertNull(h.adapter.onAction("testConnection"))
-                val initial = h.adapter.pull()!!; assertEquals("电脑初始文本", initial.text)
-                h.adapter.acknowledgePull(initial.hash); assertNull(h.adapter.pull()); assertEquals(304, http.lastStatus)
+                val initial = h.adapter.pull()!!; assertEquals("电脑初始文本", initial.profile.text)
+                initial.acknowledge(true); assertNull(h.adapter.pull()); assertEquals(304, http.lastStatus)
                 val text = "手机：中文\n换行 😀\r\n第二行"
-                assertTrue(h.adapter.push(ClipboardProfile.fromText(text, "Android")))
+                assertTrue(h.adapter.push(ClipboardProfile.fromText(text, "Android"), java.util.UUID.randomUUID().toString()))
                 assertEquals(text, server.command("op" to "read")["text"])
-                assertTrue(h.adapter.push(ClipboardProfile.fromText(text, "Android")))
+                assertTrue(h.adapter.push(ClipboardProfile.fromText(text, "Android"), java.util.UUID.randomUUID().toString()))
                 assertEquals(1L, (server.command("op" to "read")["writes"] as Number).toLong())
                 server.command("op" to "copy", "text" to "电脑再次复制 🧪𠮷")
-                assertEquals("电脑再次复制 🧪𠮷", h.adapter.pull()!!.text)
+                assertEquals("电脑再次复制 🧪𠮷", h.adapter.pull()!!.profile.text)
                 server.command("op" to "copy", "text" to "")
                 assertNull(h.adapter.pull()); assertEquals(204, http.lastStatus)
                 server.command("op" to "conflict", "value" to true)
-                try { h.adapter.push(ClipboardProfile.fromText("冲突")); fail("conflict swallowed") } catch (_: Exception) {}
+                try { h.adapter.push(ClipboardProfile.fromText("冲突"), java.util.UUID.randomUUID().toString()); fail("conflict swallowed") } catch (_: Exception) {}
                 assertEquals(409, http.lastStatus)
                 server.command("op" to "directions", "send" to false, "receive" to true)
                 assertNotNull(h.adapter.testConnection()); assertEquals(403, http.lastStatus)

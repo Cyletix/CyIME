@@ -40,6 +40,14 @@ class ClipboardSyncImageFaultInjectionTest {
         .put("source", "PC")
         .put("stamp", stamp)
 
+    private fun WindowsSecureTransport.handleImages(write: suspend (ClipboardProfile, ByteArray) -> Boolean) {
+        beginImagePull = {
+            WindowsSecureTransport.ImageReceiver({ true }) { profile, bytes, _, confirm ->
+                if (write(profile, bytes)) confirm()
+            }
+        }
+    }
+
     private class MemoryStore : RelayStore {
         val files = LinkedHashMap<String, ByteArray>()
         val blobs = LinkedHashMap<String, ByteArray>()
@@ -177,7 +185,7 @@ class ClipboardSyncImageFaultInjectionTest {
         // 2) Handler returns false (storage failure) -> retryable 503, ETag still null, clock still unadvanced
         var saveFails = true
         var saves = 0
-        transport.onImagePulled = { _, _ ->
+        transport.handleImages { _, _ ->
             if (saveFails) false else { saves++; true }
         }
         val failRes = runCatching { transport.pull() }
@@ -207,18 +215,137 @@ class ClipboardSyncImageFaultInjectionTest {
         val imgStamp = baseStamp + 400
 
         var saves = 0
-        assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { false })
+        assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { /* no confirmation */ })
         assertFalse("503 failure must not advance clock", ClipboardClock.isReceived(imgHash))
         assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { throw RuntimeException("ENOSPC") })
         assertFalse("exception failure must not advance clock", ClipboardClock.isReceived(imgHash))
 
-        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { saves++; true })
+        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { confirm -> saves++; confirm() })
         assertTrue(ClipboardClock.isReceived(imgHash))
         assertEquals(1, saves)
 
         // Duplicate push returns 200 without re-saving
-        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { saves++; true })
+        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { confirm -> saves++; confirm() })
         assertEquals(1, saves)
+    }
+
+    @Test fun changingPairingDuringDownloadDiscardsTheOldImageAndItsReceipt() = runBlocking {
+        val local = ClipboardProfile.fromText("local-${System.nanoTime()}")
+        val stamp = ClipboardClock.noteLocal(local.hash, 0) + 10
+        val bytes = fakePng(50)
+        val image = ClipboardProfile.fromImage(ClipboardProfile.sha256Hex(bytes), bytes.size.toLong())
+        var secondary = tablet
+        var writes = 0
+        val transport = WindowsSecureTransport(
+            exchange = { peer, _, _, _, etag ->
+                if (peer == computer) 204 to null
+                else if (etag == image.hash) 304 to null else 200 to imageJson(image, stamp)
+            },
+            peer = { computer },
+            others = { listOf(secondary) },
+            fetchBlob = { _, _, _ ->
+                secondary = tablet.copy(token = "e".repeat(43))
+                bytes
+            },
+        )
+        transport.handleImages { _, _ -> writes++; true }
+        assertNull(transport.pull())
+        assertEquals(0, writes)
+        assertTrue(ClipboardClock.isCurrent(local.hash))
+
+        // The replacement pairing may offer the same bytes. It must get its own receipt.
+        assertNull(transport.pull())
+        assertTrue(ClipboardClock.isReceived(image.hash))
+        assertNull(transport.pull())
+        assertEquals(1, writes)
+    }
+
+    @Test fun newerLocalCopyDuringImageDownloadWins() = runBlocking {
+        val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText("before-${System.nanoTime()}").hash, 0) + 10
+        val local = ClipboardProfile.fromText("after-${System.nanoTime()}")
+        val bytes = fakePng(51)
+        val image = ClipboardProfile.fromImage(ClipboardProfile.sha256Hex(bytes), bytes.size.toLong())
+        val transport = WindowsSecureTransport(
+            exchange = { _, _, _, _, _ -> 200 to imageJson(image, stamp) },
+            peer = { computer },
+            fetchBlob = { _, _, _ ->
+                ClipboardClock.noteLocal(local.hash, stamp + 1)
+                bytes
+            },
+        )
+        transport.handleImages { _, _ -> error("the image would overwrite a newer copy") }
+        assertNull(transport.pull())
+        assertTrue(ClipboardClock.isCurrent(local.hash))
+    }
+
+    @Test fun localCopyDuringDownloadWinsEvenIfThePeerClockIsAhead() = runBlocking {
+        val start = ClipboardClock.noteLocal("start-${System.nanoTime()}", 0)
+        val local = "local-${System.nanoTime()}"
+        val bytes = fakePng(52)
+        val image = ClipboardProfile.fromImage(ClipboardProfile.sha256Hex(bytes), bytes.size.toLong())
+        var downloads = 0
+        var writes = 0
+        val transport = WindowsSecureTransport(
+            exchange = { _, _, _, _, etag ->
+                if (etag == image.hash) 304 to null else 200 to imageJson(image, start + 300)
+            },
+            peer = { computer },
+            fetchBlob = { _, _, _ ->
+                if (++downloads == 1) ClipboardClock.noteLocal(local, start + 250)
+                bytes
+            },
+        )
+        transport.handleImages { _, _ -> writes++; true }
+
+        transport.pull()
+        assertEquals("the copy made during this pull must win", 0, writes)
+        assertTrue(ClipboardClock.isCurrent(local))
+
+        // An interrupted pull must not consume the ETag. With a stable clipboard a retry can commit.
+        transport.pull()
+        assertEquals(1, writes)
+        assertTrue(ClipboardClock.isReceived(image.hash))
+        assertEquals(start + 300, ClipboardClock.stampOf(image.hash))
+        assertFalse(ClipboardClock.wouldAccept("older", start + 280))
+        transport.pull()
+        assertEquals(2, downloads)
+    }
+
+    @Test fun losingPrimaryOrSecondaryPairingWhileSavingCannotWriteOrAcknowledge() = runBlocking {
+        for (primary in listOf(true, false)) {
+            val local = "before-${System.nanoTime()}"
+            val stamp = ClipboardClock.noteLocal(local, 0) + 10
+            val bytes = fakePng(53)
+            val image = ClipboardProfile.fromImage(ClipboardProfile.sha256Hex(bytes), bytes.size.toLong())
+            var paired = true
+            var revoke = true
+            var writes = 0
+            val transport = WindowsSecureTransport(
+                exchange = { peer, _, _, _, etag ->
+                    if (peer != tablet) 204 to null
+                    else if (etag == image.hash) 304 to null else 200 to imageJson(image, stamp)
+                },
+                peer = { if (primary) tablet.takeIf { paired } else computer },
+                others = { if (!primary && paired) listOf(tablet) else emptyList() },
+                fetchBlob = { _, _, _ -> bytes },
+            )
+            transport.beginImagePull = {
+                WindowsSecureTransport.ImageReceiver({ true }) { _, _, canWrite, confirm ->
+                    assertTrue(canWrite())
+                    if (revoke) paired = false
+                    if (canWrite()) { writes++; confirm() }
+                }
+            }
+            transport.pull()
+            assertEquals(0, writes)
+            assertTrue(ClipboardClock.isCurrent(local))
+
+            paired = true
+            revoke = false
+            transport.pull()
+            assertEquals(1, writes)
+            assertTrue(ClipboardClock.isReceived(image.hash))
+        }
     }
 
     @Test fun pullingImageFromSecondaryPeerDoesNotCorruptPrimaryEtag() = runBlocking {
@@ -242,7 +369,7 @@ class ClipboardSyncImageFaultInjectionTest {
             others = { listOf(computer, tablet) },
             fetchBlob = { peer, hash, _ -> if (peer.id == tablet.id && hash == imgHash) imgBytes else null },
         )
-        transport.onImagePulled = { _, _ -> true }
+        transport.handleImages { _, _ -> true }
         transport.pull()
         transport.pull()
         assertNull("primary ETag must remain null when image came from secondary peer", primaryEtagSeen)

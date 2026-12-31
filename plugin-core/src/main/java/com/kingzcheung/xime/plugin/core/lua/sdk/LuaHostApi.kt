@@ -29,6 +29,9 @@ interface LuaHostApi {
     /** 删除插件配置。 */
     fun configRemove(key: String)
 
+    /** 可选的同步写入，null 表示删除。未确认落盘时返回 false。 */
+    fun configCommit(key: String, value: String?): Boolean = false
+
     /** 列出已存在的配置 key。 */
     fun configKeys(): Set<String>
 
@@ -96,6 +99,13 @@ class LuaHostApiImpl(
 
     override fun configRemove(key: String) {
         configStore.remove(key)
+    }
+
+    override fun configCommit(key: String, value: String?): Boolean = try {
+        !configStore.isUnreadable(key) && configStore.commit(key, value)
+    } catch (_: Exception) {
+        // 密钥或存储不可用，不能以读回的内存值代替落盘确认。
+        false
     }
 
     override fun configKeys(): Set<String> = configStore.keys()

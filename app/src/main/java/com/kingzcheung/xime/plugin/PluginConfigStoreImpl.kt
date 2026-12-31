@@ -2,6 +2,7 @@ package com.kingzcheung.xime.plugin
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import com.kingzcheung.xime.plugin.core.config.PluginConfigStore
 import com.kingzcheung.xime.util.FileLogger
 
@@ -51,6 +52,14 @@ class PluginConfigStoreImpl(
 
     override fun remove(key: String) {
         prefsFor(key).edit().remove(key).apply()
+    }
+
+    override fun commit(key: String, value: String?): Boolean {
+        val looper = Looper.myLooper()
+        if (looper != null && looper === Looper.getMainLooper()) return false
+        val editor = prefsFor(key).edit()
+        if (value == null) editor.remove(key) else editor.putString(key, cipher.encrypt(value))
+        return editor.commit()
     }
 
     override fun keys(): Set<String> =

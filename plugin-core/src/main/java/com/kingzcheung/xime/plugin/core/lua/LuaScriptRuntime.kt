@@ -581,6 +581,13 @@ class LuaScriptRuntime(
             api.configRemove(args.arg1().checkjstring())
             LuaValue.TRUE
         })
+        config.set("commit", luaFunction { args ->
+            // 必须显式传 nil 才删除，漏传参数不能删掉已有配置。
+            if (args.narg() != 2 || args.arg1() !is LuaString) return@luaFunction LuaValue.FALSE
+            val value = args.arg(2)
+            if (!value.isnil() && value !is LuaString) return@luaFunction LuaValue.FALSE
+            LuaValue.valueOf(api.configCommit(args.arg1().tojstring(), value.optjstring(null)))
+        })
         config.set("keys", luaFunction { _ ->
             val arr = LuaTable()
             api.configKeys().forEachIndexed { index, key -> arr.set(index + 1, key) }
@@ -1129,14 +1136,20 @@ class LuaScriptRuntime(
         }
     }
 
-    /** Missing optional exports return NIL; load, execution and timeout failures throw. */
-    fun callChecked(name: String, vararg args: LuaValue): LuaValue {
+    /**
+     * Missing optional exports return NIL. When [requires] is set, both functions must exist
+     * before invoking either. Keep metatable lookups inside the same guarded Lua call.
+     */
+    fun callChecked(name: String, vararg args: LuaValue, requires: String? = null): LuaValue {
         check(loaded && !poisoned) { "Plugin $pluginId is not running" }
         return runGuarded(callTimeoutMs, poisonOnTimeout = true) {
             synchronized(luaLock) {
                 val fn = pluginTable.get(name)
-                if (fn.isnil()) return@runGuarded LuaValue.NIL
+                if (fn.isnil() && requires == null) return@runGuarded LuaValue.NIL
                 check(fn.isfunction()) { "Plugin export '$name' is not a function" }
+                if (requires != null) {
+                    check(pluginTable.get(requires).isfunction()) { "Missing plugin export '$requires'" }
+                }
                 fn.invoke(args).arg1()
             }
         } ?: throw IllegalStateException("Plugin '$name' timed out or stopped")

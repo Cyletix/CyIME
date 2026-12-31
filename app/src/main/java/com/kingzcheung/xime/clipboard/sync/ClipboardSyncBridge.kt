@@ -7,11 +7,15 @@ import android.util.Log
 import android.widget.Toast
 import com.kingzcheung.xime.clipboard.VerificationCodeSmsReceiver
 import com.kingzcheung.xime.clipboard.ClipboardManager
+import com.kingzcheung.xime.clipboard.PrivateClipMemory
+import com.kingzcheung.xime.contacts.ContactSuggestions
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.sync.ClipboardSyncSession
 import com.kingzcheung.xime.plugin.core.sync.SyncClipboardPort
 import com.kingzcheung.xime.plugin.core.sync.SyncClipboardSnapshot
+import com.kingzcheung.xime.settings.IncognitoState
+import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,51 +64,40 @@ class ClipboardSyncBridge(
     /** 对端都会推送时不再定时拉取；只有旧版对端还要按老办法每 2 秒拉一次（键盘显示时）。 */
     private val polling get() = pollInterval > 0 && (!mesh || WindowsDevices.needsPolling.value)
 
-    private val port = object : SyncClipboardPort {
-        /** 上次读到的那一条。每次拉取要前后比对几次剪贴板：复制时间（只看描述，不算读取）没变就用它，不再读内容（用户 11-01 嫌读剪贴板太多）。 */
-        private var lastRead: SyncClipboardSnapshot? = null
-
-        override fun read(): SyncClipboardSnapshot {
-            val stamp = try { systemClipboard.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) {
-                return SyncClipboardSnapshot(null, 0, sensitive = true)
-            }
-            lastRead?.takeIf { stamp != 0L && it.revision == stamp }?.let { return it }
-            val clip = try { systemClipboard.primaryClip } catch (_: SecurityException) {
-                // Switching away from the default IME can revoke clipboard access.
-                return SyncClipboardSnapshot(null, 0, sensitive = true)
-            }
+    private val port = SyncClipboardReader(
+        stamp = { systemClipboard.primaryClipDescription?.timestamp ?: 0L },
+        load = {
+            val clip = systemClipboard.primaryClip
             val description = clip?.description
             val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text?.toString() else null
-            // A copy made while the keyboard was private (password field, incognito) stays on this phone,
-            // like one the system marks sensitive: history may keep it hidden (#95), sync never sends it.
-            // 「允许其他设备连接本机」 already follows the same rule.
-            return SyncClipboardSnapshot(text, description?.timestamp ?: 0,
+            SyncClipboardSnapshot(text, description?.timestamp ?: 0,
                 description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
-                    description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
-                    com.kingzcheung.xime.settings.IncognitoState.active ||
-                    com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext) ||
-                    // 通讯录插件开着时，联系人的名字、号码不发到别的设备。
-                    com.kingzcheung.xime.contacts.ContactSuggestions.isContactText(text)).also { lastRead = it }
-        }
-        override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
-            if (read() != expected) return false
-            clipboardManager.copyReceivedToSystemClipboard(text)
-            return read().text == text
-        }
-    }
+                    description?.label == VerificationCodeSmsReceiver.CLIP_LABEL)
+        },
+        privateMode = { IncognitoState.active || SettingsPreferences.isIncognito(appContext) },
+        isContact = ContactSuggestions::isContactText,
+        write = clipboardManager::copyReceivedToSystemClipboard,
+        privateClips = privateClips,
+    )
     private val listener = AndroidClipboardManager.OnPrimaryClipChangedListener {
         // Use the system event, not delayed database history inserts or edits.
-        val snapshot = port.read()
+        val snapshot = port.changed() ?: return@OnPrimaryClipChangedListener
         noteLocal(snapshot)
         session?.localChanged(snapshot)
         wake.trySend(Unit)
     }
 
+    private var lastNoted: String? = null
+
     /** Gives this copy its order number (a received one keeps the sender's). */
     private fun noteLocal(snapshot: SyncClipboardSnapshot) {
         val text = snapshot.text
         if (!mesh || snapshot.sensitive || text.isNullOrBlank()) return
-        ClipboardClock.noteLocal(ClipboardProfile.fromText(text).hash, snapshot.revision)
+        val hash = ClipboardProfile.fromText(text).hash
+        val key = "${snapshot.revision}:$hash"
+        if (key == lastNoted) return
+        lastNoted = key
+        ClipboardClock.noteLocal(hash, snapshot.revision)
         // 跨网络同步（网盘）：本机复制的也传上去；收到的那条它自己会跳过。
         ClipboardRelayChannel.localCopied(text, snapshot.revision)
     }
@@ -132,12 +125,18 @@ class ClipboardSyncBridge(
         if (mesh) {
             // 收起键盘时也要能收到对方推来的内容。先开接收端口：后面网盘那一步出错也不能让局域网同步跟着停。
             DeviceHost.setReceiving(true)
-            (plugin as? WindowsSecureTransport)?.onImagePulled = { profile, bytes ->
-                clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash)
+            (plugin as? WindowsSecureTransport)?.beginImagePull = {
+                val before = port.read()
+                val generation = visibilityGeneration
+                WindowsSecureTransport.ImageReceiver(
+                    canWrite = { visible && visibilityGeneration == generation && port.isUnchanged(before) },
+                ) { profile, bytes, canWrite, confirm ->
+                    clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash,
+                        onConfirmed = confirm, canWrite = canWrite)
+                }
             }
             clipboardManager.images.onLocalImageCaptured = localImage@{ image, bytes ->
-                if (com.kingzcheung.xime.settings.IncognitoState.active ||
-                    com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext)) return@localImage
+                if (IncognitoState.active || SettingsPreferences.isIncognito(appContext)) return@localImage
                 if (bytes.isEmpty() || bytes.size > ClipboardProfile.MAX_IMAGE_BYTES) return@localImage
                 val hash = image.sha256 ?: ClipboardProfile.sha256Hex(bytes)
                 if (ClipboardClock.isReceived(hash)) return@localImage
@@ -236,7 +235,7 @@ class ClipboardSyncBridge(
         if (mesh && worker != null) {
             imagePushJob?.cancel(); imagePushJob = null
             clipboardManager.images.onLocalImageCaptured = null
-            (plugin as? WindowsSecureTransport)?.onImagePulled = null
+            (plugin as? WindowsSecureTransport)?.beginImagePull = null
             WindowsDevices.onCatchUp = null; DeviceHost.setReceiving(false); ClipboardRelayChannel.detach()
         }
         pollingWatch?.cancel()
@@ -251,8 +250,60 @@ class ClipboardSyncBridge(
     fun release() { stop(); scope.cancel() }
 
     private companion object {
+        // 同步服务重建后也不补发私密复制，只记时间戳与内容摘要。
+        val privateClips = PrivateClipMemory()
+
         /** A wait this long means the session waits for an event, not a timer. */
         const val MAX_TIMER_MS = 24 * 60 * 60 * 1_000L
+    }
+}
+
+/** 缓存剪贴板本身，不缓存无痕状态、当前输入框或通讯录的保护判断。 */
+internal class SyncClipboardReader(
+    private val stamp: () -> Long,
+    private val load: () -> SyncClipboardSnapshot,
+    private val privateMode: () -> Boolean,
+    private val isContact: (String?) -> Boolean,
+    private val write: (String) -> Unit,
+    private val privateClips: PrivateClipMemory,
+) : SyncClipboardPort {
+    private var cached: SyncClipboardSnapshot? = null
+    private var writing: String? = null
+
+    override fun read() = read(refresh = false)
+
+    // 毫秒时间戳可能碰撞。系统通知和实际写回时重读正文，普通轮询只读描述。
+    fun changed() = read(refresh = true).takeUnless { writing != null && it.text == writing }
+
+    private fun read(refresh: Boolean): SyncClipboardSnapshot = try {
+        val previous = cached
+        val raw = if (!refresh && previous != null && previous.revision != 0L && previous.revision == stamp()) {
+            previous
+        } else load().also { cached = it }
+        val privateNow = privateMode()
+        val key = PrivateClipMemory.key(raw.revision, raw.text)
+        // 私密期间新观察到的复制一直留在本机。已知普通内容只在私密期间暂停同步。
+        if (raw.text != null && (raw.sensitive || isContact(raw.text) || (privateNow && raw != previous))) {
+            privateClips.remember(key)
+        }
+        if (!raw.sensitive && (privateNow || key in privateClips)) raw.copy(sensitive = true) else raw
+    } catch (_: SecurityException) {
+        cached = null
+        SyncClipboardSnapshot(null, 0, sensitive = true)
+    }
+
+    fun isUnchanged(expected: SyncClipboardSnapshot): Boolean =
+        !expected.sensitive && read(refresh = true) == expected
+
+    override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
+        if (!isUnchanged(expected)) return false
+        writing = text
+        return try {
+            write(text)
+            read(refresh = true).text == text
+        } finally {
+            writing = null
+        }
     }
 }
 

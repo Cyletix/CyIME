@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import com.kingzcheung.xime.clipboard.db.ClipboardDatabase
 import com.kingzcheung.xime.clipboard.db.ClipboardEntry
 import com.kingzcheung.xime.clipboard.db.ClipboardImportRow
+import com.kingzcheung.xime.settings.IncognitoState
 import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1146,17 +1147,46 @@ class ClipboardManager private constructor(private val context: Context) {
     }
 
     /** Writes a verified image arriving from a paired device or encrypted WebDAV relay into image history and system clipboard without echoing back out. */
-    suspend fun receiveSyncedImage(bytes: ByteArray, dataName: String, expectedHash: String, timestamp: Long = System.currentTimeMillis()): Boolean {
+    suspend fun receiveSyncedImage(
+        bytes: ByteArray,
+        dataName: String,
+        expectedHash: String,
+        timestamp: Long = System.currentTimeMillis(),
+        onConfirmed: () -> Unit = {},
+        canWrite: () -> Boolean = { true },
+    ): Boolean {
         val mime = when (dataName) {
             "clipboard.jpg" -> "image/jpeg"
             "clipboard.webp" -> "image/webp"
             else -> "image/png"
         }
-        val saved = images.saveReceivedImage(bytes, mime, expectedHash, timestamp) ?: return false
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            runCatching { copyImageUriToSystemClipboard(saved) }
+        return withContext(Dispatchers.Main.immediate) {
+            val before = writableClipboardStamp() ?: return@withContext false
+            if (!canWrite()) return@withContext false
+            images.saveReceivedImage(bytes, mime, expectedHash, timestamp) { image ->
+                if (writableClipboardStamp() != before || !canWrite()) return@saveReceivedImage ImageWrite.REJECTED
+                copyImageUriToSystemClipboard(image)
+                val clip = try { androidClipboardManager.primaryClip } catch (_: SecurityException) { null }
+                when {
+                    clip == null -> ImageWrite.UNVERIFIED
+                    clip.getItemAt(0).uri?.toString() == image.uri -> {
+                        // Commit the order before returning to IO, where cancellation can resume the caller.
+                        onConfirmed()
+                        ImageWrite.CONFIRMED
+                    }
+                    else -> ImageWrite.REJECTED
+                }
+            }
         }
-        return true
+    }
+
+    /** Incoming pushes and relay downloads also need a final check, even without a visible keyboard. */
+    private fun writableClipboardStamp(): Long? {
+        if (IncognitoState.active || SettingsPreferences.isIncognito(context)) return null
+        val description = try { androidClipboardManager.primaryClipDescription } catch (_: SecurityException) { return null }
+        if (description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
+            description?.label == VerificationCodeSmsReceiver.CLIP_LABEL) return null
+        return description?.timestamp ?: 0L
     }
 
     fun getCurrentClipboardText(): String? {

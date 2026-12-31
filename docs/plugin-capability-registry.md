@@ -78,7 +78,7 @@ enum class PluginCapabilityDef(
 | `emoji` | PULL | SYNC | getCategories / getEmojis | false | 沿用现状（180s） | 搜索通路待接线（audit §7.4） |
 | `speech` | STREAM | FIRE_AND_FORGET（回调） | onLoad 等 + host.asr.emit* | false | 回调 5s | 宿主推 PCM，插件异步回推结果 |
 | `tool` | PANEL | SYNC（getPanelState）+ FIRE_AND_FORGET（onPanel*） | getPanelState / onPanelInput / onPanelAction / onPanelItemClick | false | 沿用现状（180s） | 200ms 轮询待改 `panelStateChanged`（audit §7.2） |
-| `clipboard_sync` | EVENT + PULL | FIRE_AND_FORGET（push）+ SYNC（pull） | push / pull | false | 沿用现状 | 出入门管控模板 |
+| [`clipboard_sync`](clipboard-sync-lua.md) | EVENT + PULL | SYNC | push / pull / acknowledgePull | false | 沿用现状 | 出入门管控模板 |
 | `events` | EVENT | FIRE_AND_FORGET | onPluginEvent | false | conflated 投递 | 事件订阅（input_changed / text_committed） |
 | `prediction` | PULL | SYNC | （预留） | false | 待定 | PREDICTION 消费页未实现（audit §7.3） |
 | `candidate_transform` | PULL | SYNC | transformCandidates | **true** | **15ms** | 首个 hotPath 能力，规范见 §5 |

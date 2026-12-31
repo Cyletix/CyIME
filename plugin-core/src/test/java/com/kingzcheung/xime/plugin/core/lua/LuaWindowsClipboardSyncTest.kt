@@ -20,12 +20,13 @@ class LuaWindowsClipboardSyncTest {
         WindowsSyncHarness(http).use { h ->
             val text = "手机：中文\n换行 😀\r\n第二行"
             http.responses += response(text)
-            assertTrue(h.adapter.push(ClipboardProfile.fromText(text)))
+            assertTrue(h.adapter.push(ClipboardProfile.fromText(text), java.util.UUID.randomUUID().toString()))
             val request = http.requests.single()
             assertEquals("PUT", request.method)
             assertEquals("http://127.0.0.1:18740/api/clipboard", request.url)
             assertEquals("Basic " + Base64.getEncoder().encodeToString("cyime:test-only-pairing-123456".toByteArray()), request.headers["Authorization"])
             val body = SimpleJson.decode(request.body!!.toString(Charsets.UTF_8)) as Map<*, *>
+            assertFalse(body.containsKey("event_id"))
             assertEquals(text, body["text"])
             assertEquals(text.toByteArray().size.toLong(), (body["size"] as Number).toLong())
             assertEquals(listOf("serverUrl", "pairingCode", "testConnection"), h.adapter.getSettingsSchema().map { it.key })
@@ -35,10 +36,12 @@ class LuaWindowsClipboardSyncTest {
         val http = WindowsSyncHarness.Http()
         WindowsSyncHarness(http).use { h ->
             repeat(2) { http.responses += response("电脑", mapOf("eTaG" to "\"etag\"")) }
-            val p = h.adapter.pull()!!
-            h.adapter.pull()
+            val first = h.adapter.pull()!!
+            val second = h.adapter.pull()!!
             assertNull(http.requests.last().headers["If-None-Match"])
-            h.adapter.acknowledgePull(p.hash)
+            assertTrue(runCatching { first.acknowledge(true) }.isFailure)
+            second.acknowledge(false)
+            second.acknowledge(false) // A lost ACK response must be safe to retry.
             http.responses += HttpResponse(304)
             assertNull(h.adapter.pull())
             assertEquals("\"etag\"", http.requests.last().headers["If-None-Match"])
@@ -49,13 +52,30 @@ class LuaWindowsClipboardSyncTest {
         val http = WindowsSyncHarness.Http()
         WindowsSyncHarness(http).use { h ->
             http.responses += response("old", mapOf("ETag" to "old"))
-            h.adapter.acknowledgePull(h.adapter.pull()!!.hash)
+            h.adapter.pull()!!.acknowledge(true)
             h.store.set("serverUrl", "http://192.168.1.88:18740/")
             http.responses += response("new")
-            assertEquals("new", h.adapter.pull()!!.text)
+            assertEquals("new", h.adapter.pull()!!.profile.text)
             assertNull(http.requests.last().headers["If-None-Match"])
         }
     }
+    @Test fun `changing pairing before ACK discards the stale receipt and permits the next transfer`() = runBlocking {
+        val http = WindowsSyncHarness.Http()
+        WindowsSyncHarness(http).use { h ->
+            http.responses += response("old", mapOf("ETag" to "old"))
+            val receipt = h.adapter.pull()!!
+            h.store.set("pairingCode", "another-test-pairing")
+            receipt.acknowledge(true)
+            http.responses += response("new", mapOf("ETag" to "new"))
+            val next = h.adapter.pull()!!
+            assertNull(http.requests.last().headers["If-None-Match"])
+            next.acknowledge(true)
+            http.responses += HttpResponse(304)
+            assertNull(h.adapter.pull())
+            assertEquals("new", http.requests.last().headers["If-None-Match"])
+        }
+    }
+
     @Test fun `changing endpoint during request rejects old computers response`() = runBlocking {
         val http = WindowsSyncHarness.Http()
         WindowsSyncHarness(http).use { h ->
@@ -64,14 +84,14 @@ class LuaWindowsClipboardSyncTest {
             try { h.adapter.pull(); fail("old peer response accepted") } catch (_: Exception) {}
             http.onRequest = {}
             http.responses += response("新电脑")
-            assertEquals("新电脑", h.adapter.pull()!!.text)
+            assertEquals("新电脑", h.adapter.pull()!!.profile.text)
             assertNull(http.requests.last().headers["If-None-Match"])
         }
     }
     @Test fun `empty clipboard does not clear phone and clears stale ETag`() = runBlocking {
         val http = WindowsSyncHarness.Http()
         WindowsSyncHarness(http).use { h ->
-            http.responses += response("old", mapOf("ETag" to "old")); h.adapter.acknowledgePull(h.adapter.pull()!!.hash)
+            http.responses += response("old", mapOf("ETag" to "old")); h.adapter.pull()!!.acknowledge(true)
             http.responses += HttpResponse(204); assertNull(h.adapter.pull())
             http.responses += response("old"); assertNotNull(h.adapter.pull())
             assertNull(http.requests.last().headers["If-None-Match"])
@@ -114,7 +134,7 @@ class LuaWindowsClipboardSyncTest {
         val http = WindowsSyncHarness.Http()
         WindowsSyncHarness(http).use { h ->
             listOf("中".repeat(30_000), "x\u0000y").forEach {
-                try { h.adapter.push(ClipboardProfile.fromText(it)); fail("bad text accepted") } catch (_: Exception) {}
+                try { h.adapter.push(ClipboardProfile.fromText(it), java.util.UUID.randomUUID().toString()); fail("bad text accepted") } catch (_: Exception) {}
             }
             assertTrue(http.requests.isEmpty())
         }

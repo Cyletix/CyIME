@@ -13,8 +13,8 @@ object ClipboardClock {
     private var current: Entry? = null
     private var last = 0L
 
-    /** A fresh order number, never smaller than one already seen. */
-    @Synchronized fun now(): Long = maxOf(System.currentTimeMillis(), last + 1).also { last = it }
+    /** A legacy peer has no stamp. Comparing its offer must not advance the clock. */
+    @Synchronized internal fun nextStamp(): Long = maxOf(System.currentTimeMillis(), last + 1)
 
     /**
      * The text now on this device's clipboard. A copy this device just received keeps the sender's
@@ -26,6 +26,12 @@ object ClipboardClock {
         last = maxOf(last, stamp)
         current = Entry(hash, stamp, false)
         return stamp
+    }
+
+    /** A local copy during a pull wins even if the sender's wall clock runs ahead. */
+    @Synchronized internal fun watch(): () -> Boolean {
+        val before = current
+        return { synchronized(this) { current === before } }
     }
 
     @Synchronized fun stampOf(hash: String): Long? = current?.takeIf { it.hash == hash }?.stamp
@@ -42,28 +48,28 @@ object ClipboardClock {
         return stamp <= 0L || stamp > held.stamp
     }
 
-    /**
-     * Another device sent [hash] with [stamp] (0 = an older CyIME without numbers). True when it is
-     * newer than what this device holds and should be written; the caller then writes it.
-     */
-    @Synchronized fun accept(hash: String, stamp: Long): Boolean {
+    /** Record an already accepted item. Legacy peers send zero instead of a sequence number. */
+    @Synchronized fun accept(hash: String, stamp: Long): Boolean = receive(hash, stamp) {}
+
+    /** Older or identical items need no write. A new item becomes current only on host acceptance. */
+    @Synchronized internal fun offer(hash: String, stamp: Long): ((Boolean) -> Unit)? {
         val held = current
         if (held != null && held.hash == hash) {
             if (stamp > held.stamp) current = Entry(hash, stamp, held.received)
             last = maxOf(last, stamp)
-            return false
+            return null
         }
-        val order = if (stamp > 0) stamp else now()
-        if (held != null && order <= held.stamp) return false
-        last = maxOf(last, order)
-        current = Entry(hash, order, true)
-        return true
-    }
-
-    /** Whether [accept] would take this item. Changes nothing. */
-    @Synchronized fun isNewer(hash: String, stamp: Long): Boolean {
-        val held = current ?: return true
-        return held.hash != hash && (stamp <= 0 || stamp > held.stamp)
+        val order = if (stamp > 0) stamp else nextStamp()
+        if (held != null && order <= held.stamp) return null
+        return { written ->
+            synchronized(this) {
+                // A synchronous notification of our own write may already have called noteLocal.
+                if (current === held || (written && current?.hash == hash && !isReceived(hash))) {
+                    last = maxOf(last, order)
+                    current = Entry(hash, order, written)
+                }
+            }
+        }
     }
 
     enum class ReceiveOutcome {
@@ -79,22 +85,28 @@ object ClipboardClock {
      * 收到一条：比手头的新才 [write] 进剪贴板，写成了才记下。先记后写的话，没写成的那条会被当成已经收下，
      * 对方再发来也不要，这台就一直粘不出它。主线程调用。
      */
-    inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
-        if (isNewer(hash, stamp)) write()
-        return accept(hash, stamp)
-    }
+    internal inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean =
+        receiveChecked(hash, stamp) { write(); true } == ReceiveOutcome.ACCEPTED
 
     /**
      * 收到带布尔返回值的条目（如同步图片落盘）：只有比手头新且 [write] 返回 true 才推进时钟；
      * [write] 返回 false 或抛异常时绝不推进时钟，保证同一条消息后续可重试。
      */
-    inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome {
-        if (!isNewer(hash, stamp)) {
-            accept(hash, stamp)
-            return ReceiveOutcome.IGNORED_STALE
+    internal inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome =
+        receiveConfirmed(hash, stamp) { confirm -> if (write()) confirm() }
+
+    /** The host confirms on Main as soon as read-back succeeds, before any cancellable return. */
+    internal inline fun receiveConfirmed(
+        hash: String,
+        stamp: Long,
+        write: (confirm: () -> Unit) -> Unit,
+    ): ReceiveOutcome {
+        val receive = offer(hash, stamp) ?: return ReceiveOutcome.IGNORED_STALE
+        var outcome = ReceiveOutcome.WRITE_FAILED
+        write {
+            receive(true)
+            outcome = ReceiveOutcome.ACCEPTED
         }
-        if (!write()) return ReceiveOutcome.WRITE_FAILED
-        accept(hash, stamp)
-        return ReceiveOutcome.ACCEPTED
+        return outcome
     }
 }
