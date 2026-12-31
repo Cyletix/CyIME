@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.CoroutineTestRule
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.settings.IncognitoState
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -19,6 +21,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowClipboardManager
 import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
@@ -95,6 +100,57 @@ class ReceivedImageTest {
         assertTrue(attempted)
         assertEquals(history, images.images.value)
         assertEquals(files, ClipboardImages.unkeptFiles(context))
+    }
+
+    @Implements(android.content.ClipboardManager::class)
+    class RestrictedClipboard : ShadowClipboardManager() {
+        companion object {
+            var denyRead = false
+        }
+
+        @Implementation
+        override fun getPrimaryClip(): ClipData? {
+            if (denyRead) throw SecurityException("read denied")
+            return super.getPrimaryClip()
+        }
+    }
+
+    @Test
+    @Config(shadows = [RestrictedClipboard::class])
+    fun lostReadAccessKeepsTheGrantedUriWithoutPublishingHistory() = runBlocking {
+        try {
+            RestrictedClipboard.denyRead = true
+            repeat(2) {
+                assertFalse(manager.receiveSyncedImage(png, "clipboard.png", hash))
+                assertTrue(manager.images.images.value.isEmpty())
+            }
+        } finally {
+            RestrictedClipboard.denyRead = false
+        }
+        val uri = requireNotNull(clipboard.primaryClip!!.getItemAt(0).uri)
+        val file = ClipboardImages.unkeptFiles(context).single()
+        assertEquals(uri.lastPathSegment, file.name)
+        assertArrayEquals(png, file.readBytes())
+
+        assertTrue(manager.receiveSyncedImage(png, "clipboard.png", hash))
+        assertEquals(hash, manager.images.images.value.single().sha256)
+        assertEquals(1, ClipboardImages.unkeptFiles(context).size)
+    }
+
+    @Test fun cancellationOnReturnFromMainKeepsAConfirmedImage() = runBlocking {
+        val images = manager.images
+        val job = launch {
+            images.saveReceivedImage(png, "image/png", hash, 100) { image ->
+                manager.copyImageUriToSystemClipboard(image)
+                cancel()
+                ImageWrite.CONFIRMED
+            }
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        val uri = requireNotNull(clipboard.primaryClip!!.getItemAt(0).uri)
+        assertEquals(uri.toString(), images.images.value.single().uri)
+        assertArrayEquals(png, ClipboardImages.unkeptFiles(context).single().readBytes())
     }
 
     @Test fun rejectedDuplicateDoesNotRefreshAnExistingImage() = runBlocking {

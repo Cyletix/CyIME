@@ -1163,9 +1163,14 @@ class ClipboardManager private constructor(private val context: Context) {
             val before = writableClipboardStamp() ?: return@withContext false
             if (!canWrite()) return@withContext false
             images.saveReceivedImage(bytes, mime, expectedHash, timestamp) { image ->
-                if (writableClipboardStamp() != before || !canWrite()) return@saveReceivedImage false
+                if (writableClipboardStamp() != before || !canWrite()) return@saveReceivedImage ImageWrite.REJECTED
                 copyImageUriToSystemClipboard(image)
-                androidClipboardManager.primaryClip?.getItemAt(0)?.uri?.toString() == image.uri
+                val clip = try { androidClipboardManager.primaryClip } catch (_: SecurityException) { null }
+                when {
+                    clip == null -> ImageWrite.UNVERIFIED
+                    clip.getItemAt(0).uri?.toString() == image.uri -> ImageWrite.CONFIRMED
+                    else -> ImageWrite.REJECTED
+                }
             }
         }
     }

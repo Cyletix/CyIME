@@ -34,6 +34,8 @@ data class ClipboardImage(val uri: String, val mimeType: String, val timestamp: 
     val source: String? = null, val sha256: String? = null)
 data class ImagePasteFailure(val image: ClipboardImage, val packageName: String)
 
+internal enum class ImageWrite { REJECTED, UNVERIFIED, CONFIRMED }
+
 /** One atomic render snapshot: a source toggle and its refreshed items arrive together. */
 data class ClipboardImageBoardSnapshot(
     val images: List<ClipboardImage> = emptyList(),
@@ -104,6 +106,8 @@ class ClipboardImages internal constructor(
     fun clearPasteFailure() { _pasteFailure.value = null }
     @Volatile var onLocalImageCaptured: ((ClipboardImage, ByteArray) -> Unit)? = null
     private var history = emptyList<ClipboardImage>()
+    // Android may accept a URI but deny the immediate read-back. Keep just the latest such grant.
+    private var unverifiedGrant: File? = null
     private var media = emptyList<ClipboardImage>()
     private var mediaSizes = emptyMap<String, Long>()
     private val mediaHashCache = LinkedHashMap<String, String>(64, 0.75f, true)
@@ -364,7 +368,7 @@ class ClipboardImages internal constructor(
         mimeType: String,
         expectedHash: String,
         timestamp: Long,
-        write: (ClipboardImage) -> Boolean,
+        write: (ClipboardImage) -> ImageWrite,
     ): Boolean = withContext(Dispatchers.IO) {
         if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return@withContext false
         val extension = when (mimeType) {
@@ -382,33 +386,47 @@ class ClipboardImages internal constructor(
         mutex.withLock {
             val same = findSameContent(actualHash, bytes.size.toLong())
             var staged: File? = null
-            var accepted: ClipboardImage? = null
-            try {
-                val image = same?.copy(timestamp = timestamp, sha256 = actualHash) ?: run {
+            val image = same?.copy(timestamp = timestamp, sha256 = actualHash) ?: run {
+                val file = File(directory, "${UUID.randomUUID()}.$extension")
+                staged = file
+                try {
                     directory.mkdirs()
-                    val file = File(directory, "${UUID.randomUUID()}.$extension")
-                    staged = file
                     file.writeBytes(bytes)
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                     ClipboardImage(uri.toString(), mimeType, timestamp, source = "cyime-sync", sha256 = actualHash)
+                } catch (_: Exception) {
+                    file.delete()
+                    return@withLock false
                 }
-                withContext(Dispatchers.Main.immediate) {
-                    if (write(image)) accepted = image
-                }
-                accepted != null
+            }
+
+            var result = ImageWrite.REJECTED
+            try {
+                withContext(Dispatchers.Main.immediate) { result = write(image) }
+                result == ImageWrite.CONFIRMED
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 false
             } finally {
                 // Cancellation on the return from Main must never delete an already granted URI.
-                val image = accepted
-                if (image == null) staged?.delete() else recordReceivedImage(image, staged)
+                finishReceivedImage(image, staged, result)
             }
         }
     }
 
-    private fun recordReceivedImage(image: ClipboardImage, staged: File?) {
+    private fun finishReceivedImage(image: ClipboardImage, staged: File?, result: ImageWrite) {
+        if (result == ImageWrite.REJECTED) {
+            staged?.delete()
+            return
+        }
+        // The system has a new grant. Release the previous one only if it never entered history.
+        unverifiedGrant?.let { old ->
+            if (history.none { cachedFile(it) == old } && old.name !in pinnedNames()) old.delete()
+        }
+        unverifiedGrant = staged.takeIf { result == ImageWrite.UNVERIFIED }
+        if (result != ImageWrite.CONFIRMED) return
+
         if (image.uri in hidden) {
             hidden = hidden - image.uri
             prefs.edit().putStringSet("hidden_images", hidden).apply()
