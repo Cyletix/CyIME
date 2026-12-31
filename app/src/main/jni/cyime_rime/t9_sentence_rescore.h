@@ -248,6 +248,7 @@ void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, d
 string& T9UntaughtText();
 // After T9RescoreSentences, once the menu's sentences are all there: the reading through slips both models prefer to the first
 // one, by less than its margin, goes second, behind what led while typing (and the untaught one). Nothing gives way to it.
+// Where one of them leads, the next best goes third, behind what led.
 void T9PutSlipSecond(deque<an<Sentence>>* sentences);
 
 }  // namespace rime
