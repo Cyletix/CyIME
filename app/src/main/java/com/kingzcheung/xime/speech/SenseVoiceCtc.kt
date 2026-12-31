@@ -96,8 +96,11 @@ internal class SenseVoiceCtc(
     fun run(samples: FloatArray): Result {
         val fb = fbank(samples)
         if (fb.isEmpty()) return Result(emptyList(), "", "")
+        val startedAt = System.nanoTime()
         val heard = run(fb, languageId)
         if (!language.equals("zh", ignoreCase = true) || !heard.cantonese) return heard
+        // 听得慢（手机慢、句子长）就不再听第二遍：按中文听写出来的粤语本来就不差多少，超时了反而一个字都没有。
+        if ((System.nanoTime() - startedAt) / 1_000_000 > AGAIN_MS) return heard
         val again = run(fb, cantoneseId)
         val better = if (again.confidence >= heard.confidence) again else heard
         return Result(better.frames, heard.lang, better.event, cantonese = true)
@@ -282,6 +285,7 @@ internal class SenseVoiceCtc(
          * 普通话 8998 段里认错的不到千分之五，认错也只是改用 SenseVoice 自己的字，字错率不变。
          */
         const val CANTONESE_GAP = 9f
+        private const val AGAIN_MS = 2000
         const val BLANK = 0
         private const val DEFAULT_WITH_ITN = 14
         private const val MELS = 80

@@ -42,6 +42,9 @@ class CantoneseSpeechTest {
         assertFalse("普通话差一两个字", CantoneseHabit.farApart("今天下午三点开会", "今天下午3点开会。"))
         assertFalse("标点、大小写不算", CantoneseHabit.farApart("OK，好的。", "ok好的"))
         assertFalse("太短的不算", CantoneseHabit.farApart("某来斗", "一抖"))
+        assertFalse("念号码", CantoneseHabit.farApart("一三八零零一三八零零零", "13800138000"))
+        assertFalse(CantoneseHabit.farApart("电话是一三八零零一三八零零零", "电话是13800138000。"))
+        assertFalse(CantoneseHabit.farApart("二零二六年十二月三十一号", "2026年12月31号"))
         assertFalse("一边没听到字", CantoneseHabit.farApart("", "今天下午三点开会"))
     }
 

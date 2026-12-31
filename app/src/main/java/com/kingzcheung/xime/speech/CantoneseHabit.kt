@@ -52,6 +52,8 @@ internal class CantoneseHabit {
             return row[b.length] * 2 > longer
         }
 
-        private fun letters(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().filter(Char::isLetterOrDigit)
+        /** 数字不算：同一个号码，一个写「一三八」一个写「138」。 */
+        private fun letters(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase()
+            .filter { it.isLetter() && it !in "零〇一二两三四五六七八九十百千万亿幺点" }
     }
 }

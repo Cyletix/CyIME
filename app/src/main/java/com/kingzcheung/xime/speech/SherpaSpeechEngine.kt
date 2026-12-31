@@ -392,25 +392,33 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
      */
     private fun xasrAlone(dir: File, first: String, samples: FloatArray): String {
         val text = xasrText(dir, samples)
-        if (cantonese.suspects(first, text)) {
+        // 太长的不拿来试：这一段还等着按时交稿，装模型加再听一遍会超时。停顿切出来的多半是短句，认出一次以后就记得了。
+        if (samples.size <= PROBE_SAMPLES && cantonese.suspects(first, text)) {
             val r = try { senseAlone().run(samples) } catch (error: Exception) {
                 android.util.Log.w("CyIME-AsrFusion", "SenseVoice not available for Cantonese: ${error.message}"); null
             }
             if (r?.cantonese == true) {
                 cantonese.heard(true)
-                senseWords(r).takeIf { it.isNotEmpty() }?.let { return it }
+                senseWords(r).takeIf { it.isNotEmpty() && !hasForeignScript(it) }?.let { return it }
             } else { cantonese.mistaken(); makeRoom() }
         }
         return cleanSenseVoiceText(text, keepMarks = true)
     }
 
-    /** 说着粤语时的整句定稿：只用 SenseVoice。听不出字、装不上时返回 null，照旧走 X-ASR。 */
-    private fun senseText(samples: FloatArray): String? = try {
-        val r = senseAlone().run(samples)
-        cantonese.heard(r.cantonese)
-        senseWords(r).takeIf { it.isNotEmpty() && !hasForeignScript(it) }.also { if (!cantonese.speaking) makeRoom() }
-    } catch (error: Exception) {
-        android.util.Log.w("CyIME-AsrFusion", "SenseVoice not available for Cantonese: ${error.message}"); null
+    /**
+     * 说着粤语时的整句定稿：只用 SenseVoice。没听到字（咳嗽、静音）返回空串，不算说回普通话，也不叫 X-ASR 来听；
+     * 装不上、写成外文时返回 null，照旧走 X-ASR。
+     */
+    private fun senseText(samples: FloatArray): String? {
+        val text = try {
+            val r = senseAlone().run(samples)
+            senseWords(r).also { if (it.isNotEmpty()) cantonese.heard(r.cantonese) }
+        } catch (error: Exception) {
+            android.util.Log.w("CyIME-AsrFusion", "SenseVoice not available for Cantonese: ${error.message}"); null
+        }
+        val usable = text != null && !hasForeignScript(text)
+        if (!usable || !cantonese.speaking) makeRoom()
+        return text.takeIf { usable }
     }
 
     private fun senseWords(r: SenseVoiceCtc.Result): String {
@@ -421,20 +429,24 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
 
     /** 定稿线程上拿 SenseVoice；两个装不下时先放掉 X-ASR，要用时它会自己再装。 */
     private fun senseAlone(): SenseVoiceCtc {
+        // 后台正好在装同一份时等它，不再装第二份。
+        var waited = 0
+        while (senseVoiceCtc == null && waited < 4000 && synchronized(besideLock) { besideLoading == besideRound }) { Thread.sleep(50); waited += 50 }
         senseVoiceCtc?.let { return it }
         if (!roomForBeside()) { finalizer?.release(); finalizer = null }
-        val made = SenseVoiceCtc(checkNotNull(selection.secondDir), context = appContext, language = selection.recognitionLanguage)
+        // 和 [loadBeside] 一样不走 NPU：那份只给得出最像的语种，粤语多半认不出来。
+        val made = SenseVoiceCtc(checkNotNull(selection.secondDir))
         return synchronized(besideLock) {
             // 后台那份（[loadBeside]）抢先装好了就用它的。
             senseVoiceCtc?.also { made.close() } ?: made.also { senseVoiceCtc = it }
         }
     }
 
-    /** 不说粤语了：装不下两个的手机放掉 SenseVoice，让 X-ASR 回来。 */
+    /** 不说粤语了：装不下两个的手机（或者这会儿内存紧、X-ASR 已经让位的）放掉 SenseVoice，让 X-ASR 回来。 */
     private fun makeRoom() {
         val total = appContext.getSystemService(android.app.ActivityManager::class.java)
             ?.let { manager -> android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem } ?: 0L
-        if (!AsrMemoryPressure.sizedForBeside(total)) dropBeside()
+        if (!AsrMemoryPressure.sizedForBeside(total) || finalizer == null && !roomForBeside()) dropBeside()
     }
 
     /** 调度表里中文 SenseVoice > X-ASR 逐处融合实测更好。 */
@@ -565,6 +577,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     companion object {
         /** 说粤语的习惯跟人走，不跟引擎走：模型空闲放掉、重新装上以后还记得。只在内存里，不存盘。 */
         private val cantonese = CantoneseHabit()
+        /** 猜是粤语时，最长拿 10 秒的录音去试。 */
+        private const val PROBE_SAMPLES = 160_000
     }
     private fun requireFile(dir: File, name: String): String = File(dir, name).also {
         require(it.isFile && it.length() > 0) { "语音模型文件缺失：$name" }
