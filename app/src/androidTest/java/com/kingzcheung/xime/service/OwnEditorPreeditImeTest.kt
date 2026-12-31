@@ -146,7 +146,10 @@ class OwnEditorPreeditImeTest {
     @Test fun theSameKeysGiveTheSameTextInTheKeyboardsOwnField() {
         val typed = listOf(
             Triple("cyime_zhuyin", listOf("ㄋ", "ㄧ", "ˇ", "ㄏ", "ㄠ", "ˇ", "space", "ㄊ", "ㄚ", "space", "space"), 3),
+            // 「快打」：一口气按完，中间不等。回车、空格、退格要排在前面的键后面。
+            Triple("cyime_zhuyin", listOf("快打", "ㄋ", "ㄧ", "ˇ", "ㄏ", "ㄠ", "ˇ", "enter"), 2),
             Triple("korean", listOf("ㅎ", "ㅏ", "ㄴ", "delete", "ㄱ"), 1),
+            Triple("korean", listOf("快打", "ㅎ", "ㅏ", "ㄴ", "space", "ㄱ", "ㅏ", "delete", "ㅗ"), 3),
             Triple("wubi86", listOf("w", "q", "v", "b", "w", "q", "v", "b", "w", "space"), 4),
         )
         // 韩语要先在语言里打开，方案才会编出来。
@@ -158,9 +161,9 @@ class OwnEditorPreeditImeTest {
             com.kingzcheung.xime.settings.InputLanguage.KOREAN.id)).commit()
         val wrong = mutableListOf<String>()
         try {
-            withKeyboard(typed.map { it.first }) {
+            withKeyboard(typed.map { it.first }.distinct()) {
                 for ((schema, keys, least) in typed) {
-                    switchTo(schema)
+                    if (service.uiState.value.currentSchemaId != schema) switchTo(schema)
                     val inApp = typeInto(editor, keys)
                     onMain { service.openClipboardSearch() }
                     waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
@@ -184,7 +187,10 @@ class OwnEditorPreeditImeTest {
     private fun typeInto(field: EditText, keys: List<String>): String {
         onMain { field.setText("") }
         SystemClock.sleep(300)
-        for (key in keys) {
+        if (keys.first() == "快打") {
+            onMain { keys.drop(1).forEach { service.keyboardCallbacks!!.onKeyPress(it, false) } }
+            waitFor("快打处理完", 10_000) { !service.inputCommands.hasPendingCommands }
+        } else for (key in keys) {
             onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }
             waitFor("$key 处理完", 10_000) { !service.inputCommands.hasPendingCommands }
             SystemClock.sleep(250)
