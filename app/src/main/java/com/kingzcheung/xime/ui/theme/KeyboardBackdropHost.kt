@@ -78,6 +78,8 @@ internal data class SharedKeyboardBackdrop(
      * pixel of drag without recreating [SharedKeyboardBackdrop] or invalidating [LocalSharedKeyboardBackdrop].
      */
     val frameProvider: (() -> KeyboardBackdropFrame)? = null,
+    /** Path of the picture in [image]: tells one slide from the next; null when it is not a slide. */
+    val source: String? = null,
 ) {
     val currentFrame: KeyboardBackdropFrame get() = frameProvider?.invoke() ?: frame
 }
@@ -109,17 +111,29 @@ internal fun backdropCoverTop(cardTop: Float?, surfaceTop: Float?): Float? =
 internal fun motionRedrawIsolation(motion: KeyboardBackgroundMotion?): androidx.compose.ui.Modifier =
     if (motion == null) androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.graphicsLayer()
 
-/** 共用背景图放在本层 [offset] 处时，按动态背景当前的样子画；没开动态背景时原样。 */
-internal inline fun androidx.compose.ui.graphics.drawscope.DrawScope.withSharedBackdropMotion(
-    backdrop: SharedKeyboardBackdrop, offset: Offset, block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
-) {
-    val activeFrame = backdrop.currentFrame
-    withBackgroundMotion(backdrop.motion?.transform,
-        androidx.compose.ui.geometry.Rect(offset, androidx.compose.ui.geometry.Size(
-            activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat())), block)
+internal val LocalSharedKeyboardBackdrop = staticCompositionLocalOf<SharedKeyboardBackdrop?> { null }
+
+/** 玻璃键边缘折射用的那张图：只能取一张，轮播换图淡入过半之前折射旧图，过半以后折射新图。 */
+internal class GlassSlide(val backdrop: SharedKeyboardBackdrop, private val outgoing: Boolean) {
+    /** 只在画的阶段读。 */
+    fun pose(): BackgroundMotionTransform {
+        val motion = backdrop.motion ?: return BackgroundMotionTransform.Identity
+        val late = motion.slideFade < 1f && backdrop.source != motion.slideSource
+        return if (outgoing || late) motion.outgoingPose else motion.transform.dominant
+    }
 }
 
-internal val LocalSharedKeyboardBackdrop = staticCompositionLocalOf<SharedKeyboardBackdrop?> { null }
+@Composable
+internal fun SharedKeyboardBackdrop.duringSlide(): GlassSlide {
+    val layers = remember { SlideLayers<SharedKeyboardBackdrop>() }
+    layers.show(source, this)
+    val clock = motion
+    val early by remember(clock) { androidx.compose.runtime.derivedStateOf { clock != null && clock.slideFade < .5f } }
+    if (!early) layers.settled()
+    val old = layers.previous
+    return if (old != null) GlassSlide(old, outgoing = true) else GlassSlide(this, outgoing = false)
+}
+
 /** Opted into only by clipboard expansion; other theme/resize behavior is unchanged. */
 internal val LocalClipboardBackdropMotion = compositionLocalOf { false }
 
@@ -155,6 +169,7 @@ internal fun KeyboardBackdropHost(
     val composeView = LocalView.current
     val windowRoot = composeView.rootView
     // 轮播：共用背景也换成现在轮到的那张（钟是这里提供给子项的，所以直接用参数）。
+    PreloadNextSlide(motion, background, isDark, fallback, glass.enabled)
     @Suppress("NAME_SHADOWING") val background = background.withCurrentSlide(motion)
     val gif = rememberKeyboardGif(background, isDark, gifRunning)
     val backdropGlass = glass.forBackground(background)
@@ -216,6 +231,7 @@ internal fun KeyboardBackdropHost(
             windowToRoot = Offset.Zero,
             composeRoot = composeView,
             frameProvider = frameProvider,
+            source = pixels?.source,
         )
     } else null
     val positionModifier = if (enabled) {

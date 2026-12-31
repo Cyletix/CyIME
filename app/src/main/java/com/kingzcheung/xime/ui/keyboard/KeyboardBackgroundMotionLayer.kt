@@ -9,7 +9,9 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -22,12 +24,15 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import com.kingzcheung.xime.ui.theme.BackgroundImageSlot
 import com.kingzcheung.xime.ui.theme.BackgroundMotionPath
 import com.kingzcheung.xime.ui.theme.KeyboardBackgroundMotion
 import com.kingzcheung.xime.ui.theme.LocalGlassTopFeather
+import com.kingzcheung.xime.ui.theme.LocalKeyboardBackdropBottomExtensionDp
 import com.kingzcheung.xime.ui.theme.liveWindowPosition
 import com.kingzcheung.xime.ui.theme.maskTopFeather
 
@@ -53,6 +58,8 @@ internal fun BoxScope.KeyboardBackgroundMotionLayer(
     val windowLoc = remember { IntArray(2) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     val featherActive = feather?.top?.value != null
+    // 图往下接着铺到导航条底（keyboardBackgroundBelowCard），缩放要绕着整张图的中心：只绕键盘这一截的中心，放大时接缝上下错开。
+    val stripPx = with(LocalDensity.current) { LocalKeyboardBackdropBottomExtensionDp.current.toPx() }.coerceAtLeast(0f)
     Box(
         Modifier.matchParentSize()
             .bleedBottomOut(bleedPx)
@@ -74,19 +81,32 @@ internal fun BoxScope.KeyboardBackgroundMotionLayer(
                 }
             }
     ) {
+        // 换图时旧图垫在下面，新图在自己的一层里淡入；淡完旧图就丢掉。两层各用各的样子：轮播换图时旧图停在走到头的
+        // 地方，不跟着新图回到开头（#1417）；换主题等别的换图照旧一起动。
+        // 始终保留底层节点在绘制阶段读 previousDraw：SideEffect 同步置 previousDraw 与 fade=0f 时，
+        // 当帧即可画出旧图，不再出现「新图 alpha=0 且旧图节点尚未入树」的整帧空白闪白。
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer {
-                    val t = motion.transform
-                    applyMotionPose(t, slot.frame() ?: Rect(Offset.Zero, size))
+                    val pose = if (motion.slideFade < 1f) motion.outgoingPose else motion.transform
+                    applyMotionPose(pose, slot.previousFrame() ?: Rect(0f, 0f, size.width, size.height + stripPx))
                 }
-        ) {
-            // 换图时旧图垫在下面，新图在自己的一层里淡入；淡完旧图就丢掉。
-            // 始终保留底层节点在绘制阶段读 previousDraw：SideEffect 同步置 previousDraw 与 fade=0f 时，
-            // 当帧即可画出旧图，不再出现「新图 alpha=0 且旧图节点尚未入树」的整帧空白闪白。
-            Box(Modifier.fillMaxSize().drawBehind { slot.previousDraw?.invoke(this) })
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = slot.fade.floatValue }.drawBehind { slot.draw?.invoke(this) })
-        }
+                .drawBehind { slot.previousDraw?.invoke(this) }
+        )
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    // 新图还没到手（没赶上换图）：旧图接着停住，不套新图的样子。
+                    val waiting = motion.slideFade < 1f && slot.key != motion.slideSource
+                    applyMotionPose(if (waiting) motion.outgoingPose else motion.transform, slot.frame() ?: Rect(0f, 0f, size.width, size.height + stripPx))
+                    alpha = when {
+                        slot.previousDraw == null -> 1f
+                        motion.slideFade < 1f -> motion.slideFade
+                        else -> slot.fade.floatValue
+                    }
+                }
+                .drawBehind { slot.draw?.invoke(this) }
+        )
         // 放大、缩小走到头后渐变回起点：起点的样子在这一层淡入（平时不透明度 0，渲染线程直接跳过不画）。
         Box(
             Modifier.fillMaxSize()
@@ -94,14 +114,21 @@ internal fun BoxScope.KeyboardBackgroundMotionLayer(
                     val t = motion.transform
                     val pose = t.fadeTo
                     alpha = if (pose == null) 0f else t.fadeAlpha.coerceIn(0f, 1f)
-                    applyMotionPose(pose ?: t, slot.frame() ?: Rect(Offset.Zero, size))
+                    applyMotionPose(pose ?: t, slot.frame() ?: Rect(0f, 0f, size.width, size.height + stripPx))
                 }
                 .drawBehind { slot.draw?.invoke(this) }
         )
     }
     val fadeToken = slot.fadeToken
+    val clock by rememberUpdatedState(motion)
     LaunchedEffect(fadeToken) {
         if (slot.previousDraw == null) return@LaunchedEffect
+        if (clock.slideFade < 1f) {
+            // 轮播换图：淡入跟着共用的钟走，和导航条、两侧留空同一帧；钟停住（面板盖住、收起键盘）时也一起停。
+            slot.fade.floatValue = 1f
+            snapshotFlow { clock.slideFade }.first { it >= 1f }
+        }
+        if (slot.fade.floatValue >= 1f) { slot.previousDraw = null; return@LaunchedEffect }
         val start = withFrameMillis { it }
         while (true) {
             delay(BackgroundMotionPath.FRAME_INTERVAL_MS - 10)
@@ -126,5 +153,5 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.applyMotionPose(
     )
 }
 
-/** 轮播换图的淡入时长。 */
+/** 换主题等不跟着轮播的钟换图时的淡入时长。 */
 private const val SLIDE_FADE_MS = 800f

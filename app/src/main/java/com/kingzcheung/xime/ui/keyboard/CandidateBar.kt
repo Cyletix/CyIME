@@ -11,7 +11,8 @@ import com.kingzcheung.xime.ui.theme.visualMaterial
 import com.kingzcheung.xime.ui.theme.drawUnderTopFeather
 import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 import com.kingzcheung.xime.ui.theme.liveWindowPosition
-import com.kingzcheung.xime.ui.theme.withSharedBackdropMotion
+import com.kingzcheung.xime.ui.theme.drawSlides
+import com.kingzcheung.xime.ui.theme.withBackgroundMotion
 
 import com.kingzcheung.xime.service.PredictionManager
 import android.annotation.SuppressLint
@@ -2376,6 +2377,19 @@ private fun Modifier.glassStripBoost(alpha: Float): Modifier {
         onDispose { backdrop.reportSurfaceTop(surfaceKey, null) }
     }
     if (fallback == null) return this
+    val backdropImage = backdrop?.image
+    val drawBackdrop: com.kingzcheung.xime.ui.theme.SlideDraw? = if (backdrop == null || backdropImage == null) null else ({ transform ->
+        val activeFrame = backdrop.currentFrame
+        val offset = activeFrame.offsetIn(origin)
+        withBackgroundMotion(transform, androidx.compose.ui.geometry.Rect(offset, androidx.compose.ui.geometry.Size(
+            activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))) {
+            translate(offset.x, offset.y) {
+                drawImage(backdropImage, dstSize = activeFrame.size, alpha = alpha,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+            }
+        }
+    })
+    val layers = com.kingzcheung.xime.ui.theme.rememberSlideLayers(backdrop?.source, drawBackdrop)
     return onGloballyPositioned {
         origin = if (useRoot) it.positionInRoot() else it.positionInWindow()
         backdrop?.reportSurfaceTop?.invoke(surfaceKey, origin.y)
@@ -2394,12 +2408,7 @@ private fun Modifier.glassStripBoost(alpha: Float): Modifier {
                 }
                 clipRect {
                     // 动态背景：和键盘本体同一个样子动。
-                    withSharedBackdropMotion(backdrop, offset) {
-                        translate(offset.x, offset.y) {
-                            drawImage(image, dstSize = activeFrame.size, alpha = alpha,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
-                        }
-                    }
+                    drawSlides(layers, backdrop.motion)
                 }
             }
         }

@@ -91,11 +91,17 @@ internal object BackgroundMotionPath {
     /** 放大、缩小走到头后渐变回起点的时长，和轮播换图的淡入一样长。 */
     const val RETURN_FADE_MS = 800L
 
-    /** 一圈多长：走完回到开头的样子。轮播在每圈结束时换下一张。 */
-    fun cycleMs(effect: BackgroundMotionEffect, shotMs: Long): Long {
+    /** 轮播换图时新图淡入多久。 */
+    const val SLIDE_FADE_MS = 800L
+
+    /**
+     * 一圈多长：走完回到开头的样子。轮播在每圈结束时换下一张。
+     * [slides]：在轮播。放大、缩小走到头就直接淡入下一张，不先渐变回自己的起点（#1417：旧图先恢复原图大小再换，像跳了两次）。
+     */
+    fun cycleMs(effect: BackgroundMotionEffect, shotMs: Long, slides: Boolean = false): Long {
         val shot = shotMs.coerceAtLeast(1L)
         return when (effect) {
-            BackgroundMotionEffect.ZOOM_IN, BackgroundMotionEffect.ZOOM_OUT -> shot + RETURN_FADE_MS
+            BackgroundMotionEffect.ZOOM_IN, BackgroundMotionEffect.ZOOM_OUT -> if (slides) shot else shot + RETURN_FADE_MS
             BackgroundMotionEffect.PAN -> 2 * shot
             BackgroundMotionEffect.CYCLE -> 3 * shot
         }
@@ -103,14 +109,29 @@ internal object BackgroundMotionPath {
 
     /** 轮播到第几张（[count] 张，少于 2 张时总是 0）。 */
     fun slideIndex(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long, count: Int): Int =
-        if (count < 2) 0 else ((elapsedMs.coerceAtLeast(0L) / cycleMs(effect, shotMs)) % count).toInt()
+        if (count < 2) 0 else ((elapsedMs.coerceAtLeast(0L) / cycleMs(effect, shotMs, slides = true)) % count).toInt()
 
-    fun at(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long): BackgroundMotionTransform {
+    /** 轮播时新图淡入到几成（0～1）：每圈开头 [SLIDE_FADE_MS] 里从 0 到 1；第一张图不淡入。 */
+    fun slideFade(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long): Float {
+        val elapsed = elapsedMs.coerceAtLeast(0L)
+        val cycle = cycleMs(effect, shotMs, slides = true)
+        val t = elapsed % cycle
+        return if (elapsed < cycle || t >= SLIDE_FADE_MS) 1f else ease(t, SLIDE_FADE_MS)
+    }
+
+    /** 轮播里一张图走到头的样子：下一张淡入时它停在这里。 */
+    fun endPose(effect: BackgroundMotionEffect): BackgroundMotionTransform = when (effect) {
+        BackgroundMotionEffect.ZOOM_IN -> BackgroundMotionTransform(MAX_SCALE, 0f, 0f)
+        BackgroundMotionEffect.ZOOM_OUT, BackgroundMotionEffect.CYCLE -> BackgroundMotionTransform.Identity
+        BackgroundMotionEffect.PAN -> BackgroundMotionTransform(MAX_SCALE, -MAX_SHIFT, 0f)
+    }
+
+    fun at(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long, slides: Boolean = false): BackgroundMotionTransform {
         val shot = shotMs.coerceAtLeast(1L)
         val elapsed = elapsedMs.coerceAtLeast(0L)
         return when (effect) {
-            BackgroundMotionEffect.ZOOM_IN -> zoom(elapsed, shot, from = 1f, to = MAX_SCALE)
-            BackgroundMotionEffect.ZOOM_OUT -> zoom(elapsed, shot, from = MAX_SCALE, to = 1f)
+            BackgroundMotionEffect.ZOOM_IN -> zoom(elapsed, shot, from = 1f, to = MAX_SCALE, slides)
+            BackgroundMotionEffect.ZOOM_OUT -> zoom(elapsed, shot, from = MAX_SCALE, to = 1f, slides)
             BackgroundMotionEffect.PAN -> {
                 val t = elapsed % (2 * shot)
                 val x = if (t < shot) lerp(-MAX_SHIFT, MAX_SHIFT, ease(t, shot))
@@ -132,13 +153,14 @@ internal object BackgroundMotionPath {
      * 现在走到 [elapsedMs]，下一帧隔多久出（[FRAME_INTERVAL_MS] 的整数倍）。[widthPx]、[heightPx] 是背景框的像素大小，
      * 宁大勿小。渐变回起点那一段每帧透明度都在变，照旧每 [FRAME_INTERVAL_MS] 一帧。
      */
-    fun nextFrameIntervalMs(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long, widthPx: Float, heightPx: Float): Long {
-        val now = at(effect, elapsedMs, shotMs)
-        if (now.fadeTo != null) return FRAME_INTERVAL_MS
+    fun nextFrameIntervalMs(effect: BackgroundMotionEffect, elapsedMs: Long, shotMs: Long, widthPx: Float, heightPx: Float,
+        slides: Boolean = false): Long {
+        val now = at(effect, elapsedMs, shotMs, slides)
+        if (now.fadeTo != null || (slides && slideFade(effect, elapsedMs, shotMs) < 1f)) return FRAME_INTERVAL_MS
         var interval = FRAME_INTERVAL_MS
         var next = 2 * FRAME_INTERVAL_MS
         while (next <= MAX_FRAME_INTERVAL_MS) {
-            val then = at(effect, elapsedMs + next, shotMs)
+            val then = at(effect, elapsedMs + next, shotMs, slides)
             if (then.fadeTo != null || maxCornerShiftPx(now, then, widthPx, heightPx) > MAX_STEP_PX) break
             interval = next
             next += FRAME_INTERVAL_MS
@@ -153,7 +175,8 @@ internal object BackgroundMotionPath {
             ds * heightPx / 2f + kotlin.math.abs(b.shiftY - a.shiftY) * heightPx)
     }
 
-    private fun zoom(elapsed: Long, shot: Long, from: Float, to: Float): BackgroundMotionTransform {
+    private fun zoom(elapsed: Long, shot: Long, from: Float, to: Float, slides: Boolean): BackgroundMotionTransform {
+        if (slides) return BackgroundMotionTransform(lerp(from, to, ease(elapsed % shot, shot)), 0f, 0f)
         val t = elapsed % (shot + RETURN_FADE_MS)
         if (t < shot) return BackgroundMotionTransform(lerp(from, to, ease(t, shot)), 0f, 0f)
         // 走到头：停在终点，起点的样子在上面淡入；这一圈结束时正好盖满，下一圈从起点接着走，看不出接缝。
@@ -196,9 +219,27 @@ internal class KeyboardBackgroundMotion(
     private val elapsed = mutableLongStateOf(0L)
 
     private val slide = mutableIntStateOf(0)
+    private val sliding = slides.size >= 2
 
     /** 现在轮到的那张图（themes/…）；不轮播时 null。每圈才变一次，在组合里读也只在换图时重组。 */
     val slideSource: String? get() = if (slides.size < 2) null else slides[slide.intValue.coerceIn(0, slides.size - 1)]
+
+    /** 接下来要换上的那张；不轮播时 null。 */
+    val nextSlideSource: String? get() = if (!sliding) null else slides[(slide.intValue + 1) % slides.size]
+
+    /**
+     * 已经解好、随时能换上的那张（[PreloadNextSlide] 写）；null 表示不等。走到换图那一刻下一张还没好，旧图停在走到头的
+     * 样子等一会儿，最多 [MAX_SLIDE_WAIT_MS]：各处拿到新图有先有后，会一块先换、一块后换（#1417）。
+     */
+    internal var readySlide: String? = null
+    internal var waitsForSlides: Boolean = false
+    private var waitedMs = 0L
+
+    /** 新图淡入到几成（1 = 没在换图）。所有画背景图的地方读同一个数，键盘本体、导航条、两侧留空一起换。 */
+    val slideFade: Float get() = if (!sliding) 1f else BackgroundMotionPath.slideFade(effect, elapsed.longValue, shotMs)
+
+    /** 换图时旧图停住的样子。 */
+    val outgoingPose: BackgroundMotionTransform = BackgroundMotionPath.endPose(effect)
 
     /** 这张轮播图调过的摆放；没调过 null。 */
     internal fun placementOf(src: String): ThemeImagePlacement? = placements[src]?.let(ThemeImagePlacement::decode)
@@ -207,21 +248,33 @@ internal class KeyboardBackgroundMotion(
     var covered by mutableStateOf(false)
 
     /** 只在画的阶段读（graphicsLayer 块或 draw 块），不引起重组。 */
-    val transform: BackgroundMotionTransform get() = BackgroundMotionPath.at(effect, elapsed.longValue, shotMs)
+    val transform: BackgroundMotionTransform get() = BackgroundMotionPath.at(effect, elapsed.longValue, shotMs, sliding)
 
     /** 下一帧隔多久出，见 [BackgroundMotionPath.nextFrameIntervalMs]。 */
     internal fun nextFrameIntervalMs(widthPx: Float, heightPx: Float): Long =
-        BackgroundMotionPath.nextFrameIntervalMs(effect, elapsed.longValue, shotMs, widthPx, heightPx)
+        BackgroundMotionPath.nextFrameIntervalMs(effect, elapsed.longValue, shotMs, widthPx, heightPx, sliding)
 
     /** [maxStepMs]：一步最多走多久，主线程卡了一下之后不一步跳过去；帧隔得长时由钟按帧距放宽。 */
     internal fun advance(ms: Long, maxStepMs: Long = MAX_STEP_MS) {
-        elapsed.longValue += ms.coerceIn(0L, maxStepMs)
+        val step = ms.coerceIn(0L, maxStepMs)
+        var next = elapsed.longValue + step
+        if (sliding) {
+            val cycle = BackgroundMotionPath.cycleMs(effect, shotMs, slides = true)
+            val change = (elapsed.longValue / cycle + 1) * cycle
+            if (next >= change) {
+                val ready = !waitsForSlides || readySlide == nextSlideSource || waitedMs >= MAX_SLIDE_WAIT_MS
+                // 换图从淡入的开头走起：换图前帧隔得长，照实走会一下子淡到一半。
+                if (ready) { next = change; waitedMs = 0L } else { next = change - 1; waitedMs += step }
+            }
+        }
+        if (next != elapsed.longValue) elapsed.longValue = next
         // 只在换图时写，读 slideSource 的地方每圈重组一次。
         val index = BackgroundMotionPath.slideIndex(effect, elapsed.longValue, shotMs, slides.size)
         if (index != slide.intValue) slide.intValue = index
     }
 
     internal companion object {
+        const val MAX_SLIDE_WAIT_MS = 5_000L
         /** 主线程卡了一下之后不一步跳过去：每 50 ms 一帧时最多走 100 ms。 */
         const val MAX_STEP_MS = 100L
         /** 比预定帧距多出这么多以内照实走（等垂直同步、主线程稍忙）。 */
@@ -243,15 +296,20 @@ class BackgroundImageSlot {
         private set
     /** 换图（轮播、换主题、重新渲染）时旧图留着淡出，[fade] 从 0 升到 1 时新图盖上来；见 KeyboardBackgroundMotionLayer。 */
     var previousDraw: (DrawScope.() -> Unit)? by mutableStateOf(null)
+    /** 旧图自己的框：玻璃下每张图的框随摆放不同，旧图要绕着自己的中心停住。 */
+    var previousFrame: (() -> Rect?) by mutableStateOf({ null })
+        private set
     val fade = mutableFloatStateOf(1f)
     var fadeToken by mutableIntStateOf(0)
         private set
-    private var key: Any? = null
+    var key: Any? by mutableStateOf(null)
+        private set
 
     /** [key] 是这张图的逻辑身份（优先图片来源路径）：同一张图重排或按新高度重画时不淡入淡出，避免松手闪白。 */
     fun update(key: Any?, frame: () -> Rect?, draw: (DrawScope.() -> Unit)?) {
         if (key != null && this.key != null && key != this.key && this.draw != null) {
             previousDraw = this.draw
+            previousFrame = this.frame
             fade.floatValue = 0f
             fadeToken++
         }
@@ -260,6 +318,79 @@ class BackgroundImageSlot {
         this.draw = draw
     }
 }
+
+/**
+ * 不在单独一层里的背景（导航条、两侧留空、玻璃共用背景）换图时留着旧的那张：[show] 每次组合时告诉它现在画的是哪张
+ * （[key] 是图片来源，解出来的那张，不是要换成的那张），换了就把原来的留作 [previous]，由 [drawSlides] 垫在新图下面。
+ */
+internal class SlideLayers<T : Any> {
+    private var key: Any? = null
+    var current: T? = null
+        private set
+    var previous: T? = null
+        private set
+
+    fun show(key: Any?, value: T?) {
+        if (key != this.key) {
+            previous = current.takeIf { key != null && this.key != null }
+            this.key = key
+        }
+        current = value
+    }
+
+    fun shows(source: String?): Boolean = key == source
+
+    /** 换完了，不再抓着旧图。 */
+    fun settled() { previous = null }
+}
+
+/** 按给它的样子（动态背景的位置；null 为原样）画一张图。 */
+internal typealias SlideDraw = DrawScope.(BackgroundMotionTransform?) -> Unit
+
+@Composable
+internal fun rememberSlideLayers(key: Any?, draw: SlideDraw?): SlideLayers<SlideDraw> =
+    remember { SlideLayers<SlideDraw>() }.also { it.show(key, draw) }
+
+/** 平时画现在这张；轮播换图时旧图停在走到头的样子，新图按共用的钟淡入，和键盘本体同一帧开始、同一帧结束。 */
+internal fun DrawScope.drawSlides(layers: SlideLayers<SlideDraw>, motion: KeyboardBackgroundMotion?) {
+    val current = layers.current ?: return
+    val fade = motion?.slideFade ?: 1f
+    if (motion == null || fade >= 1f) { layers.settled(); current(motion?.transform); return }
+    // 这一处的新图还没到手：旧图接着停住，不套新图的样子。
+    if (!layers.shows(motion.slideSource)) { current(motion.outgoingPose); return }
+    val old = layers.previous
+    if (old == null) { current(motion.transform); return }
+    old(motion.outgoingPose)
+    if (fade <= 0f) return
+    val paint = androidx.compose.ui.graphics.Paint().apply { alpha = fade }
+    drawContext.canvas.saveLayer(Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
+    try { current(motion.transform) } finally { drawContext.canvas.restore() }
+}
+
+/** 下一张轮播图提前解好放进各处共用的缓存，换图那一刻每一处都当场拿得到。[glass]：毛玻璃开着，用的是另一份缓存。 */
+@Composable
+internal fun PreloadNextSlide(motion: KeyboardBackgroundMotion?, background: BackgroundConfig?, isDark: Boolean,
+    fallback: androidx.compose.ui.graphics.Color, glass: Boolean) {
+    val next = motion?.nextSlideSource ?: return
+    val context = LocalContext.current
+    LaunchedEffect(motion, next, background, isDark, fallback, glass) {
+        motion.waitsForSlides = true
+        motion.readySlide = null
+        // 键盘刚弹出、刚换完图时让一让。
+        delay(PRELOAD_DELAY_MS)
+        try {
+            val slide = background.withSlide(next, motion.placementOf(next))
+            if (glass) preloadFrostedImage(context, slide, isDark, fallback) else preloadThemeImage(context, next)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 读不出的图照原来的办法处理（露主题底色），不挡着往下轮。
+        }
+        motion.readySlide = next
+    }
+}
+
+private const val PRELOAD_DELAY_MS = 1_500L
 
 /**
  * 轮播：「我的图片」换成现在轮到的那张（第一张是主图，按调整页的摆放；其余按各自调过的摆放，没调过铺满居中）。

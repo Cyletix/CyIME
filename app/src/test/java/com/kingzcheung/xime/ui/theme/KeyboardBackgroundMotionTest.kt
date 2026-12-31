@@ -160,22 +160,84 @@ class KeyboardBackgroundMotionTest {
     @Test fun slidesChangeOncePerCycleAtItsStartingPose() {
         val shot = BackgroundMotionSpeed.NORMAL.shotMs
         for (effect in BackgroundMotionEffect.entries) {
-            val cycle = BackgroundMotionPath.cycleMs(effect, shot)
+            val cycle = BackgroundMotionPath.cycleMs(effect, shot, slides = true)
             assertEquals(0, BackgroundMotionPath.slideIndex(effect, cycle - 1, shot, 3))
             assertEquals(1, BackgroundMotionPath.slideIndex(effect, cycle, shot, 3))
             assertEquals(2, BackgroundMotionPath.slideIndex(effect, 2 * cycle, shot, 3))
             assertEquals("走完一轮回到第一张", 0, BackgroundMotionPath.slideIndex(effect, 3 * cycle, shot, 3))
             assertEquals("一张图不轮播", 0, BackgroundMotionPath.slideIndex(effect, 5 * cycle, shot, 1))
-            // 换图那一刻正好回到这一圈开头的样子，新图从头开始动。
-            assertEquals(BackgroundMotionPath.at(effect, 0, shot), BackgroundMotionPath.at(effect, cycle, shot))
+            // 新图从头开始动，旧图停在走到头的样子。
+            assertEquals(BackgroundMotionPath.at(effect, 0, shot, slides = true), BackgroundMotionPath.at(effect, cycle, shot, slides = true))
+            val end = BackgroundMotionPath.at(effect, cycle - 1, shot, slides = true)
+            val held = BackgroundMotionPath.endPose(effect)
+            assertEquals("$effect 旧图停住的样子就是走到头的样子", end.scale, held.scale, 1e-4f)
+            assertEquals("$effect 旧图停住的样子就是走到头的样子", end.shiftX, held.shiftX, 1e-4f)
         }
+    }
+
+    /** #1417：轮播时旧图不先渐变回自己的起点，走到头直接换下一张。 */
+    @Test fun slidesNeverFadeBackToTheirOwnStart() {
+        val shot = BackgroundMotionSpeed.FAST.shotMs
+        for (effect in BackgroundMotionEffect.entries) (0L..7 * shot step frameMs).forEach {
+            assertEquals("$effect $it", null, BackgroundMotionPath.at(effect, it, shot, slides = true).fadeTo)
+        }
+    }
+
+    @Test fun theNextSlideFadesInFromNothingOnTheSharedClock() {
+        val shot = BackgroundMotionSpeed.FAST.shotMs
+        for (effect in BackgroundMotionEffect.entries) {
+            val cycle = BackgroundMotionPath.cycleMs(effect, shot, slides = true)
+            assertEquals("第一张不淡入", 1f, BackgroundMotionPath.slideFade(effect, 0, shot), 0f)
+            assertEquals("换图前", 1f, BackgroundMotionPath.slideFade(effect, cycle - 1, shot), 0f)
+            assertEquals("换图那一刻", 0f, BackgroundMotionPath.slideFade(effect, cycle, shot), 0f)
+            assertEquals("淡完", 1f, BackgroundMotionPath.slideFade(effect, cycle + BackgroundMotionPath.SLIDE_FADE_MS, shot), 0f)
+            assertEquals("淡入时每 50 ms 一帧", frameMs,
+                BackgroundMotionPath.nextFrameIntervalMs(effect, cycle, shot, 1080f, 1080f, slides = true))
+        }
+    }
+
+    /** 换图前一帧可能隔了 0.4 秒：换图照样从淡入的开头走起。 */
+    @Test fun aLongFrameStillStartsTheFadeAtItsBeginning() {
+        val motion = KeyboardBackgroundMotion(BackgroundMotionEffect.ZOOM_IN, 1_000L, listOf("a", "b"))
+        motion.advance(900, maxStepMs = 900)
+        motion.advance(400, maxStepMs = 400)
+        assertEquals("b", motion.slideSource)
+        assertEquals(0f, motion.slideFade, 0f)
+    }
+
+    @Test fun theClockWaitsForTheNextSlideButNotForever() {
+        val motion = KeyboardBackgroundMotion(BackgroundMotionEffect.ZOOM_IN, 1_000L, listOf("a", "b", "c"))
+        motion.waitsForSlides = true
+        repeat(40) { motion.advance(50) }
+        assertEquals("下一张没解好，旧图等着", "a", motion.slideSource)
+        assertEquals("停在走到头的样子", motion.outgoingPose.scale, motion.transform.scale, 1e-4f)
+        motion.readySlide = "b"
+        motion.advance(50)
+        assertEquals("b", motion.slideSource)
+        motion.readySlide = null
+        repeat(20 + (KeyboardBackgroundMotion.MAX_SLIDE_WAIT_MS / 50).toInt() + 2) { motion.advance(50) }
+        assertEquals("读不出的图不能把轮播卡死", "c", motion.slideSource)
+    }
+
+    @Test fun surfacesKeepTheOldSlideOnlyWhileItChanges() {
+        val layers = SlideLayers<String>()
+        layers.show("a", "A"); layers.show("a", "A2")
+        assertEquals("同一张图重画不算换", null, layers.previous)
+        layers.show("b", "B")
+        assertEquals("A2", layers.previous)
+        assertEquals("B", layers.current)
+        assertTrue(layers.shows("b"))
+        layers.settled()
+        assertEquals("换完不再抓着旧图", null, layers.previous)
+        layers.show(null, null); layers.show("c", "C")
+        assertEquals("中间没有图就没有旧图可垫", null, layers.previous)
     }
 
     @Test fun slideSourceFollowsTheClock() {
         val shot = BackgroundMotionSpeed.FAST.shotMs
         val motion = KeyboardBackgroundMotion(BackgroundMotionEffect.PAN, shot, listOf("themes/a.jpg", "themes/b.jpg"))
         assertEquals("themes/a.jpg", motion.slideSource)
-        repeat((BackgroundMotionPath.cycleMs(BackgroundMotionEffect.PAN, shot) / BackgroundMotionPath.FRAME_INTERVAL_MS).toInt()) {
+        repeat((BackgroundMotionPath.cycleMs(BackgroundMotionEffect.PAN, shot, slides = true) / BackgroundMotionPath.FRAME_INTERVAL_MS).toInt()) {
             motion.advance(BackgroundMotionPath.FRAME_INTERVAL_MS)
         }
         assertEquals("themes/b.jpg", motion.slideSource)
