@@ -2,7 +2,7 @@
  "cases": "life-cases.tsv",
  "half": "tune",
  "shards": 2,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "schemas": "t9_pinyin",
  "list": 5,
  "runs": [
   {
@@ -14,5 +14,6 @@
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
   }
- ]
+ ],
+ "dump": true
 }
