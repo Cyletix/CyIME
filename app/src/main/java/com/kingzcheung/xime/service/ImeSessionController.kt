@@ -1060,7 +1060,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 options = def.options,
                 states = def.states,
                 abbrev = def.abbrev,
-                currentIndex = index
+                currentIndex = index,
+                reset = def.reset,
+                schemaId = schemaId
             )
         }
         val widthSwitch = com.kingzcheung.xime.viewmodel.SchemaSwitchUiState(
@@ -1270,6 +1272,26 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (service.editorInputPolicy.scoped && name == "ascii_mode") return
         if (RimeEngine.isInitialized()) {
             service.rimeEngine.setUserConfigBool("var/option/$name", value)
+        }
+    }
+
+    /**
+     * 换到自己有简繁开关的方案（粤拼、简入繁出五笔）时，把用户上次选的简繁写回：librime 换方案会按方案写的 reset 复位，
+     * 以前切走再切回变回默认的字，到下次换输入框才又变回来。没选过的不动。
+     */
+    internal fun restoreOwnScript(schemaId: String) {
+        val scheme = com.kingzcheung.xime.settings.InputProfiles.describe(schemaId).scheme
+        for (def in SchemaManager.getSchemaSwitches(service, schemaId)) {
+            val shown = com.kingzcheung.xime.viewmodel.SchemaSwitchUiState(def.name, def.options, def.states)
+            if (com.kingzcheung.xime.keyboard.ownScriptSwitch(listOf(shown), scheme, schemaId) == null) continue
+            if (def.name.isNotEmpty()) {
+                val key = "var/option/${def.name}"
+                if (service.rimeEngine.getUserConfigString(key) != null)
+                    service.rimeEngine.setOption(def.name, service.rimeEngine.getUserConfigBool(key))
+            } else {
+                val chosen = def.options.indexOfFirst { service.rimeEngine.getUserConfigBool("var/option/$it") }
+                if (chosen >= 0) def.options.forEachIndexed { i, option -> service.rimeEngine.setOption(option, i == chosen) }
+            }
         }
     }
 

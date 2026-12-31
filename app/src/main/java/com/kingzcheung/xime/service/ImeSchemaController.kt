@@ -167,6 +167,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 }
                 return false
             }
+            service.sessionController.restoreOwnScript(targetSchema)
         }
         val targetAscii = englishTarget?.asciiMode == true
         if (service.rimeEngine.isAsciiMode() != targetAscii && !service.rimeEngine.toggleAsciiMode()) {
@@ -935,6 +936,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 }
                 // 英文是独立入口；选中中文/日语方案必须退出此前遗留的 ASCII 模式。
                 service.rimeEngine.setOption("ascii_mode", false)
+                service.sessionController.restoreOwnScript(schemaId)
                 service.editorInputPolicy.choose(false, schemaId)
                 service.sessionController.persistSchemaOption("ascii_mode", false)
                 // 同 switchInputMethod：长按语言列表从英文选别的语言时，名字和退出英文同一帧换上，不闪旧方案名。
