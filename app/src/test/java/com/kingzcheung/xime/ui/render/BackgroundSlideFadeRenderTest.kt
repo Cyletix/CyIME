@@ -103,8 +103,10 @@ class BackgroundSlideFadeRenderTest {
                 KeyboardBackdropHost(enabled = glass, background = background, isDark = false, fallback = fallback,
                     glass = config, backdropHeight = (CARD + STRIP).dp, modifier = Modifier.fillMaxSize(), motion = motion) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        Box(Modifier.fillMaxWidth().height(CARD.dp).keyboardBackgroundBesideCard(background, false, fallback,
-                            card = { card }, frostedGlass = config)) {
+                        Box(Modifier.fillMaxWidth().height(CARD.dp)) {
+                            // 两侧单独一块，垫在键盘下面，和服务里一样（它只画背景，不画里面的内容）。
+                            Box(Modifier.fillMaxSize().keyboardBackgroundBesideCard(background, false, fallback,
+                                card = { card }, frostedGlass = config))
                             val clock = LocalKeyboardBackgroundMotion.current!!
                             val slot = remember { BackgroundImageSlot() }
                             Box(Modifier.align(Alignment.Center).width(300.dp).height(CARD.dp)
