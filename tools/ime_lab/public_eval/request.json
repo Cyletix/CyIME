@@ -110,6 +110,8 @@
     "CYIME_EDITS_WEIGHED": "1500",
     "CYIME_EDITS_SPAN": "16",
     "CYIME_EDITS_READ": "90",
+    "CYIME_EDITS_WORDMOST": "1",
+    "CYIME_EDITS_PREFIXES": "64",
     "CYIME_EDITS_OFFER": "0",
     "CYIME_EDITS_THOROUGH": "1"
    }
@@ -125,11 +127,19 @@
     "CYIME_EDITS_WEIGHED": "1500",
     "CYIME_EDITS_SPAN": "16",
     "CYIME_EDITS_READ": "90",
+    "CYIME_EDITS_WORDMOST": "1",
+    "CYIME_EDITS_PREFIXES": "64",
+    "CYIME_EDITS_OFFER_MARGIN": "4",
+    "CYIME_EDITS_NEAR": "16",
+    "CYIME_EDITS_FAR": "26",
+    "CYIME_EDITS_LINES": "12",
+    "CYIME_EDITS_TRIED": "24",
+    "CYIME_EDITS_DETOUR": "7",
     "CYIME_EDITS_OFFER": "7"
    }
   },
   {
-   "tag": "o7b",
+   "tag": "o7w",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
@@ -139,15 +149,19 @@
     "CYIME_EDITS_WEIGHED": "1500",
     "CYIME_EDITS_SPAN": "16",
     "CYIME_EDITS_READ": "90",
-    "CYIME_EDITS_LINES": "20",
+    "CYIME_EDITS_WORDMOST": "1",
+    "CYIME_EDITS_PREFIXES": "64",
+    "CYIME_EDITS_OFFER_MARGIN": "4",
     "CYIME_EDITS_NEAR": "16",
     "CYIME_EDITS_FAR": "26",
+    "CYIME_EDITS_LINES": "20",
     "CYIME_EDITS_TRIED": "40",
+    "CYIME_EDITS_DETOUR": "10",
     "CYIME_EDITS_OFFER": "7"
    }
   },
   {
-   "tag": "o11b",
+   "tag": "o10",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
@@ -157,11 +171,15 @@
     "CYIME_EDITS_WEIGHED": "1500",
     "CYIME_EDITS_SPAN": "16",
     "CYIME_EDITS_READ": "90",
-    "CYIME_EDITS_LINES": "20",
+    "CYIME_EDITS_WORDMOST": "1",
+    "CYIME_EDITS_PREFIXES": "64",
+    "CYIME_EDITS_OFFER_MARGIN": "4",
     "CYIME_EDITS_NEAR": "16",
     "CYIME_EDITS_FAR": "26",
-    "CYIME_EDITS_TRIED": "40",
-    "CYIME_EDITS_OFFER": "11"
+    "CYIME_EDITS_LINES": "12",
+    "CYIME_EDITS_TRIED": "24",
+    "CYIME_EDITS_DETOUR": "7",
+    "CYIME_EDITS_OFFER": "10"
    }
   }
  ]
