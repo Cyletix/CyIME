@@ -3,6 +3,7 @@ package com.kingzcheung.xime.ui.settings
 import com.kingzcheung.xime.settings.InputLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 关掉语音的「自动选择」、改「二次校正」时，不能落到没下载过的模型上（1.16.14 起会，说中文就没有字）。 */
@@ -35,4 +36,11 @@ class DictationPlanChoiceTest {
 
     @Test fun noSecondPassAfterAWholeSentenceModelStaysOnOne() =
         assertEquals(":sensevoice", composeDictationPlanId(InputLanguage.CHINESE, "xasr", SECOND_PASS_NONE, chinese))
+
+    /** #1406：说明写的是这台手机真的会做的事。内存只够一个整句模型时，不说 SenseVoice 也一起听。 */
+    @Test fun wholeSentenceOptionSaysWhichModelsActuallyListen() {
+        fun detail(twice: Boolean) = secondPassOptionsFor(InputLanguage.CHINESE, "xstream", chinese, twice).single { it.id == "xasr" }.detail
+        assertTrue(detail(true), "和 SenseVoice 各听一遍" in detail(true))
+        assertTrue(detail(false), "SenseVoice 不参与" in detail(false))
+    }
 }

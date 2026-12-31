@@ -329,6 +329,9 @@ class AsrModelManager(private val context: Context) {
             AsrMemoryPressure.sizedForBeside(android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem)
     }
 
+    /** 选「X-ASR 整句」时 SenseVoice 会不会一起听（设置页的说明照它写，#1406）。 */
+    internal val hearsSentencesTwice: Boolean get() = roomForTwo
+
     /** 这个组合在这台手机上真的会逐处融合：X-ASR 那一步要装得下两个，还要有流式初稿（只有那条路接了）。 */
     private fun canFuse(id: String): Boolean = !id.endsWith("sensevoice,xasr") || roomForTwo && !id.startsWith(":")
 

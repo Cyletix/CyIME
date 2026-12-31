@@ -77,4 +77,16 @@ class CellDictionaryNetworkTest {
             client.dispatcher.executorService.shutdown()
         }
     }
+
+    /** #1407：连不上时说中文、说接下来能做什么；没有联网权限、服务器给了错误码的原话不改。 */
+    @Test fun unreachableSogouSaysSoInChinese() {
+        fun said(error: IOException) = CellDictionaryManager.readable(error, CellDictionaryManager.SOGOU_UNREACHABLE).message
+        for (error in listOf(java.net.UnknownHostException("Unable to resolve host \"pinyin.sogou.com\""),
+            java.net.SocketTimeoutException("timeout"), java.io.InterruptedIOException("timeout"),
+            java.net.ConnectException("Failed to connect to pinyin.sogou.com/1.2.3.4:443"),
+            javax.net.ssl.SSLHandshakeException("connection closed"),
+            IOException("unexpected end of stream on https://pinyin.sogou.com/...")))
+            assertEquals(CellDictionaryManager.SOGOU_UNREACHABLE, said(error))
+        assertEquals("搜狗暂时无法下载，可从来源页下载后导入（404）", said(IOException("搜狗暂时无法下载，可从来源页下载后导入（404）")))
+    }
 }
