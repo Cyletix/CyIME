@@ -179,6 +179,8 @@ class ImportedScriptSwitchImeTest {
             onMain { prefs.edit().putLong(revision, prefs.getLong(revision, 0) + 1).apply() }
             SystemClock.sleep(1500); settle()
             assertEquals("存完常用语还是简体", 2, own()!!.currentIndex)
+            // 界面写着简不算数，看引擎里的（下面清空输入框会重进一次输入，开关会被那一步恢复，盖住这里的毛病）。
+            assertTrue("引擎里也还是简体", engine.getOption("simp_hk2s") && !engine.getOption("noop"))
             assertEquals("存完常用语打出来还是简体", "我们", type().first)
 
             tapScriptButton(1)
