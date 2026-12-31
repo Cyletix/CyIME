@@ -1492,7 +1492,7 @@ fun KeyboardView(
                 ToolbarButton.INCOGNITO -> quickToggles.incognito
                 in ToolbarButton.LAYOUT_GESTURES -> item.button.gestureOn(inputPreferences, chineseGlideMenu, nineGlideMenu)
                 ToolbarButton.FULL_SHAPE -> widthSwitch?.let { it.states.getOrNull(it.currentIndex) == "全角" } == true
-                ToolbarButton.TRADITIONAL -> ownScript?.let(com.kingzcheung.xime.keyboard::showsTraditional)
+                ToolbarButton.TRADITIONAL -> ownScript?.let { com.kingzcheung.xime.keyboard.showsTraditional(it) }
                     ?: inputPreferences.traditionalOutput
                 else -> false
             }) {
