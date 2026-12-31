@@ -122,7 +122,9 @@ internal fun fitDoublePinyinFinals(finals: List<String>, widthDp: Float, heightD
         if (size(two) > oneSize) two else one
     }
     // 两种排法都要缩到 6sp 以下时按未截断的字号比，选真正更放得下的那种（窄键上的 iang uang 排两行）。
-    val font = size(lines).coerceAtLeast(minSp)
+    val fitted = size(lines)
+    // 正好 6sp 时除来除去会算成 5.9999：照 6sp 画。
+    val font = fitted.coerceAtLeast(if (fitted > MIN_FONT_SP - 0.01f) MIN_FONT_SP else minSp)
     return DoublePinyinFinalsLayout(lines, font, lines.size * font * LINE_HEIGHT_EM * fontScale + BOTTOM_PADDING_DP)
 }
 
