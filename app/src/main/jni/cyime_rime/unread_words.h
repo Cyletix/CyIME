@@ -33,6 +33,24 @@ inline double T9DictionaryWeight(const DictEntry& word) {
   return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
 }
 
+// Whether the sentence model knows every Han character of `word`. One it does not is <unk> to it, and it reads several <unk> on end as
+// a repetition, however strange the word: 㖏㖏㖏 before 别别别, 霡霂 before 那后.
+inline bool T9KnowsCharacters(const std::string& model, const std::string& word) {
+  thread_local std::unordered_set<std::string> known;
+  const auto all = [&] {
+    for (size_t at = 0; at < word.size();) {
+      const auto lead = static_cast<unsigned char>(word[at]);
+      const size_t bytes = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+      if (bytes >= 3 && !known.count(word.substr(at, bytes))) return false;
+      at += bytes;
+    }
+    return true;
+  };
+  if (all()) return true;
+  if (T9UnknownWordShares(model, {word}, &known).empty()) return true;  // no model to ask
+  return all();
+}
+
 // A word with a character the sentence model does not know gives back what is not its own (T9UnknownWordShares). Sentences with letters in
 // them are seen to by the scorer.
 template <class EachWord>
