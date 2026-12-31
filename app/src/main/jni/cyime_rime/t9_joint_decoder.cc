@@ -3146,7 +3146,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // ones the search by both models found: they are the likeliest to lead.
     for (const bool found : {true, false}) for (const auto& ranked : final) {
       if (!ranked.second->corrected || ranked.second->searched != found) continue;
-      if (slip_sentences->size() >= 12) break;
+      // As many as the pause has the sentence model read (t9/sentence_max_candidates 24, the leader and Rime's own among them).
+      // 12 before 2026-12-31: some found by the search were never weighed. No longer wait; tools/ime_lab/touch_sim/README.md.
+      if (slip_sentences->size() >= 22) break;
       auto sentence = New<Sentence>(q.translator->language());
       vector<an<T9Line>> parts;
       for (auto cursor = ranked.second; cursor && cursor->entry; cursor = cursor->previous) parts.push_back(cursor);
