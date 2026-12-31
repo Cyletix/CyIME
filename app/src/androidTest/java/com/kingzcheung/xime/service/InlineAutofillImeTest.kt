@@ -113,10 +113,14 @@ class InlineAutofillImeTest {
                 last = f
             }
         }
-        val usual = frames.first().dark
-        frames.filter { it.dark > usual + 40 }.let { black ->
-            if (black.isNotEmpty()) failures += "$name：建议那一格在 ${black.first().at}～${black.last().at} 毫秒是黑的（按下在 $pressed）"
+        // 按着的时候只该淡淡变一点色：整格变成一块黑（浅色键盘）或一块白（深色键盘），字就看不见了。
+        val usual = frames.first()
+        val held = frames.filter { it.at in pressed + 60..pressed + hold }
+        held.filter { kotlin.math.abs(it.dark - usual.dark) > 30 || kotlin.math.abs(it.light - usual.light) > 30 }.let { covered ->
+            if (covered.isNotEmpty()) failures += "$name：按着的时候建议那一格盖成一块（平常 ${usual.dark}/${usual.light}，" +
+                "按着 ${covered.joinToString { "${it.dark}/${it.light}" }}）"
         }
+        if (hold > 200 && held.isEmpty()) failures += "$name：按着的时候一张图也没截到"
     }
 
     @Test fun suggestionsAreNeverBlackWhenTapped() {
@@ -126,7 +130,9 @@ class InlineAutofillImeTest {
         val testPackage = instrumentation.context.packageName
         shell("settings put secure autofill_service $testPackage/com.kingzcheung.xime.service.FakeFillService")
         SystemClock.sleep(1500)
-        for ((name, locked, hold) in listOf(Triple("fill", false, 60L), Triple("fillHeld", false, 350L), Triple("unlock", true, 60L))) {
+        for ((name, locked, hold) in listOf(Triple("nightHeld", false, 500L), Triple("dayHeld", false, 500L), Triple("dayUnlock", true, 60L))) {
+            shell("cmd uimode night " + if (name.startsWith("night")) "yes" else "no")
+            SystemClock.sleep(3000)
             instrumentation.context.startActivity(Intent().setClassName(testPackage, FillFieldActivity::class.java.name)
                 .putExtra("locked", locked).putExtra("unlock", slice("Unlock vault"))
                 .putParcelableArrayListExtra("accounts", arrayListOf(slice("user0@example.invalid"), slice("user1")))
