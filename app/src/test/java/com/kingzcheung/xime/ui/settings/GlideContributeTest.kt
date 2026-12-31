@@ -12,6 +12,7 @@ import com.kingzcheung.xime.handwriting.training.ContributePromptDeck
 import com.kingzcheung.xime.keyboard.LetterKeyRect
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,10 @@ import java.io.File
 class GlideContributeTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    @After fun clear() { GlideSampleRecorder.listener = null }
+    // 键盘接的是本应用的输入框（贡献页里那个）；别的应用的见 strokesTypedInOtherAppsAreNeverTaken。
+    @Before fun ownField() { GlideSampleRecorder.editorInOwnApp = true }
+
+    @After fun clear() { GlideSampleRecorder.listener = null; GlideSampleRecorder.editorInOwnApp = false }
 
     // 26 键：每键 100×60，第二行缩进半键、第三行缩进一键半。
     private val qwerty: Map<Char, LetterKeyRect> = buildMap {
@@ -154,6 +158,41 @@ class GlideContributeTest {
         send(stroke("qwerty", qwerty, 'g', 'd'))
         rule.mainClock.advanceTimeBy(2500)
         rule.runOnIdle { assertEquals(1, sent.size) }
+    }
+
+    /**
+     * 贡献页开着、退到后台或分屏时，页面里的框在 Compose 里照样算有焦点。这时在别的应用里滑，键盘接的不是本应用的框，
+     * 一笔也不收、不换题、不上传（12-30 以前起止键碰巧对上题目就会传出去）。
+     */
+    @Test fun strokesTypedInOtherAppsAreNeverTaken() {
+        val sent = mutableListOf<String>()
+        rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, rows -> sent.addAll(rows) }, deckOf = fixedDeck) } }
+        waitFor("请滑出 hello")
+        rule.onNodeWithText("自动贡献").performClick()
+        rule.onNodeWithText("同意协议").performClick()
+        rule.onNodeWithTag("glide-contribute-field").performClick()
+        GlideSampleRecorder.editorInOwnApp = false
+        send(stroke("qwerty", qwerty, 'h', 'o'))
+        send(stroke("qwerty", qwerty, 'h', 'o'))
+        rule.mainClock.advanceTimeBy(2500)
+        rule.onNodeWithText("请滑出 hello").assertExists()
+        rule.onNodeWithText("已上传 0 条，待传 0 条").assertExists()
+        rule.runOnIdle { assertTrue(sent.isEmpty()) }
+        // 回到本页的框，照常收。
+        GlideSampleRecorder.editorInOwnApp = true
+        send(stroke("qwerty", qwerty, 'h', 'o'))
+        rule.onNodeWithText("请滑出 world").assertExists()
+    }
+
+    /** 一批只传一种格式：单词题、整句题混着待传时分两批，一批失败重试不会把另一种已收下的再传一遍。 */
+    @Test fun eachBatchHoldsOneFormat() {
+        val word = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'h', 'o'), "hello", id = "w")!!
+        val sentence = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'x', 'i'), "xiabanshunluquna", id = "s", text = "下班顺路去拿")!!
+        val pending = listOf(word, sentence, word.replace("\"w\"", "\"w2\""), sentence.replace("\"s\"", "\"s2\""))
+        assertEquals(listOf(pending[0], pending[2]), nextGlideBatch(pending))
+        assertEquals(listOf(pending[1], pending[3]), nextGlideBatch(pending.drop(1)))
+        assertEquals(listOf(pending[1]), nextGlideBatch(listOf(pending[1], pending[0]), max = 1))
+        assertTrue(nextGlideBatch(emptyList()).isEmpty())
     }
 
     @Test fun modeMenuSwitchesToNineKeyPrompts() {

@@ -94,6 +94,15 @@ private suspend fun uploadPractice(context: Context, samples: List<String>, form
 }
 
 /**
+ * 下一批要传的：最多 40 条，只取和第一条同一种格式的（单词题第 1 版、整句题第 2 版）。
+ * 两种混在一批里时 [uploadPractice] 要发两次，前一次收下、后一次失败的话，点「重试上传」会把收下的那些再传一遍。
+ */
+internal fun nextGlideBatch(pending: List<String>, max: Int = 40): List<String> {
+    val sentence = GlideSampleRecorder.isSentence(pending.firstOrNull() ?: return emptyList())
+    return pending.asSequence().filter { GlideSampleRecorder.isSentence(it) == sentence }.take(max).toList()
+}
+
+/**
  * 「贡献滑行轨迹」页的三种键盘（用户 11-09：顶上选模式，跟手写贡献一样）。[layout] 是上传样本里的 layout，
  * 和原来练习板的一样（26 键中英文都是 qwerty）。题目见 [deck]；[prompts] 只在词表读不到时用。
  */
@@ -286,7 +295,7 @@ internal fun GlideContributeScreen(
         while (true) {
             snapshotFlow { pending.isNotEmpty() }.first { it }
             delay(1500)
-            val batch = pending.take(40)
+            val batch = nextGlideBatch(pending)
             if (batch.isEmpty()) continue
             try {
                 upload(context, batch)
