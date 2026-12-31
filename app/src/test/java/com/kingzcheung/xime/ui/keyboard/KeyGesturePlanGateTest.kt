@@ -196,7 +196,12 @@ class KeyGesturePlanGateTest {
                 }
                 if (plan.longPress.normal() != long!!.normal()) failures += "$case 长按：页面 ${plan.longPress.label()}，键盘 ${long.label()}"
                 // 14 键左右滑选字母（九键拂动走 freeDirection，上下滑那两格已比过）。
-                if (keyboard == SlideKeyboard.MERGED) {
+                if (keyboard == SlideKeyboard.MERGED && strokeTakes) {
+                    // 打拼音时左右那一划也归笔画（#1147）：键上挂着字母的，页面两边都要写笔画。
+                    for ((side, page) in listOf(plan.left to left, plan.right to right)) {
+                        if ((side != null) != (page != null) || side != null && side != plan.up) failures += "$case 左右滑：页面 ${side?.label()}，笔画应接走"
+                    }
+                } else if (keyboard == SlideKeyboard.MERGED) {
                     if (plan.left?.normal() != left?.normal()) failures += "$case 左滑：页面 ${plan.left?.label()}，键盘 ${left?.label()}"
                     if (plan.right?.normal() != right?.normal()) failures += "$case 右滑：页面 ${plan.right?.label()}，键盘 ${right?.label()}"
                 }
