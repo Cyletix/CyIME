@@ -1,4 +1,4 @@
-"""选过一次的词把另一句话带偏时，没学之前的首选要在第二个：14 键、26 键，真引擎，约半分钟。
+"""选过一次的词把另一句话带偏时，没学之前的首选要在第二个：14 键、26 键、九键，真引擎，约一分钟。
 
 2026-12-30：选过一次「这个校区」以后打「这个小区停车方便吗」，首选成了「这个校区停车方便吗」（学过的，照旧），可原来那句整个
 列表都没有，要从头一段一段选。每条先打一小段、选上屏一次，再打整句：首选不管是哪句，原来那句要在前两个。
@@ -25,6 +25,11 @@ CASES = {
     "26键": [("zhegexiaoqu", "这个校区", "zhegexiaoqutingchefangbianma", "这个小区停车方便吗"),
              ("haimeibaojia", "还没保价", "gongyingshanghaimeibaojia", "供应商还没报价"),
              ("fangdongshuoyajin", "房东说压紧", "fangdongshuoyajinyueditui", "房东说押金月底退")],
+    # 九键 2026-12-31 起去掉学习分整句重搜：整段学成一个词的、离光标远的也在第二；最后一条是整句学错一次。
+    "九键": [("zhegezuqiu", "这个足球", "zhegexuqiumingtiannengzuowanma", "这个需求明天能做完吗"),
+             ("lemashangzhadan", "了马上炸弹", "zhongcaolemashangxiadan", "种草了马上下单"),
+             ("zhenshangyoudenghui", "镇上有等会", "yuanxiaojiezhenshangyoudenghui", "元宵节镇上有灯会"),
+             ("yuyinzhuanwenyikanbudong", "语音转文艺看不懂", "yuyinzhuanwenzikanbudong", "语音转文字看不懂")],
 }
 # 知道还没解决的，照样量、照样打印，不算进过没过：整段学成一个词，拆成三个词时「图片」在那段键上排第三，没轮上。
 # 每段多取一个词（2 → 3）试过，这条仍不行，大份的题反而各少救一两句。

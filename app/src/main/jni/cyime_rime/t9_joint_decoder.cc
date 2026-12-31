@@ -3794,16 +3794,29 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       !slip_sentences && states.count(0) && !states.at(0).empty()) {
     const T9Line& top = *leading->second;
     constexpr double kTaughtEnough = 0.3;  // as KeepUntaught
+    // A whole sentence picked again and again is what he wants on these keys (麻烦放门口就行); picked once it may be a slip.
+    constexpr double kMeant = 1.5;
+    const auto meant = choices.find(&top);
     bool taught = false;
     vector<const DictEntry*> led;
+    // Somebody's name the dictionary lacks stays where it stands: a new install would write 那颗心 there for 马可欣.
+    struct Held { size_t from, to; an<DictEntry> name; };
+    vector<Held> held;
     for (const T9Line* at = &top; at && at->entry; at = at->previous.get()) {
-      led.push_back(at->entry.get());
-      if (at->picked - (at->previous ? at->previous->picked : 0.0) > kTaughtEnough) taught = true;
+      const DictEntry& word = *at->entry;
+      led.push_back(&word);
+      if (word.commit_count > 0 && !cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus) &&
+          o.t9_ngram_->KnownPerson(word.text, o.t9_ngram_->Id(word.text)) != ::T9NgramModel::kUnseen)
+        held.push_back({at->previous ? at->previous->end : 0, at->end, at->entry});
+      else if (at->picked - (at->previous ? at->previous->picked : 0.0) > kTaughtEnough)
+        taught = true;
     }
     std::reverse(led.begin(), led.end());
+    if (meant != choices.end() && meant->second > kMeant) taught = false;
     const bool spelt = !top.corrected && top.matched_length + 1e-9 >= static_cast<double>(total);
-    // Four characters at least, as the sentence model reads them (T9RequestSentenceScores).
-    const bool readable = cyime::SafeDistance(top.text.begin(), top.text.end()) >= 4;
+    // Four characters at least, as the sentence model reads them (T9RequestSentenceScores), and no more than it reads.
+    const auto characters = cyime::SafeDistance(top.text.begin(), top.text.end());
+    const bool readable = characters >= 4 && static_cast<size_t>(characters) <= T9MostCharacters();
     if (spelt && readable && taught) {
       const bool ask = !T9InPause() && T9SentenceRefinementState() == 0;
       for (auto& path : paths)
@@ -3865,12 +3878,22 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       };
       vector<size_t> every_start;
       for (const auto& row : syllables.edges) every_start.push_back(row.first);
-      auto buckets = dict->LookupAll(syllables, every_start, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0);
+      const std::function<bool()> stop = [] { return T9KeyCame(); };
+      auto buckets = dict->LookupAll(syllables, every_start, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0,
+                                     &stop);
       for (auto& start : buckets) {
+        if (T9KeyCame()) break;
         auto& here = dictionary_words[static_cast<int>(start.first)];
         T9Collect(here, start.second, o.t9_source_budget_, [](int) { return true; },
                   [&](int end, const DictEntry& entry) { return q.TonesAllow(start.first, static_cast<size_t>(end), entry); });
         for (auto& end : here) T9MergeEntries(end.second, o.t9_pool_budget_);
+      }
+      for (const auto& one : held) {
+        for (auto& start : dictionary_words)
+          for (auto end = start.second.begin(); end != start.second.end();)
+            end = static_cast<size_t>(start.first) < one.to && static_cast<size_t>(end->first) > one.from
+                ? start.second.erase(end) : std::next(end);
+        dictionary_words[static_cast<int>(one.from)][static_cast<int>(one.to)].push_back(one.name);
       }
       // The search: a few beginnings at each place (four: 57 and 7 of the above; sixteen: as eight).
       struct Way { double score; History at; string text; an<Way> before; const DictEntry* word; size_t end; };
@@ -3928,14 +3951,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (texts.size() > 1 && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, texts, &read) && read.size() == texts.size() &&
           std::isfinite(read[0])) {
         constexpr double kUntaughtReach = 3.0;  // ln units of the sentence model, as KeepUntaught
-        double best = plain(led) + o.t9_sentence_weight_ * read[0];
-        const Way* found = nullptr;
-        for (size_t j = 1; j < texts.size(); ++j) {
-          if (!std::isfinite(read[j]) || read[j] < read[0] - kUntaughtReach) continue;
-          const double value = others[j - 1]->score + o.t9_sentence_weight_ * read[j];
-          if (std::isfinite(value) && value > best) { best = value; found = others[j - 1].get(); }
-        }
-        if (found) {
+        const auto value = [&](size_t j) { return others[j - 1]->score + o.t9_sentence_weight_ * read[j]; };
+        // The word model's first gives way only to one ahead of it by t9/sentence_margin, as in a new install (restore).
+        size_t best = std::isfinite(read[1]) ? 1 : 0;
+        for (size_t j = 2; best && j < texts.size(); ++j)
+          if (std::isfinite(read[j]) && value(j) > (best == 1 ? value(1) + o.t9_sentence_margin_ : value(best))) best = j;
+        if (best && read[best] >= read[0] - kUntaughtReach && value(best) > plain(led) + o.t9_sentence_weight_ * read[0]) {
+          const Way* found = others[best - 1].get();
           vector<const Way*> path;
           for (const Way* way = found; way->word; way = way->before.get()) path.push_back(way);
           untaught_sentence = New<Sentence>(q.translator->language());
