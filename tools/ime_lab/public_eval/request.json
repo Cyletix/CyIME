@@ -1,9 +1,8 @@
 {
- "cases": "one-cases.tsv",
+ "cases": "oneonly-cases.tsv",
  "half": "tune",
- "short": true,
- "shards": 8,
- "list": 12,
+ "shards": 12,
+ "list": 6,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
@@ -21,63 +20,80 @@
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    }
+  }
+ ],
+ "touch": [
+  {
+   "schema": "t9_pinyin",
+   "mode": "drop",
+   "half": "tune",
+   "every": 1
   },
   {
-   "tag": "s2",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/shorthand_single": "2"
-    },
-    "pinyin_14jian": {
-     "t9/shorthand_single": "2"
-    },
-    "rime_ice": {
-     "t9/shorthand_single": "2"
-    }
-   }
+   "schema": "t9_pinyin",
+   "mode": "extra",
+   "half": "tune",
+   "every": 1
   },
   {
-   "tag": "s4",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/shorthand_single": "4"
-    },
-    "pinyin_14jian": {
-     "t9/shorthand_single": "4"
-    },
-    "rime_ice": {
-     "t9/shorthand_single": "4"
-    }
-   }
+   "schema": "t9_pinyin",
+   "mode": "swap",
+   "half": "tune",
+   "every": 1
   },
   {
-   "tag": "s6",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/shorthand_single": "6"
-    },
-    "pinyin_14jian": {
-     "t9/shorthand_single": "6"
-    },
-    "rime_ice": {
-     "t9/shorthand_single": "6"
-    }
-   }
+   "schema": "t9_pinyin",
+   "mode": "clean",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "drop",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "extra",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "swap",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "drop",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "extra",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "swap",
+   "half": "tune",
+   "every": 1
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "half": "tune",
+   "every": 1
   }
  ]
 }
