@@ -130,9 +130,9 @@ class ClipboardSyncBridge(
                 val generation = visibilityGeneration
                 WindowsSecureTransport.ImageReceiver(
                     canWrite = { visible && visibilityGeneration == generation && port.isUnchanged(before) },
-                ) { profile, bytes, canWrite ->
+                ) { profile, bytes, canWrite, confirm ->
                     clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash,
-                        canWrite = canWrite)
+                        onConfirmed = confirm, canWrite = canWrite)
                 }
             }
             clipboardManager.images.onLocalImageCaptured = localImage@{ image, bytes ->

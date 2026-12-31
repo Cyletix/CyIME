@@ -586,12 +586,13 @@ object DeviceHost {
                     if (incoming.size > MAX_IMAGE_BYTES) return Response(413)
                     val existing = synchronized(blobLock) { imageBlobs[incoming.hash] }
                     if (existing != null) {
-                        val status = receiveSyncedImageStatus(incoming.hash, stamp) {
+                        val status = receiveSyncedImageStatus(incoming.hash, stamp) { confirm ->
                             runBlocking {
                                 ClipboardManager.getInstance(context).receiveSyncedImage(
                                     existing,
                                     incoming.dataName ?: "clipboard.png",
                                     incoming.hash,
+                                    onConfirmed = confirm,
                                 ) { device in _devices.value }
                             }
                         }
@@ -634,11 +635,11 @@ object DeviceHost {
                     }
                     if (pendingBlob?.hash == hash) pendingBlob = null
                 }
-                val status = receiveSyncedImageStatus(hash, reservation.stamp) {
+                val status = receiveSyncedImageStatus(hash, reservation.stamp) { confirm ->
                     runBlocking {
-                        ClipboardManager.getInstance(context).receiveSyncedImage(body, reservation.dataName, hash) {
-                            device in _devices.value
-                        }
+                        ClipboardManager.getInstance(context).receiveSyncedImage(
+                            body, reservation.dataName, hash, onConfirmed = confirm,
+                        ) { device in _devices.value }
                     }
                 }
                 if (status != 200) return Response(status)
@@ -657,11 +658,11 @@ object DeviceHost {
 
     /**
      * 同步图片写入与时钟原子联动：只有比手头新且本地写入成功时才推进 [ClipboardClock] 并答 200；
-     * 写入返回 false 或抛异常时绝不推进时钟，统一答 503 让发送方按重试队列补推。
+     * 写入没有确认或抛异常时，统一答 503 让发送方按重试队列补推。
      */
-    internal fun receiveSyncedImageStatus(hash: String, stamp: Long, write: () -> Boolean): Int {
+    internal fun receiveSyncedImageStatus(hash: String, stamp: Long, write: (confirm: () -> Unit) -> Unit): Int {
         val outcome = runCatching {
-            ClipboardClock.receiveChecked(hash, stamp, write)
+            ClipboardClock.receiveConfirmed(hash, stamp, write)
         }.getOrElse {
             ClipboardClock.ReceiveOutcome.WRITE_FAILED
         }

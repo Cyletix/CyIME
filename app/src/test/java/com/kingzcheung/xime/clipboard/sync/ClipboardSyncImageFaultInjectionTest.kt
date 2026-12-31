@@ -41,7 +41,11 @@ class ClipboardSyncImageFaultInjectionTest {
         .put("stamp", stamp)
 
     private fun WindowsSecureTransport.handleImages(write: suspend (ClipboardProfile, ByteArray) -> Boolean) {
-        beginImagePull = { WindowsSecureTransport.ImageReceiver({ true }) { profile, bytes, _ -> write(profile, bytes) } }
+        beginImagePull = {
+            WindowsSecureTransport.ImageReceiver({ true }) { profile, bytes, _, confirm ->
+                if (write(profile, bytes)) confirm()
+            }
+        }
     }
 
     private class MemoryStore : RelayStore {
@@ -211,17 +215,17 @@ class ClipboardSyncImageFaultInjectionTest {
         val imgStamp = baseStamp + 400
 
         var saves = 0
-        assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { false })
+        assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { /* no confirmation */ })
         assertFalse("503 failure must not advance clock", ClipboardClock.isReceived(imgHash))
         assertEquals(503, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { throw RuntimeException("ENOSPC") })
         assertFalse("exception failure must not advance clock", ClipboardClock.isReceived(imgHash))
 
-        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { saves++; true })
+        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { confirm -> saves++; confirm() })
         assertTrue(ClipboardClock.isReceived(imgHash))
         assertEquals(1, saves)
 
         // Duplicate push returns 200 without re-saving
-        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { saves++; true })
+        assertEquals(200, DeviceHost.receiveSyncedImageStatus(imgHash, imgStamp) { confirm -> saves++; confirm() })
         assertEquals(1, saves)
     }
 
@@ -326,10 +330,10 @@ class ClipboardSyncImageFaultInjectionTest {
                 fetchBlob = { _, _, _ -> bytes },
             )
             transport.beginImagePull = {
-                WindowsSecureTransport.ImageReceiver({ true }) { _, _, canWrite ->
+                WindowsSecureTransport.ImageReceiver({ true }) { _, _, canWrite, confirm ->
                     assertTrue(canWrite())
                     if (revoke) paired = false
-                    canWrite().also { if (it) writes++ }
+                    if (canWrite()) { writes++; confirm() }
                 }
             }
             transport.pull()

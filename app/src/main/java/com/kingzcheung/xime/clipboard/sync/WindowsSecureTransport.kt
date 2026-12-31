@@ -55,7 +55,9 @@ class WindowsSecureTransport internal constructor(
     /** Capture the host state before the first network suspension, not after downloading the blob. */
     internal class ImageReceiver(
         val canWrite: () -> Boolean,
-        val write: suspend (profile: ClipboardProfile, bytes: ByteArray, canWrite: () -> Boolean) -> Boolean,
+        val write: suspend (
+            profile: ClipboardProfile, bytes: ByteArray, canWrite: () -> Boolean, confirm: () -> Unit,
+        ) -> Unit,
     )
     @Volatile internal var beginImagePull: (() -> ImageReceiver)? = null
     /** ETag of each device, by pairing. */
@@ -251,37 +253,37 @@ class WindowsSecureTransport internal constructor(
             for ((device, hash) in tags) if (device in devices) etags[key(device)] = hash
         }
 
-        if (profile.type == "image" && !unchanged()) return@coroutineScope null
+        fun stillPaired() = (others() + p).takeIf { peer() == p && source in it }
+
+        if (profile.type == "image") {
+            if (!unchanged()) return@coroutineScope null
+            fun canWrite() = unchanged() && stillPaired() != null && receiver != null && receiver.canWrite()
+            val outcome = ClipboardClock.receiveConfirmed(profile.hash, newest.stamp) { confirm ->
+                val target = receiver ?: throw TransferFailure(503)
+                val bytes = withContext(Dispatchers.IO) { fetchBlob(source, profile.hash, profile.size) }
+                    ?: throw TransferFailure(502)
+                if (!canWrite()) return@coroutineScope null
+                target.write(profile, bytes, ::canWrite, confirm)
+            }
+            if (outcome == ClipboardClock.ReceiveOutcome.WRITE_FAILED) {
+                if (!canWrite()) return@coroutineScope null
+                throw TransferFailure(503)
+            }
+            stillPaired()?.let(::markSeen)
+            return@coroutineScope null
+        }
+
         val receive = ClipboardClock.offer(profile.hash, newest.stamp)
         if (receive == null) {
             markSeen(paired) // All items are already held or older.
             return@coroutineScope null
         }
-        fun acknowledge(written: Boolean) {
-            val stillPaired = others() + p
-            if (peer() == p && source in stillPaired) {
+        ClipboardDelivery(profile) { written ->
+            stillPaired()?.let { devices ->
                 receive(written)
-                markSeen(stillPaired)
+                markSeen(devices)
             }
         }
-
-        if (profile.type == "image") {
-            val target = receiver ?: throw TransferFailure(503)
-            fun canWrite() = unchanged() && peer() == p && (source == p || source in others()) &&
-                target.canWrite()
-
-            val bytes = withContext(Dispatchers.IO) { fetchBlob(source, profile.hash, profile.size) }
-                ?: throw TransferFailure(502)
-            // A rejected write consumes neither the order number nor the pairing's ETag.
-            if (!canWrite()) return@coroutineScope null
-            if (!target.write(profile, bytes, ::canWrite)) {
-                if (!canWrite()) return@coroutineScope null
-                throw TransferFailure(503)
-            }
-            acknowledge(true)
-            return@coroutineScope null
-        }
-        ClipboardDelivery(profile) { written -> acknowledge(written) }
     }
 
     private suspend fun pullPrimary(p: WindowsPeer): Remote? {

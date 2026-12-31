@@ -8,11 +8,15 @@ import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.CoroutineTestRule
+import com.kingzcheung.xime.clipboard.sync.ClipboardClock
+import com.kingzcheung.xime.clipboard.sync.WindowsPeer
+import com.kingzcheung.xime.clipboard.sync.WindowsSecureTransport
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.settings.IncognitoState
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -137,20 +141,51 @@ class ReceivedImageTest {
         assertEquals(1, ClipboardImages.unkeptFiles(context).size)
     }
 
-    @Test fun cancellationOnReturnFromMainKeepsAConfirmedImage() = runBlocking {
-        val images = manager.images
-        val job = launch {
-            images.saveReceivedImage(png, "image/png", hash, 100) { image ->
-                manager.copyImageUriToSystemClipboard(image)
-                cancel()
-                ImageWrite.CONFIRMED
+    @Test fun cancellationAfterSystemWriteKeepsTheImageAndRejectsAnOlderPull() = runBlocking {
+        val peer = WindowsPeer("pc", "PC", "https://127.0.0.1:18740", "a".repeat(64), "b".repeat(43))
+        val base = ClipboardClock.noteLocal("before-cancel", System.currentTimeMillis())
+        val oldHash = ClipboardProfile.sha256Hex("older".toByteArray())
+        val tags = mutableListOf<String?>()
+        var downloads = 0
+        val transport = WindowsSecureTransport(
+            peer = { peer },
+            exchange = { _, _, _, _, etag ->
+                tags += etag
+                val older = tags.size > 2
+                200 to JSONObject().put("type", "image").put("text", "").put("size", png.size)
+                    .put("hash", if (older) oldHash else hash).put("has_data", true)
+                    .put("data_name", "clipboard.png").put("source", "PC")
+                    .put("stamp", base + if (older) 280 else 300)
+            },
+            fetchBlob = { _, _, _ -> downloads++; png },
+        )
+        transport.beginImagePull = {
+            WindowsSecureTransport.ImageReceiver({ true }) { profile, bytes, canWrite, confirm ->
+                manager.receiveSyncedImage(bytes, "clipboard.png", profile.hash,
+                    onConfirmed = confirm, canWrite = canWrite)
             }
+        }
+
+        val job = launch {
+            // Robolectric delivers this notification synchronously inside setPrimaryClip.
+            val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener { cancel() }
+            clipboard.addPrimaryClipChangedListener(listener)
+            try { transport.pull() } finally { clipboard.removePrimaryClipChangedListener(listener) }
         }
         job.join()
         assertTrue(job.isCancelled)
         val uri = requireNotNull(clipboard.primaryClip!!.getItemAt(0).uri)
-        assertEquals(uri.toString(), images.images.value.single().uri)
+        assertEquals(uri.toString(), manager.images.images.value.single().uri)
         assertArrayEquals(png, ClipboardImages.unkeptFiles(context).single().readBytes())
+        assertEquals(base + 300, ClipboardClock.stampOf(hash))
+
+        // The cancelled pull left its ETag untouched. Retry the same image and then offer an older one.
+        transport.pull()
+        transport.pull()
+        assertEquals(listOf(null, null, hash), tags)
+        assertEquals(1, downloads)
+        assertTrue(ClipboardClock.isReceived(hash))
+        assertEquals(uri, clipboard.primaryClip!!.getItemAt(0).uri)
     }
 
     @Test fun rejectedDuplicateDoesNotRefreshAnExistingImage() = runBlocking {

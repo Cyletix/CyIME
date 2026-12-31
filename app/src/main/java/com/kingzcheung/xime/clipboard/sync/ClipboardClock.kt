@@ -92,10 +92,21 @@ object ClipboardClock {
      * 收到带布尔返回值的条目（如同步图片落盘）：只有比手头新且 [write] 返回 true 才推进时钟；
      * [write] 返回 false 或抛异常时绝不推进时钟，保证同一条消息后续可重试。
      */
-    internal inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome {
+    internal inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome =
+        receiveConfirmed(hash, stamp) { confirm -> if (write()) confirm() }
+
+    /** The host confirms on Main as soon as read-back succeeds, before any cancellable return. */
+    internal inline fun receiveConfirmed(
+        hash: String,
+        stamp: Long,
+        write: (confirm: () -> Unit) -> Unit,
+    ): ReceiveOutcome {
         val receive = offer(hash, stamp) ?: return ReceiveOutcome.IGNORED_STALE
-        if (!write()) return ReceiveOutcome.WRITE_FAILED
-        receive(true)
-        return ReceiveOutcome.ACCEPTED
+        var outcome = ReceiveOutcome.WRITE_FAILED
+        write {
+            receive(true)
+            outcome = ReceiveOutcome.ACCEPTED
+        }
+        return outcome
     }
 }

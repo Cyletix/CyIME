@@ -1152,6 +1152,7 @@ class ClipboardManager private constructor(private val context: Context) {
         dataName: String,
         expectedHash: String,
         timestamp: Long = System.currentTimeMillis(),
+        onConfirmed: () -> Unit = {},
         canWrite: () -> Boolean = { true },
     ): Boolean {
         val mime = when (dataName) {
@@ -1168,7 +1169,11 @@ class ClipboardManager private constructor(private val context: Context) {
                 val clip = try { androidClipboardManager.primaryClip } catch (_: SecurityException) { null }
                 when {
                     clip == null -> ImageWrite.UNVERIFIED
-                    clip.getItemAt(0).uri?.toString() == image.uri -> ImageWrite.CONFIRMED
+                    clip.getItemAt(0).uri?.toString() == image.uri -> {
+                        // Commit the order before returning to IO, where cancellation can resume the caller.
+                        onConfirmed()
+                        ImageWrite.CONFIRMED
+                    }
                     else -> ImageWrite.REJECTED
                 }
             }
