@@ -119,10 +119,10 @@ t9:
   # 每个音节比 pause_edit_reads 好 1（ln）多扣 pause_edit_doubt。
   pause_edit_reads: -14.0
   pause_edit_doubt: 1.0
-  # 上面的价钱是按「能不能抢第一」定的：漏了键的那句连词带错一起扣将近 20，半路就被挤掉，正确的句子多半根本没拼出来。找的时候先按
-  # pause_edit_offer 扣，拼完再补足，该不该第一照旧；补足以后排不进前两名、但按这个价比第一句好过 pause_edit_offer_margin 的，
-  # 最好的一句放第三（2026-12-31）。0 = 不放，和以前一样。
-  pause_edit_offer: 7.0
+  # 上面的价钱是按「能不能抢第一」定的：漏了键的那句一共扣将近 20，半路就被挤掉，正确的句子多半根本没拼出来。找的时候先少扣
+  # pause_edit_offer，拼完再补足，该不该排前两名照旧；补足以后排不进，但按少扣的价比第一句好过 pause_edit_offer_margin 的，最好的
+  # 一句放第三（2026-12-31）。0 = 不放，和以前一样。
+  pause_edit_offer: 12.0
   pause_edit_offer_margin: 4.0
   # 句尾语气词（与 app/data/sentence_final_particles.txt 同一张表，构建时检查）。2026-11-02「礼貌吗打不出来」：
   # 九键 5462662 只显示一条整句「济南吗」，「礼貌吗」整个候选栏都没有。下面三条只在输入能以语气词结尾时起作用：

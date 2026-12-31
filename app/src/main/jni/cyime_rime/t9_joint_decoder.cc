@@ -1110,7 +1110,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   if (wide_slips) {
     every_tap = q.syllables;
     every_tap.cyime_word_correction_most = -1;
-    every_tap.cyime_corrected_beam = 24;
+    if (T9SearchIsQuick(total)) every_tap.cyime_corrected_beam = 24;
     every_tap.cyime_corrected_word_min_syllables = 1;
     every_tap.cyime_max_word_corrections = 2;
   }
@@ -1512,6 +1512,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // (Where the sentence model has no say, after a pause as while typing: by the word model's alone, with the margin.)
     bool leads = wide_slips ? slips.front().first - typed_weight > o.t9_pause_slip_margin_ : ahead;
     double lead_score = typed_weight;
+    bool by_both = false;  // the sentence model has weighed them too
     if (T9RefiningSentences() && kv && (paths[lead].kv_eligible || paths[lead].cut_short)) {
       vector<string> batch{paths[lead].sentence.text()};
       vector<std::pair<double, size_t>> scored;
@@ -1531,6 +1532,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (size_t j = 0; j < scored.size(); ++j)
           T9DumpSentence(input, 101 + j, scored[j].first, paths[scored[j].second].end, values[j + 1], paths[scored[j].second].sentence);
 #endif
+        by_both = true;
         lead_score = paths[lead].sentence.entry().weight + o.t9_sentence_weight_ * values[0];
         for (size_t j = 0; j < scored.size(); ++j) scored[j].first += o.t9_sentence_weight_ * values[j + 1];
         std::stable_sort(scored.begin(), scored.end(), best_first);
@@ -1570,6 +1572,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         sentences->erase(sentences->begin() + at);
       }
     };
+    const size_t shown_as_typed = sentences->size();
     if (leads) {
       // What was typed follows, one place away at most, in the number of sentences usually shown.
       const double weight = sentences->front()->weight();
@@ -1588,14 +1591,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // A key left out, one too many or two swapped, not by enough for a place above (t9/pause_edit_offer): the best such
     // sentence follows the ones shown. Its keys cannot say it was meant, only the two models that it makes more sense.
     const std::pair<double, size_t>* offer = nullptr;
-    if (wide_slips && o.t9_display_sentences_ != 1)
+    if (wide_slips && by_both && o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_)
       for (const auto& slip : slips)
         if (paths[slip.second].owed > 0 && (!offer || slip.first + paths[slip.second].owed > offer->first + paths[offer->second].owed))
           offer = &slip;
     if (offer && offer->first + paths[offer->second].owed - lead_score > o.t9_pause_edit_offer_margin_) {
       const string& text = paths[offer->second].sentence.text();
       if (std::none_of(sentences->begin(), sentences->end(), [&](const auto& shown) { return shown->text() == text; })) {
-        const size_t at = std::min<size_t>(2, sentences->size());
+        // The second the keys as typed have stays before it, also behind a slip put second just now.
+        const size_t at = std::min<size_t>(sentences->size() > shown_as_typed ? 3 : 2, sentences->size());
         sentences->insert(sentences->begin() + static_cast<std::ptrdiff_t>(at),
                           make(offer->second, (*sentences)[at - 1]->weight() - 2.5e-4));
       }
@@ -2819,10 +2823,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // between the best way to them and the best way on (both through the taps). A sentence may have two (2026-12-26): each
     // is ranked with the other place read as badly as without it, which takes the same from every word beside the first, so
     // the words of both places are among those kept.
-    // t9/pause_edit_offer: 0 (off) as before 2026-12-31. The letter layouts weigh their own (`slip_sentences`).
-    const double offer = slip_sentences ? 0.0 : o.t9_pause_edit_offer_;
-    const bool offers = offer > 0;
-    const size_t edits_weighed = offers ? 1500 : 400, edits_read = offers ? 90 : 45, edits_per_span = offers ? 16 : 6;
     static const size_t kCrossedPerSpan = static_cast<size_t>(knob("CYIME_CROSSED_SPAN", 8)),
                         kCrossedLooked = static_cast<size_t>(knob("CYIME_CROSSED_LOOKED", 48)),
                         kCrossedPerPlace = static_cast<size_t>(knob("CYIME_CROSSED_PLACE", 6)),
@@ -2838,6 +2838,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const bool shifted = o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_;
       if (shifted && input.find('\'') != string::npos) return;  // where a syllable ends is said, not counted
       if (!has_time()) { slips_partial = true; return; }
+      // t9/pause_edit_offer: 0 (off) as before 2026-12-31, and so where the time left is short. The letter layouts weigh their
+      // own (`slip_sentences`). Looking so much further takes about as long as what the search took before it, and one cut
+      // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200).
+      const double offer = slip_sentences || !T9SearchHasTimeFor(1.0) ? 0.0 : o.t9_pause_edit_offer_;
+      const bool offers = offer > 0;
+      const size_t edits_weighed = offers ? 1500 : 400, edits_read = offers ? 90 : 45, edits_per_span = offers ? 16 : 6;
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
       const double doubt = o.t9_pause_edit_doubt_ * std::max(0.0, reads - o.t9_pause_edit_reads_);
@@ -2897,14 +2903,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (const auto& row : edited.edges)
         if (row.first < total && std::isfinite(before[row.first])) origins.push_back(row.first);
       struct Edit { double value; int from, to; an<DictEntry> entry; double cost = 0; int part = 0; double owed = 0, promise = 0; };
-      // Offered beside the sentences as typed (t9/pause_edit_offer) an edit costs that much at most while it is looked for; the
-      // rest it owes. At its full price nearly every sentence with a key left out had lost its place a few keys on.
+      // Offered beside the sentences as typed (t9/pause_edit_offer) an edit costs that much less while it is looked for, and
+      // owes it: at its full price nearly every sentence with a key left out had lost its place a few keys on. All of them the
+      // same, so that two keys swapped stay the likelier slip. (The cost may fall below 0: a word through an edit still pays.)
       const auto owes = [&](Edit* edit) {
         if (!offers || edit->part == 3) return;
-        const double most = std::max(0.0, (offer - o.t9_pause_slip_charge_) / std::max(1e-6, o.t9_pause_slip_weight_));
-        if (edit->cost <= most) return;
-        edit->owed = o.t9_pause_slip_weight_ * (edit->cost - most);
-        edit->cost = most;
+        edit->owed = offer;
+        edit->cost -= offer / std::max(1e-6, o.t9_pause_slip_weight_);
       };
       vector<Edit> found_edits;
       // A word by itself says little: 助学 is rare, and behind it comes 贷款, which hardly follows 祝福 or 主角. So an edit is
@@ -3030,6 +3035,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       auto buckets = dict->LookupAll(edited, origins, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0, &stop);
       if (!has_time()) { slips_partial = true; return; }
       for (auto& start : buckets) {
+        if (!has_time()) { slips_partial = true; return; }
         map<int, DictEntryList> found;
         const size_t most = std::min(edits_per_span, static_cast<size_t>(o.t9_source_budget_));
         if (offers)  // only what is read through one edit takes a place
@@ -3048,8 +3054,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
       }
       keep(edits_weighed);
-      size_t left = 0;
+      size_t left = 0, looked = 0;
       for (auto& edit : found_edits) {
+        if (++looked % 64 == 0 && !has_time()) { slips_partial = true; return; }
         const auto from = static_cast<size_t>(edit.from), to = static_cast<size_t>(edit.to);
         if (T9Edits(edited, edit.entry->code, from, to) != 1) continue;
         // Read through the taps already.

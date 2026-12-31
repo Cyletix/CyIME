@@ -1654,6 +1654,14 @@ bool T9SearchMayGoOn() {
   return T9SearchHasTime() && (!kTimed || 2 * MsSince(search_began) < kIdleMs);
 }
 
+bool T9SearchHasTimeFor(double share) {
+  if (!kTimed) return T9SearchHasTime();
+  const double took = MsSince(search_began);
+  return T9SearchHasTime() && kWiderUntil * kIdleMs - took >= share * took;
+}
+
+bool T9SearchIsQuick(size_t keys) { return !kTimed || 5 * ms_per_key * static_cast<double>(keys) < kIdleMs; }
+
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
 void T9ListWaiting() { lists_waiting.fetch_add(1, std::memory_order_relaxed); }
 void T9SetRefinementAwaited(bool value) { awaited_next = value; }

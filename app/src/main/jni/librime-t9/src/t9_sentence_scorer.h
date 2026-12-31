@@ -129,6 +129,12 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
 void T9SentenceSearchDone();
 // Whether a second, wider pass may follow: nobody waits for the result, and there is time left.
 bool T9SearchMayGoOn();
+// Whether something that takes `share` of the time the search has taken so far would still end in time: a slow phone does the
+// smaller one instead of losing all of it.
+bool T9SearchHasTimeFor(double share);
+// Whether the first pass over so many keys takes less than a fifth of the time there is, going by the searches before: what
+// makes every pass a little longer is for such phones only.
+bool T9SearchIsQuick(size_t keys);
 // The same for a short one where what the first pass found makes little sense: until the wider pass would have to end.
 bool T9SearchHasTime();
 // Any thread, no lock. A key was queued behind the refinement: it stops at the next place, with what it has. With

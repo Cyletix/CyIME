@@ -3731,8 +3731,11 @@ bool RefineOmission(rime::Context* context) {
       if (present && present->text() == found->text()) return false;
     }
     auto with = New<Menu>();
-    with->AddTranslation(New<OneAmong>(found, original.menu, 2));
-    if (with->Prepare(3) < 3) return false;
+    // Behind the sentence the decoder has offered there by the same reasoning (t9/pause_edit_offer).
+    const auto third = original.menu->Prepare(3) > 2 ? As<Sentence>(Candidate::GetGenuineCandidate(original.menu->GetCandidateAt(2))) : nullptr;
+    const size_t place = third && Corrected(third) ? 3 : 2;
+    with->AddTranslation(New<OneAmong>(found, original.menu, place));
+    if (with->Prepare(place + 1) <= place) return false;
     context->composition().back().menu = with;
     return true;
   }
