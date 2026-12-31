@@ -31,8 +31,10 @@ python3 "$java/public_eval/build_shop_set.py" "$work/sdist/snownlp-0.12.3.tar.gz
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 [ -d "$work/CPED" ] || git clone -q --depth 1 https://github.com/scutcyr/CPED "$work/CPED"
 python3 "$java/public_eval/build_opener_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
-python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/CPED"
+python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 pip install -q --break-system-packages jieba
+# 发出上一条消息以后，单打第一个词（build_first_word_dialog_set.py）。
+python3 "$java/public_eval/build_first_word_dialog_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval/message-cases.tsv" --most 12 --cped "$work/CPED" --both; rm -rf "$work/CPED"
 # 一段一段打（1–6 个字一段，光标前有字）。
 python3 "$java/public_eval/build_piece_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_start_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"

@@ -2988,8 +2988,11 @@ class CandidatePolicy : public Filter {
     // the 67 MB word model, host engine, the half not tuned on, two or three characters after a mark, 9035 pieces, first choice
     // right: 14 keys 6542 -> 6661 (190 righted, 71 lost), full pinyin 7306 -> 7367 (119, 58), Xiaohe 7356 -> 7419; words as often
     // as they are typed, 2935: 2710 -> 2716, 2740 -> 2752 (13, 1). 2.5 rights a few more and loses nearly as many. At the start of
-    // a sentence 2 changed twice as many first words for hardly more right; after a previous message it was not measured.
-    const double kAfterMarkWeight = at_start || after_message ? 1.0 : 2.0;
+    // a sentence 2 changed twice as many first words for hardly more right. After a previous message (1 until 2026-12-31), the half
+    // not tuned on, words as often as they are typed, KdConv, CrossWOZ and what people say in television series, 9040: nine keys
+    // 7777 -> 7847 (122 righted, 52 lost), 14 keys 7896 -> 8000 (150, 46), full pinyin 8207 -> 8300 (113, 20). With the message of
+    // another chat 7706 -> 7658, 7860 -> 7840, 8179 -> 8206; the keyboard hands over none but the same text box's.
+    const double kAfterMarkWeight = at_start ? 1.0 : 2.0;
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
