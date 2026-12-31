@@ -60,6 +60,25 @@ internal fun japaneseChoonpuIsCode(key: String, ascii: Boolean, profile: com.kin
 internal fun zhuyinKeyIsCode(key: String, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile): Boolean =
     !ascii && profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN && ZhuyinKeys.code(key) != null
 
+/** 注音、韩文：键盘自己的框里，按键（连同空格、回车、退格）按先后排同一队处理，见 [ownFieldKeyTypes]。 */
+internal fun ownFieldTypesInOrder(ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile): Boolean =
+    !ascii && (profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN ||
+        profile.language == com.kingzcheung.xime.settings.InputLanguage.KOREAN)
+
+/**
+ * 键盘自己的框（翻译栏、剪贴板搜索、表情搜索）里，这个键照平常打字那条路走：注音键、空格（注音里跟在音节后面是第一声）、
+ * 韩文键盘上的字。框里原来只把 a–z 交给引擎，别的一个字符的键原样写进去：注音打出 ㄋㄧˇ、韩文打出 ㅎㅏㄴ，拼不成字，
+ * 翻译栏里翻出来的还是注音符号（#1175）。实体键盘打注音，字母和数字、符号都是注音键，要按先后走同一条路。
+ */
+internal fun ownFieldKeyTypes(key: String, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile, hardware: Boolean): Boolean {
+    if (!ownFieldTypesInOrder(ascii, profile)) return false
+    if (key == "space") return true
+    if (profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN)
+        return ZhuyinKeys.code(key) != null ||
+            hardware && (key.length == 1 && key[0] in 'a'..'z' || ZhuyinKeys.isHardwareSymbolCode(key))
+    return key.length == 1
+}
+
 /**
  * 笔画方案的通配键 *（笔画键盘第二排末尾那个键，实体键盘 Shift+8）：笔画方案的字母表里有它，每个 * 代替一笔，
  * 由 lua/cyime_stroke_wildcard.lua 出字（一* → 二 十 七 丁 厂……）。* 在 Unicode 里算标点，以前被 [isLiteralPunctuation]

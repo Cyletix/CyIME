@@ -139,6 +139,110 @@ class OwnEditorPreeditImeTest {
         SystemClock.sleep(400)
     }
 
+    /**
+     * 搜剪贴板的框和翻译栏是同一个框、同一条按键路：在里面打注音、韩文、五笔，出来的字要和在应用里打同样的键一样。
+     * 以前写进去的是注音符号（翻译栏翻出来还是注音，#1175）、散的韩文字母，五笔第五码顶上屏的字丢了。
+     */
+    @Test fun theSameKeysGiveTheSameTextInTheKeyboardsOwnField() {
+        val typed = listOf(
+            Triple("cyime_zhuyin", listOf("ㄋ", "ㄧ", "ˇ", "ㄏ", "ㄠ", "ˇ", "space", "ㄊ", "ㄚ", "space", "space"), 3),
+            // 「快打」：一口气按完，中间不等。回车、空格、退格要排在前面的键后面。
+            Triple("cyime_zhuyin", listOf("快打", "ㄋ", "ㄧ", "ˇ", "ㄏ", "ㄠ", "ˇ", "enter"), 2),
+            Triple("korean", listOf("ㅎ", "ㅏ", "ㄴ", "delete", "ㄱ"), 1),
+            Triple("korean", listOf("快打", "ㅎ", "ㅏ", "ㄴ", "space", "ㄱ", "ㅏ", "delete", "ㅗ"), 3),
+            Triple("wubi86", listOf("w", "q", "v", "b", "w", "q", "v", "b", "w", "space"), 4),
+        )
+        // 韩语要先在语言里打开，方案才会编出来。
+        val prefs = SettingsPreferences.getPrefsPublic(instrumentation.targetContext)
+        val languageKey = com.kingzcheung.xime.settings.LanguagePreferences.KEY
+        val languages = prefs.getStringSet(languageKey, null)?.toSet()
+        prefs.edit().putStringSet(languageKey, languages.orEmpty() + listOf(
+            com.kingzcheung.xime.settings.InputLanguage.CHINESE.id, com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id,
+            com.kingzcheung.xime.settings.InputLanguage.KOREAN.id)).commit()
+        val wrong = mutableListOf<String>()
+        try {
+            withKeyboard(typed.map { it.first }.distinct()) {
+                for ((schema, keys, least) in typed) {
+                    settleOn(schema)
+                    val inApp = typeInto(editor, keys)
+                    onMain { service.openClipboardSearch() }
+                    waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
+                    SystemClock.sleep(800)
+                    val before = editor.text.toString()
+                    val own = typeInto(ToolPanelEditTextHolder.editText!!, keys)
+                    Log.i(TAG, "RESULT $schema ${keys.joinToString("")} 应用里=$inApp 自己的框=$own")
+                    if (inApp.trimEnd().length < least || own.trimEnd() != inApp.trimEnd()) wrong += "$schema 应用里=$inApp 自己的框=$own"
+                    assertEquals("后面应用里的字不动", before, editor.text.toString())
+                    onMain { service.closeClipboardSearch(openBoard = false) }
+                    SystemClock.sleep(600)
+                }
+            }
+        } finally {
+            prefs.edit().apply { if (languages == null) remove(languageKey) else putStringSet(languageKey, languages) }.commit()
+        }
+        assertTrue("和应用里打的不一样：$wrong", wrong.isEmpty())
+    }
+
+    /** 刚装好时方案还没编完，切过去几秒会退回拼音（53017705204 第一遍两边都打成拼音）：切到站得住为止。 */
+    private fun settleOn(schema: String) {
+        val expected = com.kingzcheung.xime.settings.InputProfiles.describe(schema)
+        fun on() = service.uiState.value.let { it.currentSchemaId == schema &&
+            it.inputProfile.scheme == expected.scheme && it.inputProfile.language == expected.language } &&
+            service.rimeEngine.getCurrentSchema() == schema && !service.uiState.value.isAsciiMode
+        val limit = SystemClock.uptimeMillis() + 120_000
+        while (!on()) {
+            assertTrue("切不到 $schema：现在 ${service.uiState.value.currentSchemaId}、引擎 ${service.rimeEngine.getCurrentSchema()}、" +
+                "西文 ${service.uiState.value.isAsciiMode}", SystemClock.uptimeMillis() < limit)
+            onMain { service.schemaController.switchSchema(schema) }
+            SystemClock.sleep(5_000)
+        }
+    }
+
+    /**
+     * 引擎正忙（改了词库设置后重编）时点符号、数字：键盘不卡住，引擎空下来以后字照样进输入框。
+     * 以前主线程一直等引擎，超过 5 秒系统报没响应（乱点测试 53023943621 种子 67）。
+     */
+    @Test fun tappingSymbolsWhileTheEngineIsBusyDoesNotFreezeTheKeyboard() = withKeyboard(listOf("rime_ice")) {
+        settleOn("rime_ice")
+        onMain { editor.setText("") }
+        val held = java.util.concurrent.CountDownLatch(1)
+        val busy = Thread {
+            com.kingzcheung.xime.rime.RimeEngine.rimeLock.lock()
+            try { held.countDown(); SystemClock.sleep(4_000) } finally { com.kingzcheung.xime.rime.RimeEngine.rimeLock.unlock() }
+        }.apply { start() }
+        held.await()
+        val blocked = mutableListOf<Long>()
+        for (text in listOf("。", "，", "5")) onMain {
+            val from = SystemClock.uptimeMillis()
+            service.keyboardCallbacks!!.onCommitText!!.invoke(text)
+            blocked += SystemClock.uptimeMillis() - from
+        }
+        busy.join()
+        waitFor("三个字都进来", 10_000) { !service.inputCommands.hasPendingCommands && editor.text.toString().length >= 3 }
+        Log.i(TAG, "RESULT 引擎忙时点符号，主线程各等了 $blocked 毫秒，输入框=${editor.text}")
+        assertTrue("主线程等了 $blocked 毫秒", blocked.all { it < 1_000 })
+        assertEquals("。，5", editor.text.toString())
+    }
+
+    /** 清空 [field]，照顺序按 [keys]，读出框里的字，再把没打完的清掉。 */
+    private fun typeInto(field: EditText, keys: List<String>): String {
+        onMain { field.setText("") }
+        SystemClock.sleep(300)
+        if (keys.first() == "快打") {
+            onMain { keys.drop(1).forEach { service.keyboardCallbacks!!.onKeyPress(it, false) } }
+            waitFor("快打处理完", 10_000) { !service.inputCommands.hasPendingCommands }
+        } else for (key in keys) {
+            onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }
+            waitFor("$key 处理完", 10_000) { !service.inputCommands.hasPendingCommands }
+            SystemClock.sleep(250)
+        }
+        SystemClock.sleep(600)
+        var text = ""
+        onMain { text = field.text.toString() }
+        clear()
+        return text
+    }
+
     private fun onScreen(label: String): Rect? = instrumentation.uiAutomation.windows.firstNotNullOfOrNull { window ->
         window.root?.let { find(it, label) }?.let { node -> Rect().also(node::getBoundsInScreen) } }
 
@@ -176,7 +280,12 @@ class OwnEditorPreeditImeTest {
         val location = SettingsPreferences.getInputTextLocation(context)
         SchemaManager.setEnabledSchemas(context, enabled + schemas)
         val restoreJapanese = if (japanese) com.kingzcheung.xime.ui.turnJapaneseOn(context) else null
-        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
+        // 前一个用例还原方案时起的部署可能还没完，这时再要一次会直接回不成（53020158674）：等它完了再来。
+        var tries = 0
+        while (!kotlinx.coroutines.runBlocking { RimeConfigHelper.prepareEngine(context) && RimeConfigHelper.ensureDeployment(context) }) {
+            assertTrue("引擎一直没备好", ++tries < 12)
+            SystemClock.sleep(5_000)
+        }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
         shell("ime enable $imeId"); shell("ime set $imeId")

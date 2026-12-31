@@ -134,4 +134,18 @@ class InputTextPolicyTest {
         val english = com.kingzcheung.xime.data.SymbolData.categories.first { it.id == "englishSymbols" }.symbols
         assertTrue("<" in english && ">" in english)
     }
+
+    /** 键盘自己的框里：注音键、一声的空格、韩文字母走平常打字那条路（#1175），别的照旧。 */
+    @Test fun ownFieldTypesZhuyinAndKoreanLikeTheApp() {
+        val zhuyin = com.kingzcheung.xime.settings.InputProfiles.describe("cyime_zhuyin")
+        val korean = com.kingzcheung.xime.settings.InputProfiles.describe("korean")
+        val pinyin = com.kingzcheung.xime.settings.InputProfiles.describe("rime_ice")
+        for (key in listOf("ㄅ", "ㄧ", "ˇ", "˙", "space")) assertTrue(key, ownFieldKeyTypes(key, false, zhuyin, hardware = false))
+        for (key in listOf("a", "1", ",", "enter", "delete")) assertFalse(key, ownFieldKeyTypes(key, false, zhuyin, hardware = false))
+        for (key in listOf("a", "1", ",", "-", "space")) assertTrue(key, ownFieldKeyTypes(key, false, zhuyin, hardware = true))
+        assertFalse(ownFieldKeyTypes("ㄅ", true, zhuyin, hardware = false))
+        for (key in listOf("ㅎ", "ㅏ", "space", "7")) assertTrue(key, ownFieldKeyTypes(key, false, korean, hardware = false))
+        for (key in listOf("enter", "delete")) assertFalse(key, ownFieldKeyTypes(key, false, korean, hardware = false))
+        for (key in listOf("a", "space", "ㄅ")) assertFalse(key, ownFieldKeyTypes(key, false, pinyin, hardware = false))
+    }
 }
