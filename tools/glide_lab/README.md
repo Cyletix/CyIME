@@ -83,3 +83,7 @@ python -B tools/glide_lab/run.py --output .codex-artifacts/glide-next --baseline
 `python -B tools/glide_lab/build_english_bigrams.py --tatoeba <eng_sentences.tsv> --taskmaster <self-dialogs.json>`（原始语料不进仓库，
 只存统计）。评测 `eval_english_next_words.py`，测试句用两套表都没见过的 Taskmaster-2 用户句 82,597 句：下一词前 1/3/5/10 命中
 旧表 12.6/23.8/29.6/38.9%，新表 15.1/26.1/32.6/42.7%；滑行连划平均代价 6.16 → 5.71 nat。表 4.3 MB（旧表 4.9 MB）。
+
+2027-01-01：英文补全的先后。句首另有一张句首表 `english_starts.txt`（`build_english_starts.py`，Taskmaster-1 用户句，五百来个词），
+前面有词时以这几个字母开头的词全部按双词表排（以前只排词频前 30 个）；例句偏爱的专名（tom、mary、algeria、boston）的单词概率改按排名估。
+`eval_english_completion.py` 量要打几个字母才看见想打的词，数字见 `DEVELOPMENT.md`。

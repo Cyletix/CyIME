@@ -1029,7 +1029,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     else runCatching {
                         service.currentInputConnection?.getTextBeforeCursor(pending.length + EnglishPreviousWord.SPAN, 0)?.toString()
                     }.getOrNull()
-                }?.let { EnglishPreviousWord.before(it, pending) }.also { previousWordCache = PreviousWordCache(session, pending, it) }
+                }?.let { EnglishPreviousWord.context(it, pending) }.also { previousWordCache = PreviousWordCache(session, pending, it) }
             }
             val words = service.predictionManager.getDirectWordSuggestions(pending, english && (!capitalI || standalone),
                 previousWord = previousWord)

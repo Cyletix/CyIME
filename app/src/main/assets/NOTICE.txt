@@ -88,7 +88,8 @@ English glide typing word-pair statistics
 ================================================================================
 
 english_bigrams.txt, english_contractions.txt and english_glide_words.txt hold word lists and
-word and word-pair frequencies derived (counts only, no text) by tools/glide_lab/build_english_bigrams.py from:
+word and word-pair frequencies derived (counts only, no text) by tools/glide_lab/build_english_bigrams.py, and
+english_starts.txt how often a word begins a sentence (tools/glide_lab/build_english_starts.py, Taskmaster-1 only), from:
 - Tatoeba English sentences (eng_sentences.tsv, export of 2026-12-14), Tatoeba contributors,
   Creative Commons Attribution 2.0 France (CC BY 2.0 FR): https://tatoeba.org/en/terms_of_use
   https://creativecommons.org/licenses/by/2.0/fr/

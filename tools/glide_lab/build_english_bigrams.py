@@ -247,7 +247,9 @@ def main() -> None:
     # 两边都没出现的词也有一个很小的概率。
     rank_prob = {word: 1.0 / (rank + 10) for rank, word in enumerate(vocab)}
     sums = [sum(table[word] for word in vocab) for table in (words_count, rank_prob)]
-    unigram = {word: CORPUS_UNIGRAM * words_count[word] / sums[0] + RANK_UNIGRAM * rank_prob[word] / sums[1] for word in vocab}
+    # 例句偏爱的专名只用排名那份（2027-01-01）：没有前一个词时补全按单词概率排，m 先出 mary、t 第四个是 tom。
+    unigram = {word: rank_prob[word] / sums[1] if word in skewed else
+               CORPUS_UNIGRAM * words_count[word] / sums[0] + RANK_UNIGRAM * rank_prob[word] / sums[1] for word in vocab}
 
     rows = []
     for (a, b), count in pairs_count.items():

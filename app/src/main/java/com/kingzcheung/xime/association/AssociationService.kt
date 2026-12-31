@@ -9,8 +9,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 object AssociationService {
-    /** 补全按前一个词重排时，先按词频取多少个来排（Brown 语料：20 个 70.8%、30 个 71.2%、50 个 71.7%，每键 4–10 µs）。 */
-    private const val CONTEXT_POOL = 30
     /** 英文直接输入学到的词存在哪一份（[DirectWordLearning]）。 */
     internal const val ENGLISH_LEARNING = "en"
     private const val TAG = "AssociationService"
@@ -166,9 +164,9 @@ object AssociationService {
             val table = contractions ?: return emptyList()
             return EnglishContractionCompletion.withApostrophe(prefix, table.forms(), topK)
         }
-        // 补全按前一个词排（12-14，所有语言同一条：有上文模型用上文）：词表按词频取前 [CONTEXT_POOL] 个补全，
-        // 再按双词表 -ln P(词|前一个词) 重排。Brown 语料留出一半（双词表不是用它做的）：想打的词在前 3 个 62.5% → 71.1%，
-        // 要打的字母 51.6% → 44.9%。没有前一个词（句首、标点后）、双词表还没读完时照旧按词频。
+        // 补全按前一个词排（12-14，所有语言同一条：有上文模型用上文）：词表里以这几个字母开头的词都按双词表 -ln P(词|前一个词) 排
+        // （2027-01-01 前只排词频前 30 个，tired、hungry 这类常跟在 I'm 后面、单看不算最常用的词要多打一两个字母）。
+        // 一句话的第一个词按句首表排，逗号、数字后面按双词表里的词频；双词表还没读完时照 english.txt 的顺序（网页词频）。
         // 前一个词每个词只读一次（ImeKeyRouter 按正在打的词缓存）。
         val lm = if (englishOptions) englishContext(context) else null
         val previous = if (lm == null) null else try { previousWord?.invoke() } catch (cancelled: CancellationException) {
@@ -189,17 +187,17 @@ object AssociationService {
             memory.prefixes.forEach { put(it.lowercase(), it) }
         }
         val scored = if (!initialize(context)) emptyList() else {
-            val rerank = (lm != null && before != null) || learnedHere.isNotEmpty()
-            val byFrequency = trieEngine?.predict(prefix, if (!rerank) topK else maxOf(topK, CONTEXT_POOL)).orEmpty().map { it.text }
+            val rerank = lm != null || learnedHere.isNotEmpty()
+            val byFrequency = trieEngine?.predict(prefix, if (!rerank) topK else Int.MAX_VALUE).orEmpty().map { it.text }
             if (!rerank) byFrequency else {
                 val engine = trieEngine
                 val pool = (byFrequency + learnedHere.map { memoryByLower[it.lowercase()] ?: WordLexicon.cased(it, prefix) })
                     .distinctBy { it.lowercase() }
-                fun base(word: String): Double? = if (lm != null && before != null) lm.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase()).toDouble()
+                fun base(word: String): Double? = if (lm != null) lm.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase()).toDouble()
                     else engine?.rankOf(word.lowercase())?.let { TypoCorrection.rankCost(it.second) }
-                val ordered = pool.withIndex().sortedWith(compareBy({ (base(it.value) ?: Double.MAX_VALUE / 2) -
-                    WordPickCounts.bonus(learned?.count(it.value) ?: 0) }, { it.index })).map { it.value }
-                ordered.take(topK)
+                // 一个字母开头的词有一两千个，每个词的分数只算一次。
+                val costs = DoubleArray(pool.size) { (base(pool[it]) ?: (Double.MAX_VALUE / 2)) - WordPickCounts.bonus(learned?.count(pool[it]) ?: 0) }
+                pool.indices.sortedWith(compareBy({ costs[it] }, { it })).take(topK).map { pool[it] }
             }
         }
         val imported = withContext(Dispatchers.IO) {
