@@ -37,7 +37,6 @@ struct T9Shorthand {
   an<PhraseSyllabifier> syllabifier;
   deque<an<Sentence>> sentences;
   vector<double> costs;     // what each paid for its words typed by their initials
-  vector<char> single;      // whether a single character inside it is one of those (t9/shorthand_single)
   vector<string> searched;  // of these, found by both models together
   // Nine keys (T9PreferShorthand): the sentence they were compared with, and the one that goes before it (null: none).
   string lead;
@@ -78,7 +77,6 @@ struct T9Searched {
   map<string, double> weights;
   bool held = false;
   map<string, double> paid;  // T9ShorthandSentences: what each sentence paid for its words typed by their initials
-  set<string> single;        // and those with a single character so (T9Shorthand::single)
 };
 const T9Searched& T9SearchedSentences();
 // Keeps them for T9WeighedSentences (t9_unlisted.h): sentences over all the keys of `q`, with what both models weighed them at.
