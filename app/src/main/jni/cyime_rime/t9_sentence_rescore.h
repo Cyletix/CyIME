@@ -243,7 +243,8 @@ void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, d
                             const an<DictEntry>& word, deque<an<Sentence>>* sentences);
 
 // The sentence that would lead had nothing been picked, by the last T9RescoreSentences: the one it put second for that, or the
-// one the models chose where the user's choices put another first. Empty where there is none, and while typing.
+// one the models chose where the user's choices put another first. Empty where there is none, and while typing. The caller empties it where
+// it may not come to T9RescoreSentences at all.
 string& T9UntaughtText();
 
 }  // namespace rime

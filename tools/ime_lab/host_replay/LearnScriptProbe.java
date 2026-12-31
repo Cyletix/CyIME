@@ -260,6 +260,8 @@ public final class LearnScriptProbe {
           e.nativeProcessKey(c[2].charAt(0), 0);
           out.println("K\t" + c[1] + "\t" + c[2] + "\t" + e.nativeCommit());
           clear(e);
+        } else if (c[0].equals("Z")) {  // Z<TAB>字：光标前刚删掉这几个字；只写 Z：没有
+          e.nativeSetTextRemoved(c.length > 1 ? c[1] : null);
         } else if (c[0].equals("M")) {
           type(e, c[2]);
           String[][] r = rows(e);

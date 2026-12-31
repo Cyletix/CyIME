@@ -36,6 +36,9 @@ CASES = {
              ("zhenshangyoudenghui", "镇上有等会", "yuanxiaojiezhenshangyoudenghui", "元宵节镇上有灯会"),
              ("yuyinzhuanwenyikanbudong", "语音转文艺看不懂", "yuyinzhuanwenzikanbudong", "语音转文字看不懂")],
 }
+# 先教偏两次，再整句打对一次、删掉、重打：打对的那句还得在第一（2026-12-31 审查查出，差点被换成「今天还闷」）。
+DELETED = {"14键": [("shiyan", "誓言", "womenshiyanshijintianguanmen", "我们实验室今天关门"),
+                    ("woyaochidao", "我要吃到", "jiumingwoyaochidaole", "救命我要迟到了")]}
 # 知道还没解决的，照样量、照样打印，不算进过没过：整段学成一个词，拆成三个词时「图片」在那段键上排第三，没轮上。
 # 每段多取一个词（2 → 3）试过，这条仍不行，大份的题反而各少救一两句。
 UNSOLVED = {"14键": [("yansegenyipian", "颜色跟一片", "yansegentupianbuyiyang", "颜色跟图片不一样")]}
@@ -58,6 +61,8 @@ def main() -> int:
             rows = [f"M\t新装\t{keys(code)}\t{text}" for _, _, code, text in cases]
             rows += [f"T\t{keys(part_code)}\t{part}" for part_code, part, _, _ in cases]
             rows += [f"M\t选过\t{keys(code)}\t{text}" for _, _, code, text in cases]
+            for part_code, part, code, text in DELETED.get(layout, []):
+                rows += [f"T\t{keys(part_code)}\t{part}"] * 2 + [f"T\t{keys(code)}\t{text}", f"Z\t{text}", f"M\t删掉\t{keys(code)}\t{text}", "Z"]
             probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
             done = [line.split("\t") for line in (run_dir / f"{schema}.out").read_text(encoding="utf-8").splitlines()]
             for row in done:
@@ -66,6 +71,11 @@ def main() -> int:
                     print(f"{layout}：「{row[2]}」没选上屏，这一条不算量过")
             fresh = {row[3] for row in done if row[0] == "M" and row[1] == "新装" and row[4] == "1"}
             for row in done:
+                if row[0] == "M" and row[1] == "删掉":
+                    count += 1
+                    if row[4] != "1":
+                        bad += 1
+                        print(f"{layout}：没过，打对、删掉、重打「{row[3]}」，它在第 {row[4]}：{row[5]}")
                 if row[0] != "M" or row[1] != "选过":
                     continue
                 if row[3] not in fresh:

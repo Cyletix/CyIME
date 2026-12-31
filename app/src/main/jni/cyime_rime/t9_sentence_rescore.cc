@@ -1494,7 +1494,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
             read_lead = incumbent;
             read_winner = cands[win].sent;
-            keep_untaught.read = read_winner;
+            if (!T9BeginsWith(read_winner->text(), T9TextRemovedAt(kv_ctx))) keep_untaught.read = read_winner;  // not one just deleted
             read_chosen = chosen;
             for (size_t j = 0; read_lead && j < cands.size(); ++j)
               if (j != win && std::isfinite(neural[j]) && (!j || T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)))
