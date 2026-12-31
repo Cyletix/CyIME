@@ -29,6 +29,7 @@ class T9DoublePinyinOutputParityTest {
             "digit_edit_margin" to "漏键、打反不查：两个数字几乎都读得成一个字", "cache_with_correction" to "同上", "correction_penalty" to "同上",
             "border_slip_margin" to "按偏不查，同上", "pause_slip_charge" to "同上", "pause_slip_weight" to "同上",
             "pause_slip_margin" to "同上", "pause_slip_cut_margin" to "同上", "pause_edit_reads" to "同上", "pause_edit_doubt" to "同上",
+            "pause_edit_offer" to "同上", "pause_edit_offer_margin" to "同上",
             "one_key_syllables" to "单个键加分词键一律当声母，和 26 键双拼一样",
             "alone_table" to "表按全拼数字码查", "enable_date_translator" to "快捷码按全拼数字码认", "enable_abbrev_recall" to "双拼没有简拼",
             // 九键全拼写着、值等于不用的。
