@@ -93,8 +93,8 @@ def main():
         w1 = 100 * sum(weight(new[k]["rank"]) for k in keys_) / len(keys_)
         print(f"{NAMES[schema]}\t{len(keys_)} 句\t首选对 {b} → {b + len(up) - len(down)}\t变对 {len(up)}\t变错 {len(down)}\t"
               f"p={sign_p(len(up), len(down)):.3g}\t加权 {w0:.1f} → {w1:.1f}")
-        # build_middle_set.py: kinds of cases, not lengths.
-        for kind in ("any", "gap", "start"):
+        # build_middle_set.py, build_one_set.py: kinds of cases, not lengths.
+        for kind in ("any", "gap", "start", "one", "two", "other"):
             some = [k for k in keys_ if group.get(k[1]) == kind]
             if some:
                 before, after = sum(base[k]["rank"] == 1 for k in some), sum(new[k]["rank"] == 1 for k in some)
