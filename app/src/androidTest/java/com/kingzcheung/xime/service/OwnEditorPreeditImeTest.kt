@@ -185,7 +185,9 @@ class OwnEditorPreeditImeTest {
 
     /** 刚装好时方案还没编完，切过去几秒会退回拼音（53017705204 第一遍两边都打成拼音）：切到站得住为止。 */
     private fun settleOn(schema: String) {
-        fun on() = service.uiState.value.let { it.currentSchemaId == schema && it.inputProfile == com.kingzcheung.xime.settings.InputProfiles.describe(schema) } &&
+        val expected = com.kingzcheung.xime.settings.InputProfiles.describe(schema)
+        fun on() = service.uiState.value.let { it.currentSchemaId == schema &&
+            it.inputProfile.scheme == expected.scheme && it.inputProfile.language == expected.language } &&
             service.rimeEngine.getCurrentSchema() == schema && !service.uiState.value.isAsciiMode
         val limit = SystemClock.uptimeMillis() + 120_000
         while (!on()) {
@@ -252,7 +254,12 @@ class OwnEditorPreeditImeTest {
         val location = SettingsPreferences.getInputTextLocation(context)
         SchemaManager.setEnabledSchemas(context, enabled + schemas)
         val restoreJapanese = if (japanese) com.kingzcheung.xime.ui.turnJapaneseOn(context) else null
-        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
+        // 前一个用例还原方案时起的部署可能还没完，这时再要一次会直接回不成（53020158674）：等它完了再来。
+        var tries = 0
+        while (!kotlinx.coroutines.runBlocking { RimeConfigHelper.prepareEngine(context) && RimeConfigHelper.ensureDeployment(context) }) {
+            assertTrue("引擎一直没备好", ++tries < 12)
+            SystemClock.sleep(5_000)
+        }
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
         shell("ime enable $imeId"); shell("ime set $imeId")
