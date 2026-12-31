@@ -49,10 +49,9 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         return accepted
     }
     internal fun performUndo() {
-        val currentTextBeforeCursor = service.currentInputConnection?.getTextBeforeCursor(1000, 0)?.toString() ?: ""
-        val currentLength = currentTextBeforeCursor.length
-        
-        val charsToDelete = currentLength - service.voiceRecognitionHandler.textLengthBeforeVoiceInput
+        val current = service.currentInputConnection
+            ?.getTextBeforeCursor(VoiceRecognitionHandler.BEFORE_CHARS + VOICE_UNDO_CHARS, 0)?.toString() ?: ""
+        val charsToDelete = spokenLength(service.voiceRecognitionHandler.textBeforeVoiceInput, current)
         
         if (charsToDelete > 0) {
             for (i in 0 until charsToDelete) {
@@ -463,4 +462,18 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
             null
         }
     }
+}
+
+/** 撤销语音时最多往回删这么多字。 */
+private const val VOICE_UNDO_CHARS = 4000
+
+/**
+ * 说话前光标前面是 [before]（最多读 [VoiceRecognitionHandler.BEFORE_CHARS] 个字），现在是 [current]：说出来的有多长。
+ * 前面的字读满了时按最后一段对位置，找不到（中途改过前面）就不删。
+ */
+internal fun spokenLength(before: String, current: String): Int {
+    if (before.length < VoiceRecognitionHandler.BEFORE_CHARS) return (current.length - before.length).coerceAtLeast(0)
+    val anchor = before.takeLast(200)
+    val at = current.lastIndexOf(anchor)
+    return if (at < 0) 0 else current.length - at - anchor.length
 }

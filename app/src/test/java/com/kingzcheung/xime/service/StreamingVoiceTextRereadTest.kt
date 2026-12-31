@@ -42,4 +42,23 @@ class StreamingVoiceTextRereadTest {
         text.update(ic, "清华与伯克利的BOOM开了个好头。两者结合等于翻倍")
         assertEquals("清华与伯克利的布姆开了个好头！两者结合等于翻倍", editor.toString())
     }
+
+    /** 听写中点了发送，框空了，定稿才到：不在空框里单独冒出一个「。」；接着说的话照常上屏。 */
+    @Test fun `a final mark does not land alone in the emptied box`() {
+        val text = StreamingVoiceText()
+        text.update(ic, "你好")
+        editor.setLength(0) // the app sent the message
+        text.update(ic, "你好。")
+        assertEquals("", editor.toString())
+        text.update(ic, "你好。在吗")
+        assertEquals("在吗", editor.toString())
+    }
+
+    @Test fun `a final mark does not follow the mark the user typed`() {
+        val text = StreamingVoiceText()
+        text.update(ic, "你好")
+        editor.append("！")
+        text.update(ic, "你好。")
+        assertEquals("你好！", editor.toString())
+    }
 }

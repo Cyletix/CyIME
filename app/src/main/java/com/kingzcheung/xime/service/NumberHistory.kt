@@ -198,6 +198,8 @@ internal class NumberRunTracker {
      * 返回上一串已经打完、该记下的号码，没有返回 null。
      */
     fun onDigit(before: String?): String? {
+        // 6222 0212 …：带空格写的长号码（银行卡）每段都不够 16 位，分开记等于把它记下来了；前一段也不记。
+        if (before != null && spacedAfterDigits(before)) { run = null; return null }
         val current = before?.let(::learnableRun)
         val previous = run
         if (previous != null && current != null && current.length > previous.length && current.startsWith(previous)) {
@@ -242,6 +244,14 @@ internal class NumberRunTracker {
             val prev = before.getOrNull(before.length - run.length - 1)
             if (prev != null && (prev in 'a'..'z' || prev in 'A'..'Z' || prev in ".@_/:．＠")) return null
             return code(run)
+        }
+
+        /** 光标前最后那串数字前面隔着空格是一小段（四位以内）数字：在打分段写的长号码。 */
+        internal fun spacedAfterDigits(before: String): Boolean {
+            val run = hyphenRun(before) ?: DigitPhrases.typedDigits(before) ?: return false
+            val rest = before.dropLast(run.length)
+            val left = rest.trimEnd(' ', '\u3000', '\u00a0')
+            return left.length < rest.length && (DigitPhrases.typedDigits(left)?.length ?: 0) in 1..4
         }
 
         /** 光标前最后那串（带横杠的连横杠，换成半角），只用来比是不是还在同一串上。 */

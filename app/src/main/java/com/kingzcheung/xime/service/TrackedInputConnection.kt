@@ -21,6 +21,8 @@ internal class TrackedInputConnection(
     private val onCommitted: (CharSequence) -> Unit = {},
     /** 删了字、剪切或粘贴：之后输入框空了，那是删空的，不是发出去了（[PreviousMessage] 清掉）。 */
     private val onErased: () -> Unit = {},
+    /** 输入法自己换字，先去掉末尾几个（[PreviousMessage.replacing]）。 */
+    private val onReplacing: (Int) -> Unit = {},
     /** 网页里的输入框（浏览器内核自己报的），用的时候才问。 */
     internal val webText: () -> Boolean = { false },
 ) : InputConnectionWrapper(base, false) {
@@ -66,6 +68,18 @@ internal class TrackedInputConnection(
         return read
     }
 
+    /**
+     * 光标前 [n] 个字，给马上要按长度删字的地方用。自己上屏的字宿主还没报过光标时现问宿主：限字数的框打满以后
+     * 多出来的字没进框也不报错，照记着的删就会删掉前面的真字。
+     */
+    internal fun textBeforeToReplace(n: Int): CharSequence? {
+        if (!memory.awaitsHost) return getTextBeforeCursor(n, 0)
+        val remembered = memory.textBefore(n)
+        val read = super.getTextBeforeCursor(n, 0)
+        if (remembered != null && read != null && remembered != read.toString()) memory.edited()
+        return read
+    }
+
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.commitText(text, newCursorPosition).also {
             memory.committed(text, newCursorPosition, it)
@@ -96,11 +110,21 @@ internal class TrackedInputConnection(
     }
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+        runCatching(onErased)
+        return erase(beforeLength, afterLength)
+    }
+
+    private fun erase(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
         typed.deleted(beforeLength)
         removed.erased(beforeLength)
-        runCatching(onErased)
         return super.deleteSurroundingText(beforeLength, afterLength)
+    }
+
+    /** 输入法自己换字时先删的那一下（5. → 5。）：不是用户删字，上一条消息照旧记着。 */
+    internal fun deleteToReplace(count: Int): Boolean {
+        runCatching { onReplacing(count) }
+        return erase(count, 0)
     }
 
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
@@ -220,3 +244,12 @@ internal class TrackedInputConnection(
         }
     }
 }
+
+/** 见 [TrackedInputConnection.textBeforeToReplace]；没包过的连接照常问。 */
+internal fun InputConnection.textBeforeToReplace(n: Int): String? = runCatching {
+    ((this as? TrackedInputConnection)?.textBeforeToReplace(n) ?: getTextBeforeCursor(n, 0))?.toString()
+}.getOrNull()
+
+/** 见 [TrackedInputConnection.deleteToReplace]；没包过的连接照常删。 */
+internal fun InputConnection.deleteToReplace(count: Int): Boolean =
+    if (this is TrackedInputConnection) deleteToReplace(count) else deleteSurroundingText(count, 0)

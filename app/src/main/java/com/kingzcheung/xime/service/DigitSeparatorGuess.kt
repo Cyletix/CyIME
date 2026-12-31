@@ -28,6 +28,9 @@ internal class DigitSeparatorGuess {
 
     val isPending: Boolean get() = pending != null
 
+    /** 数字后面有个先上的半角 . ,，等下一次上屏再定。 */
+    val waiting: Boolean get() = pending != null
+
     fun arm(half: Char, full: Char = fullFor(half)) {
         pending = Spec(half, full)
         undo = null
@@ -71,7 +74,7 @@ internal class DigitSeparatorGuess {
         val caret = if (trailing != null) collapsedCaret(ic) else null
         ic.beginBatchEdit()
         try {
-            ic.deleteSurroundingText(1, 0)
+            ic.deleteToReplace(1)
             ic.commitText(full.toString(), 1)
         } finally {
             ic.endBatchEdit()
@@ -91,7 +94,7 @@ internal class DigitSeparatorGuess {
         val caret = if (newline) collapsedCaret(ic) else null
         ic.beginBatchEdit()
         try {
-            ic.deleteSurroundingText(1, 0)
+            ic.deleteToReplace(1)
             ic.commitText(active.full.toString(), 1)
         } finally {
             ic.endBatchEdit()
@@ -110,7 +113,7 @@ internal class DigitSeparatorGuess {
             !before[0].isAsciiOrWideDigit() || !before.endsWith(last.shown)) return false
         ic.beginBatchEdit()
         try {
-            ic.deleteSurroundingText(last.shown.length, 0)
+            ic.deleteToReplace(last.shown.length)
             ic.commitText(last.half.toString(), 1)
         } finally {
             ic.endBatchEdit()
@@ -178,7 +181,7 @@ internal class DigitSeparatorGuess {
         }
 
         private fun InputConnection.endsWithDigitAnd(half: Char): Boolean {
-            val before = runCatching { getTextBeforeCursor(2, 0)?.toString() }.getOrNull() ?: return false
+            val before = textBeforeToReplace(2) ?: return false
             return before.length == 2 && before[1] == half && before[0].isAsciiOrWideDigit()
         }
     }

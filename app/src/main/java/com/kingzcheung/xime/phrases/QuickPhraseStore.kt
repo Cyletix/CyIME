@@ -450,9 +450,12 @@ class QuickPhraseStore internal constructor(
                         added++
                     }
                 }
-                if (added > 0 || nextGroups.size != current.groups.size) {
-                    persistLocked(current.copy(groups = nextGroups, items = nextItems))
-                }
+                // 两个开关和别的设置一样照备份的；旧备份里没写的不动。
+                val saved = JSONObject(json)
+                val next = current.copy(groups = nextGroups, items = nextItems,
+                    prefixSuggestEnabled = if (saved.has("prefixSuggestEnabled")) parsed.prefixSuggestEnabled else current.prefixSuggestEnabled,
+                    closeAfterInsert = if (saved.has("closeAfterInsert")) parsed.closeAfterInsert else current.closeAfterInsert)
+                if (next != current) persistLocked(next)
             }
         }
         syncPersonalDictAsync(toSync.map { PersonalDictChange(null, "", it.text, it.code) })

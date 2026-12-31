@@ -1443,7 +1443,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             override suspend fun performGesture(plan: StylusGesturePlan): Boolean = performStylusGesturePlan(plan)
             override suspend fun performInsertTextGesture(point: ScreenPoint, text: String): Boolean =
                 performStylusInsertText(point, text)
-            override fun commit(text: String) { currentInputConnection?.commitText(text, 1) }
+            override fun commit(text: String) {
+                if (currentInputConnection?.commitText(text, 1) == true)
+                    countTypedText(text, com.kingzcheung.xime.stats.TypingStatsData.Source.HANDWRITING)
+            }
             override fun replaceJustCommitted(expectedText: String, replacement: String): Boolean {
                 if (expectedText.isEmpty() || expectedText == replacement) return false
                 val ic = currentInputConnection ?: return false
@@ -2933,8 +2936,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * same way a tap in the panel does, and into the panel's 最近使用.
      */
     internal fun selectEmojiSearchResult(emoji: String) {
-        com.kingzcheung.xime.data.RecentUsageStore.record(this, com.kingzcheung.xime.data.RecentUsageStore.KEY_RECENT_EMOJIS, emoji)
         closeClipboardSearch(openBoard = !SettingsPreferences.isEmojiReturnAfterPickEnabled(this))
+        // 关了搜索再记：搜索开着算无痕，先记的话一条都记不进「最近」（#1396）。
+        com.kingzcheung.xime.data.RecentUsageStore.record(this, com.kingzcheung.xime.data.RecentUsageStore.KEY_RECENT_EMOJIS, emoji)
         val callbacks = keyboardCallbacks ?: return
         (callbacks.onCommitExactText ?: callbacks.onCommitText)?.invoke(emoji)
     }
@@ -6388,6 +6392,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
                 },
                 onErased = PreviousMessage::clear,
+                onReplacing = { count -> PreviousMessage.replacing(count, connection = base) },
                 webText = { isWebTextField(currentInputEditorInfo?.inputType ?: 0) },
             ).also {
                 it.removedBefore = trackedConnection?.removed
@@ -8833,6 +8838,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val typedBefore = (connection as? TrackedInputConnection)?.typed?.text.orEmpty()
         // 数字后面先上的半角 . ,：接着上屏的不是数字就先改成全角 。，；同一个键再点一次只改不加（11-25）。
         if (isPaste) digitSeparatorGuess.reset()
+        else if (digitSeparatorGuess.waiting && inlineComposition.text != null) {
+            // 编码写在输入框里时光标前是「5.ni」，看不到「5.」：先收掉编码再看，改完接着上屏。
+            endComposingInputBox()
+        }
+        if (isPaste) Unit
         else if (digitSeparatorGuess.beforeCommit(connection, delivered, android.os.SystemClock.uptimeMillis()))
             return TextCommitResult.ACCEPTED_HOST
         val committed = when {
@@ -8942,6 +8952,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
     }
 
+    /** 不经 [commitTextSilently] 直接写进输入框的字（韩语音节、用笔写在输入框里的）记进打字统计。 */
+    internal fun countTypedText(text: String,
+        source: com.kingzcheung.xime.stats.TypingStatsData.Source = typingStatsSource()) {
+        if (text.isEmpty() || isSensitive || isSecretEditor() || uiState.value.inputTarget.isInternal) return
+        com.kingzcheung.xime.stats.TypingStats.onCommit(text, isPaste = false, source, softKeyboard = !hasHardwareKeyboard,
+            combo = typingStatsCombo(source, !hasHardwareKeyboard))
+    }
+
     /** 打出来的汉字按当前输入语言的写法标上（和键盘上一样，见 inputTextLocaleTag）；粘贴的原文不标。 */
     private fun withTextLocale(text: String): CharSequence {
         val profile = uiState.value.inputProfile
@@ -9013,7 +9031,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      */
     internal fun deleteBeforeComposition() {
         if (uiState.value.inputTarget.isInternal) return
-        currentInputConnection?.deleteSurroundingTextInCodePoints(1, 0)
+        val ic = currentInputConnection ?: return
+        // 按看到的一个字删：👍🏽、国旗、家人这类表情由几个码位拼成，只删一个码位会剩下半截。
+        val code = inlineComposition.text.orEmpty()
+        val before = runCatching { ic.getTextBeforeCursor(64 + code.length, 0)?.toString() }.getOrNull()
+        val length = before?.let { lastCharacterLength(if (code.isNotEmpty()) it.removeSuffix(code) else it) } ?: 0
+        if (length > 1) ic.deleteSurroundingText(length, 0) else ic.deleteSurroundingTextInCodePoints(1, 0)
     }
 
     /** 退格：开着「输入成对符号」且光标夹在一对空符号中间时两边一起删，否则照常发退格键。 */
@@ -9108,14 +9131,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         val ic = currentInputConnection ?: return false
         if (!ic.getSelectedText(0).isNullOrEmpty()) return false
-        val before = runCatching {
-            ic.getTextBeforeCursor(expected.length, 0)?.toString()
-        }.getOrNull()
+        val before = ic.textBeforeToReplace(expected.length)
         if (before != expected) return false
         var replaced = false
         ic.beginBatchEdit()
         try {
-            if (!ic.deleteSurroundingText(expected.length, 0)) return false
+            if (!ic.deleteToReplace(expected.length)) return false
             replaced = if ('\n' in replacement) ic.commitPhraseLines(replacement) else ic.commitText(replacement, 1)
         } finally {
             ic.endBatchEdit()

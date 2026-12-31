@@ -246,4 +246,18 @@ class NumberHistoryTest {
         type("", "090-1234-")
         assertNull(t.onDelete("090-1234-"))
     }
+
+    /** 银行卡常带空格四位一段地写：每段都不记，前一段也不交；隔开的两个完整号码照旧各记各的。 */
+    @Test
+    fun spacedCardNumbersAreNeverRemembered() {
+        val t = NumberRunTracker()
+        var text = ""
+        for (c in "6222 0212 3456 7890 123") {
+            text += c
+            if (c != ' ') assertNull(text, t.onDigit(text))
+        }
+        assertNull(t.onDelete("好"))
+        t.onDigit("13812345678")
+        assertEquals("13812345678", t.onDigit("13812345678 9"))
+    }
 }

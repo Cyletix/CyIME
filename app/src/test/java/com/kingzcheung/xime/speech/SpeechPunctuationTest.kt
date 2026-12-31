@@ -222,4 +222,12 @@ class SpeechPunctuationTest {
         assertEquals("介绍 周杰伦", join(listOf("介绍", "周杰", "伦")))
         assertEquals("介绍 Jay Chou", join(listOf("介绍", "Jay", "Chou")))
     }
+
+    @Test fun `dots inside names and addresses stay`() {
+        for (keep in listOf(true, false)) {
+            assertEquals("打开 example.com 看看", cleanSpeechText("打开 example.com 看看", keepMarks = keep))
+            assertEquals("我在学 Node.js", cleanSpeechText("我在学 Node.js", keepMarks = keep))
+        }
+        assertEquals("I am here. You are late.", cleanSpeechText("I am here.You are late.", keepMarks = true))
+    }
 }

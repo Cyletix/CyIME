@@ -58,6 +58,16 @@ internal class StreamingVoiceText(
             visibleTail = ""
             inFlightTails.clear()
         }
+        // 听写中点了发送（框空了）或自己补了标点：定稿才加上的句末标点不再单独冒出来。
+        if (visibleTail.isEmpty() && frozenPrefix.isNotEmpty() && text.startsWith(frozenPrefix)) {
+            var end = frozenPrefix.length
+            while (end < text.length && text[end] in TRAILING_FROZEN_MARKS) end++
+            if (end > frozenPrefix.length) {
+                val left = ic.getTextBeforeCursor(1, 0)
+                if (left != null && (left.isEmpty() || left[0] == '\n' || left[0] in TRAILING_FROZEN_MARKS))
+                    frozenPrefix = text.substring(0, end)
+            }
+        }
         val next = when {
             frozenPrefix.isEmpty() -> text
             text.startsWith(frozenPrefix) -> text.removePrefix(frozenPrefix)

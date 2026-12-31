@@ -420,6 +420,8 @@ internal class LearningHistory {
  * 退格删掉的是一个用户看到的字：代理对（😀、𠮷）、带组合符号的字母、ZWJ 拼成的 emoji 都整个删，
  * 联想上下文不能留下半个代理项（审计 F10：以前 dropLast(1) 把 `a😀` 删成 `a\uD83D`）。
  */
+internal fun lastCharacterLength(text: String): Int = text.length - text.dropLastCharacter().length
+
 internal fun String.dropLastCharacter(): String {
     if (isEmpty()) return this
     val boundaries = java.text.BreakIterator.getCharacterInstance()

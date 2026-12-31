@@ -424,6 +424,8 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                                 service.replaceBeforeCursor(last.toString(), next.toString())
                                 return@withContext
                             }
+                            // 选着字时上屏会盖掉选中的，前面那个假名也会被删：和键盘自己的框一样，不动。
+                            if (!runCatching { original.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return@withContext
                             original.deleteSurroundingText(1, 0)
                             service.commitText(next.toString())
                         }
