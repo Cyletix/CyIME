@@ -31,6 +31,7 @@ class ScriptSwitchTest {
         assertTrue(showsTraditional(single("simplification", "繁", "简", 0)))
         assertTrue(showsTraditional(single("simplification", "简", "繁", 1)))
         assertTrue(showsTraditional(single("zh_trad", "简体", "繁体", 1)))
+        assertTrue("「传统汉字」里的「汉」不算简体", showsTraditional(single("simplification", "传统汉字", "简体汉字", 0)))
         // 文字看不出来的，按选项名：simplification 打开是简体
         assertTrue(showsTraditional(single("simplification", "關", "開", 0)))
         assertTrue(showsTraditional(single("traditionalization", "關", "開", 1)))
@@ -45,6 +46,8 @@ class ScriptSwitchTest {
         assertNull(scriptSides(single("variants_hk", "標準", "香港")))
         assertNull(scriptSides(SchemaSwitchUiState(options = listOf("a", "b"), states = listOf("词组", "单字"))))
         assertNull(scriptSides(SchemaSwitchUiState(name = "simplification", states = listOf("简"))))
+        assertNull(scriptSides(SchemaSwitchUiState(options = listOf("noop", "short"), states = listOf("正常", "简码"))))
+        assertNull(scriptSides(single("simple_code", "关", "开")))
     }
 
     @Test
@@ -65,15 +68,18 @@ class ScriptSwitchTest {
     @Test
     fun `跟设置走的内置方案照旧改设置`() {
         val builtin = listOf(single("ascii_mode", "中", "英"), single("traditionalization", "简", "繁"))
-        assertNull(ownScriptSwitch(builtin, InputScheme.PINYIN))
-        assertNull(ownScriptSwitch(builtin, InputScheme.DOUBLE_PINYIN))
-        assertNull(ownScriptSwitch(listOf(single("simplification", "繁", "简")), InputScheme.CANGJIE))
-        assertNull(ownScriptSwitch(listOf(single("zh_tw", "简", "繁")), InputScheme.ZHUYIN))
+        assertNull(ownScriptSwitch(builtin, InputScheme.PINYIN, "x"))
+        assertNull(ownScriptSwitch(builtin, InputScheme.DOUBLE_PINYIN, "x"))
+        assertNull(ownScriptSwitch(listOf(single("simplification", "繁", "简")), InputScheme.CANGJIE, "x"))
+        assertNull(ownScriptSwitch(listOf(single("zh_tw", "简", "繁")), InputScheme.ZHUYIN, "x"))
         // 导入的朙月拼音也算拼音，但它的开关是自己的
-        assertEquals("simplification", ownScriptSwitch(listOf(single("simplification", "漢字", "汉字")), InputScheme.PINYIN)?.name)
-        assertEquals(4, ownScriptSwitch(listOf(single("ascii_mode", "中文", "西文"), group(0)), InputScheme.EXTERNAL)?.options?.size)
-        assertEquals("zh_trad", ownScriptSwitch(listOf(single("zh_trad", "简体", "繁体")), InputScheme.WUBI)?.name)
-        assertNull(ownScriptSwitch(listOf(single("ascii_mode", "中", "英")), InputScheme.EXTERNAL))
+        assertEquals("simplification", ownScriptSwitch(listOf(single("simplification", "漢字", "汉字")), InputScheme.PINYIN, "x")?.name)
+        assertEquals(4, ownScriptSwitch(listOf(single("ascii_mode", "中文", "西文"), group(0)), InputScheme.EXTERNAL, "x")?.options?.size)
+        assertEquals("zh_trad", ownScriptSwitch(listOf(single("zh_trad", "简体", "繁体")), InputScheme.WUBI, "x")?.name)
+        // 刚从注音换到全拼，开关还是注音的：不能当成全拼自己的，照旧看设置
+        val stale = single("zh_tw", "简", "繁", 1).copy(schemaId = "cyime_zhuyin")
+        assertNull(ownScriptSwitch(listOf(stale), InputScheme.PINYIN, "rime_ice"))
+        assertNull(ownScriptSwitch(listOf(single("ascii_mode", "中", "英")), InputScheme.EXTERNAL, "x"))
     }
 
     @Test

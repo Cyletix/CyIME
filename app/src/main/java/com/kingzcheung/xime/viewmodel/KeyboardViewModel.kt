@@ -49,6 +49,8 @@ data class SchemaSwitchUiState(
     val currentIndex: Int = 0,
     /** 方案写的默认状态（reset），没写时为 null。 */
     val reset: Int? = null,
+    /** 这份开关是哪个方案的。换方案后开关要等后台读完才换，中间那一会儿拿它认出还是上一个方案的。 */
+    val schemaId: String = "",
 )
 
 data class KeyboardUiState(

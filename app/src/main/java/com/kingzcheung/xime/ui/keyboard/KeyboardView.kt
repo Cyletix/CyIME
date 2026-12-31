@@ -1337,8 +1337,9 @@ fun KeyboardView(
                 com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, com.kingzcheung.xime.settings.InputScheme.CANGJIE,
                 com.kingzcheung.xime.settings.InputScheme.ZHUYIN)
         // 导入的方案（粤拼、朙月拼音等）和繁体五笔：方案自己有简繁开关的，按钮拨那一个（#1404）。
-        val ownScript = remember(state.schemaSwitches, state.inputProfile.scheme) {
-            com.kingzcheung.xime.keyboard.ownScriptSwitch(state.schemaSwitches, state.inputProfile.scheme)
+        val ownScript = remember(state.schemaSwitches, state.inputProfile.scheme, state.currentSchemaId) {
+            com.kingzcheung.xime.keyboard.ownScriptSwitch(state.schemaSwitches, state.inputProfile.scheme,
+                state.currentSchemaId)
         }?.takeIf { !state.isAsciiMode && !state.isHandwritingMode }
         val lastTraditional = remember(state.currentSchemaId) { intArrayOf(-1) }
         fun quickAction(id: String): ToolbarAction? {

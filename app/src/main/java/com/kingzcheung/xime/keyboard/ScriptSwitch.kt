@@ -14,26 +14,30 @@ internal data class ScriptSides(val simplified: Int, val traditional: List<Int>)
 
 private enum class Script { SIMPLIFIED, TRADITIONAL }
 
-private val SIMPLIFIED_MARKS = listOf("简", "簡", "汉")
+/** 「简码、简拼」说的不是字形。 */
+private val SIMPLIFIED_LABEL = Regex("[简簡](?![码碼拼洁潔单單易明])")
 private val TRADITIONAL_MARKS = listOf("繁", "傳統", "传统", "正體", "正体", "漢", "臺", "台", "香港")
 
-/** 先看显示的文字：两边的字都有（「简入繁出」）时说不准，当没认出来；「大陸簡化漢字」里的「漢」不算繁体。 */
-private fun scriptOfLabel(label: String): Script? {
-    val simplified = SIMPLIFIED_MARKS.any { it in label }
-    return when {
-        simplified && "繁" in label -> null
-        simplified -> Script.SIMPLIFIED
-        TRADITIONAL_MARKS.any { it in label } -> Script.TRADITIONAL
-        else -> null
-    }
+/**
+ * 先看显示的文字：两边的字都有（「简入繁出」）时说不准，当没认出来；「大陸簡化漢字」里的「漢」不算繁体，
+ * 「传统汉字」里的「汉」不算简体。
+ */
+private fun scriptOfLabel(label: String): Script? = when {
+    SIMPLIFIED_LABEL.containsMatchIn(label) -> if ("繁" in label) null else Script.SIMPLIFIED
+    TRADITIONAL_MARKS.any { it in label } -> Script.TRADITIONAL
+    "汉" in label -> Script.SIMPLIFIED
+    else -> null
 }
+
+private val SIMPLIFIED_OPTION = Regex("simp(?!le)|hans|[a-z]2s")
+private val TRADITIONAL_OPTION = Regex("trad|hant|s2t")
 
 /** 选项名写明是简还是繁的；只写地区的（variants_hk、zh_tw）不算，单个开关时它的另一边未必是简体。 */
 private fun scriptOfOption(option: String): Script? {
     val id = option.lowercase()
     return when {
-        listOf("simp", "hans", "2s").any { it in id } -> Script.SIMPLIFIED
-        listOf("trad", "hant", "s2t").any { it in id } -> Script.TRADITIONAL
+        SIMPLIFIED_OPTION.containsMatchIn(id) -> Script.SIMPLIFIED
+        TRADITIONAL_OPTION.containsMatchIn(id) -> Script.TRADITIONAL
         else -> null
     }
 }
@@ -66,10 +70,11 @@ internal fun scriptSides(sw: SchemaSwitchUiState): ScriptSides? {
 
 /**
  * 「简繁」按钮该拨的、方案自己的开关；跟设置里「繁体输出」走的那几个（内置拼音、双拼的 traditionalization，
- * 仓颉的 simplification，注音的 zh_tw）不算，返回 null，按钮照旧改设置。
+ * 仓颉的 simplification，注音的 zh_tw）不算，返回 null，按钮照旧改设置。刚换方案、开关还是上一个方案的也不算。
  */
-internal fun ownScriptSwitch(switches: List<SchemaSwitchUiState>, scheme: InputScheme): SchemaSwitchUiState? =
+internal fun ownScriptSwitch(switches: List<SchemaSwitchUiState>, scheme: InputScheme, schemaId: String): SchemaSwitchUiState? =
     switches.firstOrNull { sw ->
+        if (sw.schemaId.isNotEmpty() && sw.schemaId != schemaId) return@firstOrNull false
         val drivenBySetting = when (scheme) {
             InputScheme.CANGJIE, InputScheme.ZHUYIN -> true
             InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN -> sw.name == "traditionalization"
@@ -86,7 +91,7 @@ internal fun KeyboardUiState.outputsTraditional(setting: Boolean): Boolean {
     // 英文状态下 [KeyboardUiState.inputProfile] 是英文键盘；这里要的是中文那边的方案，注音等才不会被当成导入方案。
     val entry = schemas.firstOrNull { it.schemaId == currentSchemaId }
     val scheme = InputProfiles.current(currentSchemaId, asciiMode = false, entry?.language, entry?.scheme).scheme
-    return ownScriptSwitch(schemaSwitches, scheme)?.let(::showsTraditional) ?: setting
+    return ownScriptSwitch(schemaSwitches, scheme, currentSchemaId)?.let(::showsTraditional) ?: setting
 }
 
 /**
