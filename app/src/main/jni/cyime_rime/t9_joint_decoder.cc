@@ -2101,6 +2101,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Lines with such a word keep places of their own beside the ones read as typed, and are weighed among themselves: what they
   // paid shows only further on, where the keys as typed stop making sense (t9/pause_edit_offer).
   bool edits_apart = false;
+  // And they are followed only while they may still come to something: at one place all have the same keys left, so one far
+  // behind what the best sentence without an edit was worth there (lead_at) stays behind it. In between two places of that
+  // sentence it was worth something in between, by the keys. `edit_floor`: the least by place, empty: any.
+  map<size_t, double> lead_at;
+  vector<double> edit_floor;
   constexpr size_t kTypedBesideEdits = 5;
   const auto same_kind = [](const an<T9Line>& line, bool halfway, bool edited) {
     return line->halfway == halfway && (line->edited > 0) == edited;
@@ -2455,6 +2460,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             // (kHalfwayLines: few come here, find_crossed took the best.)
           } else if (edits_apart) {
             const bool edited = previous->edited > 0 || edit;
+            if (edited && !edit_floor.empty() && score + ahead < edit_floor[static_cast<size_t>(end.first)]) continue;
             size_t same = 0;
             const T9Line* worst = nullptr;
             for (const auto& other : target)
@@ -2791,9 +2797,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     double reads = kNone;
     const auto note_reading = [&](const vector<an<T9Line>>& lines) {
       if (search_failed || lines.empty()) return;
-      for (const auto& line : lines)
+      for (const auto& line : lines) {
         reads = std::max(reads, (line->score + line->ahead + paid_for_slips(line->slips, line->slip_cost)) /
                                     static_cast<double>(line->code.size()));
+        const double worth = line->score + line->ahead;
+        if (line->edited || (!lead_at.empty() && worth <= lead_at.rbegin()->second)) continue;
+        lead_at.clear();
+        lead_at[line->end] = worth;
+        for (const T9Line* at = line->previous.get(); at && at->entry; at = at->previous.get())
+          lead_at[at->end] = at->score + at->ahead;
+      }
     };
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
     // Before this only the word model put such sentences together, a few beginnings at a place.
@@ -3111,8 +3124,25 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       read_edited();
       const size_t known = states[total].size();
       edits_apart = offers;
+      // Of 236 sentences put right by an edit (nine keys, public dialogue, simulated taps) none was ever 8 behind at a place of
+      // the best one without, nor 14 behind in between; of the readings where every key was right two thirds are (2027-01-01).
+      static const double behind = knob("CYIME_EDIT_BEHIND", 10), behind_between = knob("CYIME_EDIT_BEHIND_BETWEEN", 16);
+      if (offers && behind > 0 && !lead_at.empty() && lead_at.rbegin()->first == total) {
+        edit_floor.assign(total + 1, kNone);
+        size_t from = 0;
+        double worth = 0;
+        for (const auto& at : lead_at) {
+          for (size_t place = from + 1; place < at.first; ++place)
+            edit_floor[place] = worth + (at.second - worth) * static_cast<double>(place - from) / static_cast<double>(at.first - from) -
+                                behind_between;
+          edit_floor[at.first] = at.second - behind;
+          from = at.first;
+          worth = at.second;
+        }
+      }
       search_through(words);
       edits_apart = false;
+      edit_floor.clear();
       edits.clear();
       read_typed();
       const auto& finished = states[total];
