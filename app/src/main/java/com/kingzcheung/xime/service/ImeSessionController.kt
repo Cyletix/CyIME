@@ -618,9 +618,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 if (!previousRead) {
                     previous = withContext(Dispatchers.Main) {
                         val before = service.currentInputConnection
-                            ?.getTextBeforeCursor(EnglishPreviousWord.SPAN + input.length, 0)?.toString()
+                            ?.getTextBeforeCursor(EnglishPreviousWord.SPAN + input.length, 0)?.toString().orEmpty()
                         // 组字区在输入框里时光标前带着正在打的字母。
-                        before?.let { EnglishPreviousWord.context(it, input) ?: EnglishPreviousWord.context(it, "") }
+                        EnglishPreviousWord.before(before, input) ?: EnglishPreviousWord.before(before, "")
                     }
                     previousRead = true
                 }

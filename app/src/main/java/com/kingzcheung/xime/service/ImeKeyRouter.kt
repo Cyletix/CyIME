@@ -1345,14 +1345,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 val previewContext = if (held != null && sentenceStart != null)
                     service.glideInputPreview.textBeforePreview(64) else null
                 if (previewContext == null) held?.let { service.clearHeldEnglishGlideInput(it) }
-                val textBefore = previewContext ?: service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+                val readBefore = previewContext ?: service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString()
+                val textBefore = readBefore.orEmpty()
                 val replaceSupported = service.supportsEnglishCandidateReplace()
                 val previous = previousGlide(state, textBefore, replaceSupported)
                 val wordCase = glideCase(case, previous == null && !ExplicitLowercase.consumeWord() &&
                     (if (previewContext != null) sentenceStart == true else capitalizeEnglishHere()))
                 fun planFor(previous: com.kingzcheung.xime.glide.PreviousGlide?) = com.kingzcheung.xime.glide.planGlideCommit(
                     candidates, wordCase, previous,
-                    com.kingzcheung.xime.glide.glideContextWord(if (previous != null) textBefore.dropLast(previous.text.length) else textBefore),
+                    com.kingzcheung.xime.glide.glideContextWord(
+                        if (previous != null) textBefore.dropLast(previous.text.length) else textBefore, textRead = glideTextRead(readBefore)),
                     com.kingzcheung.xime.glide.GlideLexicon.loadedBigrams(), com.kingzcheung.xime.glide.GlideLexicon.loadedContractions())
                 var plan = planFor(previous)
                 // Replacing an earlier word requires the temporary composition to be
@@ -1387,6 +1389,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
+    /** 光标前的字读到了没有；投屏、远程桌面这类不留字的框（[KeepsNoText]）永远读出空串，不能当成一句话开头。 */
+    private fun glideTextRead(before: String?): Boolean =
+        before != null && !(before.isEmpty() && (service.editorConnection() as? TrackedInputConnection)?.keepsNoText?.suspected == true)
+
     /** 紧挨着光标的上一笔滑行；屏上已经不紧跟它（或宿主不能回改）时为空。 */
     private fun previousGlide(state: CandidateState, textBefore: String, replaceSupported: Boolean) = lastGlide?.takeIf {
         replaceSupported && state.glidedWord.isNotEmpty() && it.text == state.glidedWord &&
@@ -1400,9 +1406,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     internal fun glidePreviewer(): ((List<com.kingzcheung.xime.glide.GlideCandidate>, (String) -> String) -> com.kingzcheung.xime.ui.keyboard.GlideEnglishPreview)? {
         if (!service.uiState.value.isAsciiMode) return null
         val state = service.candidateState.value
-        val textBefore = runCatching { service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString() }.getOrNull().orEmpty()
+        val readBefore = runCatching { service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
+        val textBefore = readBefore.orEmpty()
         val previous = previousGlide(state, textBefore, service.supportsEnglishCandidateReplace())
-        val before = com.kingzcheung.xime.glide.glideContextWord(if (previous != null) textBefore.dropLast(previous.text.length) else textBefore)
+        val before = com.kingzcheung.xime.glide.glideContextWord(
+            if (previous != null) textBefore.dropLast(previous.text.length) else textBefore, textRead = glideTextRead(readBefore))
         val sentenceStart = previous == null && !service.keyboardViewModel.isAutoCapsSuppressed && capitalizeEnglishHere()
         return { candidates, case ->
             val plan = com.kingzcheung.xime.glide.planGlideCommit(candidates, glideCase(case, sentenceStart), previous, before,
