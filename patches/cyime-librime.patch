@@ -1114,7 +1114,7 @@ index 1d7b77a..0ee95ef 100644
  };
  
  using SpellingMap = map<SyllableId, EdgeProperties>;
-@@ -42,6 +51,33 @@ struct SyllableGraph {
+@@ -42,6 +51,38 @@ struct SyllableGraph {
    VertexMap vertices;
    EdgeMap edges;
    SpellingIndices indices;
@@ -1134,6 +1134,11 @@ index 1d7b77a..0ee95ef 100644
 +  // ones (Corrector::CorrectedPrefixes); 0 = all. On 14 keys nearly every syllable has several corrected readings, and
 +  // on a long sentence with a slip in it following them all was half the time of a key (2026-12-25).
 +  size_t cyime_corrected_prefixes = 0;
++  // With a beam (Table::QueryMulti, sentences): how many such prefixes it keeps at a place; 0: four, as while typing. A pause
++  // asks for more (T9DecodeJoint). Every tap is read otherwise then, or a key left out anywhere, and four of the hundreds of
++  // such syllables at a place were hardly ever the one meant: 开放式, 提前 and 拖拉机 with a slip in the first character were
++  // not even looked up.
++  size_t cyime_corrected_beam = 0;
 +  // The most a corrected syllable may cost (EdgeProperties::cyime_touch_cost) in a dictionary word, -1 = any
 +  // (Corrector::WordCorrectionMost): after a pause the joint decoder reads the keys through more taps than words are
 +  // listed through; it takes a copy of the graph without the limit.
@@ -1148,7 +1153,7 @@ index 1d7b77a..0ee95ef 100644
  };
  
  // ── T9（九键）增量音节图缓存 ──
-@@ -85,6 +121,13 @@ class Syllabifier {
+@@ -85,6 +126,13 @@ class Syllabifier {
                                    SyllableGraph* graph,
                                    SyllableGraphCache* cache);
    RIME_DLL void EnableCorrection(Corrector* corrector);
@@ -1162,7 +1167,7 @@ index 1d7b77a..0ee95ef 100644
  
   protected:
    bool TryExtendSyllableGraph(const string& input,
-@@ -97,11 +140,18 @@ class Syllabifier {
+@@ -97,11 +145,18 @@ class Syllabifier {
                                 size_t farthest,
                                 SyllableGraphCache* cache);
    void CheckOverlappedSpellings(SyllableGraph* graph, size_t start, size_t end);
@@ -4070,7 +4075,7 @@ index 1b38958..b92e389 100644
    // 多起点 BFS：队列元素携带来源 start（结果分组键）与当前遍历位置。
    // min_end_pos == 0 means no lower bound (default); otherwise only
    // collect entries ending at or beyond it (T9 incremental compose).
-@@ -598,8 +897,43 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -598,8 +897,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
      size_t origin;       // 结果分组的来源 start
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
@@ -4103,9 +4108,7 @@ index 1b38958..b92e389 100644
 +                           [&](const QueueItem& old) { return better(next, old); });
 +    const size_t width = !sentence_beam_width ? corrected_beam
 +                         : !(next.corrections > 0) ? sentence_beam_width
-+                         // Where a key may be left out anywhere, four of the hundreds of such syllables at a place are never the
-+                         // one meant (开放式 and 提前退租 with a key missing in the first character were not even looked up).
-+                         : syll_graph.cyime_edits && corrected_beam ? corrected_beam
++                         : syll_graph.cyime_corrected_beam ? syll_graph.cyime_corrected_beam
 +                         : std::min(sentence_beam_width, kCorrectedPrefixBeam);
 +    if (at == beam.end() && beam.size() >= width) return;
 +    beam.insert(at, std::move(next));
@@ -4114,7 +4117,7 @@ index 1b38958..b92e389 100644
    for (size_t start_pos : start_positions) {
      if (start_pos >= syll_graph.interpreted_length)
        continue;
-@@ -609,11 +943,27 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -609,11 +941,27 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
    }
    if (q.empty())
      return false;
@@ -4146,7 +4149,7 @@ index 1b38958..b92e389 100644
      auto index = syll_graph.indices.find(current_pos);
      if (index == syll_graph.indices.end()) {
        continue;
-@@ -625,16 +975,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -625,16 +973,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
        if (collect_here) {
          TableAccessor accessor(query.Access(-1));
          if (!accessor.exhausted()) {
@@ -4192,7 +4195,7 @@ index 1b38958..b92e389 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -648,22 +1023,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -648,22 +1021,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
          double next_credibility = props->credibility + penalty;
  
          // 全碼匹配長度積分
