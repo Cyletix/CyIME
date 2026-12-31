@@ -610,7 +610,7 @@ index a575178..6c3579b 100644
 +              // a doubled-letter reading must not turn that into a full spelling. It does replace the
 +              // abbreviation as a correction, though (aniu: an'niu, 按钮).
 +              if (it->second.type > kNormalSpelling) it->second = props;
-+            } else if (props.cyime_edit && !it->second.cyime_edit && it->second.type >= kAbbreviation) {
++            } else if (props.cyime_edit && !it->second.cyime_edit && it->second.type >= kAbbreviation && props.type < kAbbreviation) {
 +              // 744 with a 4 left out is 74, shi with its i missing, and 74 is also sh, shi by its initial. Here, where the
 +              // edits are read (Corrector::ReadEdits), the whole syllable with a key missing is the one looked for.
 +              it->second = props;

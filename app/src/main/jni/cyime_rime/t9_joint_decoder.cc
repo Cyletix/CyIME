@@ -2207,7 +2207,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           })) {
         fuzzy_initials.reserve(end.second.size());
         for (const auto& entry : end.second)
-          fuzzy_initials.push_back(T9FuzzyInitials(*reading, entry->code, 0, static_cast<size_t>(start.first),
+          fuzzy_initials.push_back(T9FuzzyInitials(edits.count(entry.get()) ? edited : *reading, entry->code, 0, static_cast<size_t>(start.first),
                                                    static_cast<size_t>(end.first)));
       }
       // Whether each word reads its span only through a corrected syllable: the same for every line it extends, and a
@@ -2851,8 +2851,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // letter layouts weigh their own, `slip_sentences`), which takes about as long as the search took before it. One cut
       // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200), so with less time left
       // it is done as before.
-      const double offer = slip_sentences || !T9SearchHasTimeFor(1.0) ? 0.0 : o.t9_pause_edit_offer_;
-      const bool offers = offer > 0, thorough = offers || T9SearchHasTimeFor(0.5);
+      const double offer = slip_sentences || !T9SearchHasTimeFor(1.0, !poor) ? 0.0 : o.t9_pause_edit_offer_;
+      const bool offers = offer > 0, thorough = offers || T9SearchHasTimeFor(0.5, !poor);
       const size_t edits_weighed = thorough ? 1500 : 400, edits_read = thorough ? 90 : 45, edits_per_span = thorough ? 16 : 6;
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
@@ -2893,7 +2893,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         typed_words = &shifted_words;
         if (!has_time()) { slips_partial = true; return; }
       }
-      // From here on the words are read over the graph with the edits.
+      // In double pinyin the words are read over the graph with the edits from here on. Else each has its own: what an edited
+      // word costs is known (`edits`), and one read as typed stays with the keys as typed. Over the graph with the edits a word
+      // typed by its initial (d for 的, bj for 不仅) could look like a slip there, and paid for one more (2027-01-01).
       const auto tapped = correction_edges;
       const auto read_edited = [&] {
         correction_edges.clear();
@@ -3096,7 +3098,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         words[edit.from][edit.to].push_back(edit.entry);
         edits[edit.entry.get()] = {edit.cost, edit.part, edit.owed, offers ? (1 + o.t9_sentence_weight_) * edit.promise : 0.0};
       }
-      read_edited();
+      if (shifted) read_edited();
       const size_t known = states[total].size();
       edits_apart = offers;
       search_through(words);
