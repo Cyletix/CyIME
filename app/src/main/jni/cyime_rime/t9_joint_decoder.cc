@@ -2848,7 +2848,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       edited.cyime_word_correction_most = -1;
       edited.cyime_corrected_word_min_syllables = 1;
       edited.cyime_max_word_corrections = 2;
-      if (thorough) edited.cyime_corrected_prefixes = static_cast<size_t>(knob("CYIME_EDITS_PREFIXES", 64));
+      if (thorough) {
+        edited.cyime_corrected_prefixes = static_cast<size_t>(knob("CYIME_EDITS_PREFIXES", 64));
+        edited.cyime_max_word_corrections = static_cast<int>(knob("CYIME_EDITS_WORDMOST", 2));
+      }
       // In double pinyin a key left out or one too many puts every syllable after it one key further on, where the keys as
       // typed have none: the words there are looked up too, as they were typed.
       WordGraph shifted_words;
