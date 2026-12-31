@@ -173,6 +173,14 @@ class ImportedScriptSwitchImeTest {
             assertEquals("切走再切回来还是简体", 2, own()!!.currentIndex)
             assertEquals("我们", type().first)
 
+            // 存一条带编码的常用语会重选一次当前方案：开关不能按方案写的默认值跳回繁体。
+            val prefs = com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
+            val revision = com.kingzcheung.xime.settings.PersonalDictManager.CUSTOM_PHRASE_REVISION
+            onMain { prefs.edit().putLong(revision, prefs.getLong(revision, 0) + 1).apply() }
+            SystemClock.sleep(1500); settle()
+            assertEquals("存完常用语还是简体", 2, own()!!.currentIndex)
+            assertEquals("存完常用语打出来还是简体", "我们", type().first)
+
             tapScriptButton(1)
             assertEquals("再点一下回到刚才那种繁体", 1, own()!!.currentIndex)
             assertEquals("我們", type().first)
