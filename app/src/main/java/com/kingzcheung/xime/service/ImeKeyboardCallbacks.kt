@@ -70,18 +70,22 @@ internal fun rememberImeKeyboardCallbacks(
             startDeleteDrag = {
                 val generation = service.beginDeleteDrag()
                 val clearSentence = service.keyboardCallbacks?.onSentenceHorizontalDelete
-                val move = if (clearSentence == null) ImeDistanceBackspace(service, state.inputSessionId)::move
+                val drag = if (clearSentence == null) ImeDistanceBackspace(service, state.inputSessionId) else null
+                val move = if (drag != null) drag::move
                 else {
                     var cleared = false
                     val handler: (Int) -> Unit = { distance ->
                         if (!cleared && distance != 0) {
                             cleared = true
-                            clearSentence()
+                            clearSentence?.invoke()
                         }
                     }
                     handler
                 }
-                DeleteDragSession(move) { service.finishDeleteDrag(generation) }
+                DeleteDragSession(move) {
+                    drag?.finish()
+                    service.finishDeleteDrag(generation)
+                }
             },
             undo = UndoCallbacks(
                 startDeleteHold = start@{

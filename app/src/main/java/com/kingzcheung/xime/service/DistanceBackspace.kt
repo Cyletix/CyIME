@@ -47,6 +47,8 @@ internal class DistanceBackspace private constructor(
     }
     private var cut = if (forward) 0 else original.before.length
     val remainingContext get() = if (forward) original.before.toString() else original.before.subSequence(0, cut).toString()
+    /** 滑以前光标前的字（最多 [BEFORE] 个）。 */
+    val textBefore get() = original.before.toString()
     val removedUnits get() = if (forward) 0 else original.before.length - cut
     /** 这次触摸现在还删着字（没滑回原处）：松手后可以用撤回手势放回。 */
     val hasRemoved get() = cut != (if (forward) 0 else original.before.length)
