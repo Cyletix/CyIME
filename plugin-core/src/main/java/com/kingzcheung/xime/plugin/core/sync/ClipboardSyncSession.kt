@@ -68,8 +68,14 @@ class ClipboardSyncSession(
         reportFailure(error)
     }
 
+    private fun resetBackoff() {
+        retryAt = 0L
+        retryDelay = FIRST_RETRY_MS
+        failures = 0
+    }
+
     private fun succeeded() {
-        retryAt = 0L; retryDelay = FIRST_RETRY_MS; failures = 0
+        resetBackoff()
         reportSuccess()
     }
 
@@ -86,7 +92,8 @@ class ClipboardSyncSession(
         if (snapshot == selfWritten) { pending = null; return }
         selfWritten = null
         pending = PendingPush(snapshot)
-        // A new copy replaces stale retries but does not bypass the active backoff.
+        // Keep a running timer. Once the fixed retries are exhausted, a new copy starts a fresh cycle.
+        if (retryAt == Long.MAX_VALUE) resetBackoff()
     }
 
     fun close() { active = false; pending = null; pendingAck = null; generation++ }
@@ -101,12 +108,12 @@ class ClipboardSyncSession(
     suspend fun pump(shouldPull: () -> Boolean) {
         check(!pumping) { "Clipboard sync must have one serial pump" }
         pumping = true
+        val startGeneration = generation
         try {
             if (!active) return
             // A receive-only connection must not get stuck retrying a forbidden upload.
             if (!allowPush()) pending = null
             val retry = pendingAck
-            val startGeneration = generation
             if (retry != null) {
                 // Resolve the prior receipt before a new push can change the plugin's cursor.
                 if (now() < retryAt || (pending == null && !shouldPull())) return
@@ -161,6 +168,8 @@ class ClipboardSyncSession(
             throw cancelled
         } catch (error: Exception) {
             failed(error)
+            // A copy received during the last attempt has already signalled the worker.
+            if (retryAt == Long.MAX_VALUE && pending != null && generation != startGeneration) resetBackoff()
         } finally { pumping = false }
     }
 }

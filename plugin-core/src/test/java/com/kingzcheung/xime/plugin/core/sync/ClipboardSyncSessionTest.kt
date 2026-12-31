@@ -97,6 +97,36 @@ class ClipboardSyncSessionTest {
         assertEquals("success starts the fixed waits over", 30_000L, session.retryInMs)
     }
 
+    @Test fun newCopyRestartsExhaustedFixedRetriesEvenDuringTheLastAttempt() = runBlocking {
+        for (duringAttempt in listOf(false, true)) {
+            val f = Fixture()
+            val session = ClipboardSyncSession(f.transport, f.port, { f.clock }, retryDelaysMs = longArrayOf(30))
+            fun copy(text: String) {
+                f.port.copy(text)
+                session.localChanged(f.port.value)
+            }
+            f.transport.pushAction = { false }
+            copy("first")
+            session.pump { false }
+            assertEquals(30L, session.retryInMs)
+            f.clock += 30
+            f.transport.pushAction = {
+                if (duringAttempt) copy("next")
+                false
+            }
+            session.pump { false }
+            if (!duringAttempt) {
+                session.localChanged(f.port.value) // A duplicate notification must not restart the timer.
+                session.pump { false }
+                copy("next")
+            }
+            f.transport.pushAction = { false }
+            session.pump { false }
+            assertEquals(listOf("first", "first", "next"), f.transport.sent)
+            assertEquals(30L, session.retryInMs)
+        }
+    }
+
     @Test fun `remote applies once acknowledges and does not echo`() = runBlocking {
         val f = Fixture()
         f.session.pump { true }
