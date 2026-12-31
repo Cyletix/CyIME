@@ -16,6 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import com.kingzcheung.xime.keyboard.GestureAction
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -295,7 +298,12 @@ internal fun KanaFlickButton(
     val suppressCursorMove = LocalSuppressCursorMove.current
     val inputPreferences = LocalKeyboardInputPreferences.current
     val frostedGlass = inputPreferences.frostedGlass
-    val shadow = rememberKeyShadow(shadowEnabled, shadowElevation, shadowShapeRadius, background)
+    val shadow = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, background, frostedGlass.enabled) {
+        if (shadowEnabled && !frostedGlass.enabled) Modifier.drawBehind {
+            drawRoundRect(crispShadowColor(background), topLeft = Offset(0f, shadowElevation.toPx()),
+                size = size, cornerRadius = CornerRadius(KeyShapes.current.radius(shadowShapeRadius).toPx()))
+        } else Modifier
+    }
     val textScale = inputPreferences.keyTextScale
     fun choiceAction(direction: KanaFlickDirection): (() -> Unit)? = key.choice(direction)?.let { choice ->
         { currentAction(JapaneseKanaAction.Input(choice.romaji)) }

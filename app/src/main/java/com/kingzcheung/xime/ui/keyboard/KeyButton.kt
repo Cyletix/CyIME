@@ -147,30 +147,6 @@ internal fun crispShadowColor(backgroundColor: Color): Color {
     }
 }
 
-/**
- * 不走 [KeyButton] 那几种键的键帽（Shift、重输、假名键、编辑面板、左侧整列）用的阴影，和字母键同一套 [themeKeyShadow]：
- * 普通主题照旧一道底边；设计主题按它自己的投影和圆角画，不再混进一道别的阴影。
- */
-@Composable
-internal fun rememberKeyShadow(enabled: Boolean, elevation: Dp, shapeRadius: Dp, backgroundColor: Color): Modifier {
-    val look = currentThemeLook()
-    val shape = KeyShapes.current
-    val radius = if (look != null) LocalKeyCornerRadius.current else shapeRadius
-    val frosted = LocalKeyboardInputPreferences.current.frostedGlass.enabled
-    return remember(look, enabled, elevation, radius, shape, backgroundColor, frosted) {
-        // 设计主题的开关（ThemeLook.shadow）会盖过传进来的，所以不画的键（编辑面板的扇区）在这里就拦下。
-        if (!enabled) Modifier else Modifier.themeKeyShadow(
-            look = look,
-            shadowEnabled = true,
-            shadowElevation = elevation,
-            cornerRadius = radius,
-            backgroundColor = backgroundColor,
-            frostedGlassEnabled = frosted,
-            crispColor = ::crispShadowColor,
-        )
-    }
-}
-
 // 只跳过键面绘制，保留读屏所需的文字语义、键帽底色、触控范围和手势反馈。
 internal fun Modifier.keyFace(hidden: Boolean): Modifier = if (hidden) drawWithContent { } else this
 

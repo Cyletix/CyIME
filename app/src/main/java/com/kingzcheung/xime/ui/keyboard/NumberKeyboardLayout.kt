@@ -32,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -347,8 +350,19 @@ private fun NumberSymbolRail(
     shadowShapeRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = rememberKeyShadow(shadowEnabled, shadowElevation, shadowShapeRadius, backgroundColor)
+    val shapes = KeyShapes.current
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, shapes, density, backgroundColor, frostedGlass.enabled) {
+        if (shadowEnabled && !frostedGlass.enabled) {
+            val offsetPx = with(density) { shadowElevation.toPx() }
+            val cornerPx = with(density) { shapes.radius(shadowShapeRadius).toPx() }
+            val color = crispShadowColor(backgroundColor)
+            Modifier.drawBehind {
+                drawRoundRect(color = color, topLeft = Offset(0f, offsetPx), size = size, cornerRadius = CornerRadius(cornerPx))
+            }
+        } else Modifier
+    }
     BoxWithConstraints(modifier
         .then(shadowModifier)
         .clip(RoundedCornerShape(LocalKeyCornerRadius.current))

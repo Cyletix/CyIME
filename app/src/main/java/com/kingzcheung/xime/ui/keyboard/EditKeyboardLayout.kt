@@ -23,7 +23,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import com.kingzcheung.xime.ui.theme.KeyShapes
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
 
@@ -357,7 +360,21 @@ internal fun EditorActionKey(
     val shadow = LocalEditorKeyShadow.current
     val density = LocalDensity.current
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = rememberKeyShadow(shadow.enabled && !plain, shadow.elevation, shadow.shapeRadius, background)
+    val shadowModifier = remember(shadow, KeyShapes.current, density, background, plain, frostedGlass.enabled) {
+        if (shadow.enabled && !plain && !frostedGlass.enabled) {
+            val offsetPx = with(density) { shadow.elevation.toPx() }
+            val cornerPx = with(density) { KeyShapes.current.radius(shadow.shapeRadius).toPx() }
+            val color = crispShadowColor(background)
+            Modifier.drawBehind {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(0f, offsetPx),
+                    size = size,
+                    cornerRadius = CornerRadius(cornerPx),
+                )
+            }
+        } else Modifier
+    }
     BoxWithConstraints(modifier.fillMaxSize()
         // 独立合并每个按键，避免被面板的点击屏障合并成一个无障碍节点。
         .semantics(mergeDescendants = true) {
