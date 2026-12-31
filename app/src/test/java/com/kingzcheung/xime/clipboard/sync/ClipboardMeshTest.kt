@@ -139,6 +139,16 @@ class ClipboardMeshTest {
         assertEquals(copied, phone.clip.text)
     }
 
+    @Test fun synchronousWriteNotificationDoesNotTurnAnIncomingCopyIntoALocalOne() {
+        val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("本机")).hash, 0) + 10
+        val remote = ClipboardProfile.fromText(unique("收到的"))
+        assertTrue(ClipboardClock.receive(remote.hash, stamp) {
+            ClipboardClock.noteLocal(remote.hash, stamp + 1)
+        })
+        assertTrue(ClipboardClock.isReceived(remote.hash))
+        assertEquals(stamp, ClipboardClock.stampOf(remote.hash))
+    }
+
     @Test fun aPushedCopyCountsAsReceivedOnlyOnceWritten() {
         val hash = ClipboardProfile.fromText(unique("电脑推来的")).hash
         val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("手机原有")).hash, 0) + 10

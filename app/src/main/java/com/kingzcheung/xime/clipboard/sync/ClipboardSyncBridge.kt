@@ -126,11 +126,16 @@ class ClipboardSyncBridge(
             // 收起键盘时也要能收到对方推来的内容。先开接收端口：后面网盘那一步出错也不能让局域网同步跟着停。
             DeviceHost.setReceiving(true)
             (plugin as? WindowsSecureTransport)?.onImagePulled = { profile, bytes ->
-                clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash)
+                // Image downloads and saves both suspend. Recheck privacy and the local copy at write time.
+                val before = port.read()
+                val generation = visibilityGeneration
+                if (!visible || before.sensitive) throw WindowsSecureTransport.SyncPaused()
+                clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash) {
+                    visible && visibilityGeneration == generation && port.isUnchanged(before)
+                }
             }
             clipboardManager.images.onLocalImageCaptured = localImage@{ image, bytes ->
-                if (com.kingzcheung.xime.settings.IncognitoState.active ||
-                    com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext)) return@localImage
+                if (IncognitoState.active || SettingsPreferences.isIncognito(appContext)) return@localImage
                 if (bytes.isEmpty() || bytes.size > ClipboardProfile.MAX_IMAGE_BYTES) return@localImage
                 val hash = image.sha256 ?: ClipboardProfile.sha256Hex(bytes)
                 if (ClipboardClock.isReceived(hash)) return@localImage
@@ -286,8 +291,11 @@ internal class SyncClipboardReader(
         SyncClipboardSnapshot(null, 0, sensitive = true)
     }
 
+    fun isUnchanged(expected: SyncClipboardSnapshot): Boolean =
+        !expected.sensitive && read(refresh = true) == expected
+
     override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
-        if (expected.sensitive || read(refresh = true) != expected) return false
+        if (!isUnchanged(expected)) return false
         writing = text
         return try {
             write(text)

@@ -42,15 +42,8 @@ object ClipboardClock {
         return stamp <= 0L || stamp > held.stamp
     }
 
-    /**
-     * Another device sent [hash] with [stamp] (0 = an older CyIME without numbers). True when it is
-     * newer than what this device holds and should be written; the caller then writes it.
-     */
-    @Synchronized fun accept(hash: String, stamp: Long): Boolean {
-        val receive = offer(hash, stamp) ?: return false
-        receive(true)
-        return true
-    }
+    /** Record an already accepted item. Legacy peers send zero instead of a sequence number. */
+    @Synchronized fun accept(hash: String, stamp: Long): Boolean = receive(hash, stamp) {}
 
     /** Older or identical items need no write. A new item becomes current only on host acceptance. */
     @Synchronized internal fun offer(hash: String, stamp: Long): ((Boolean) -> Unit)? {
@@ -86,22 +79,17 @@ object ClipboardClock {
      * 收到一条：比手头的新才 [write] 进剪贴板，写成了才记下。先记后写的话，没写成的那条会被当成已经收下，
      * 对方再发来也不要，这台就一直粘不出它。主线程调用。
      */
-    inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
-        if (wouldAccept(hash, stamp)) write()
-        return accept(hash, stamp)
-    }
+    internal inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean =
+        receiveChecked(hash, stamp) { write(); true } == ReceiveOutcome.ACCEPTED
 
     /**
      * 收到带布尔返回值的条目（如同步图片落盘）：只有比手头新且 [write] 返回 true 才推进时钟；
      * [write] 返回 false 或抛异常时绝不推进时钟，保证同一条消息后续可重试。
      */
-    inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome {
-        if (!wouldAccept(hash, stamp)) {
-            accept(hash, stamp)
-            return ReceiveOutcome.IGNORED_STALE
-        }
+    internal inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome {
+        val receive = offer(hash, stamp) ?: return ReceiveOutcome.IGNORED_STALE
         if (!write()) return ReceiveOutcome.WRITE_FAILED
-        accept(hash, stamp)
+        receive(true)
         return ReceiveOutcome.ACCEPTED
     }
 }
