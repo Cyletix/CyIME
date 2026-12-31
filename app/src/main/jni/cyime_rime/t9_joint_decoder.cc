@@ -504,8 +504,17 @@ struct T9JointFrame {
   map<int, DictEntryList> learned_whole;
   cyime::WordSpans spans;  // of every word, those `merged` no longer holds too (rest_of_keys.h)
 };
+// The words of a pause whose second step is still to come (T9LeaveRest): it reads the same keys, so they are looked up once.
+struct T9LookedUp {
+  string key;
+  EdgeMap edges;
+  WordGraph graph;
+  map<int, DictEntryList> learned_whole;
+  DictEntryList tentative;
+};
 struct T9JointCache {
   T9DecodeCache<vector<T9Path>> results;
+  T9LookedUp looked_up;
   deque<T9JointFrame> frames;
   size_t frame_bytes = 0;
   uint32_t dict_checksum = 0, schema_checksum = 0;
@@ -1639,6 +1648,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         cache->blacklist != q.translator->blacklist() || cache->options != options) {
       cache->results.Clear();
       cache->frames.clear(); cache->frame_bytes = 0;
+      cache->looked_up = T9LookedUp();
       cache->dict_checksum = prism->dict_file_checksum();
       cache->schema_checksum = prism->schema_file_checksum();
       cache->user_revision = revision;
@@ -1684,6 +1694,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     return true;
   };
+  // All rows, and what taps and edits cost on them (T9LookedUp).
+  const auto sameEdges = [&](const EdgeMap& a, const EdgeMap& b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [&](const auto& x, const auto& y) {
+      if (x.first != y.first || !sameRow(x.second, y.second)) return false;
+      for (auto to = x.second.begin(), other = y.second.begin(); to != x.second.end(); ++to, ++other)
+        for (auto one = to->second.begin(), two = other->second.begin(); one != to->second.end(); ++one, ++two)
+          if (one->second.cyime_touch_cost != two->second.cyime_touch_cost || one->second.cyime_edit != two->second.cyime_edit) return false;
+      return true;
+    });
+  };
   // Pruning may alternate between two valid graph shapes as a syllable
   // completes. Keep bounded recent shapes instead of losing the stable prefix
   // every other key. Selection uses exact graph rows, never a digit heuristic.
@@ -1718,12 +1738,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   };
   const size_t stable = previous && previous->total > 0
       ? std::min(previous->total - 1, dirty.empty() ? previous->total - 1 : *dirty.begin()) : 0;
+  // Taken once: whatever is decoded next, the words are not kept beyond it.
+  T9LookedUp looked_up;
+  if (cache) std::swap(looked_up, cache->looked_up);
+  const bool looked = cache && searching && looked_up.key == cache_key && sameEdges(looked_up.edges, syllables.edges);
   WordGraph graph, system;
   map<int, size_t> system_reach, user_reach, omitted_end;
   map<int, DictEntryList> learned_whole;
   DictEntryList tentative;
   vector<size_t> starts;
-  for (const auto& row : syllables.edges) {
+  if (looked) {
+    graph = std::move(looked_up.graph);
+    learned_whole = std::move(looked_up.learned_whole);
+    tentative = std::move(looked_up.tentative);
+  } else for (const auto& row : syllables.edges) {
     const bool needs_evicted_edges = previous && previous->omitted_end.count(row.first) &&
         previous->omitted_end.at(row.first) > stable;
     if (previous && !needs_evicted_edges && reusable(row.first, previous->system_reach) && reusable(row.first, previous->user_reach)) {
@@ -1750,7 +1778,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto omitted = previous->omitted_end.find(start);
     return omitted != previous->omitted_end.end() && static_cast<size_t>(end) <= omitted->second ? 2 : 0;
   };
-  {
+  if (!looked) {
     T9LookupScope scope(&system_reach);
     // The dictionary does not build the chunks of those words either (skip_end): with a previous frame every
     // end at or before the stable boundary is carried or was dropped, never built here.
@@ -1882,7 +1910,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   // Whole-input dictionary phrases bypass the prefix beam (26-key initials: the beam ranks prefixes by
   // single-character weight and can drop 化妆品 for hzp before the word model sees it).
-  if (o.t9_whole_input_phrases_ > 0) {
+  if (o.t9_whole_input_phrases_ > 0 && !looked) {
     auto whole = dict->Lookup(syllables, 0, &q.translator->blacklist(), false, 0.0, 0, false, false);
     if (whole) {
       auto bucket = whole->find(static_cast<int>(total));
@@ -2100,12 +2128,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   std::unordered_map<const DictEntry*, EditRead> edits;
   // Lines with such a word keep places of their own beside the ones read as typed, and are weighed among themselves: what they
   // paid shows only further on, where the keys as typed stop making sense (t9/pause_edit_offer).
-  bool edits_apart = false;
-  // And they are followed only while they may still come to something: at one place all have the same keys left, so one far
-  // behind what the best sentence without an edit was worth there (lead_at) stays behind it. In between two places of that
-  // sentence it was worth something in between, by the keys. `edit_floor`: the least by place, empty: any.
+  bool edits_apart = false, briefly = false;
+  // After the first pass a line is followed only while it may still come to something: at one place all have the same keys
+  // left, so one far behind what the best sentence so far was worth there (lead_at) stays behind it. In between two places of
+  // that sentence it was worth something in between, by the keys. `least`: by place, empty: any.
   map<size_t, double> lead_at;
-  vector<double> edit_floor;
+  vector<double> least;
   constexpr size_t kTypedBesideEdits = 5;
   const auto same_kind = [](const an<T9Line>& line, bool halfway, bool edited) {
     return line->halfway == halfway && (line->edited > 0) == edited;
@@ -2447,6 +2475,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           const double promise = edit ? edit_read->second.promise : 0.0;
           const double ahead = !search ? 0.0 : o.t9_sentence_weight_ * (previous->neural + score + charge - previous->score) -
                                                    unpaid(line_slips, line_cost) + promise;
+          // (A line without an edit has not had what an edit is let off: t9/pause_edit_offer.)
+          if (search && !least.empty() && part != 2 && score + ahead < least[static_cast<size_t>(end.first)] -
+                  (edits_apart && !edit && !previous->edited ? o.t9_pause_edit_offer_ : 0.0)) continue;
           if (shorthand) {
             // Lines typed in full so far and lines with a word by its initials keep places of their own: the first would
             // take them all, and only the second are wanted at the end.
@@ -2460,7 +2491,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             // (kHalfwayLines: few come here, find_crossed took the best.)
           } else if (edits_apart) {
             const bool edited = previous->edited > 0 || edit;
-            if (edited && !edit_floor.empty() && score + ahead < edit_floor[static_cast<size_t>(end.first)]) continue;
             size_t same = 0;
             const T9Line* worst = nullptr;
             for (const auto& other : target)
@@ -2819,6 +2849,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // Those with an edit go on further behind the best of their place, and through fewer places: what the edit makes sense of
       // comes later (t9/pause_edit_offer).
       if (edits_apart) width = {7, 26, 16, 24, 12};
+      if (edits_apart && briefly) width = {knob("CYIME_BRIEF_DETOUR", 7), 22, 14, static_cast<size_t>(knob("CYIME_BRIEF_TRIED", 12)), static_cast<size_t>(knob("CYIME_BRIEF_LINES", 6))};
       find_detours(graph, true);
       map<size_t, vector<an<T9Line>>> read;
       read[0].push_back(states.at(0).front());
@@ -2842,10 +2873,29 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       width = usual;
       detour = typed_detour;
     };
+    static const double behind_wider = knob("CYIME_BEHIND_WIDER", 15), between_wider = knob("CYIME_BETWEEN_WIDER", 22),
+                        behind_slip = knob("CYIME_BEHIND_SLIP", 15), between_slip = knob("CYIME_BETWEEN_SLIP", 22),
+                        behind_edit = knob("CYIME_BEHIND_EDIT", 10), between_edit = knob("CYIME_BETWEEN_EDIT", 16);
+    const auto follow_within = [&](double behind, double between) {
+      least.clear();
+      if (!(behind > 0) || lead_at.empty() || lead_at.rbegin()->first != total) return;
+      least.assign(total + 1, kNone);
+      size_t from = 0;
+      double worth = 0;
+      for (const auto& at : lead_at) {
+        for (size_t place = from + 1; place < at.first; ++place)
+          least[place] = worth + (at.second - worth) * static_cast<double>(place - from) / static_cast<double>(at.first - from) - between;
+        least[at.first] = at.second - behind;
+        from = at.first;
+        worth = at.second;
+      }
+    };
     const auto search_slips = [&] {
       slips_searched = true;
       if (!(wide_slips || slip_sentences) || correction_edges.empty()) return;
+      follow_within(behind_slip, between_slip);
       search_through(graph);
+      least.clear();
     };
     // A key left out, one too many, or two in the wrong order (translator/cyime_pause_edit_cost, 2026-12-25). Every
     // syllable may have any key more, thousands of words, so only those are read that lose least by frequency alone,
@@ -2876,9 +2926,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // letter layouts weigh their own, `slip_sentences`), which takes about as long as the search took before it. One cut
       // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200), so with less time left
       // it is done as before.
-      const double offer = slip_sentences || !T9SearchHasTimeFor(1.0) ? 0.0 : o.t9_pause_edit_offer_;
+      static const bool always_brief = knob("CYIME_BRIEF", 0) != 0;
+      static const double brief_share = knob("CYIME_BRIEF_SHARE", 0.3);
+      static const size_t brief_weighed = static_cast<size_t>(knob("CYIME_BRIEF_WEIGHED", 500)), brief_read = static_cast<size_t>(knob("CYIME_BRIEF_READ", 20)),
+                          brief_span = static_cast<size_t>(knob("CYIME_BRIEF_SPAN", 8)), brief_beam = static_cast<size_t>(knob("CYIME_BRIEF_BEAM", 16));
+      const bool may_offer = !slip_sentences && o.t9_pause_edit_offer_ > 0;
+      const bool brief = may_offer && (always_brief || (!T9SearchHasTimeFor(1.0) && T9SearchHasTimeFor(brief_share)));
+      const double offer = may_offer && (brief || T9SearchHasTimeFor(1.0)) ? o.t9_pause_edit_offer_ : 0.0;
       const bool offers = offer > 0, thorough = offers || T9SearchHasTimeFor(0.5);
-      const size_t edits_weighed = thorough ? 1500 : 400, edits_read = thorough ? 90 : 45, edits_per_span = thorough ? 16 : 6;
+      const size_t edits_weighed = brief ? brief_weighed : thorough ? 1500 : 400, edits_read = brief ? brief_read : thorough ? 90 : 45,
+                   edits_per_span = brief ? brief_span : thorough ? 16 : 6;
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
       const double doubt = o.t9_pause_edit_doubt_ * std::max(0.0, reads - o.t9_pause_edit_reads_);
@@ -2889,7 +2946,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // One edit to a word and nothing else amiss in it: then what goes on from the syllable with the edit is as typed, and
         // many such syllables can be followed in the time four took.
         edited.cyime_max_word_corrections = 1;
-        edited.cyime_corrected_beam = 64;
+        edited.cyime_corrected_beam = brief ? brief_beam : 64;
       }
       // In double pinyin a key left out or one too many puts every syllable after it one key further on, where the keys as
       // typed have none: the words there are looked up too, as they were typed.
@@ -3124,25 +3181,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       read_edited();
       const size_t known = states[total].size();
       edits_apart = offers;
-      // Of 236 sentences put right by an edit (nine keys, public dialogue, simulated taps) none was ever 8 behind at a place of
-      // the best one without, nor 14 behind in between; of the readings where every key was right two thirds are (2027-01-01).
-      static const double behind = knob("CYIME_EDIT_BEHIND", 10), behind_between = knob("CYIME_EDIT_BEHIND_BETWEEN", 16);
-      if (offers && behind > 0 && !lead_at.empty() && lead_at.rbegin()->first == total) {
-        edit_floor.assign(total + 1, kNone);
-        size_t from = 0;
-        double worth = 0;
-        for (const auto& at : lead_at) {
-          for (size_t place = from + 1; place < at.first; ++place)
-            edit_floor[place] = worth + (at.second - worth) * static_cast<double>(place - from) / static_cast<double>(at.first - from) -
-                                behind_between;
-          edit_floor[at.first] = at.second - behind;
-          from = at.first;
-          worth = at.second;
-        }
-      }
+      briefly = brief;
+      if (offers) follow_within(behind_edit, between_edit);
       search_through(words);
       edits_apart = false;
-      edit_floor.clear();
+      least.clear();
       edits.clear();
       read_typed();
       const auto& finished = states[total];
@@ -3170,7 +3213,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                  std::max(width.tried, wider.tried), std::max(width.lines, wider.lines)};
       map<size_t, vector<an<T9Line>>> together;
       together[0].push_back(states.at(0).front());
+      if (pass) follow_within(behind_wider, between_wider);
       extend(graph, together, false, 0, true);
+      least.clear();
       const auto last = together.find(total);
       if (!search_failed && last != together.end()) weigh_searched(last->second);
       if (!search_failed && last == together.end() && !pass) search_slips();
@@ -3211,6 +3256,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (!search_failed && !rest_left) search_edits();
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
+    if (cache && T9RestLeft()) cache->looked_up = {cache_key, syllables.edges, graph, learned_whole, tentative};
   }
   // Last syllable still being typed (t9/tail_completion_weight, ln units for each key still to type; 0 = off): 542 is
   // jia, and also the start of jian, jiang, jiao. Nine keys spell every prefix of jian as a syllable of its own, so
