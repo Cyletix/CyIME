@@ -187,7 +187,7 @@ class GlideContributeTest {
     /** 一批只传一种格式：单词题、整句题混着待传时分两批，一批失败重试不会把另一种已收下的再传一遍。 */
     @Test fun eachBatchHoldsOneFormat() {
         val word = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'h', 'o'), "hello", id = "w")!!
-        val sentence = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'x', 'i'), "xiabanshunluquna", id = "s", text = "下班顺路去拿")!!
+        val sentence = GlideSampleRecorder.sample(stroke("qwerty", qwerty, 'x', 'a'), "xiabanshunluquna", id = "s", text = "下班顺路去拿")!!
         val pending = listOf(word, sentence, word.replace("\"w\"", "\"w2\""), sentence.replace("\"s\"", "\"s2\""))
         assertEquals(listOf(pending[0], pending[2]), nextGlideBatch(pending))
         assertEquals(listOf(pending[1], pending[3]), nextGlideBatch(pending.drop(1)))
