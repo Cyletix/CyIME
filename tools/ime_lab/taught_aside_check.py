@@ -7,6 +7,7 @@
     python3 tools/ime_lab/taught_aside_check.py 工作目录 CASES.tsv[,CASES.tsv] [--layout 14键] [--words 60] [--picks 3] [--fresh 记下的新装结果]
 
 工作目录：host_replay/cloud_setup.sh 备好的。CASES.tsv：public_eval 的 build_wechat_set.py、build_life_set.py 出的，只用 tune 半。
+--whole：换个教法，整句打出来、把那个词改选错一次（这个链接打不开 -> 这个连接打不开），再打同一句，量原来那句还在不在。
 --fresh 指的文件不在就量一遍记下来，在就直接用（只能给同一版引擎、同样的句子用）。要装 jieba。
 """
 from __future__ import annotations
@@ -69,6 +70,7 @@ def main() -> None:
     parser.add_argument("--picks", type=int, default=3)
     parser.add_argument("--fresh", type=Path)
     parser.add_argument("--show", type=int, default=0)
+    parser.add_argument("--whole", action="store_true")
     args = parser.parse_args()
     import jieba
     jieba.setLogLevel(60)
@@ -112,6 +114,8 @@ def main() -> None:
                 continue
             if any(part not in readings for part in parts[max(0, i - 2):i]):
                 continue
+            if args.whole and len(text) < 4:  # 三个字以下不问整句模型
+                continue
             others = [other for other in same_keys[keys(words[word][0])] if other != word]
             if not others or (before, word) in taught:
                 continue
@@ -120,10 +124,20 @@ def main() -> None:
             break
         if len(taught) >= args.words:
             break
-    # 只量带着「前一个词 + 原来那个词」的句子：别的句子碰不到。
-    hit = [(text, code) for text, code in kept if any(before + word in text for before, word in taught)]
-    rows = [f"T\t{code}\t{before}{other}" for code, before, other in taught.values() for _ in range(args.picks)]
-    rows += [f"M\ttaught\t{code}\t{text}" for text, code in hit]
+    if args.whole:
+        teach = {}
+        for (before, word), (_, _, other) in taught.items():
+            text, code = next(case for case in order if before + word in case[0])
+            teach[text] = (code, text.replace(before + word, before + other, 1))
+        hit = [(text, code) for text, (code, _) in teach.items()]
+        rows = []
+        # 教一句、量一句，别的句子不掺进来。
+        for text, (code, wrong) in teach.items():
+            rows += [f"T\t{code}\t{wrong}"] * args.picks + [f"M\ttaught\t{code}\t{text}"]
+    else:  # 只量带着「前一个词 + 原来那个词」的句子：别的句子碰不到。
+        hit = [(text, code) for text, code in kept if any(before + word in text for before, word in taught)]
+        rows = [f"T\t{code}\t{before}{other}" for code, before, other in taught.values() for _ in range(args.picks)]
+        rows += [f"M\ttaught\t{code}\t{text}" for text, code in hit]
     count, shown = collections.Counter(), 0
     for _, _, _, text, place, first in measure(work, args.layout, rows):
         place = int(place)

@@ -2114,8 +2114,4 @@ void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, d
   sentences->push_front(first);
 }
 
-vector<an<Sentence>> T9UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word) {
-  return UntaughtCounterparts(q, led, graph, word);
-}
-
 }  // namespace rime

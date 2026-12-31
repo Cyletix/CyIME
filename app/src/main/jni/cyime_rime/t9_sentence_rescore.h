@@ -242,12 +242,6 @@ constexpr double kT9MisreadMargin = 8.0;
 void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, double margin,
                             const an<DictEntry>& word, deque<an<Sentence>>* sentences);
 
-// The sentences that differ from `led` in its word `word` (by its place in `led`), the letters of that word alone or with the
-// word before or after it read as other dictionary words, none only learning made: what a new install may read there
-// (KeepUntaught; nine keys, T9DecodeJoint). `led` starts at q.start, and so do they. Up to 24, likeliest first by the
-// dictionary's own weights.
-vector<an<Sentence>> T9UntaughtCounterparts(const T9ScriptQuery& q, const Sentence& led, const WordGraph* graph, size_t word);
-
 }  // namespace rime
 
 #endif  // CYIME_T9_SENTENCE_RESCORE_H_
