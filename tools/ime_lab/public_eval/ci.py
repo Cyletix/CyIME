@@ -115,7 +115,7 @@ def evaluate_run(request, work, run, engine, shard, out):
         subprocess.check_call([sys.executable, "-I", str(HERE / "build_initials_set.py"), str(cases / "eval/piece-cases.tsv"), str(cases / "eval/initials-cases.tsv")])
     if request.get("cases") in ("one-cases.tsv", "oneonly-cases.tsv"):  # one character of the sentence typed by its initial
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "jieba"])
-        subprocess.check_call([sys.executable, "-I", str(HERE / "build_one_set.py"), str(cases / "eval")])
+        subprocess.check_call([sys.executable, str(HERE / "build_one_set.py"), str(cases / "eval")])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))]
