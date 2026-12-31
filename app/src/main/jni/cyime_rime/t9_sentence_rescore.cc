@@ -652,6 +652,28 @@ static bool ListedName(const Sentence& sentence, size_t i) {
          lengths.size() == sentence.components().size() && lengths[i] >= 2 * word.code.size() && ListedNames();
 }
 
+double T9MeantGain(const cyime::LearnedContext* learned, const T9ScriptQuery& q, size_t from, size_t to, const string& word) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons: CYIME_MEANT=0 is as before 2027-01-01.
+  static const double most = [] { const char* v = std::getenv("CYIME_MEANT"); return v && *v ? std::atof(v) : 8.0; }();
+#else
+  constexpr double most = 8.0;
+#endif
+  constexpr double kMostInFull = 3.5;
+  if (!learned || to > q.input.size()) return 0;
+  while (to > from && q.input[to - 1] == '\'') --to;  // 分词键 after it
+  if (to < from + 2) return 0;
+  const double gain = most * learned->TypedShare(q.input.substr(from, to - from), word);
+  if (!(gain > kMostInFull)) return gain;
+  const auto row = q.syllables.edges.find(from);
+  if (row == q.syllables.edges.end()) return gain;
+  const auto syllable = row->second.find(to);
+  const bool in_full = syllable != row->second.end() &&
+      std::any_of(syllable->second.begin(), syllable->second.end(), [](const auto& spelling) {
+        return spelling.second.type == kNormalSpelling && !spelling.second.is_correction; });
+  return in_full ? kMostInFull : gain;
+}
+
 bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram, bool as_typed) {
   if (!ngram) return true;
   for (size_t i = 0; i < led.components().size(); ++i) {
@@ -1122,8 +1144,21 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
       return bonus;
     };
+    // The word was typed by its initials, and the user means it by them (typed_initials.h).
+    auto meant_bonus = [&](const Sentence& sentence) {
+      vector<double> parts(sentence.components().size(), 0.0);
+      const auto& lengths = sentence.word_lengths();
+      if (!learned_context || lengths.size() != parts.size() || sentence.start() < q.start) return parts;
+      size_t at = sentence.start() - q.start;
+      for (size_t i = 0; i < parts.size(); at += lengths[i++])
+        if (sentence.components()[i].code.size() > 1)
+          parts[i] = T9MeantGain(learned_context, q, at, at + lengths[i], sentence.components()[i].text);
+      return parts;
+    };
     auto total = [&](const Sentence& sentence) {
-      return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
+      const auto meant = meant_bonus(sentence);
+      return std::accumulate(meant.begin(), meant.end(), 0.0) +
+             score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
              learned_share * learned_bonus(sentence) + context_bonus(sentence);
     };
     // A word learning speaks for by less than this is not given back (KeepUntaught): it would have stood there anyway.
@@ -1133,11 +1168,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // (KeepUntaught).
     auto taught_words = [&](const Sentence& sentence, bool is_built) {
       vector<double> parts;
+      const auto meant = meant_bonus(sentence);
       string before = learned_before;
       int32_t prev = ::T9NgramModel::kUnseen;
       for (const auto& word : sentence.components()) {
         const Read read = word_read(word.text);
-        double part = (rime_weight + (is_built ? built_rime_weight : 0.0)) * std::max(0.0, word.evidence_bonus);
+        double part = meant[parts.size()] + (rime_weight + (is_built ? built_rime_weight : 0.0)) * std::max(0.0, word.evidence_bonus);
         if (learned_share > 0 && learned_prior > 0 && word.evidence_bonus > 0 && read.id != ::T9NgramModel::kUnseen)
           part += learned_share * cyime::LearnedTextBonus(word.evidence_bonus, word.evidence / learned_prior,
                                                           std::max(read.modern, ngram->LogProb(::T9NgramModel::kUnseen, read.id)));

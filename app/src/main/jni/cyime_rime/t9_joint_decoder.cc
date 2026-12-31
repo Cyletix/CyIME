@@ -91,7 +91,8 @@ struct T9Line {
   // may follow at its end are expected after it than anywhere. For its rank at that place only (T9DecodeJoint, `promised`).
   double promise = 0;
   bool searched = false;  // one of the sentences found that way
-  bool shorthand = false;  // a word of it is typed by its initials (T9ShorthandSentences)
+  // T9ShorthandSentences: 1, a word of it is typed by its initials; 2, a single character inside it is (t9/shorthand_single)
+  signed char shorthand = 0;
   double paid = 0;  // what those words cost it, part of score
   // The same text and spelling cut into other words (KeepOtherCut), for the next word only: 非常感谢 is one word of the
   // model and the likelier one, but 你所做的一切 is known to follow 感谢.
@@ -576,9 +577,9 @@ size_t ShorthandMost(const char* name, size_t usual) {
 }
 const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorthandBeam = ShorthandMost("CYIME_SHORT_BEAM", 96),
              kFullWords = ShorthandMost("CYIME_SHORT_FULL", 12), kShorthandWords = ShorthandMost("CYIME_SHORT_WORDS", 16),
-             kShorthandSingles = ShorthandMost("CYIME_SHORT_SINGLES", 12);
+             kShorthandSingles = ShorthandMost("CYIME_SHORT_SINGLES", 12), kSingleLines = ShorthandMost("CYIME_SHORT_SINGLE_LINES", 4);
 #else
-constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16, kShorthandSingles = 12;
+constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16, kShorthandSingles = 12, kSingleLines = 4;
 #endif
 
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
@@ -1901,8 +1902,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   if (shorthand && T9KeyCame()) return false;
   // Only the words people type by their initials, and what each costs.
-  std::unordered_map<const DictEntry*, double> shorthand_cost;
+  // Letter keyboards: a word costs less in the search, the surer it is that the user means it by these initials (T9MeantGain). `owed`,
+  // what the caller takes from the sentence (T9Searched::paid), is all of it: the gain is counted there, for the sentences made elsewhere
+  // too (T9RescoreSentences). Nine keys do not learn it: two keys mostly read as a syllable in full there, and the words
+  // meant are seldom listed (CyIME-Windows measured 19.1% -> 20.2%).
+  struct ShorthandCost { double cost, owed; signed char kind = 1; };
+  std::unordered_map<const DictEntry*, ShorthandCost> shorthand_cost;
   if (shorthand) {
+    const cyime::LearnedContext* meant_by = nine_keys ? nullptr : q.translator->learned_context();
+    if (meant_by && meant_by->empty()) meant_by = nullptr;
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
     const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
@@ -1918,15 +1926,21 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // One character by its initial inside the sentence (我q上班, 保研名额j两个): the commonest of them.
           if (how == 2 && entry->code.size() == 1 && static_cast<size_t>(end.first) < total) {
             if (shorthand->single < 0 || singles >= kShorthandSingles) return true;
-            shorthand_cost[entry.get()] = shorthand->single + (full ? shorthand->rival : 0.0); ++singles; return false;
+            const double cost = shorthand->single + (full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost, cost, 2}; ++singles; return false;
           }
-          if (how && initials >= kShorthandWords) return true;
+          const double meant = how == 2 && entry->code.size() > 1
+              ? T9MeantGain(meant_by, q, static_cast<size_t>(start.first), static_cast<size_t>(end.first), entry->text) : 0.0;
+          if (how && initials >= kShorthandWords && !(meant > 0)) return true;
           if (how == 2 && entry->code.size() > 1) {
             // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
-            shorthand_cost[entry.get()] = shorthand->word + (full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->word + (full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost - meant, cost};
+            ++initials; return false;
           }
           if (how >= 2 && static_cast<size_t>(end.first) == total) {
-            shorthand_cost[entry.get()] = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost, cost}; ++initials; return false;
           }
           return true;
         }), list.end());
@@ -2196,9 +2210,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (search_failed) return;
       if (edits_apart && found->second.size() > kTypedBesideEdits) found->second.resize(kTypedBesideEdits);
       if (shorthand) {
-        size_t kept[2] = {0, 0};
+        size_t kept[3] = {0, 0, 0};
         found->second.erase(std::remove_if(found->second.begin(), found->second.end(), [&](const an<T9Line>& line) {
-          return ++kept[line->shorthand] > (line->shorthand ? width.lines : (width.lines + 1) / 2); }), found->second.end());
+          return ++kept[line->shorthand] > (line->shorthand == 2 ? kSingleLines : line->shorthand ? width.lines : (width.lines + 1) / 2); }), found->second.end());
       } else if (found->second.size() > width.lines) found->second.resize(width.lines);
       found->second.insert(found->second.end(), with_edit.begin(), with_edit.end());
       found->second.insert(found->second.end(), halfway.begin(), halfway.end());
@@ -2413,11 +2427,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             score += o.t9_tail_completion_weight_ * static_cast<double>(completed.second);
           }
           score -= spelling_penalty * std::max(0.0, unmatched);
-          bool by_initials = previous->shorthand;
+          signed char by_initials = previous->shorthand;
           double paid = previous->paid;
           if (!shorthand_cost.empty()) {
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) { score -= cost->second; paid += cost->second; by_initials = true; }
+            if (cost != shorthand_cost.end()) { score -= cost->second.cost; paid += cost->second.owed; by_initials = std::max(by_initials, cost->second.kind); }
           }
           const bool line_corrected = previous->corrected || entry_corrected;
           if (!domain.empty() && !tail && !line_corrected && previous->entry &&
@@ -2438,7 +2452,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                                                    unpaid(line_slips, line_cost) + promise;
           if (shorthand) {
             // Lines typed in full so far and lines with a word by its initials keep places of their own: the first would
-            // take them all, and only the second are wanted at the end.
+            // take them all, and only the second are wanted at the end. Those with a single character so are many more, and
+            // took the places of the second.
             if (!by_initials && static_cast<size_t>(end.first) == total) continue;
             size_t same = 0;
             const T9Line* worst = nullptr;
@@ -2712,7 +2727,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               slip = slip_sentences ? -cost - unpaid(1, cost) : -slip_charge(cost);
             }
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) slip -= cost->second;
+            if (cost != shorthand_cost.end()) slip -= cost->second.cost;
             best = std::max(best, slip + word_alone(entry, from, to));
           }
           if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
