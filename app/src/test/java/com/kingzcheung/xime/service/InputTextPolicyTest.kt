@@ -144,8 +144,8 @@ class InputTextPolicyTest {
         for (key in listOf("a", "1", ",", "enter", "delete")) assertFalse(key, ownFieldKeyTypes(key, false, zhuyin, hardware = false))
         for (key in listOf("a", "1", ",", "-", "space")) assertTrue(key, ownFieldKeyTypes(key, false, zhuyin, hardware = true))
         assertFalse(ownFieldKeyTypes("ㄅ", true, zhuyin, hardware = false))
-        for (key in listOf("ㅎ", "ㅏ")) assertTrue(key, ownFieldKeyTypes(key, false, korean, hardware = false))
-        for (key in listOf("a", "space", "，")) assertFalse(key, ownFieldKeyTypes(key, false, korean, hardware = false))
+        for (key in listOf("ㅎ", "ㅏ", "space", "7")) assertTrue(key, ownFieldKeyTypes(key, false, korean, hardware = false))
+        for (key in listOf("enter", "delete")) assertFalse(key, ownFieldKeyTypes(key, false, korean, hardware = false))
         for (key in listOf("a", "space", "ㄅ")) assertFalse(key, ownFieldKeyTypes(key, false, pinyin, hardware = false))
     }
 }
