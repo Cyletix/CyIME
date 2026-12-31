@@ -163,7 +163,7 @@ class OwnEditorPreeditImeTest {
         try {
             withKeyboard(typed.map { it.first }.distinct()) {
                 for ((schema, keys, least) in typed) {
-                    if (service.uiState.value.currentSchemaId != schema) switchTo(schema)
+                    settleOn(schema)
                     val inApp = typeInto(editor, keys)
                     onMain { service.openClipboardSearch() }
                     waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
@@ -181,6 +181,19 @@ class OwnEditorPreeditImeTest {
             prefs.edit().apply { if (languages == null) remove(languageKey) else putStringSet(languageKey, languages) }.commit()
         }
         assertTrue("和应用里打的不一样：$wrong", wrong.isEmpty())
+    }
+
+    /** 刚装好时方案还没编完，切过去几秒会退回拼音（53017705204 第一遍两边都打成拼音）：切到站得住为止。 */
+    private fun settleOn(schema: String) {
+        fun on() = service.uiState.value.let { it.currentSchemaId == schema && it.inputProfile == com.kingzcheung.xime.settings.InputProfiles.describe(schema) } &&
+            service.rimeEngine.getCurrentSchema() == schema && !service.uiState.value.isAsciiMode
+        val limit = SystemClock.uptimeMillis() + 120_000
+        while (!on()) {
+            assertTrue("切不到 $schema：现在 ${service.uiState.value.currentSchemaId}、引擎 ${service.rimeEngine.getCurrentSchema()}、" +
+                "西文 ${service.uiState.value.isAsciiMode}", SystemClock.uptimeMillis() < limit)
+            onMain { service.schemaController.switchSchema(schema) }
+            SystemClock.sleep(5_000)
+        }
     }
 
     /** 清空 [field]，照顺序按 [keys]，读出框里的字，再把没打完的清掉。 */
