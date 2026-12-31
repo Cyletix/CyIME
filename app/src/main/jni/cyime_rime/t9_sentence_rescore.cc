@@ -687,24 +687,6 @@ bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9Ngr
 }
 
 namespace {
-// Whether a single character inside the sentence is typed by its initial alone (我q上班).
-bool T9SingleByInitial(const T9ScriptQuery& q, const Sentence& sentence) {
-  const auto& words = sentence.components();
-  const auto& lengths = sentence.word_lengths();
-  if (lengths.size() != words.size() || sentence.start() < q.start) return false;
-  size_t at = sentence.start() - q.start;
-  for (size_t i = 0; i + 1 < words.size(); at += lengths[i++]) {
-    if (words[i].code.size() != 1) continue;
-    const auto row = q.syllables.edges.find(at);
-    if (row == q.syllables.edges.end()) return true;
-    const auto end = row->second.find(at + lengths[i]);
-    if (end == row->second.end()) return true;
-    const auto spelling = end->second.find(words[i].code[0]);
-    if (spelling == end->second.end() || (spelling->second.type >= kAbbreviation && !spelling->second.cyime_typed_in_full)) return true;
-  }
-  return false;
-}
-
 // What T9PutSlipSecond puts in the menu once it is whole, and the sentences that led while typing.
 struct SlipSecond {
   an<Sentence> sentence;
@@ -1794,17 +1776,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       constexpr double kOutOfReach = 10.0;
       if (!readings.empty() && std::isfinite(lead_score) && readings.front().score > lead_score - kOutOfReach &&
           kv_ok(lead) && kv_ok(readings.front().sentence)) {
-        // One with a single character by its initial inside it (t9/shorthand_single) is a way out for nearly any letters with a slip
-        // in them, so it does not hold its place as one that spells them does (2027-01-01).
-        const bool way_out = T9SingleByInitial(q, *lead);
-#if defined(CYIME_T9_WORK_COUNTERS)
-        // Host comparisons only.
-        static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
-        static const double single_margin = knob("CYIME_SINGLE_MARGIN", 0), single_edit = knob("CYIME_SINGLE_EDIT", 4);
-#else
-        constexpr double single_margin = 0, single_edit = 4;
-#endif
-        const double margin = corrected(lead) ? 0.0 : way_out ? single_margin
+        const double margin = corrected(lead) ? 0.0
                               : TypedReadsInFull(q.syllables) ? kv_opts->touch_read_margin
                                                               : kv_opts->touch_margin;
         // Double pinyin with a key over is how every other pause in the middle of a sentence looks: the first key of a
@@ -1814,7 +1786,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         // So does any other slip where the keys before that one read as typed (2026-12-28): with 「双拼邻键纠错」 off, as it is
         // for nearly everybody, slips are looked for since then, and 9 of 435 right halves of a sentence were given up for one.
         const bool half_typed = key_over && !corrected(lead) && TypedReadsInFull(q.syllables, 1);
-        const double edit_margin = corrected(lead) ? kv_opts->touch_margin : way_out ? single_edit : kv_opts->touch_read_margin;
+        const double edit_margin = corrected(lead) ? kv_opts->touch_margin : kv_opts->touch_read_margin;
         vector<string> texts{lead->text()};
         vector<Reading> weighed;
         const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
