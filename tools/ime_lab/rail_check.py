@@ -7,6 +7,7 @@
   读  点前 1～3 个字的读音，前 30 个候选没有停在点过的读音中间的，点停在前面某个读音末尾的，后面点过的读音都还在（2026-12-27，RailMatchProbe.java）
   改  光标移回编码中间改过一个键，再点前一截的候选，后面的键都在，退格一次撤得回来（同一个程序）
   列  左栏列的读音，按着的键拼得出来；开着「九键打字时纠错」时只许差按偏的那一个键，而且按偏的词的读音要在（2026-12-29，RailListProbe.java）
+  声  剩下的键以 94、24、74 开头时左栏有 zh、ch、sh，点了以后要的词在、选了剩下的键对（#1399，2026-12-31，RailInitialProbe.java）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/rail_check.py 工作目录
@@ -55,6 +56,12 @@ LIST = ["wo men|我们", "tu dou|土豆", "zhu dong|主动", "gu ding|固定", "
 # 开着打字时纠错：按偏一个键打出来、首选就是那个词的，它的读音要在左栏。
 SLIPPED = [("95424", "我还", "wo|2"), ("733546", "森林", "sen|3"), ("466558", "工具", "gong|4"), ("845634", "天地", "tian|4"),
            ("976934", "因为", "yin|3"), ("866558", "痛苦", "tong|4"), ("29649426", "从小", "cong|4")]
+
+# zh、ch、sh 两个键当一个声母（#1399）：键、依次点的读音、要的词、选了以后该剩的键（- 没有）。以前左栏没有 sh，点了选「我是」还剩一个 4。
+INITIALS = [("9674", "wo'sh", "我是", "-"), ("9674", "wo'sh", "我说", "-"), ("967494", "wo'sh'zh", "我说着", "-"),
+            ("967494", "wo'sh'zh", "我是", "94"), ("967494", "wo'sh'zh", "我", "7494"), ("7496", "sh'wo", "是我", "-"),
+            ("9474", "zh'sh", "真是", "-"), ("2474", "ch'sh", "出手", "-"), ("42674", "hao'sh", "好事", "-"),
+            ("426749484", "hao'sh'zh", "好事", "9484"), ("74", "sh", "是", "-")]
 
 
 def main() -> int:
@@ -138,6 +145,19 @@ def main() -> int:
             print(*[row for row in rows if row.startswith(("ODD ", "MISS "))],
                   f"左栏的读音（打字时纠错{'开' if neighbor == 'true' else '关'}）：对不上的 {total[3]}，该有没有的 {total[5]} / {total[1]}", sep="\n")
             left_wrong += int(total[3]) + int(total[5])
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-cp", str(classes), "-d", str(classes), str(lab / "host_replay/RailInitialProbe.java")],
+                       check=True, stderr=subprocess.DEVNULL)
+        shutil.rmtree(user)
+        shutil.copytree(work / "tpl", user, symlinks=True)
+        (run / "initials.tsv").write_text("".join("\t".join(case) + "\n" for case in INITIALS), encoding="utf-8")
+        result = subprocess.run(["java", "-Dfile.encoding=UTF-8", "-cp", str(classes), "RailInitialProbe", libraries["engine"], str(user),
+                                 str(run / "initials.tsv")], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        rows = result.stdout.decode("utf-8", "replace").splitlines()
+        total = next((row.split() for row in rows if row.startswith("TOTAL ")), None)
+        if not total or int(total[1]) != len(INITIALS):
+            raise SystemExit("zh、ch、sh 那几条没跑完")
+        print(*[row for row in rows if row.startswith("BAD ")], f"左栏的 zh、ch、sh：{int(total[1]) - int(total[3])} / {total[1]} 条对", sep="\n")
+        left_wrong += int(total[3])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
     bad += left_wrong
     return 1 if bad else 0
