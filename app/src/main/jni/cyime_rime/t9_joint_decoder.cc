@@ -1536,6 +1536,21 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         const double margin = wide_slips ? (paths[lead].cut_short && !paths[lead].still_typing ? o.t9_pause_slip_cut_margin_ : o.t9_pause_slip_margin_)
                               : ahead    ? o.t9_border_slip_ahead_
                                          : o.t9_sentence_margin_ + o.t9_border_slip_margin_;
+#if defined(CYIME_T9_WORK_COUNTERS)
+        if (std::FILE* file = wide_slips ? T9SentenceDump() : nullptr) {
+          string row = input + "\tS\t9\t" + (paths[lead].cut_short && !paths[lead].still_typing ? "0" : "1") + "\t" +
+                       std::to_string(paths[lead].sentence.code().size()) + "\t" + std::to_string(paths[lead].sentence.entry().weight) + "\t" +
+                       std::to_string(values[0]) + "\t" + paths[lead].sentence.text();
+          for (size_t j = 0; j < slips.size() && j < 8; ++j) {
+            const auto& path = paths[slips[j].second];
+            row += "\t" + path.sentence.text() + "|" + std::to_string(path.sentence.entry().weight) + "|" +
+                   std::to_string((slips[j].first - path.sentence.entry().weight) / o.t9_sentence_weight_) + "|" + std::to_string(std::fmod(path.end, 100)) + "|" +
+                   std::to_string(static_cast<int>(path.end / 100)) + "|0";
+          }
+          std::fprintf(file, "%s\n", row.c_str());
+          std::fflush(file);
+        }
+#endif
         leads = slips.front().first - lead_score > margin &&
                 (wide_slips || ahead || behind <= o.t9_border_slip_margin_) &&
                 T9KeepsLearnedNames(paths[lead].sentence, paths[slips.front().second].sentence, o.t9_ngram_.get());

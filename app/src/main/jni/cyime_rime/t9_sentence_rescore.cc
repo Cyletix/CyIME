@@ -1745,6 +1745,25 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           T9HelpUnreadSentences(kv_opts->model, kv_opts->use_context ? left_context : string(), ngram, texts,
                                 [&](size_t j) -> const Sentence& { return j ? *weighed[j - 1].sentence : *lead; }, &neural);
+#if defined(CYIME_T9_WORK_COUNTERS)
+          if (std::FILE* file = T9SentenceDump()) {
+            vector<std::pair<double, size_t>> best;
+            for (size_t j = 0; j < weighed.size(); ++j)
+              if (std::isfinite(neural[j + 1])) best.emplace_back(-(weighed[j].score + kv_opts->weight * neural[j + 1]), j);
+            std::sort(best.begin(), best.end());
+            if (best.size() > 8) best.resize(8);
+            string row = q.input + "\tS\tL\t" + (corrected(lead) ? "2" : TypedReadsInFull(q.syllables) ? "1" : "0") + (key_over ? "k" : "") +
+                         "\t" + std::to_string(lead->code().size()) + "\t" + std::to_string(lead_score) + "\t" + std::to_string(neural[0]) + "\t" + lead->text();
+            for (const auto& one : best) {
+              const auto& s = *weighed[one.second].sentence;
+              const auto read = ReadSlips(q.syllables, s.code(), s.start() - q.start, s.end() - q.start);
+              row += "\t" + s.text() + "|" + std::to_string(weighed[one.second].score) + "|" + std::to_string(neural[one.second + 1]) + "|" +
+                     std::to_string(read.cost) + "|" + std::to_string(read.slips) + "|" + std::to_string(read.edits);
+            }
+            std::fprintf(file, "%s\n", row.c_str());
+            std::fflush(file);
+          }
+#endif
           an<Sentence> winner;
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {

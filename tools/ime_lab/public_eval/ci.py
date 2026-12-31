@@ -206,8 +206,12 @@ def touch_run(request, work, sets, entry, shard, tag, out, env):
         part = work / f"touch-part-{i}.tsv"
         part.write_text("".join(lines[i::os.cpu_count()]), encoding="utf-8")
         procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, entry.get("points", "touch")],
-                                      env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-")))
+                                      env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-",
+                                               **({"CYIME_SENTENCE_DUMP": str(work / f"touch/slip-{i}.tsv")} if request.get("dump") else {}))))
     for p in procs: p.wait()
+    if request.get("dump"):
+        rows = [x for i in range(len(procs)) for x in (work / f"touch/slip-{i}.tsv").read_text(encoding="utf-8").splitlines(True) if "\tS\t" in x]
+        (out / f"slip-{shard}-{tag}.tsv").write_text("".join(rows), encoding="utf-8")
     logs = [(work / f"touch/log-{tag}-{i}").read_text(encoding="utf-8", errors="replace") for i in range(len(procs))]
     if any("FAILED" in x for x in logs):
         print("\n".join(x[-3000:] for x in logs))
@@ -225,6 +229,8 @@ def score(request, out):
             if done:
                 subprocess.check_call([sys.executable, "-I", str(HERE.parent / "touch_sim/summary.py"), str(out / f"touch-{shard}-cases.tsv")] + done
                                       + ["--list", str(request.get("list", 10))])
+        if request.get("dump"):
+            print_dump(out)
         return
     if request.get("learn"):
         for pair, schema, shard in ((p, s, k) for p in request["pairs"] for k in range(request.get("shards", 1)) for s in request["schemas"].split(",")):
@@ -256,13 +262,17 @@ def score(request, out):
             print(f"== {runs[0]['tag']} → {r['tag']}", flush=True)
             subprocess.check_call(tool + ["compare", keys, ",".join(files[runs[0]["tag"]]), ",".join(files[r["tag"]]), "--list", str(request.get("list", 20))])
     if request.get("dump"):
-        import base64
-        blob = subprocess.run(["tar", "-I", "zstd -19", "-cf", "-", "-C", str(out), "."], check=True, capture_output=True).stdout
-        text = base64.b64encode(blob).decode()
-        print(f"DUMP-BEGIN {len(blob)}", flush=True)
-        for i in range(0, len(text), 16000):
-            print("DUMP " + text[i:i + 16000])
-        print("DUMP-END", flush=True)
+        print_dump(out)
+
+
+def print_dump(out):
+    import base64
+    blob = subprocess.run(["tar", "-I", "zstd -19", "-cf", "-", "-C", str(out), "."], check=True, capture_output=True).stdout
+    text = base64.b64encode(blob).decode()
+    print(f"DUMP-BEGIN {len(blob)}", flush=True)
+    for i in range(0, len(text), 16000):
+        print("DUMP " + text[i:i + 16000])
+    print("DUMP-END", flush=True)
 
 
 if __name__ == "__main__":
