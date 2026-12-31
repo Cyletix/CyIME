@@ -1115,16 +1115,17 @@ fun SwipeableKeyButton(
                 }
 
                 if (downLine == null && hintsVisible && !dpHidesCorners && flickPreview?.fromTop != false && !downCornerLabel.isNullOrEmpty()) {
-                    val displayText = if (downCornerLabel.length <= 4) downCornerLabel else downCornerLabel.take(4)
+                    val displayText = cornerPunctuationKeyLabel(if (downCornerLabel.length <= 4) downCornerLabel else downCornerLabel.take(4))
                     Text(
-                        text = cornerPunctuationKeyLabel(displayText),
+                        text = displayText,
                         color = keyHintColor(resolvedText, frostedGlass, downHintAlpha, LocalKeyboardInputPreferences.current.cornerHintOpacity),
                         fontSize = effectiveSwipeFontSize,
                         lineHeight = (effectiveSwipeFontSize.value * 1.2f).sp,
                         fontWeight = FontWeight.Normal,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 2.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 2.dp)
+                            .offset(y = with(density) { downCornerDropSp(displayText, effectiveSwipeFontSize.value).sp.toDp() }),
                         fontFamily = keyLabelFontFamily
                     )
                 }

@@ -187,6 +187,28 @@ class DoublePinyinKeyHintsTest {
         assertEquals(a38.letterSp, checkNotNull(uniformDoublePinyinCornerLetterSp(38f, 9f, 18f, 1f)), 0.001f)
     }
 
+    /** #1401：系统字号调大时，自然码、微软双拼的 w t s y d（两个韵母）也有上下角标，不只画键位提示。 */
+    @Test fun twoFinalKeysKeepTheirCornersWithLargeSystemFont() {
+        val down = "qwertyuiopasdfghjklzxcvbnm".toList().zip("!@#$%^&*()~`-_=+|[]:;'\"<>?".map(Char::toString)).toMap()
+        for (scheme in listOf(DoublePinyinScheme.ZIRANMA, DoublePinyinScheme.MICROSOFT, DoublePinyinScheme.FLYPY)) {
+            val hints = doublePinyinKeyHints(scheme)
+            for ((h, fs) in listOf(42f to 1.15f, 46f to 1.3f, 48f to 1.3f)) {
+                val letters = ('a'..'z').map { key ->
+                    val name = "${scheme.id} $key 35x$h fs=$fs"
+                    val layout = checkNotNull(fitDoublePinyinWithCorners(hints[key]?.initial, hints[key]?.finals.orEmpty(),
+                        defaultUp[key], down[key], 35f, h, 9f, 18f, fs)) { "$name 没有角标" }
+                    // 下限按 dp：实际大小不比字号 1.0 时的 6dp、10dp 小。
+                    assertTrue(name, minOf(layout.topSp, layout.downSp, layout.finals?.fontSp ?: 9f) * fs >= 5.99f)
+                    assertTrue(name, layout.letterSp * fs >= MIN_LETTER_SP - 0.01f)
+                    assertTrue(name, layout.topBandDp + layout.letterSp * 1.2f * fs + layout.bottomBandDp + 2 * LETTER_CLEARANCE_DP <= h + 0.02f)
+                    assertTrue(name, (layout.finals?.heightDp ?: 0f) <= layout.bottomBandDp + 0.01f)
+                    layout.letterSp
+                }
+                assertEquals("${scheme.id} 同排字母一样大", 1, letters.distinct().size)
+            }
+        }
+    }
+
     /** #1259：14 键或无分号合并键布局上，微软双拼的 ing 提示并到 L 键上，不再因缺分号键而隐藏。 */
     @Test fun microsoftSemicolonMergedIntoLHintOnFourteenKey() {
         val ms = DoublePinyinScheme.MICROSOFT

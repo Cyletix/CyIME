@@ -22,6 +22,15 @@ internal fun showKeyHints(capWidthDp: Float, capHeightDp: Float, dpPerMm: Float?
 internal fun swipeHintFontSp(baseSp: Float, contentScale: Float): Float =
     baseSp * 0.9f * adaptiveHintScale(contentScale).coerceAtMost(1.45f)
 
+/**
+ * 下角标往下挪多少（sp）：引号、撇号、^、° 的笔画都在字框上半截，照字框贴底画出来还是顶着字母（#1402：y、u 键的 “ ”）。
+ * 挪半截以后和逗号、句号差不多高；别的符号不动。
+ */
+internal fun downCornerDropSp(label: String, fontSp: Float): Float =
+    if (label.isNotEmpty() && label.all { it in HIGH_CORNER_GLYPHS }) fontSp * 0.35f else 0f
+
+private const val HIGH_CORNER_GLYPHS = "“”‘’\"'`´^°＂＇｀＾"
+
 @Composable
 internal fun rememberDpPerMillimeter(): Float? {
     val context = LocalContext.current

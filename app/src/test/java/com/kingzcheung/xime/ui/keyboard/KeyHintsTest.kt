@@ -33,4 +33,10 @@ class KeyHintsTest {
         // 平板最大约 13sp（旧版到 17sp）。
         assertEquals(13.05f, swipeHintFontSp(10f, 3f), 0.01f)
     }
+
+    /** #1402：引号类下角标的笔画在字框上半截，往下挪才不顶着字母；逗号、句号、数字、组合键名不动。 */
+    @Test fun highGlyphsInTheDownCornerMoveDown() {
+        for (label in listOf("“", "”", "‘", "\"", "'", "“”", "^")) assertEquals(label, 3.15f, downCornerDropSp(label, 9f), 0.001f)
+        for (label in listOf("", "，", ",", "1", "@", "撤销", "“1", "_")) assertEquals(label, 0f, downCornerDropSp(label, 9f), 0f)
+    }
 }
