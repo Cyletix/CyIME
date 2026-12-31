@@ -14,6 +14,7 @@ import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kingzcheung.xime.rime.RimeConfigHelper
+import com.kingzcheung.xime.settings.SettingsPreferences
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertTrue
@@ -29,7 +30,8 @@ class InlineAutofillImeTest {
     private val context get() = instrumentation.targetContext
     private val failures = mutableListOf<String>()
 
-    private class Frame(val at: Long, val dark: Int, val light: Int, val crop: Bitmap)
+    /** [contrast]：胶囊正中间那块，字和底差多少亮度（0～255）；盖成一块时接近 0。 */
+    private class Frame(val at: Long, val dark: Int, val light: Int, val contrast: Int, val crop: Bitmap)
 
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
         instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
@@ -79,9 +81,17 @@ class InlineAutofillImeTest {
             val bright = ((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10
             all++; if (bright < 40) dark++; if (bright > 200) light++
         }
+        val middle = Rect(area).apply { inset(area.height() / 2, area.height() / 3) }
+        val levels = mutableListOf<Int>()
+        for (y in middle.top until middle.bottom) for (x in middle.left until middle.right) {
+            val c = soft.getPixel(x, y); levels += ((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10
+        }
+        levels.sort()
+        val ground = levels[levels.size / 2]
+        val contrast = maxOf(levels[levels.size * 97 / 100] - ground, ground - levels[levels.size * 3 / 100])
         val top = (area.top - 60).coerceAtLeast(0)
         val crop = Bitmap.createBitmap(soft, 0, top, soft.width, (area.height() + 160).coerceAtMost(soft.height - top))
-        return Frame(at, dark * 100 / all.coerceAtLeast(1), light * 100 / all.coerceAtLeast(1), crop)
+        return Frame(at, dark * 100 / all.coerceAtLeast(1), light * 100 / all.coerceAtLeast(1), contrast, crop)
     }
 
     /** 日志里带一张小图：仪器测试的附件在有的机器上取不下来。 */
@@ -103,7 +113,7 @@ class InlineAutofillImeTest {
         tap(chip.exactCenterX(), chip.exactCenterY(), hold)
         SystemClock.sleep(millis)
         going.set(false); camera.join()
-        Log.i(TAG, "RESULT $name chip=$chip pressed=$pressed hold=$hold frames=" + frames.joinToString(" ") { "${it.at}:${it.dark}/${it.light}" })
+        Log.i(TAG, "RESULT $name chip=$chip pressed=$pressed hold=$hold frames=" + frames.joinToString(" ") { "${it.at}:${it.dark}/${it.light}/${it.contrast}" })
         var last: Frame? = null
         var shown = 0
         for (f in frames.toList()) {
@@ -113,13 +123,11 @@ class InlineAutofillImeTest {
                 last = f
             }
         }
-        // 按着的时候只该淡淡变一点色：整格变成一块黑（浅色键盘）或一块白（深色键盘），字就看不见了。
-        val usual = frames.first()
+        // 按着的时候只该淡淡变一点色：整格盖成一块黑（浅色键盘）或一块白（深色键盘），字就看不见了。
+        val usual = frames.first().contrast
         val held = frames.filter { it.at in pressed + 60..pressed + hold }
-        held.filter { kotlin.math.abs(it.dark - usual.dark) > 30 || kotlin.math.abs(it.light - usual.light) > 30 }.let { covered ->
-            if (covered.isNotEmpty()) failures += "$name：按着的时候建议那一格盖成一块（平常 ${usual.dark}/${usual.light}，" +
-                "按着 ${covered.joinToString { "${it.dark}/${it.light}" }}）"
-        }
+        if (held.any { it.contrast < usual / 2 })
+            failures += "$name：按着的时候看不见字（字和底平常差 $usual，按着 ${held.joinToString { it.contrast.toString() }}）"
         if (hold > 200 && held.isEmpty()) failures += "$name：按着的时候一张图也没截到"
     }
 
@@ -131,7 +139,7 @@ class InlineAutofillImeTest {
         shell("settings put secure autofill_service $testPackage/com.kingzcheung.xime.service.FakeFillService")
         SystemClock.sleep(1500)
         for ((name, locked, hold) in listOf(Triple("nightHeld", false, 500L), Triple("dayHeld", false, 500L), Triple("dayUnlock", true, 60L))) {
-            shell("cmd uimode night " + if (name.startsWith("night")) "yes" else "no")
+            SettingsPreferences.setDarkMode(context, if (name.startsWith("night")) 1 else 0)
             SystemClock.sleep(3000)
             instrumentation.context.startActivity(Intent().setClassName(testPackage, FillFieldActivity::class.java.name)
                 .putExtra("locked", locked).putExtra("unlock", slice("Unlock vault"))
