@@ -2836,15 +2836,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto search_edits = [&] {
       if (edits_searched) return;
       edits_searched = true;
-      if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
+      if (!(wide_slips || slip_sentences) || !std::isfinite(reads)) return;
       // Double pinyin with a key over: likely the first of the next syllable, which is still being typed. Else a key was left
       // out or typed twice, and then nothing after it reads (T9RescoreSentences asks for more there).
       const bool shifted = o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_;
       if (shifted && input.find('\'') != string::npos) return;  // where a syllable ends is said, not counted
-      if (!has_time()) { slips_partial = true; return; }
       // A pause in two steps shows what there is and looks for these in the second: most of what is typed has none, and need not
-      // wait for the search to say so.
+      // wait for the search to say so. Asked before the time is: that step has time of its own.
       if (nine_keys && !slip_sentences && o.t9_pause_edit_offer_ > 0 && T9LeaveRest()) { slips_partial = true; return; }
+      if (slips_partial) return;
+      if (!has_time()) { slips_partial = true; return; }
       // Looking further for them (2026-12-31): one edit to a word and nothing else amiss in it, many more such syllables followed
       // in the dictionary, and a word weighed with what stands on both sides of it. And t9/pause_edit_offer (nine keys; the
       // letter layouts weigh their own, `slip_sentences`), which takes about as long as the search took before it. One cut
