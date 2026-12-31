@@ -1,63 +1,114 @@
 {
  "cases": "spoken-cases.tsv",
  "half": "tune",
- "shards": 9,
- "list": 4,
+ "shards": 15,
+ "list": 3,
  "schemas": "pinyin_14jian",
  "touch": [
   {
    "schema": "pinyin_14jian",
    "mode": "wrong",
    "every": 10,
+   "half": "tune",
    "from": 3
   },
   {
    "schema": "rime_ice",
    "mode": "wrong",
    "every": 10,
+   "half": "tune",
    "from": 3
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "wrong",
    "every": 10,
+   "half": "tune",
    "from": 3
   },
   {
    "schema": "pinyin_14jian",
-   "mode": "clean",
-   "every": 8,
-   "from": 3
+   "mode": "wrong",
+   "every": 5,
+   "half": "final",
+   "from": 1
   },
   {
    "schema": "rime_ice",
-   "mode": "clean",
-   "every": 8,
-   "from": 3
+   "mode": "wrong",
+   "every": 5,
+   "half": "final",
+   "from": 1
   },
   {
    "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 8,
-   "from": 3
+   "mode": "wrong",
+   "every": 5,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "wrong",
+   "every": 5,
+   "half": "final",
+   "from": 1
   },
   {
    "schema": "pinyin_14jian",
    "mode": "slip",
-   "every": 12,
-   "from": 3
+   "every": 8,
+   "half": "final",
+   "from": 1
   },
   {
    "schema": "rime_ice",
    "mode": "slip",
-   "every": 12,
-   "from": 3
+   "every": 8,
+   "half": "final",
+   "from": 1
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "slip",
-   "every": 12,
-   "from": 3
+   "every": 8,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "slip",
+   "every": 8,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "every": 6,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 6,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 6,
+   "half": "final",
+   "from": 1
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "clean",
+   "every": 6,
+   "half": "final",
+   "from": 1
   }
  ],
  "runs": [
@@ -71,56 +122,51 @@
    "env": {}
   },
   {
-   "tag": "words24",
+   "tag": "hand",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_SLIP_WORDS": "24",
-    "CYIME_SLIP_WORDS_ALONE": "12"
+    "CYIME_SLIP_HANDED": "22"
    }
   },
   {
-   "tag": "tap8",
+   "tag": "try",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_SLIP_BY_TAP": "1"
+    "CYIME_SLIP_TRIED": "48",
+    "CYIME_SLIP_KEPT": "14"
    }
   },
   {
-   "tag": "tap16",
+   "tag": "both",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_SLIP_BY_TAP": "1",
-    "CYIME_SLIP_WORDS": "16",
-    "CYIME_SLIP_WORDS_ALONE": "8"
-   }
-  },
-  {
-   "tag": "wide",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_SLIP_BY_TAP": "1",
-    "CYIME_SLIP_WORDS": "24",
-    "CYIME_SLIP_WORDS_ALONE": "12",
-    "CYIME_SLIP_LINES": "32",
     "CYIME_SLIP_HANDED": "22",
-    "CYIME_SLIP_TRIED": "64",
-    "CYIME_SLIP_KEPT": "20"
+    "CYIME_SLIP_TRIED": "48",
+    "CYIME_SLIP_KEPT": "14"
+   }
+  },
+  {
+   "tag": "keep",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_SLIP_KEPT": "14",
+    "CYIME_SLIP_HANDED": "22"
    }
   }
  ]
