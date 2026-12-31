@@ -85,7 +85,7 @@ internal class SenseVoiceCtc(
 
     /**
      * [lang]、[event]：第 1、3 个标记帧的 token（如 `<|zh|>`、`<|Speech|>`），同 sherpa-onnx 的 lang / event。
-     * [cantonese]：按中文听的时候听出来说的是粤语。别的中文模型（X-ASR、流式）只会普通话，这时它们写的是照音凑的乱字，不能拿来融合。
+     * [cantonese]：按中文听的时候听出来说的是粤语。别的中文模型（X-ASR、流式）只会普通话，这时它们写的是照音凑的字，不拿来融合。
      */
     class Result(val frames: List<CtcHotwordSearch.Frame>, val lang: String, val event: String = "", val cantonese: Boolean = false) {
         /** 每帧最像的那个字平均有多像：同一段录音两种听法比哪个更顺。 */

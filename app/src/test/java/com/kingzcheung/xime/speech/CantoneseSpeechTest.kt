@@ -35,4 +35,31 @@ class CantoneseSpeechTest {
         assertTrue(heard(-.1f, -.1f).confidence > heard(-.1f, -.9f).confidence)
         assertEquals("一帧都没有的排最后", Double.NEGATIVE_INFINITY, heard().confidence, 0.0)
     }
+
+    // 公开粤语录音（Common Voice、FLEURS）上流式首遍和 X-ASR 真写出来的。
+    @Test fun twoMandarinModelsGuessingDifferently_isWorthALook() {
+        assertTrue(CantoneseHabit.farApart("那这里东街口干不再过", "你进去里面东改革干部在沟。"))
+        assertFalse("普通话差一两个字", CantoneseHabit.farApart("今天下午三点开会", "今天下午3点开会。"))
+        assertFalse("标点、大小写不算", CantoneseHabit.farApart("OK，好的。", "ok好的"))
+        assertFalse("太短的不算", CantoneseHabit.farApart("某来斗", "一抖"))
+        assertFalse("一边没听到字", CantoneseHabit.farApart("", "今天下午三点开会"))
+    }
+
+    @Test fun oncePersonSpeaksCantonese_senseVoiceKeepsListening() {
+        val habit = CantoneseHabit()
+        assertFalse(habit.speaking)
+        habit.heard(true); assertTrue(habit.speaking)
+        habit.heard(false); assertTrue("偶尔一段没认出来", habit.speaking)
+        habit.heard(true); habit.heard(false); assertTrue("中间又认出来，重新数", habit.speaking)
+        habit.heard(false); assertFalse("连着两段都不是，说回普通话了", habit.speaking)
+    }
+
+    @Test fun wrongGuess_isNotRepeatedEverySentence() {
+        val habit = CantoneseHabit()
+        val a = "那这里东街口干不再过"; val b = "你进去里面东改革干部在沟。"
+        assertTrue(habit.suspects(a, b)); habit.mistaken()
+        repeat(CantoneseHabit.WAIT) { assertFalse(habit.suspects(a, b)) }
+        assertTrue("隔一阵再试", habit.suspects(a, b))
+        habit.heard(true); assertFalse("已经知道是粤语，不用再猜", habit.suspects(a, b))
+    }
 }
