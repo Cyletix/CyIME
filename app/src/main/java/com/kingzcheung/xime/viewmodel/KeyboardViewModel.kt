@@ -47,6 +47,8 @@ data class SchemaSwitchUiState(
     val states: List<String> = emptyList(),
     val abbrev: List<String> = emptyList(),
     val currentIndex: Int = 0,
+    /** 方案写的默认状态（reset），没写时为 null。 */
+    val reset: Int? = null,
 )
 
 data class KeyboardUiState(

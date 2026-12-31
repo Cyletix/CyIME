@@ -1060,7 +1060,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 options = def.options,
                 states = def.states,
                 abbrev = def.abbrev,
-                currentIndex = index
+                currentIndex = index,
+                reset = def.reset
             )
         }
         val widthSwitch = com.kingzcheung.xime.viewmodel.SchemaSwitchUiState(
