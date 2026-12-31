@@ -231,10 +231,12 @@ private fun primaryOptionsForLanguage(
     )
 }
 
-private fun secondPassOptionsFor(
+internal fun secondPassOptionsFor(
     language: InputLanguage,
     primaryId: String,
     allowedChoices: List<String>,
+    /** 这台手机装得下两个整句模型（[AsrModelManager.hearsSentencesTwice]）；装不下时只用 X-ASR，说明不写两个一起听。 */
+    hearsTwice: Boolean,
 ): List<SingleStageModelOption> {
     val none = SingleStageModelOption(
         id = SECOND_PASS_NONE,
@@ -264,7 +266,8 @@ private fun secondPassOptionsFor(
                 SingleStageModelOption(
                     id = "xasr",
                     label = "X-ASR 整句",
-                    detail = "停顿后结合整句模型定稿（需 SenseVoice 与 X-ASR 整句）· 136 MB",
+                    detail = if (hearsTwice) "停顿后和 SenseVoice 各听一遍，合起来定稿 · 136 MB，另需 SenseVoice 228 MB"
+                    else "这台手机内存只够一个：停顿后用 X-ASR 整句定稿，SenseVoice 不参与 · 136 MB",
                     catalogIds = listOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.XASR),
                 ),
             )
@@ -407,7 +410,7 @@ internal fun SpeechDictationModelSubPage(
         primaryOptionsForLanguage(currentLanguage, ready, activePrimaryId)
     }
     val secondOptions = remember(currentLanguage, activePrimaryId, allowedChoices) {
-        secondPassOptionsFor(currentLanguage, activePrimaryId, allowedChoices)
+        secondPassOptionsFor(currentLanguage, activePrimaryId, allowedChoices, manager.hearsSentencesTwice)
     }
 
     fun applyManualStages(nextPrimary: String, nextSecond: String) {
