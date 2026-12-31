@@ -2989,7 +2989,8 @@ class CandidatePolicy : public Filter {
     // right: 14 keys 6542 -> 6661 (190 righted, 71 lost), full pinyin 7306 -> 7367 (119, 58), Xiaohe 7356 -> 7419; words as often
     // as they are typed, 2935: 2710 -> 2716, 2740 -> 2752 (13, 1). 2.5 rights a few more and loses nearly as many. At the start of
     // a sentence 2 changed twice as many first words for hardly more right; after a previous message it was not measured.
-    const double kAfterMarkWeight = at_start || after_message ? 1.0 : 2.0;
+    static const double kMessageWeight = [] { const char* v = std::getenv("CYIME_MESSAGE_WEIGHT"); return v ? std::atof(v) : 1.0; }();
+    const double kAfterMarkWeight = after_message ? kMessageWeight : at_start ? 1.0 : 2.0;
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
