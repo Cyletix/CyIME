@@ -714,7 +714,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     deque<an<Sentence>>* list;
     an<Sentence> winner;
     std::set<string> behind;  // corrected sentences better than `winner`: where a rule puts one of them first, it stays there
+    // Without a winner: the reading through slips both models prefer to what leads, by less than its margin. It follows what
+    // leads and, where the pause put another first, what led while typing (`led`).
+    an<Sentence> second;
+    std::set<string> led;
     ~PutFirst() {
+      if (!winner && second && !list->empty() && list->front()->text() != second->text()) {
+        list->erase(std::remove_if(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == second->text(); }),
+                    list->end());
+        size_t at = 1;
+        while (at < list->size() && led.count((*list)[at]->text())) ++at;
+        list->insert(list->begin() + static_cast<std::ptrdiff_t>(at), second);
+      }
       if (!winner) return;
       if (!list->empty() && behind.count(list->front()->text())) {
         if (std::none_of(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }))
@@ -725,7 +736,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   list->end());
       list->push_front(winner);
     }
-  } joint{sentences, nullptr, {}};
+  } joint{sentences, nullptr, {}, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
@@ -1753,8 +1764,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           T9HelpUnreadSentences(kv_opts->model, kv_opts->use_context ? left_context : string(), ngram, texts,
                                 [&](size_t j) -> const Sentence& { return j ? *weighed[j - 1].sentence : *lead; }, &neural);
-          an<Sentence> winner;
+          an<Sentence> winner, second;
           double best_gain = margin;
+          // Better, but not by enough to pass what the letters spell: second, one tap away (2026-12-31). It was nowhere in the menu, and
+          // the whole sentence had to be typed again. Nine keys always did so (t9_joint_decoder.cc). Not one that wins by less than
+          // the sentence model finding it e times as likely. The numbers are in tools/ime_lab/touch_sim/README.md.
+          double second_gain = kv_opts->weight;
           for (size_t j = 0; j < weighed.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
             double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
@@ -1764,10 +1779,16 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
                 gain -= std::max(0.0, edit_margin - margin);
             }
-            if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram, !corrected(lead))) {
-              best_gain = gain;
-              winner = weighed[j].sentence;
+            if (gain > std::min(best_gain, second_gain) &&
+                T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram, !corrected(lead))) {
+              if (gain > best_gain) { best_gain = gain; winner = weighed[j].sentence; }
+              if (gain > second_gain) { second_gain = gain; second = weighed[j].sentence; }
             }
+          }
+          if (!winner && second && !corrected(lead)) {
+            joint.second = second;
+            for (const auto& s : {typed_led, near_led, read_lead})
+              if (s) joint.led.insert(s->text());
           }
           if (winner) {
             // The rules below go on: the sentence that led at the key, itself perhaps a correction, follows this one
