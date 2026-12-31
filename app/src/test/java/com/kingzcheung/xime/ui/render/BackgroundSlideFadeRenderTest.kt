@@ -86,7 +86,7 @@ class BackgroundSlideFadeRenderTest {
     private fun distance(a: Int, b: Int): Int = maxOf(abs(AndroidColor.red(a) - AndroidColor.red(b)),
         abs(AndroidColor.green(a) - AndroidColor.green(b)), abs(AndroidColor.blue(a) - AndroidColor.blue(b)))
 
-    private fun check(effect: BackgroundMotionEffect, glass: Boolean) {
+    private fun check(effect: BackgroundMotionEffect, glass: Boolean, secondPlacement: String = "cover,1.6,0.9,0.1") {
         val context = ApplicationProvider.getApplicationContext<Context>()
         clearThemeImageCachesForTest()
         val tag = "$effect-${if (glass) "glass" else "plain"}"
@@ -94,7 +94,7 @@ class BackgroundSlideFadeRenderTest {
         val second = write(context, "custom-keyboard-bg-slide-fade-$tag.png", 500, 900) { _, y -> AndroidColor.rgb(30, (40 + 200 * y).toInt(), 220) }
         val background = BackgroundConfig(type = "image", src = first, fit = "cover", overlayAlpha = 0.1f, overlayColor = 0xFFFFFFL)
         val config = FrostedGlassConfig(enabled = glass, blurRadiusDp = 12f, backgroundOpacity = 0.25f, keyOpacity = 0.35f)
-        val motion = KeyboardBackgroundMotion(effect, shot, listOf(first, second), mapOf(second to "cover,1.6,0.9,0.1"))
+        val motion = KeyboardBackgroundMotion(effect, shot, listOf(first, second), mapOf(second to secondPlacement))
         val fallback = Color(0xFFF5F6F8)
         rule.setContent {
             var card by remember { mutableStateOf<Rect?>(null) }
@@ -193,6 +193,10 @@ class BackgroundSlideFadeRenderTest {
     @Test fun panGlass() = check(BackgroundMotionEffect.PAN, glass = true)
     @Test fun cycle() = check(BackgroundMotionEffect.CYCLE, glass = false)
     @Test fun cycleGlass() = check(BackgroundMotionEffect.CYCLE, glass = true)
+
+    /** 新图左右留白（整张放进来）：留白跟着新图一起淡入，不是最后才跳出来。 */
+    @Test fun blankSidesFadeWithTheirPicture() = check(BackgroundMotionEffect.CYCLE, glass = false, secondPlacement = "contain,1.0,0.5,0.5")
+    @Test fun blankSidesFadeWithTheirPictureGlass() = check(BackgroundMotionEffect.CYCLE, glass = true, secondPlacement = "contain,1.0,0.5,0.5")
 
     private companion object {
         const val CARD = 260

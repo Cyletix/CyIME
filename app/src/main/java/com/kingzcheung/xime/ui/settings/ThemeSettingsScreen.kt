@@ -545,11 +545,8 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                 onAdjustSlide = { src -> editingSlide = src },
                 onMove = { src, forward ->
                     scope.launch {
-                        // 连点两下时一个做完再做下一个：换第一张要另存文件。
                         withContext(Dispatchers.IO) {
-                            synchronized(com.kingzcheung.xime.ui.theme.CustomImageTheme) {
-                                runCatching { com.kingzcheung.xime.ui.theme.CustomImageTheme.moveImage(context, src, forward) }
-                            }
+                            runCatching { com.kingzcheung.xime.ui.theme.CustomImageTheme.moveImage(context, src, forward) }
                         }.onSuccess { moved ->
                             if (!moved) return@onSuccess
                             com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(context)

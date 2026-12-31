@@ -325,7 +325,8 @@ class BackgroundImageSlot {
  */
 internal class SlideLayers<T : Any> {
     private var key: Any? = null
-    var current: T? = null
+    /** 是状态：画的时候才读它，图解出来、换遮罩、改摆放都要让画过的地方重画。[previous]、key 只和它一起变。 */
+    var current: T? by mutableStateOf(null)
         private set
     var previous: T? = null
         private set
@@ -578,7 +579,8 @@ internal fun rememberKeyboardBackgroundMotion(
             snapshotFlow { motion.covered }.first { !it }
             var last = withFrameMillis { it }
             var interval = motion.nextFrameIntervalMs(framePx, framePx)
-            while (!motion.covered) {
+            // 换到一半被面板盖住也先换完再停，不然导航条、两侧留空一直停在两张图叠着的样子。
+            while (!motion.covered || motion.slideFade < 1f) {
                 // 先等到下一帧该出的时候再要一帧：两帧之间主线程和渲染线程都不为背景干活。
                 delay(interval - VSYNC_SLACK_MS)
                 val now = withFrameMillis { it }

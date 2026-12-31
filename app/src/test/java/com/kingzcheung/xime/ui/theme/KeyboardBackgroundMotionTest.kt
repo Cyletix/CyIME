@@ -233,6 +233,22 @@ class KeyboardBackgroundMotionTest {
         assertEquals("中间没有图就没有旧图可垫", null, layers.previous)
     }
 
+    /** 画的时候才读当前这张：图解出来、换遮罩时，读过它的地方必须收到变化，不然一直停在旧样子。 */
+    @Test fun surfacesAreToldWhenThePictureArrives() {
+        val layers = SlideLayers<String>()
+        val read = mutableSetOf<Any>()
+        val snapshot = androidx.compose.runtime.snapshots.Snapshot.takeSnapshot { read += it }
+        try { snapshot.enter { assertEquals(null, layers.current) } } finally { snapshot.dispose() }
+        assertEquals("还没有图时画过，也得记着这里读过", 1, read.size)
+        val changed = mutableSetOf<Any>()
+        val handle = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { set, _ -> changed += set }
+        try {
+            layers.show("a", "A")
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        } finally { handle.dispose() }
+        assertTrue("图来了要通知重画", changed.containsAll(read))
+    }
+
     @Test fun slideSourceFollowsTheClock() {
         val shot = BackgroundMotionSpeed.FAST.shotMs
         val motion = KeyboardBackgroundMotion(BackgroundMotionEffect.PAN, shot, listOf("themes/a.jpg", "themes/b.jpg"))

@@ -118,6 +118,7 @@ internal fun Modifier.frostedGlassBackground(
                     val offset = activeFrame.offsetIn(originState.value)
                     // 不在这里裁成卡片大小：图层按整窗的 frame 平移、缩放，卡片比窗口窄时（横屏调窄）
                     // 裁过的图挪不了那么远，边上露底色。外面那层 clipToBounds 在变形之后再裁。
+                    if (shared.opacity >= .99f) fillAround(activeFrame, offset, shared.fallback)
                     translate(offset.x, offset.y) {
                         if (!drawGif(activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))
                             drawImage(image, dstSize = activeFrame.size, alpha = shared.opacity, filterQuality = FilterQuality.Medium)
@@ -131,6 +132,7 @@ internal fun Modifier.frostedGlassBackground(
         val layers = rememberSlideLayers(shared.source, if (shared.image == null) null else ({ transform ->
             val activeFrame = shared.currentFrame
             val offset = activeFrame.offsetIn(originState.value)
+            if (shared.opacity >= .99f) fillAround(activeFrame, offset, shared.fallback)
             withBackgroundMotion(transform, androidx.compose.ui.geometry.Rect(offset, androidx.compose.ui.geometry.Size(
                 activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))) {
                 translate(offset.x, offset.y) {
@@ -224,6 +226,12 @@ internal fun Modifier.frostedGlassBackground(
         }
         drawContent()
     }
+}
+
+/** 图没盖满时露出的地方铺 [color]。每张图连着自己的留白一起淡入淡出：换图时旧图的留白不会先没了，新图的留白不会最后才跳出来。 */
+private fun DrawScope.fillAround(frame: KeyboardBackdropFrame, offset: Offset, color: Color) {
+    clipRect(offset.x, offset.y, offset.x + frame.size.width, offset.y + frame.size.height,
+        androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(color) }
 }
 
 /** 悬浮小条（实体键盘浮条、候选条）固定按这个大小画一张背景：模糊的小一点就够，不模糊时 1024 宽。 */

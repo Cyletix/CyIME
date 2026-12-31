@@ -209,7 +209,7 @@ object CustomImageTheme {
     }
 
     /** 启用 [src] 和它的摆放，记下沿用的主题，删掉其他旧图。在 IO 线程调用。 */
-    internal fun commit(context: Context, src: String, baseThemeId: String, placement: ThemeImagePlacement) {
+    internal fun commit(context: Context, src: String, baseThemeId: String, placement: ThemeImagePlacement): Unit = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         check(SettingsPreferences.getPrefsPublic(context).edit()
             .putString(KEY_SRC, src).putString(KEY_BASE, baseThemeId)
             .putString(KEY_PLACEMENT, placement.encode()).commit()) { "无法保存设置" }
@@ -237,15 +237,23 @@ object CustomImageTheme {
             runCatching { importAs(context, uri, SLIDE_PREFIX) }
                 .onFailure { com.kingzcheung.xime.util.FileLogger.e("Appearance", "Slide image failed", it) }.getOrNull()
         }
-        if (added.isNotEmpty()) com.kingzcheung.xime.settings.BackgroundMotionPreferences.setSlides(context, existing + added)
-        return added.size
+        if (added.isEmpty()) return 0
+        // 读图要几秒，这时可能调过顺序、删过图：接在现在的列表后面，不拿开头读到的那份盖回去。
+        synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
+            val prefs = com.kingzcheung.xime.settings.BackgroundMotionPreferences
+            val now = slides(context, prefs.read(context).slides)
+            val kept = added.take((prefs.MAX_SLIDES - now.size).coerceAtLeast(0))
+            if (kept.isNotEmpty()) prefs.setSlides(context, now + kept)
+            (added - kept.toSet()).forEach { File(themesDir(context), it.removePrefix("themes/")).delete() }
+            return kept.size
+        }
     }
 
     /**
      * 去掉第一张（主图）而后面还有图：下一张顶上来做主图，按铺满居中摆放（和它轮播时显示的一样），
      * 其余的顺序不变；沿用的配色不变。没有别的图时什么也不做，返回 false（整个删掉走 [delete]）。在 IO 线程调用。
      */
-    fun promoteNextSlide(context: Context): Boolean {
+    fun promoteNextSlide(context: Context): Boolean = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         val motion = com.kingzcheung.xime.settings.BackgroundMotionPreferences
         val stored = motion.read(context).slides
         val next = slides(context, stored).firstOrNull() ?: return false
@@ -267,7 +275,7 @@ object CustomImageTheme {
      * 把 [src]（第一张或后面任意一张）和它前一张（[forward] 为假）或后一张换个位置，各自的摆放跟着图走（#1416）。
      * 换到第一张时它成为主图、原来的主图排到第二，配色和遮罩不变。到头了返回 false。在 IO 线程调用。
      */
-    fun moveImage(context: Context, src: String, forward: Boolean): Boolean {
+    fun moveImage(context: Context, src: String, forward: Boolean): Boolean = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         val motion = com.kingzcheung.xime.settings.BackgroundMotionPreferences
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val main = imageSource(context) ?: return false
@@ -315,14 +323,14 @@ object CustomImageTheme {
     }
 
     /** 清空轮播图片（主图不动）。在 IO 线程调用。 */
-    fun clearSlides(context: Context) {
+    fun clearSlides(context: Context): Unit = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         com.kingzcheung.xime.settings.BackgroundMotionPreferences.setSlides(context, emptyList())
         com.kingzcheung.xime.settings.BackgroundMotionPreferences.forgetSlidePlacements(context)
         themesDir(context).listFiles()?.filter { it.name.startsWith(SLIDE_PREFIX) }?.forEach { it.delete() }
     }
 
     /** 去掉一张轮播图片，文件一起删；其余的顺序不变。在 IO 线程调用。 */
-    fun removeSlide(context: Context, src: String) {
+    fun removeSlide(context: Context, src: String): Unit = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         val prefs = com.kingzcheung.xime.settings.BackgroundMotionPreferences
         prefs.setSlides(context, prefs.read(context).slides.filter { it != src })
         prefs.forgetSlidePlacements(context, listOf(src))
@@ -355,7 +363,7 @@ object CustomImageTheme {
      * 删除「我的图片」：清掉设置和图片文件，主题列表里不再有它。
      * 返回原来沿用的主题，正在用「我的图片」时换回它。在 IO 线程调用。
      */
-    fun delete(context: Context): String {
+    fun delete(context: Context): String = synchronized(com.kingzcheung.xime.settings.BackgroundMotionPreferences) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val base = prefs.getString(KEY_BASE, null) ?: SoftBlueTheme.ID
         check(prefs.edit().remove(KEY_SRC).remove(KEY_BASE).remove(KEY_PLACEMENT)
