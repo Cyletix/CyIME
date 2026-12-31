@@ -192,6 +192,8 @@ internal class NumberMemory(entries: Map<String, Entry> = emptyMap()) {
  */
 internal class NumberRunTracker {
     private var run: String? = null
+    /** [run] 前面隔着空格是一小段数字（见 [spacedAfterDigits]）。 */
+    private var runSpaced = false
 
     /**
      * 刚上屏一个数字，[before] 是光标前的文字（null：这里不该记，比如密码框、算式里、邮箱 @ 后面）。
@@ -204,8 +206,13 @@ internal class NumberRunTracker {
             run = current
             return null
         }
+        // 6222 0212 …：带空格写的长号码（银行卡）每段都不够 16 位，分开记等于把它记下来了。
+        // 四位以内的一段，前面或后面隔着空格还是数字，就不记；「5栋302 13812345678」的号码照记。
+        val spaced = before != null && spacedAfterDigits(before)
+        val piece = previous != null && previous.length <= 4 && (runSpaced || spaced)
         run = current
-        return previous?.takeIf(NumberMemory::learnable)
+        runSpaced = spaced
+        return previous?.takeIf { !piece && NumberMemory.learnable(it) }
     }
 
     /** 选了候选、到了算式里或无痕：这一串不记。 */
@@ -229,6 +236,7 @@ internal class NumberRunTracker {
         // 光标前停在横杠后面（090-1234- 时删字）也是在改这串。
         val atCursor = runAt(before.trimEnd('-', '－'))
         if (atCursor != null && previous.startsWith(atCursor)) return null
+        if (runSpaced && previous.length <= 4) return null
         return previous.takeIf(NumberMemory::learnable)
     }
 
@@ -242,6 +250,14 @@ internal class NumberRunTracker {
             val prev = before.getOrNull(before.length - run.length - 1)
             if (prev != null && (prev in 'a'..'z' || prev in 'A'..'Z' || prev in ".@_/:．＠")) return null
             return code(run)
+        }
+
+        /** 光标前最后那串数字前面隔着空格是一小段（四位以内）数字：在打分段写的长号码。 */
+        internal fun spacedAfterDigits(before: String): Boolean {
+            val run = hyphenRun(before) ?: DigitPhrases.typedDigits(before) ?: return false
+            val rest = before.dropLast(run.length)
+            val left = rest.trimEnd(' ', '\u3000', '\u00a0')
+            return left.length < rest.length && (DigitPhrases.typedDigits(left)?.length ?: 0) in 1..4
         }
 
         /** 光标前最后那串（带横杠的连横杠，换成半角），只用来比是不是还在同一串上。 */

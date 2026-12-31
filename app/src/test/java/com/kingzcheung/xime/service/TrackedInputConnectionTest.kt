@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -221,5 +222,67 @@ class TrackedInputConnectionTest {
         try { ic.commitText("CyIME", 1) } finally { com.kingzcheung.xime.settings.IncognitoState.manual = false }
         assertEquals("", ic.typed.text)
         assertEquals(emptyList<String>(), remembered(ic, host))
+    }
+
+    /** 限字数的框打满以后，多出来的字没进框、宿主也不说：按长度换字之前要现问，不能照记着的删掉前面的真字。 */
+    @Test fun `a full box is asked before anything is replaced`() {
+        val text = StringBuilder("1234")
+        val host = mock<InputConnection> {
+            on { getTextBeforeCursor(any(), any()) } doAnswer { text.takeLast(it.getArgument<Int>(0)).toString() }
+            on { commitText(any(), any()) } doAnswer {
+                if (text.length < 6) text.append(it.getArgument<CharSequence>(0)); true
+            }
+            on { deleteSurroundingText(any(), any()) } doAnswer { text.setLength(text.length - it.getArgument<Int>(0)); true }
+        }
+        val ic = TrackedInputConnection(host).also { it.memory.started(4, 4, enabled = true) }
+        ic.getTextBeforeCursor(16, 0)
+        for (digit in listOf("5", "6")) {
+            ic.commitText(digit, 1)
+            ic.memory.selectionReported(text.length, text.length, -1, -1)
+        }
+        val guess = DigitSeparatorGuess()
+        ic.commitText(".", 1) // 没进框
+        guess.arm('.')
+        assertFalse(guess.beforeCommit(ic, "。", 0))
+        assertEquals("123456", text.toString())
+        assertEquals("123456", ic.getTextBeforeCursor(16, 0).toString())
+    }
+
+    /** 上屏后回旧文字、空串的宿主，光标走到位了就信记着的，5. 照样变 5。 */
+    @Test fun `a host that answers with old text still gets its mark fixed`() {
+        val text = StringBuilder("5")
+        var stale: String? = null
+        val host = mock<InputConnection> {
+            on { getTextBeforeCursor(any(), any()) } doAnswer { (stale ?: text.toString()).takeLast(it.getArgument<Int>(0)) }
+            on { getExtractedText(any(), any()) } doAnswer { android.view.inputmethod.ExtractedText().apply {
+                startOffset = 0; selectionStart = text.length; selectionEnd = text.length } }
+            on { commitText(any(), any()) } doAnswer { text.append(it.getArgument<CharSequence>(0)); true }
+            on { deleteSurroundingText(any(), any()) } doAnswer { text.setLength(text.length - it.getArgument<Int>(0)); true }
+        }
+        for (answer in listOf("5个5", "")) {
+            text.setLength(0); text.append("5个5"); stale = null
+            val ic = TrackedInputConnection(host).also { it.memory.started(3, 3, enabled = true) }
+            ic.getTextBeforeCursor(16, 0)
+            ic.commitText("元", 1); ic.memory.selectionReported(4, 4, -1, -1)
+            ic.commitText("5", 1); ic.memory.selectionReported(5, 5, -1, -1)
+            ic.commitText(".", 1)
+            stale = answer
+            val guess = DigitSeparatorGuess().also { it.arm('.') }
+            guess.beforeCommit(ic, "好", 0)
+            assertEquals("5个5元5。", text.toString())
+        }
+    }
+
+    /** 5. 改成 5。是输入法自己换字：上一条消息还记着，记的也是改过的样子。 */
+    @Test fun `replacing our own text is not the user deleting`() {
+        val host = Host("")
+        val kept = StringBuilder()
+        var erased = 0
+        val ic = TrackedInputConnection(host.ic, onCommitted = { kept.append(it) }, onErased = { erased++ },
+            onReplacing = { kept.setLength(kept.length - it) })
+        ic.commitText("价格是5", 1); ic.commitText(".", 1)
+        ic.deleteToReplace(1); ic.commitText("。", 1)
+        assertEquals("价格是5。", kept.toString())
+        assertEquals(0, erased)
     }
 }

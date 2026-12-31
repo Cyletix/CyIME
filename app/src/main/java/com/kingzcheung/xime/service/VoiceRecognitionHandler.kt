@@ -68,6 +68,8 @@ class VoiceRecognitionHandler(
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     companion object {
+        /** 说话前记下光标前面这么多字（撤销语音、判断接在哪里用）。 */
+        internal const val BEFORE_CHARS = 1000
         private const val TAG = "VoiceRecognition"
 
         /**
@@ -183,7 +185,7 @@ class VoiceRecognitionHandler(
         recentDictation = ""
         dictationCaret = null
 
-        textBeforeVoiceInput = getInputConnection()?.getTextBeforeCursor(1000, 0)?.toString() ?: ""
+        textBeforeVoiceInput = getInputConnection()?.getTextBeforeCursor(BEFORE_CHARS, 0)?.toString() ?: ""
         textLengthBeforeVoiceInput = textBeforeVoiceInput.length
         voiceStartCursor = cursorOf(getInputConnection())
         lastKnownHostCaret = voiceStartCursor
@@ -517,7 +519,7 @@ class VoiceRecognitionHandler(
         }
         if (toolbarSession) {
             if (lastPartialText.isNotBlank()) {
-                getInputConnection()?.let { updateToolbarText(it, lastPartialText) }
+                getInputConnection()?.let { updateToolbarText(it, lastPartialText); countSpoken(lastPartialText) }
             }
             toolbarText.reset()
             toolbarSentencePrefix = null
@@ -707,10 +709,10 @@ class VoiceRecognitionHandler(
             // 部分引擎 stop 时重发上一句 final；没有新 partial 时只保留一次。
             if (cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：") &&
                 !(wasFinishing && lastPartialText.isEmpty() && cleanText == lastToolbarFinal)) {
-                getInputConnection()?.let { updateToolbarText(it, cleanText) }
+                getInputConnection()?.let { updateToolbarText(it, cleanText); countSpoken(cleanText) }
                 lastToolbarFinal = cleanText
             } else if (cleanText.isEmpty() && lastPartialText.isNotEmpty() && !SettingsPreferences.isSttUseLocal(context)) {
-                getInputConnection()?.let { updateToolbarText(it, lastPartialText) }
+                getInputConnection()?.let { updateToolbarText(it, lastPartialText); countSpoken(lastPartialText) }
             }
             if (cleanText.isEmpty() && SettingsPreferences.isSttUseLocal(context)) {
                 getInputConnection()?.let { toolbarText.update(it, "") }
@@ -744,10 +746,13 @@ class VoiceRecognitionHandler(
         onVoiceComplete()
     }
     
+    /** 一句说完定下来，记进打字统计的「语音」；每句只记一次（临时结果不记）。 */
+    private fun countSpoken(text: String) = com.kingzcheung.xime.stats.TypingStats.onCommit(text, isPaste = false,
+        source = com.kingzcheung.xime.stats.TypingStatsData.Source.VOICE)
+
     // 增量语音模式：先结束 composing，再只提交增量，避免重复与整段重写。
     private fun commitFinal(ic: InputConnection, finalText: String, partial: String) {
-        com.kingzcheung.xime.stats.TypingStats.onCommit(finalText, isPaste = false,
-            source = com.kingzcheung.xime.stats.TypingStatsData.Source.VOICE)
+        countSpoken(finalText)
         ic.finishComposingText()
         if (partial.isNotEmpty() && finalText.startsWith(partial)) {
             val remainder = finalText.substring(partial.length)
@@ -844,7 +849,7 @@ class VoiceRecognitionHandler(
         recentDictation = ""
         dictationCaret = null
         val ic = getInputConnection()
-        textBeforeVoiceInput = ic?.getTextBeforeCursor(1000, 0)?.toString() ?: ""
+        textBeforeVoiceInput = ic?.getTextBeforeCursor(BEFORE_CHARS, 0)?.toString() ?: ""
         textLengthBeforeVoiceInput = textBeforeVoiceInput.length
         voiceStartCursor = cursorOf(ic)
         lastKnownHostCaret = voiceStartCursor

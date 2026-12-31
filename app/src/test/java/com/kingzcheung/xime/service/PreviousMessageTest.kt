@@ -66,4 +66,14 @@ class PreviousMessageTest {
         PreviousMessage.clear()
         assertNull(PreviousMessage.context(chat, secret = false, now = 1))
     }
+
+    @Test fun `text the keyboard itself replaces is taken off the end`() {
+        val box = Any()
+        PreviousMessage.committed(chat, "价格是5.", secret = false, now = 0, connection = box)
+        PreviousMessage.replacing(1, connection = box)
+        PreviousMessage.committed(chat, "。", secret = false, now = 1, connection = box)
+        assertEquals("价格是5。", PreviousMessage.context(chat, secret = false, now = 2, connection = box))
+        PreviousMessage.replacing(1, connection = Any())
+        assertNull("不是同一个框就不留", PreviousMessage.context(chat, secret = false, now = 3, connection = box))
+    }
 }

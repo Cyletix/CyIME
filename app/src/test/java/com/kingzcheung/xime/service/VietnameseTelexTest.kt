@@ -44,6 +44,13 @@ class VietnameseTelexTest {
         assertEquals("người", VietnameseTelex.normalizeTone("người"))
     }
 
+    /** 声调打在前面、后面再接字母：声调挪到对的位置；只打一个 w 的 ươ 接着打就补全，后面再补 w 也不撤销。 */
+    @Test fun toneMovesWhenMoreLettersFollow() {
+        assertTyped(mapOf("hoafn" to "hoàn", "tosan" to "toán", "khoarn" to "khoản", "ngoafi" to "ngoài",
+            "huyfnh" to "huỳnh", "Hoafn" to "Hoàn", "dduwongf" to "đường", "duwongw" to "dương",
+            "nuwocs" to "nước", "ruwouj" to "rượu", "huowng" to "hương"))
+    }
+
     @Test fun pressingTheSameKeyAgainUndoes() {
         assertTyped(mapOf("ass" to "as", "aaa" to "aa", "uww" to "uw", "ddd" to "dd", "owo" to "ơo"))
     }

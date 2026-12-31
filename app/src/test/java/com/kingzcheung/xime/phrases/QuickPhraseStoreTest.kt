@@ -149,4 +149,21 @@ class QuickPhraseStoreTest {
             dir.deleteRecursively()
         }
     }
+
+    /** 换机恢复：常用语的两个开关照备份的；旧备份里没写的不动这台的。 */
+    @Test fun restoringABackupBringsTheTwoSwitches() {
+        val dir = kotlin.io.path.createTempDirectory("quick-phrases-switch-test").toFile()
+        try {
+            val json = QuickPhraseStore.encodeJson(QuickPhraseState(prefixSuggestEnabled = false, closeAfterInsert = false))
+            val store = QuickPhraseStore(File(dir, QuickPhraseStore.FILE_NAME))
+            store.importJson(json, merge = true)
+            assertFalse(store.state.value.prefixSuggestEnabled)
+            assertFalse(store.state.value.closeAfterInsert)
+            store.importJson("""{"groups":[],"items":[{"text":"新的一条"}]}""", merge = true)
+            assertFalse(store.state.value.closeAfterInsert)
+            assertEquals(1, store.state.value.items.size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

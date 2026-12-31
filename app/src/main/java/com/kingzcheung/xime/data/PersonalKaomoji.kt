@@ -6,7 +6,7 @@ import org.json.JSONArray
 
 /** 用户主动保存的自定义颜文字，与有条数上限的「最近」分开存储。 */
 internal object PersonalKaomoji {
-    private const val KEY = "personal_kaomoji"
+    internal const val KEY = "personal_kaomoji"
     const val MAX_CODE_POINTS = 48
     val privateInput get() = IncognitoState.active || IncognitoState.passwordField
 
@@ -184,6 +184,13 @@ internal object PersonalKaomoji {
         context.getSharedPreferences(ExpressionPanelMemory.PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY, JSONArray(next).toString()).apply()
         return next
+    }
+
+    /** 恢复备份以后：[faces]（恢复前这台上的）排前面，备份里多出来的接在后面。 */
+    internal fun keepAll(context: Context, faces: List<String>) {
+        val all = (faces + get(context)).distinct()
+        check(context.getSharedPreferences(ExpressionPanelMemory.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY, JSONArray(all).toString()).commit()) { "写入颜文字失败" }
     }
 
     fun remove(context: Context, face: String): List<String> {

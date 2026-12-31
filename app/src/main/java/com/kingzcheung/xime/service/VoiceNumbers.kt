@@ -75,15 +75,17 @@ private fun percentAt(text: String, start: Int, guarded: BooleanArray): Converte
     val run = text.substring(start, end)
     if (run == "百") return Converted("100", end)
     if (end < text.length && text[end] == '点' && !guarded[end]) {
-        decimalAt(text, start, end, guarded)?.let { return it }
+        decimalAt(text, start, end, guarded, percent = true)?.let { return it }
     }
     val value = integerPart(run) ?: return null
+    if (text.getOrNull(end) == '几') return null // 百分之十几
     return Converted(value.toString(), end)
 }
 
 private fun convertRun(text: String, start: Int, end: Int, guarded: BooleanArray): Converted? {
     val run = text.substring(start, end)
     if (end < text.length && text[end] == '点' && !guarded[end]) {
+        pointChain(text, start, guarded)?.let { return it }
         decimalAt(text, start, end, guarded)?.let { return it }
         timeAt(text, start, end, guarded)?.let { return it }
     }
@@ -91,6 +93,9 @@ private fun convertRun(text: String, start: Int, end: Int, guarded: BooleanArray
         // 两个连读多是约数(五六个)或叠字(九九)；AABB 是叠词(七七八八)。
         if (run.length < 3 && !twoDigitCode(text, start, end)) return null
         if (run.length == 4 && run[0] == run[1] && run[2] == run[3] && run[0] != run[2]) return null
+        // 六七八个人、周一二三：挨着数的约数和并列，不是编号。
+        val counting = (1 until run.length).all { digitValues.getValue(run[it]) == digitValues.getValue(run[it - 1]) + 1 }
+        if (counting && text.getOrNull(start - 1)?.isAsciiLetter() != true && (text.getOrNull(end)?.let { it in COUNTED && (it != '次' || run.length < 4) } == true || text.getOrNull(start - 1)?.let { it in WEEK } == true)) return null
         return Converted(run.map { digitValues.getValue(it) }.joinToString(""), end)
     }
     if (run.length < 2) return null
@@ -125,16 +130,71 @@ private const val ZERO_WORD_SECOND = "食售件钱碎部头星距花工配散用
 private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
 private fun Char.isAsciiLetterOrDigit() = isAsciiLetter() || this in '0'..'9'
 
+private const val COUNTED = "个位岁天年月层楼次句点块件条张本遍"
+private const val WEEK = "周期拜"
+
+/**
+ * 一连串「数字点数字点数字」：前面说了「版本」的是版本号（一点二点三 → 1.2.3）；别的是几个钟点挨着说（两点三点都行），整串不动。
+ * 不是连着两个「点」时返回 null，照小数、时间处理。
+ */
+private fun pointChain(text: String, start: Int, guarded: BooleanArray): Converted? {
+    val numbers = ArrayList<String>()
+    var at = start
+    while (true) {
+        val end = runEnd(text, at, guarded)
+        if (end == at) break
+        numbers += text.substring(at, end)
+        at = end
+        if (text.getOrNull(at) != '点' || guarded[at]) break
+        at++
+    }
+    val dotted = text.getOrNull(at - 1) == '点'
+    if (numbers.size + (if (dotted) 1 else 0) < 3) return null
+    // 三点十五点名、涨了三十六点五点：不是几个钟点。
+    if (dotted && (numbers.drop(1).any { n -> n.any { it in "十百千万亿" } } || (integerPart(numbers[0]) ?: 0) > 24 ||
+            text.substring((start - 5).coerceAtLeast(0), start).any { it in "涨跌升降指" })) return null
+    val spoken = text.substring(0, start).trimEnd().lowercase()
+    if (!dotted && (spoken.endsWith("版本") || spoken.endsWith("版本号") || spoken.endsWith("版本是") || spoken.endsWith("版本号是") ||
+            spoken.endsWith("升级到") || spoken.endsWith("更新到") || spoken.endsWith("v"))) {
+        val parts = numbers.map { n -> integerPart(n)?.toString() ?: n.takeIf { r -> r.all { it in FRACTION_DIGITS } }
+            ?.map { digitValues.getValue(it) }?.joinToString("") ?: return null }
+        return Converted(parts.joinToString("."), at)
+    }
+    return Converted(text.substring(start, at), at)
+}
+
+/** 三点一起、十点一直、三点一到：「一」是下一个词的开头，不是小数。 */
+private const val ONE_WORD = "起直会定共边向同些切旁路到过开"
+/** 八点三个人、三点三位客人、下午三点二楼：钟点后面的数量、楼层。 */
+private const val COUNTED_PEOPLE = "人同朋会老客孩"
+
+/** 小数只有一位、整数部分又可能是钟点时：后面接着的是不是钟点以后另起的词。只拦认得出的几种，别的照小数写。 */
+private fun startsAnotherWord(text: String, fraction: Char, end: Int): Boolean {
+    val next = text.getOrNull(end) ?: return false
+    val after = text.getOrNull(end + 1)
+    if (next in "楼号位") return true
+    if (next == '个') return after != null && after in COUNTED_PEOPLE
+    if (fraction != '一') return false
+    return next in ONE_WORD || next == '下' && after?.let { it in "降调跌滑浮" } != true || next == '块' && after != '钱'
+}
+
 /** 三点五 → 3.5，零点零五 → 0.05，二十点五 → 20.5；三点零五分 → 3点05分(时间)。 */
-private fun decimalAt(text: String, start: Int, end: Int, guarded: BooleanArray): Converted? {
+private fun decimalAt(text: String, start: Int, end: Int, guarded: BooleanArray, percent: Boolean = false): Converted? {
     val fractionStart = end + 1
     val fractionEnd = runEnd(text, fractionStart, guarded)
     if (fractionEnd == fractionStart) return null
-    val fraction = text.substring(fractionStart, fractionEnd)
+    val read = text.substring(fractionStart, fractionEnd)
+    // 三点五万、五点八亿：万、亿留着当单位（以前写成「三点5万」）。
+    val scaled = read.length > 1 && read.last() in "万亿"
+    val fraction = if (scaled) read.dropLast(1) else read
     if (!fraction.all { it in FRACTION_DIGITS }) return null
     val whole = integerPart(text.substring(start, end)) ?: return null
     val next = text.getOrNull(fractionEnd)
     if (next == '刻') return null // 三点一刻 是时间
+    if (scaled) return Converted("$whole.${fraction.map { digitValues.getValue(it) }.joinToString("")}${read.last()}", fractionEnd)
+    if (!percent && fraction.length == 1 && whole in 1..24 && startsAnotherWord(text, fraction[0], fractionEnd)) return null
+    // 三点五六个人：约数，不是 3.56。
+    if (fraction.length == 2 && next == '个' && text.getOrNull(fractionEnd + 1)?.let { it in COUNTED_PEOPLE } == true) return null
     val digits = fraction.map { digitValues.getValue(it) }.joinToString("")
     if (next == '分' && fraction.length == 2 && fraction[0] in ZEROS && whole <= 24) {
         return Converted("${whole}点$digits", fractionEnd)

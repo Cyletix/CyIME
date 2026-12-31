@@ -262,11 +262,18 @@ internal fun cleanSpeechText(text: String, keepMarks: Boolean = false): String {
 // alone here so the ordinary cleanup still decides them.
 private val placeholder = keptMarks.values.distinct().withIndex().associate { (i, m) -> m to ('' + i) }
 private val fromPlaceholder = placeholder.entries.associate { (m, p) -> p to m }
+/** 网址、文件名、英文名里的点（example.com、Node.js）：两边紧挨着英文字母或数字，后面是小写。「here.You」照旧算句号。 */
+private fun dotInName(text: String, at: Int): Boolean {
+    if (text[at] != '.') return false
+    val before = text.getOrNull(at - 1) ?: return false
+    val after = text.getOrNull(at + 1) ?: return false
+    return (before in 'a'..'z' || before in 'A'..'Z' || before in '0'..'9') && after in 'a'..'z'
+}
 private fun markPlaceholders(text: String): String = buildString {
     text.forEachIndexed { i, c ->
         val mark = keptMarks[c]
         val numeric = c in ".,:" && text.getOrNull(i - 1)?.isDigit() == true && text.getOrNull(i + 1)?.isDigit() == true
-        append(if (mark != null && !numeric) placeholder.getValue(mark) else c)
+        append(if (mark != null && !numeric && !dotInName(text, i)) placeholder.getValue(mark) else c)
     }
 }
 private val strength = "、，；：。！？"
@@ -342,7 +349,7 @@ private fun cleanSpeechTextOnly(text: String): String {
             val left = neighbor(i - 1, -1)
             val right = neighbor(i + 1, 1)
             val numeric = when (c) {
-                '.', '．' -> after?.isDigit() == true && (before?.isDigit() == true ||
+                '.', '．' -> dotInName(plain, i) || after?.isDigit() == true && (before?.isDigit() == true ||
                     before == null || before.isWhitespace() || before in "+-−×÷/*=(（")
                 ',' -> before?.isDigit() == true && after?.isDigit() == true
                 '-', '－' -> startsNumber(i + 1)

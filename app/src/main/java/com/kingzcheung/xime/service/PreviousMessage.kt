@@ -54,6 +54,11 @@ internal object PreviousMessage {
         return text.toString().takeIf { it.isNotBlank() }
     }
 
+    /** 输入法自己把末尾 [count] 个字换掉（5. → 5。）：先从记着的里去掉，换上的随后照常记。 */
+    @Synchronized fun replacing(count: Int, connection: Any? = null) {
+        if (connection !== owner || text.length < count) clear() else text.setLength(text.length - count)
+    }
+
     @Synchronized fun clear() { text.setLength(0); app = null; owner = null; at = 0L }
 
     /**

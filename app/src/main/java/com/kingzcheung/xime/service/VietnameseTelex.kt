@@ -21,21 +21,29 @@ internal class VietnameseTelex {
     /** 这个词按下的原样字母（换回原样时用）和上一次给出的样子；光标前的词对不上时从它重新算。 */
     private var raw = ""
     private var shown = ""
+    /** ươ 是接着打字母时补全的（duwong）：习惯在后面再补一个 w 的，那个 w 不当撤销。 */
+    private var completedHorn = false
 
     fun reset() {
         raw = ""
         shown = ""
+        completedHorn = false
     }
 
     fun type(word: String, key: Char): String {
-        if (word != shown) raw = word
+        if (word != shown) { raw = word; completedHorn = false }
+        if (completedHorn && key.lowercaseChar() == 'w') {
+            completedHorn = false
+            raw += key
+            return shown
+        }
         val plain = word + key
         val result = transform(word, key)
         when {
             result == null -> {
                 raw += key
                 // 加过符号的词接着打成了不是越南语的样子：换回原样字母。
-                shown = if (plain != raw && !plausible(plain)) raw else plain
+                shown = if (plain != raw && !plausible(plain)) raw else settle(plain)
             }
             result.undo && !plausible(result.text) && hasMarks(result.text) -> {
                 // 撤销后剩下的仍带符号又不像越南语（thế 再打 s 是 thês）：是在打别的语言的词，换回原样字母（these）。
@@ -53,6 +61,27 @@ internal class VietnameseTelex {
             }
         }
         return shown
+    }
+
+    /**
+     * 声调打在前面、后面又接了字母（hòa 再打 n）：声调挪到新的位置（hoàn、huỳnh）；
+     * 只给 u 或 o 打了 w、后面又接了字母的，补成 ươ（duwong → dương，越南语没有 ưo、uơ 后面再跟字母的写法）。
+     */
+    private fun settle(word: String): String {
+        val syllable = parse(word) ?: return word
+        val letters = syllable.letters.toMutableList()
+        val (start, end) = nucleus(letters) ?: return word
+        if (!plausible(letters, syllable.tone)) return word
+        for (i in start until minOf(end - 1, letters.size - 2)) {
+            val first = letters[i].char
+            val second = letters[i + 1].char
+            if (first == 'ư' && second == 'o' || first == 'u' && second == 'ơ') {
+                letters[i] = letters[i].copy(char = 'ư')
+                letters[i + 1] = letters[i + 1].copy(char = 'ơ')
+                completedHorn = true
+            }
+        }
+        return if (completedHorn || syllable.tone >= 0) render(letters, syllable.tone) else word
     }
 
     private class Change(val text: String, val undo: Boolean = false)

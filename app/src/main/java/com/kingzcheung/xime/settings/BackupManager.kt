@@ -53,10 +53,17 @@ object BackupManager {
     internal val SETTINGS_PREFS = listOf("caption_mode", "handwriting", "model_download_source")
 
     /**
-     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），备份只带卡片文字大小、平铺/列表和图片占用上限。
+     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），备份只带剪贴板那几项设置；
+     * recent_usage 里是用过的表情符号，只带自己加的颜文字（换机没有别处找回）。
      * card_max_lines 只为旧备份里的「1 行」恢复成列表（12-07 起行数、图片高度、张数都不再是设置）。
      */
-    internal val PARTIAL_PREFS = mapOf("clipboard_board" to setOf("card_max_lines", "card_text_percent", "list_layout", "image_cache_mb"))
+    internal val PARTIAL_PREFS = mapOf(
+        "clipboard_board" to setOf("card_max_lines", "card_text_percent", "list_layout", "image_cache_mb",
+            "close_after_paste", "paste_to_top", "snippet_chips", "show_in_candidate_bar", "keep_bar_on_delete", "list_preview_lines"),
+        PERSONAL_KAOMOJI_PREFS to setOf(com.kingzcheung.xime.data.PersonalKaomoji.KEY),
+    )
+
+    private const val PERSONAL_KAOMOJI_PREFS = "recent_usage"
 
     /** 只留 [keys] 里的键（[prefsToJson] 格式）。 */
     internal fun keepKeys(json: String, keys: Set<String>): String {
@@ -626,7 +633,10 @@ object BackupManager {
             } else {
                 emptySet()
             }
+            // 自己加的颜文字合在一起，不拿备份盖掉这台后来加的。
+            val kaomoji = if (name == PERSONAL_KAOMOJI_PREFS && !replace) com.kingzcheung.xime.data.PersonalKaomoji.get(context) else emptyList()
             restorePrefsJson(prefs, data, replace, removeKeys)
+            if (kaomoji.isNotEmpty()) com.kingzcheung.xime.data.PersonalKaomoji.keepAll(context, kaomoji)
             if (name == PREFS_NAME_SETTINGS) {
                 com.kingzcheung.xime.association.DirectWordLearning.clearCache()
             }

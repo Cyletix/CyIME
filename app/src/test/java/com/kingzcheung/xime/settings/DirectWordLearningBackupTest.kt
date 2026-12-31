@@ -95,4 +95,28 @@ class DirectWordLearningBackupTest {
         assertTrue("开启个人学习时应导出英文学习记录", settingsWithPersonal.contains("direct_word_learning_en"))
         assertTrue(settingsWithPersonal.contains("secretword"))
     }
+
+    /** 自己加的颜文字换机带得走；恢复时和这台上的合在一起；用过的表情不进备份。 */
+    @Test
+    fun `personal kaomoji travel with the backup and are merged`() {
+        val prefs = context.getSharedPreferences("recent_usage", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("personal_kaomoji", """["(甲)"]""").putString("recent_emojis", """["🙈"]""").commit()
+        val out = ByteArrayOutputStream()
+        BackupManager.writeLocalBackup(context, out, includePersonal = false)
+        var entry: String? = null
+        ZipInputStream(out.toByteArray().inputStream()).use { zis ->
+            while (true) {
+                val next = zis.nextEntry ?: break
+                if (next.name == BackupManager.META_PREFIX + "prefs/recent_usage.json") entry = zis.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        assertTrue(entry!!.contains("(甲)"))
+        assertFalse("用过的表情不带", entry!!.contains("🙈"))
+
+        prefs.edit().putString("personal_kaomoji", """["(乙)"]""").commit()
+        BackupManager.preferenceStore(context).restore("recent_usage", entry!!.toByteArray(), replace = false, replaceKeyPrefs = false)
+        assertEquals(listOf("(乙)", "(甲)"), com.kingzcheung.xime.data.PersonalKaomoji.get(context))
+        assertEquals("""["🙈"]""", prefs.getString("recent_emojis", null))
+        prefs.edit().clear().commit()
+    }
 }

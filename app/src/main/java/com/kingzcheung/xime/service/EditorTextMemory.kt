@@ -34,6 +34,12 @@ internal class EditorTextMemory(private val capacity: Int = CAPACITY) {
     /** 密码框、终端：不记任何文字。 */
     private var disabled = false
 
+    /** 有自己上屏的字宿主还没报过光标：可能只是报得晚，也可能没进框（限字数的框打满了）。 */
+    @get:Synchronized val awaitsHost: Boolean get() = carets.size > 1
+
+    /** 自己上屏的都进了框的话，光标该在哪里。 */
+    @get:Synchronized val expectedCaret: Int get() = carets.lastOrNull() ?: caret
+
     /** 光标前 [length] 个字符；不确定时 null。 */
     @Synchronized fun textBefore(length: Int): String? {
         val known = text ?: return null

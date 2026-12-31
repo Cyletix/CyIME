@@ -1242,7 +1242,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             if (service.uiState.value.inputTarget.isInternal) return@withEditor false
             val ic = service.currentInputConnection ?: return@withEditor false
             if (!ic.getSelectedText(0).isNullOrEmpty()) return@withEditor false
-            val before = runCatching { ic.getTextBeforeCursor(armed.length, 0)?.toString() }.getOrNull()
+            val before = ic.textBeforeToReplace(armed.length)
             if (before != armed) return@withEditor false
             if (replacement.isEmpty()) return@withEditor true
             ic.beginBatchEdit()
@@ -1890,9 +1890,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             postRimeJob { selectCandidateAsync(index, snapshot = snapshot) }
                         } else {
                             ToolPanelEditTextHolder.editText?.let { et ->
-                                val start = et.selectionStart.coerceAtLeast(0)
-                                et.text?.insert(start, service.textCommit.keyboardLiteral(" "))
-                                try { et.setSelection(start + 1) } catch (_: Exception) {}
+                                val space = service.textCommit.keyboardLiteral(" ")
+                                val start = et.replaceSelected(space)
+                                try { et.setSelection(start + space.length) } catch (_: Exception) {}
                             }
                         }
                         return
@@ -1922,8 +1922,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         }
                         val char = if (isShifted) key.uppercase() else key
                         ToolPanelEditTextHolder.editText?.let { et ->
-                            val start = et.selectionStart.coerceAtLeast(0)
-                            et.text?.insert(start, char)
+                            val start = et.replaceSelected(char)
                             try { et.setSelection(start + char.length) } catch (_: Exception) {}
                         }
                         return
@@ -3408,15 +3407,20 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val current = service.candidateState.value
             val previous = hangul.composing
             val useSpan = !service.uiState.value.inputTarget.isInternal && !service.hostSwallowsText()
+            var countedByCommit = false
             val step = hangul.input(
                 jamo = typed,
                 ic = if (useSpan) service.currentInputConnection else null,
                 useComposingSpan = useSpan,
                 replaceBeforeCursor = service::replaceBeforeCursor,
                 commitFallback = { text ->
+                    countedByCommit = true
                     service.commitTextAndPredict(text, isPaste = false, allowPrediction = false).accepted
                 },
             )
+            // 音节直接写进输入框，不经 commitText：每新开一个音节在这里记一个字。
+            if (step != null && !countedByCommit && (previous.isEmpty() || step.done.isNotEmpty()))
+                service.countTypedText(step.composing)
             if (step == null) {
                 service.candidateState.value = current.copy(associationCandidates = emptyList(), pendingEnglishText = "")
                 return@withEditor null
@@ -5163,4 +5167,13 @@ internal fun emojiToned(text: String, base: String, toned: String): String? {
     if (base.isEmpty()) return null
     val at = text.lastIndexOf(base)
     return if (at < 0) null else text.replaceRange(at, at + base.length, toned)
+}
+
+/** 键盘自己的框里打一个字：选着一段时换掉选中的（和应用的输入框一样），返回写在哪里。 */
+internal fun android.widget.EditText.replaceSelected(typed: CharSequence): Int {
+    val length = text?.length ?: 0
+    val from = minOf(selectionStart, selectionEnd).coerceIn(0, length)
+    val to = maxOf(selectionStart, selectionEnd).coerceIn(from, length)
+    text?.replace(from, to, typed)
+    return from
 }
