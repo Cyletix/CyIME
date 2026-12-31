@@ -22,7 +22,7 @@ def main():
     cases, first = table(args[0]), None
     for item in args[1:]:
         tag, paths = item.split("=", 1)
-        out, groups, right = table(paths), {}, {}
+        out, groups, right, second, seen, gone = table(paths), {}, {}, 0, 0, 0
         for key, case in cases.items():
             if key not in out: continue
             off = 0 if not case[4] else sum(a != b for a, b in zip(case[1], case[4])) if len(case[1]) == len(case[4]) else 1
@@ -30,11 +30,18 @@ def main():
             group = groups.setdefault("全打对" if not off else "偏一下" if off == 1 else "偏几下", [0, 0, 0])
             group[0] += 1
             group[1] += right[key]
+            listed_as = [loose(t) for t in out[key][10].split("|")]
+            second += loose(case[2]) in listed_as[1:2]
+            # What was first right after the last key, once the pause put another first: still in the first three?
+            if out[key][7] and out[key][7] != out[key][4]:
+                seen += 1
+                gone += not 0 <= int(out[key][8]) < 3
             group[2] += loose(case[2]) in [loose(t) for t in out[key][10].split("|")[:3]]
         waits = sorted(int(o[6]) / 1000 for o in out.values())
         keys = sum(len(o[1]) for o in out.values())
         line = f"{tag:12s} 首选对 {sum(right.values())} / {len(right)}"
         line += "".join(f"；{g} {v[1]}/{v[0]}={v[1] / v[0]:.1%}（前三 {v[2] / v[0]:.1%}）" for g, v in sorted(groups.items()))
+        line += f"；第二 {second}；换了首选 {seen}，打字时那句不在前三 {gone}"
         line += f"；停一下 p50 {waits[len(waits) // 2]:.0f} p95 {waits[int(len(waits) * .95)]:.0f} ms；每键 {sum(int(o[11]) for o in out.values()) / 1000 / keys:.2f} ms"
         if first:
             both = [k for k in right if k in first[0]]

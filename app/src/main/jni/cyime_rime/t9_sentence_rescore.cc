@@ -1769,7 +1769,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           // Better, but not by enough to pass what the letters spell: second, one tap away (2026-12-31). It was nowhere in the menu, and
           // the whole sentence had to be typed again. Nine keys always did so (t9_joint_decoder.cc). Not one that wins by less than
           // the sentence model finding it e times as likely. The numbers are in tools/ime_lab/touch_sim/README.md.
-          double second_gain = kv_opts->weight;
+#if defined(CYIME_T9_WORK_COUNTERS)
+          // Host comparisons only: CYIME_SLIP_SECOND times the weight, 99: never second, as before.
+          static const double share = [] { const char* v = std::getenv("CYIME_SLIP_SECOND"); return v ? std::atof(v) : 1.0; }();
+#else
+          constexpr double share = 1.0;
+#endif
+          double second_gain = share * kv_opts->weight;
           for (size_t j = 0; j < weighed.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
             double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
