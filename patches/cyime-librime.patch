@@ -5217,7 +5217,7 @@ index 953c59c..afe2215 100644
 +        state->typed = typed_before;
 +        if (!GoesOnUnmixed(syll_graph, *props, &state->typed)) continue;
 +        lone_initial = state->typed == DfsState::kByInitials && state->depth() == 1 &&
-+                       props->end_pos != syll_graph.interpreted_length;
++                       props->end_pos != syll_graph.interpreted_length && !syll_graph.cyime_lone_initials;
 +      }
 +      if (!props->is_correction)
 +        typed_taken = true;

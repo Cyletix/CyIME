@@ -895,6 +895,7 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
     if (paid == found.paid.end()) continue;
     made_ready->sentences.push_back(sentence);
     made_ready->costs.push_back(paid->second);
+    made_ready->single.push_back(found.single.count(sentence->text()) ? 1 : 0);
     if (std::find(found.sentences.begin(), found.sentences.end(), sentence->text()) != found.sentences.end())
       made_ready->searched.push_back(sentence->text());
   }
@@ -972,13 +973,19 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   if (characters(lead) > 36) return;
   vector<an<Sentence>> read{lead};
   vector<string> texts{lead->text()};
-  for (const auto& sentence : made->sentences) {
-    if (texts.size() > 16) break;
-    if (characters(sentence) < 4 || characters(sentence) > 36 ||
-        std::find(texts.begin(), texts.end(), sentence->text()) != texts.end()) continue;
-    read.push_back(sentence);
-    texts.push_back(sentence->text());
-  }
+  // Of the sixteen read, half at most have a single character by its initial while there are others: very many characters begin with
+  // the same key, and the sentences they make are much alike.
+  size_t singles = 0;
+  for (const bool rest : {false, true})
+    for (size_t n = 0; n < made->sentences.size() && texts.size() <= 16; ++n) {
+      const auto& sentence = made->sentences[n];
+      const bool single = n < made->single.size() && made->single[n];
+      if (characters(sentence) < 4 || characters(sentence) > 36 || (!rest && single && singles >= 8) ||
+          std::find(texts.begin(), texts.end(), sentence->text()) != texts.end()) continue;
+      singles += single;
+      read.push_back(sentence);
+      texts.push_back(sentence->text());
+    }
   if (texts.size() < 2) return;
   const string preceding = q.translator->GetPrecedingText(q.start);
   const string given = o.t9_sentence_use_context_ ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding) : string();
@@ -2181,6 +2188,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   auto& from_states = search ? out : states;
   const size_t beam = search ? width.tried : o.t9_sentence_beam_;
   for (const auto& start : words) {
+    if (shorthand && T9KeyCame()) return;
     const auto found = from_states.find(start.first);
     if (found == from_states.end()) continue;
     if (search && start.first > 0) {
@@ -2591,6 +2599,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   };
   extend(graph, states, false, 0);
+  if (shorthand && T9KeyCame()) return false;
   cyime::WordSpans spans;
   // (Not from the wider taps of a pause: the note of the keys as typed stands, and the order the user is looking at.)
   if (!shorthand && !slip_sentences && !making_pieces && !wide_slips && cyime::RestOfKeysNotes::Shared().wanted()) {
@@ -3961,7 +3970,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     paths.back().searched = line->searched;
     paths.back().owed = line->owed;
     paths.back().learned_whole = learned_whole.count(total) > 0;
-    if (shorthand) searched.paid.emplace(line->text, line->paid);
+    if (shorthand && searched.paid.emplace(line->text, line->paid).second && line->shorthand == 2) searched.single.insert(line->text);
     if (const auto made_here = choices.find(line.get()); made_here != choices.end())
       paths.back().choices = made_here->second;
   };
