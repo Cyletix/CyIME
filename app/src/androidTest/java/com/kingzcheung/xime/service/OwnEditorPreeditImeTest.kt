@@ -198,6 +198,32 @@ class OwnEditorPreeditImeTest {
         }
     }
 
+    /**
+     * 引擎正忙（改了词库设置后重编）时点符号、数字：键盘不卡住，引擎空下来以后字照样进输入框。
+     * 以前主线程一直等引擎，超过 5 秒系统报没响应（乱点测试 53023943621 种子 67）。
+     */
+    @Test fun tappingSymbolsWhileTheEngineIsBusyDoesNotFreezeTheKeyboard() = withKeyboard(listOf("rime_ice")) {
+        settleOn("rime_ice")
+        onMain { editor.setText("") }
+        val held = java.util.concurrent.CountDownLatch(1)
+        val busy = Thread {
+            com.kingzcheung.xime.rime.RimeEngine.rimeLock.lock()
+            try { held.countDown(); SystemClock.sleep(4_000) } finally { com.kingzcheung.xime.rime.RimeEngine.rimeLock.unlock() }
+        }.apply { start() }
+        held.await()
+        val blocked = mutableListOf<Long>()
+        for (text in listOf("。", "，", "5")) onMain {
+            val from = SystemClock.uptimeMillis()
+            service.keyboardCallbacks!!.onCommitText!!.invoke(text)
+            blocked += SystemClock.uptimeMillis() - from
+        }
+        busy.join()
+        waitFor("三个字都进来", 10_000) { !service.inputCommands.hasPendingCommands && editor.text.toString().length >= 3 }
+        Log.i(TAG, "RESULT 引擎忙时点符号，主线程各等了 $blocked 毫秒，输入框=${editor.text}")
+        assertTrue("主线程等了 $blocked 毫秒", blocked.all { it < 1_000 })
+        assertEquals("。，5", editor.text.toString())
+    }
+
     /** 清空 [field]，照顺序按 [keys]，读出框里的字，再把没打完的清掉。 */
     private fun typeInto(field: EditText, keys: List<String>): String {
         onMain { field.setText("") }

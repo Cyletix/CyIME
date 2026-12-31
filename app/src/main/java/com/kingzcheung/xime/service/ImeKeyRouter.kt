@@ -1611,7 +1611,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (key.length != 1 || key[0] !in '0'..'9') return false
         val state = service.uiState.value
         if (state.isAsciiMode || state.inputProfile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return false
-        val input = service.rimeEngine.readQueuedInput().orEmpty()
+        val input = service.rimeEngine.peekQueuedInput().orEmpty()
         return com.kingzcheung.xime.settings.PersonalDictManager.continuesPhraseCode(service, state.currentSchemaId, input, key[0])
     }
 
