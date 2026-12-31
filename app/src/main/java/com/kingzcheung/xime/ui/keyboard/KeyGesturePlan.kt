@@ -220,7 +220,8 @@ private fun KeyboardInputPreferences.planLeftToRight(
         // 「输入角标」关着：上下滑、长按都不出角标；滑到哪个键松手就按哪个键（KeyButton 的 slideTaps）。
         // 合并键开着左右选字母时键上有左右手势，不走「滑到哪个键」。
         val longPress = if (bubble.isNotEmpty()) KeyOutcome.Popup(bubble, bubbleDefault ?: bubble.first()) else KeyOutcome.None
-        return KeyGesturePlan(tap, KeyOutcome.None, KeyOutcome.None, longPress, pairLeft, pairRight).withSlideTaps()
+        val swipe = if (strokeTakes) KeyOutcome.Feature(KeySlide.STROKE.label) else KeyOutcome.None
+        return KeyGesturePlan(tap, swipe, swipe, longPress, pairLeft, pairRight).withSlideTaps()
     }
 
     // 上下滑归角标：上方角标走「下滑」那一格（没反转时），下方角标走「上滑」那一格。
