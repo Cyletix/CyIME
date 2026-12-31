@@ -256,3 +256,10 @@ PROBE_CLASSES=$CP tools/ime_lab/touch_sim/run_probe.sh touch-wrong $LIB c-wrong.
 
 **只错一处的也要一起量**：字母键盘第二处不在最后比分时另扣，会把已经纠对的「您」换成多错一处的「你」。扣 6 以后（51890952250，`tune` 半各 1800 句）
 打反、多键、漏键、按错键四样，五种键盘每样最多少对 4 句。
+
+## 纠出来的不够格当首选时放第二（2026-12-31，14 键、26 键、双拼）
+
+`T9PutSlipSecond`（`t9_sentence_rescore.cc`）：两个模型合起来比照键读的那句好过 1 × `sentence_weight`、又没到 `touch_joint_margin` /
+`touch_joint_read_margin` 的，等列表排好以后插第二。主机比较用 `CYIME_SLIP_SECOND`（几倍，99 = 不放）。`summary.py` 现在多打两项：第二个就是
+要的有几句；停一下换了首选的里面，打字时那句不在前三的有几句。数、门槛扫描和离线拟合的结论在 `DEVELOPMENT.md`「按错一个键，停一下纠出来的
+那句不够格当首选时」。
