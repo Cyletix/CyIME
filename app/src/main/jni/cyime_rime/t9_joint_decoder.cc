@@ -2086,7 +2086,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Lines with such a word keep places of their own beside the ones read as typed, and are weighed among themselves: what they
   // paid shows only further on, where the keys as typed stop making sense (t9/pause_edit_offer).
   bool edits_apart = false;
-  constexpr size_t kTypedBesideEdits = 5;
+  static const size_t kTypedBesideEdits = [] { const char* v = std::getenv("CYIME_EDITS_TYPED"); return v ? (size_t)std::atoi(v) : size_t{5}; }(),
+                      edit_lines = [] { const char* v = std::getenv("CYIME_EDITS_LINES"); return v ? (size_t)std::atoi(v) : size_t{8}; }();
   const auto same_kind = [](const an<T9Line>& line, bool halfway, bool edited) {
     return line->halfway == halfway && (line->edited > 0) == edited;
   };
@@ -2181,7 +2182,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         found->second.erase(typed, found->second.end());
         weigh_searched(with_edit);
         if (search_failed) return;
-        if (with_edit.size() > width.lines) with_edit.resize(width.lines);
+        if (with_edit.size() > edit_lines) with_edit.resize(edit_lines);
       }
       weigh_searched(found->second);
       if (search_failed) return;
@@ -2784,6 +2785,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const SearchWidth usual = width;
       const auto typed_detour = detour;
       width = {10, 16, 10, 24, 8};
+      if (edits_apart) { static const double near = knob("CYIME_EDITS_NEAR", 10), far = knob("CYIME_EDITS_FAR", 16), tried = knob("CYIME_EDITS_TRIED", 24), det = knob("CYIME_EDITS_DETOUR", 10);
+        width.near = near; width.far = far; width.tried = (size_t)tried; width.detour = det; }
       find_detours(graph, true);
       map<size_t, vector<an<T9Line>>> read;
       read[0].push_back(states.at(0).front());
@@ -2822,6 +2825,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                         kEditsPerSpan = static_cast<size_t>(knob("CYIME_EDITS_SPAN", 6));
     static const double offer_knob = knob("CYIME_EDITS_OFFER", -1);
     const double offer = slip_sentences ? 0.0 : offer_knob >= 0 ? offer_knob : o.t9_pause_edit_offer_;
+    static const double thorough_knob = knob("CYIME_EDITS_THOROUGH", -1);
+    const bool thorough = thorough_knob >= 0 ? thorough_knob > 0 : offer > 0;
     static const size_t kCrossedPerSpan = static_cast<size_t>(knob("CYIME_CROSSED_SPAN", 8)),
                         kCrossedLooked = static_cast<size_t>(knob("CYIME_CROSSED_LOOKED", 48)),
                         kCrossedPerPlace = static_cast<size_t>(knob("CYIME_CROSSED_PLACE", 6)),
@@ -2843,7 +2848,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       edited.cyime_word_correction_most = -1;
       edited.cyime_corrected_word_min_syllables = 1;
       edited.cyime_max_word_corrections = 2;
-      if (offer > 0) edited.cyime_corrected_prefixes = static_cast<size_t>(knob("CYIME_EDITS_PREFIXES", 64));
+      if (thorough) edited.cyime_corrected_prefixes = static_cast<size_t>(knob("CYIME_EDITS_PREFIXES", 64));
       // In double pinyin a key left out or one too many puts every syllable after it one key further on, where the keys as
       // typed have none: the words there are looked up too, as they were typed.
       WordGraph shifted_words;
@@ -2909,7 +2914,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       struct NextWord { double value; int32_t id; };
       map<size_t, vector<NextWord>> next_words;
       const auto promised = [&](const an<DictEntry>& entry, size_t to) {
-        if (!(offer > 0) || !both_sides || to >= total || !std::isfinite(after[to])) return 0.0;
+        if (!thorough || !both_sides || to >= total || !std::isfinite(after[to])) return 0.0;
         const auto& lm = lm_entry_of(entry);
         const int32_t last = lm.parts.empty() ? lm.id : lm.parts.back();
         if (last == ::T9NgramModel::kUnseen) return 0.0;
@@ -2942,7 +2947,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       };
       const auto fits = [&](const an<DictEntry>& entry, size_t from) {
         const auto at = states.find(from);
-        if (!(offer > 0) || !both_sides || !from || at == states.end() || at->second.empty()) return 0.0;
+        if (!thorough || !both_sides || !from || at == states.end() || at->second.empty()) return 0.0;
         const auto& lm = lm_entry_of(entry);
         const int32_t id = lm.parts.empty() ? lm.id : lm.parts.front();
         if (id == ::T9NgramModel::kUnseen) return 0.0;
@@ -3025,7 +3030,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (auto& start : buckets) {
         map<int, DictEntryList> found;
         const size_t most = std::min(kEditsPerSpan, static_cast<size_t>(o.t9_source_budget_));
-        if (offer > 0)  // only what is read through one edit takes a place
+        if (thorough)  // only what is read through one edit takes a place
           T9Collect(found, start.second, most, [&](int to) { return static_cast<size_t>(to) <= total && std::isfinite(after[static_cast<size_t>(to)]); },
                     [&](int to, const DictEntry& entry) {
                       return !entry.IsPredictiveMatch() && T9Edits(edited, entry.code, start.first, static_cast<size_t>(to)) == 1; });
@@ -3067,10 +3072,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       find_crossed(&found_edits);
       for (size_t i = in_one; i < found_edits.size(); ++i) owes(&found_edits[i]);
       if (found_edits.empty()) { slips_partial = cut_short; return; }
+      static const double promise_knob = knob("CYIME_EDITS_PROMISE", -1);
+      const double edits_promise = promise_knob >= 0 ? promise_knob : offer > 0 ? 1 + o.t9_sentence_weight_ : 0.0;
       WordGraph words = *typed_words;
       for (const auto& edit : found_edits) {
         words[edit.from][edit.to].push_back(edit.entry);
-        edits[edit.entry.get()] = {edit.cost, edit.part, edit.owed, (1 + o.t9_sentence_weight_) * edit.promise};
+        edits[edit.entry.get()] = {edit.cost, edit.part, edit.owed, edits_promise * edit.promise};
       }
       read_edited();
       const size_t known = states[total].size();
