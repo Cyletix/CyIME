@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +92,17 @@ private suspend fun uploadPractice(context: Context, samples: List<String>, form
             }
         })
     }
+}
+
+/**
+ * 下一批要传的：最多 40 条，一批只有一种格式（单词题第 1 版、整句题第 2 版），有单词题先传单词题。
+ * 两种混在一批里时 [uploadPractice] 要发两次，前一次收下、后一次失败的话，点「重试上传」会把收下的那些再传一遍。
+ * 单词题在前：接收端不收第 2 版时，单词题照样传得上去（整句题那批失败停在那里）。
+ */
+internal fun nextGlideBatch(pending: List<String>, max: Int = 40): List<String> {
+    if (pending.isEmpty()) return emptyList()
+    val sentence = pending.none { !GlideSampleRecorder.isSentence(it) }
+    return pending.asSequence().filter { GlideSampleRecorder.isSentence(it) == sentence }.take(max).toList()
 }
 
 /**
@@ -257,8 +269,11 @@ internal fun GlideContributeScreen(
     val current = if (deck.isEmpty()) null else deck[index % deck.size]
     val prompt = current?.letters.orEmpty()
 
+    // 页面退到后台、分屏时手在别的窗口里，框在 Compose 里照样算有焦点；本页窗口没焦点就不收。
+    // 键盘窗口不抢焦点，在本页打字时这里一直是 true。同一应用别的窗口（录音转文字等）里滑的也靠这一条挡。
+    val windowInfo = LocalWindowInfo.current
     val onStroke by rememberUpdatedState<(GlideSampleRecorder.Stroke) -> Unit> { stroke ->
-        if (focusedRound != round || prompt.isEmpty()) return@rememberUpdatedState
+        if (focusedRound != round || prompt.isEmpty() || !windowInfo.isWindowFocused) return@rememberUpdatedState
         // 中文 26 键的随机题是整句：带上汉字，按第 2 版格式传。自己输入的词照旧是第 1 版。
         val text = current?.label?.takeIf { mode == GlideContributeMode.Chinese && !own && it.isNotEmpty() }
         val sample = if (stroke.layout == mode.layout) GlideSampleRecorder.sample(stroke, prompt, text = text) else null
@@ -286,7 +301,7 @@ internal fun GlideContributeScreen(
         while (true) {
             snapshotFlow { pending.isNotEmpty() }.first { it }
             delay(1500)
-            val batch = pending.take(40)
+            val batch = nextGlideBatch(pending)
             if (batch.isEmpty()) continue
             try {
                 upload(context, batch)
