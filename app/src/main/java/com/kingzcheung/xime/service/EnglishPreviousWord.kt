@@ -2,11 +2,23 @@ package com.kingzcheung.xime.service
 
 /**
  * 正在打的词前面紧挨着的那个词（I'm fime 里的 I'm），拼错纠正按它排（association/TypoCorrection.kt 原则 4）。
- * 光标前要是「前一个词 + 空格 + 正在打的词」才算；中间隔着句号、换行、别的符号，或前面不是字母词时为 null（当句首）。
+ * 光标前要是「前一个词 + 空格 + 正在打的词」才算；中间隔着句号、换行、别的符号，或前面不是字母词时为 null。
  */
 internal object EnglishPreviousWord {
     /** 读光标前多少字（正在打的词之外）。 */
     const val SPAN = 48
+
+    /**
+     * 排补全、改正词用的前词：紧挨着的那个词；正在打的是一句话的第一个词时是 [SENTENCE_START]；
+     * 前面是逗号、数字这类符号时为 null（只看词频）。
+     * 英文单词方案不用它，照旧用 [before]：那边空格上屏的是排第一的候选，句首不改先后。
+     */
+    fun context(textBeforeCursor: String, pending: String): String? =
+        before(textBeforeCursor, pending) ?: SENTENCE_START.takeIf {
+            textBeforeCursor.endsWith(pending) && com.kingzcheung.xime.glide.startsEnglishSentence(textBeforeCursor.dropLast(pending.length))
+        }
+
+    private const val SENTENCE_START = com.kingzcheung.xime.association.TypoCorrection.SENTENCE_START
 
     fun before(textBeforeCursor: String, pending: String): String? {
         if (!textBeforeCursor.endsWith(pending)) return null

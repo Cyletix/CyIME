@@ -23,7 +23,7 @@ class GlidePairCorrectionTest {
     private val contractions = EnglishContractions(File("src/main/assets/english_contractions.txt").readLines().asSequence())
     private val extra = glideExtraWords(File("src/main/assets/english_glide_words.txt").readLines().asSequence())
     private val vocabulary = contractions.vocabulary(File("src/main/assets/english.txt").readLines(), extra)
-    private val lm = File("src/main/assets/english_bigrams.txt").bufferedReader().useLines { EnglishBigrams(vocabulary, it) }
+    private val lm = File("src/main/assets/english_bigrams.txt").bufferedReader().useLines { EnglishBigrams(vocabulary, it, File("src/main/assets/english_starts.txt").readLines().asSequence()) }
     private val decoder = GlideDecoder(GlideLexicon.keyboard(keys),
         vocabulary.filter { it.length >= 2 && it.all { char -> char in 'a'..'z' } })
 
@@ -94,13 +94,31 @@ class GlidePairCorrectionTest {
     @Test fun contextWordAndShiftFollowTheRules() {
         assertEquals("dont", glideContextWord("I don't "))
         assertEquals("hello", glideContextWord("say \"hello"))
-        assertNull(glideContextWord("Done. "))
-        assertNull(glideContextWord(""))
+        // 一句话的第一个词按句首表选，逗号、数字后面没有上下文。
+        for (start in listOf("Done. ", "", "Hi\n")) assertEquals(EnglishBigrams.SENTENCE_START, glideContextWord(start))
+        for (none in listOf("well, ", "42 ", "example.")) assertNull(glideContextWord(none))
+        assertNull("没读到字、读不回字的框不当作句首", glideContextWord("", textRead = false))
+        assertEquals("hello", glideContextWord("say hello ", textRead = false))
         val plan = planGlideCommit(glide("dont", Random(2)), { it.replaceFirstChar(Char::uppercaseChar) }, null, "i", lm, contractions)
         assertEquals("Don't", plan.word)
         val were = planGlideCommit(glide("were", Random(3)), { it }, null, "you", lm, contractions)
         assertEquals("were", were.word)
         assertEquals("原词也常用的缩写排第一个候选", "we're", were.alternatives.first())
+    }
+
+    /** 句首的词抖动一个半键宽：按句首表选比只看词频准（2027-01-01 聊天室、路边对话留出的句首词 75.0 → 80.4%、83.7 → 87.5%）。 */
+    @Test fun theFirstWordOfASentenceIsChosenAsAnOpener() {
+        val random = Random(9)
+        val openers = listOf("how", "what", "hello", "thanks", "yes", "where", "please", "could", "yeah", "okay", "who", "hey")
+        var alone = 0; var opening = 0
+        for (word in openers) repeat(20) {
+            val candidates = glide(word, random, noise = 90f).ifEmpty { return@repeat }
+            fun word(before: String?) = planGlideCommit(candidates, { it }, null, before, lm, null).word
+            if (word(null) == word) alone++
+            if (word(EnglishBigrams.SENTENCE_START) == word) opening++
+        }
+        println("glide openers: alone $alone, opening $opening")
+        assertTrue("alone $alone opening $opening", opening > alone)
     }
 
     /** 抖动一个键宽时，连着划的整句里每个词的首选比各划各的更准。 */

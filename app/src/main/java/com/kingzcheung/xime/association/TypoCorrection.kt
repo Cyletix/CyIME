@@ -126,8 +126,11 @@ internal object TypoCorrection {
     /** 漏了两个词中间的空格（thankyou）的代价。 */
     internal const val MISSING_SPACE = 0.5
 
-    /** 双词表用的写法：小写、去撇号（I'm → im）；不是纯英文字母时为 null（当没有前词）。 */
-    internal fun contextKey(word: String?): String? = word?.lowercase()?.replace("'", "")?.replace("’", "")
+    /** 当作前词用：正在打的词是一句话的第一个词（见 EnglishBigrams.SENTENCE_START、EnglishPreviousWord.context）。 */
+    internal const val SENTENCE_START = com.kingzcheung.xime.glide.EnglishBigrams.SENTENCE_START
+
+    /** 双词表用的写法：小写、去撇号（I'm → im）；[SENTENCE_START] 原样；别的不是纯英文字母时为 null（当没有前词）。 */
+    internal fun contextKey(word: String?): String? = if (word == SENTENCE_START) word else word?.lowercase()?.replace("'", "")?.replace("’", "")
         ?.takeIf { it.isNotEmpty() && it.all { c -> c in 'a'..'z' } }
 
     /**

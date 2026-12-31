@@ -53,10 +53,14 @@ fun planGlideCommit(
     return GlideCommitPlan(null, word, alternatives.take(MAX_ALTERNATIVES), pair = false)
 }
 
-/** 光标前紧挨着的英文词（去撇号、小写），用作上下文；隔着标点、换行或不是英文时为空。 */
-fun glideContextWord(textBefore: String): String? =
-    Regex("""(?:^|[\s"(“])([A-Za-z]+(?:['’][A-Za-z]+)?) ?$""").find(textBefore)?.groupValues?.get(1)
+/**
+ * 光标前紧挨着的英文词（去撇号、小写），用作上下文；一句话的第一个词为 [EnglishBigrams.SENTENCE_START]；
+ * 隔着逗号这类标点或不是英文时为空。[textRead] 为假（没读到，或这个框从来读不回字）时空串不当作句首。
+ */
+fun glideContextWord(textBefore: String, textRead: Boolean = true): String? =
+    Regex("""(?:^|[\s"(“])([A-Za-z]+(?:['’][A-Za-z]+)?) ?\z""").find(textBefore)?.groupValues?.get(1)
         ?.replace("'", "")?.replace("’", "")?.lowercase()
+        ?: EnglishBigrams.SENTENCE_START.takeIf { (textRead || textBefore.isNotEmpty()) && startsEnglishSentence(textBefore) }
 
 private const val MAX_ALTERNATIVES = 5
 /** 仅靠宽松兜底勉强捞回的极低置信度轨迹禁止回改上一笔已上屏的英文词，仅展示多候选供一键替换。 */

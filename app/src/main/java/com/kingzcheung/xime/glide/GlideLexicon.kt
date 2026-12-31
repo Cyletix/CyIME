@@ -43,6 +43,7 @@ object GlideLexicon {
     @Volatile private var pinyin: List<List<String>>? = null
     private const val CONTRACTIONS_FILE = "english_contractions.txt"
     private const val BIGRAMS_FILE = "english_bigrams.txt"
+    private const val STARTS_FILE = "english_starts.txt"
     private const val EXTRA_FILE = "english_glide_words.txt"
     @Volatile private var contractions: EnglishContractions? = null
     @Volatile private var bigrams: EnglishBigrams? = null
@@ -66,7 +67,10 @@ object GlideLexicon {
     /** 英文双词表；须在后台线程调用。 */
     fun bigrams(context: Context): EnglishBigrams = bigrams ?: synchronized(this) {
         bigrams ?: context.applicationContext.assets.open(BIGRAMS_FILE).bufferedReader()
-            .useLines { EnglishBigrams(vocabulary(context), it) }.also { bigrams = it }
+            .useLines { pairs ->
+                context.applicationContext.assets.open(STARTS_FILE).bufferedReader()
+                    .useLines { starts -> EnglishBigrams(vocabulary(context), pairs, starts) }
+            }.also { bigrams = it }
     }
 
     /** 已读入的双词表与缩写表；还没读完时为空，这一笔就不按上下文重排、不换缩写。 */

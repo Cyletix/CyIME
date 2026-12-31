@@ -194,7 +194,8 @@ t9:
   learned_evidence_share: 0.5
   learned_context: true
   context_weight: 0.5
-  word_choice_weight: 0.75
+  # 2027-01-01：0.75 → 2，同九键、14 键、双拼（公开对话一到三个字一段，没看过的 8774 段首选对：不打声调 6987 → 7126，打声调 7845 → 7913）。
+  word_choice_weight: 2.0
   word_choice_margin: 0.5
 
 # 停一下以后的整理由引擎在「补漏键、打反」那一步里做，只有写了补查方案的键盘才走那一步；注音没有补查，写成空名（同 14 键双拼）。

@@ -8,12 +8,16 @@ import kotlin.math.ln
  * 「词 分数」是 -ln P(词) × 10，「前词 后词 分数」是 -ln P(后|前) × 10；没见过的词对按 0.1 × 单词概率估算，
  * 表里没有单词概率的词按 english.txt 排名估一个很小的值。
  * 词对按两个词的序号压成一个 Int 排序存放，查表二分，二十多万对约 1.3 MB。
+ * [starts]：句首表（english_starts.txt，tools/glide_lab/build_english_starts.py 生成），「词 分数」是 -ln P(词|句首) × 10；
+ * 前词给 [SENTENCE_START] 时按它算。整句开头打的词和句子中间很不一样：h 开头句首多是 how、hi，不是 have、home。
  */
-class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
+class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>, starts: Sequence<String> = emptySequence()) {
     private val ids = HashMap<String, Int>(vocabulary.size * 2)
     /** 序号 → 词，查「后面常跟什么词」用（[next]）。 */
     private val words: Array<String>
     private val unigram: FloatArray
+    /** 句首这个词的代价；表里没有的词是单词概率减半。没给句首表时就是单词概率。 */
+    private val start: FloatArray
     private val keys: IntArray
     private val scores: ByteArray
 
@@ -36,6 +40,16 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
                 }
             }
         }
+        start = unigram.copyOf()
+        var hasStarts = false
+        val listed = BooleanArray(start.size)
+        for (line in starts) {
+            val parts = line.split(' ')
+            val score = parts.takeIf { it.size == 2 }?.get(1)?.toIntOrNull()?.takeIf { it in 0..255 } ?: continue
+            hasStarts = true
+            ids[parts[0]]?.let { start[it] = score / 10f; listed[it] = true }
+        }
+        if (hasStarts) for (id in start.indices) if (!listed[id]) start[id] += START_REST
         entries.sort()
         keys = IntArray(entries.size) { (entries[it] shr 8).toInt() }
         scores = ByteArray(entries.size) { (entries[it] and 0xff).toByte() }
@@ -46,9 +60,10 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
     /** 只看这个词本身（没有前词）的代价 -ln P(word)，单位 nat。 */
     fun cost(word: String): Float = ids[word]?.let { unigram[it] } ?: UNKNOWN
 
-    /** [previous] 后面接 [word] 的代价 -ln P(word|previous)，单位 nat；前词为空或不认识时只看这个词本身。 */
+    /** [previous] 后面接 [word] 的代价 -ln P(word|previous)，单位 nat；[previous] 是 [SENTENCE_START] 时按句首算，为空或不认识时只看这个词本身。 */
     fun cost(previous: String?, word: String): Float {
         val b = ids[word] ?: return UNKNOWN
+        if (previous == SENTENCE_START) return start[b]
         val a = previous?.let { ids[it] } ?: return unigram[b]
         val index = keys.binarySearch(key(a, b))
         return if (index >= 0) (scores[index].toInt() and 0xff) / 10f else unigram[b] + UNSEEN_COST
@@ -71,6 +86,10 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
     private fun key(a: Int, b: Int) = a * VOCAB_LIMIT + b
 
     companion object {
+        /** 当作前词用：正在打的词是一句话的第一个词。不是字母，和真的词不会撞。 */
+        const val SENTENCE_START = "^"
+        /** 句首概率里单词概率占一半（同生成脚本），句首表没收的词只有这一半。 */
+        private val START_REST = (-ln(0.5)).toFloat()
         private const val VOCAB_LIMIT = 1 shl 15
         /** 没见过的词对：0.1 × 单词概率，即多 -ln 0.1。 */
         private val UNSEEN_COST = (-ln(0.1)).toFloat()
@@ -78,6 +97,17 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
         private const val RANK_SHARE = 0.001
         private const val UNKNOWN = 25f
     }
+}
+
+/**
+ * 在 [before] 后面打的词是不是一句话的第一个词：输入框开头、新的一行，或句号、问号、感叹号加空格后面；
+ * 词前面的引号、左括号不算。紧贴着点（example.com）、隔着逗号或数字的不是。
+ */
+internal fun startsEnglishSentence(before: String): Boolean {
+    val head = before.trimEnd('"', '(', '“', '‘')
+    val end = head.trimEnd()
+    if (end.isEmpty() || '\n' in head.substring(end.length)) return true
+    return head.length > end.length && end.trimEnd('"', ')', '”', '’').lastOrNull()?.let { it in ".!?…。！？" } == true
 }
 
 /** 一种划法：[previous] 为空表示前面没有可改的滑行词。 */
