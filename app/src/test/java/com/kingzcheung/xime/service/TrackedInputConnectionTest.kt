@@ -248,6 +248,31 @@ class TrackedInputConnectionTest {
         assertEquals("123456", ic.getTextBeforeCursor(16, 0).toString())
     }
 
+    /** 上屏后回旧文字、空串的宿主，光标走到位了就信记着的，5. 照样变 5。 */
+    @Test fun `a host that answers with old text still gets its mark fixed`() {
+        val text = StringBuilder("5")
+        var stale: String? = null
+        val host = mock<InputConnection> {
+            on { getTextBeforeCursor(any(), any()) } doAnswer { (stale ?: text.toString()).takeLast(it.getArgument<Int>(0)) }
+            on { getExtractedText(any(), any()) } doAnswer { android.view.inputmethod.ExtractedText().apply {
+                startOffset = 0; selectionStart = text.length; selectionEnd = text.length } }
+            on { commitText(any(), any()) } doAnswer { text.append(it.getArgument<CharSequence>(0)); true }
+            on { deleteSurroundingText(any(), any()) } doAnswer { text.setLength(text.length - it.getArgument<Int>(0)); true }
+        }
+        for (answer in listOf("5个5", "")) {
+            text.setLength(0); text.append("5个5"); stale = null
+            val ic = TrackedInputConnection(host).also { it.memory.started(3, 3, enabled = true) }
+            ic.getTextBeforeCursor(16, 0)
+            ic.commitText("元", 1); ic.memory.selectionReported(4, 4, -1, -1)
+            ic.commitText("5", 1); ic.memory.selectionReported(5, 5, -1, -1)
+            ic.commitText(".", 1)
+            stale = answer
+            val guess = DigitSeparatorGuess().also { it.arm('.') }
+            guess.beforeCommit(ic, "好", 0)
+            assertEquals("5个5元5。", text.toString())
+        }
+    }
+
     /** 5. 改成 5。是输入法自己换字：上一条消息还记着，记的也是改过的样子。 */
     @Test fun `replacing our own text is not the user deleting`() {
         val host = Host("")

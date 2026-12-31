@@ -8837,20 +8837,24 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 上屏前光标前面哪些字是在这里打的；下面记英文词时用（粘贴的邀请码、密码不记）。
         val typedBefore = (connection as? TrackedInputConnection)?.typed?.text.orEmpty()
         // 数字后面先上的半角 . ,：接着上屏的不是数字就先改成全角 。，；同一个键再点一次只改不加（11-25）。
-        if (isPaste) digitSeparatorGuess.reset()
-        else if (digitSeparatorGuess.waiting && inlineComposition.text != null) {
-            // 编码写在输入框里时光标前是「5.ni」，看不到「5.」：先收掉编码再看，改完接着上屏。
+        // 编码写在输入框里时光标前是「5.ni」，看不到「5.」：先收掉编码再看，改完接着上屏；三步放在一批里，不闪。
+        val clearsCode = !isPaste && digitSeparatorGuess.waiting && inlineComposition.text != null
+        if (clearsCode) {
+            connection.beginBatchEdit()
             endComposingInputBox()
         }
-        if (isPaste) Unit
-        else if (digitSeparatorGuess.beforeCommit(connection, delivered, android.os.SystemClock.uptimeMillis()))
+        if (isPaste) digitSeparatorGuess.reset()
+        else if (digitSeparatorGuess.beforeCommit(connection, delivered, android.os.SystemClock.uptimeMillis())) {
+            if (clearsCode) connection.endBatchEdit()
             return TextCommitResult.ACCEPTED_HOST
+        }
         val committed = when {
             caret != CommitCaret.NONE -> connection.commitTextWithCaret(delivered, caret)
             // 多行短语一行一行上屏（见 commitPhraseLines）。
             com.kingzcheung.xime.settings.PhraseLineBreaks.STORED in text && !isPaste -> connection.commitPhraseLines(delivered)
             else -> connection.commitText(if (isPaste) delivered else withTextLocale(delivered), 1)
         }
+        if (clearsCode) connection.endBatchEdit()
         if (!committed) return TextCommitResult.REJECTED
         // 粘贴进来的（可能是复制的密码、别人的话）不算在这里打的，也不算自己发的上一条消息。
         if (isPaste) {
@@ -8955,7 +8959,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** 不经 [commitTextSilently] 直接写进输入框的字（韩语音节、用笔写在输入框里的）记进打字统计。 */
     internal fun countTypedText(text: String,
         source: com.kingzcheung.xime.stats.TypingStatsData.Source = typingStatsSource()) {
-        if (text.isEmpty() || isSensitive || isSecretEditor() || uiState.value.inputTarget.isInternal) return
+        if (text.isEmpty() || isSecretEditor() || uiState.value.inputTarget.isInternal) return
         com.kingzcheung.xime.stats.TypingStats.onCommit(text, isPaste = false, source, softKeyboard = !hasHardwareKeyboard,
             combo = typingStatsCombo(source, !hasHardwareKeyboard))
     }

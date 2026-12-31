@@ -64,7 +64,8 @@ internal class StreamingVoiceText(
             while (end < text.length && text[end] in TRAILING_FROZEN_MARKS) end++
             if (end > frozenPrefix.length) {
                 val left = ic.getTextBeforeCursor(1, 0)
-                if (left != null && (left.isEmpty() || left[0] == '\n' || left[0] in TRAILING_FROZEN_MARKS))
+                // 有的框读光标前总回空串：光标真在开头才算框空了。
+                if (left != null && (left.isEmpty() && cursor == 0 || left.isNotEmpty() && (left[0] == '\n' || left[0] in TRAILING_FROZEN_MARKS)))
                     frozenPrefix = text.substring(0, end)
             }
         }

@@ -257,6 +257,10 @@ class NumberHistoryTest {
             if (c != ' ') assertNull(text, t.onDigit(text))
         }
         assertNull(t.onDelete("好"))
+        // 门牌号后面隔着空格的手机号照记。
+        text = "5栋302 "
+        for (c in "13812345678") { text += c; assertNull(t.onDigit(text)) }
+        assertEquals("13812345678", t.onDelete("$text，谢谢"))
         t.onDigit("13812345678")
         assertEquals("13812345678", t.onDigit("13812345678 9"))
     }

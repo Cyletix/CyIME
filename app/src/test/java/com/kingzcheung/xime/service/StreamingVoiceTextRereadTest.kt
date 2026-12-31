@@ -11,8 +11,11 @@ import org.mockito.kotlin.mock
 /** The end-of-input re-read revises earlier words; it may only replace text still exactly where we put it. */
 class StreamingVoiceTextRereadTest {
     private val editor = StringBuilder()
+    private var caretKnown = false
     private val ic: InputConnection = mock {
         on { getTextBeforeCursor(any(), any()) } doAnswer { val n = it.getArgument<Int>(0); editor.substring(maxOf(0, editor.length - n)) }
+        on { getExtractedText(anyOrNull(), any()) } doAnswer { if (!caretKnown) null else android.view.inputmethod.ExtractedText().apply {
+            startOffset = 0; selectionStart = editor.length; selectionEnd = editor.length } }
         on { commitText(anyOrNull(), any()) } doAnswer { editor.append(it.getArgument<CharSequence>(0)); true }
         on { deleteSurroundingText(any(), any()) } doAnswer { val n = it.getArgument<Int>(0); editor.setLength(maxOf(0, editor.length - n)); true }
     }
@@ -46,6 +49,7 @@ class StreamingVoiceTextRereadTest {
     /** 听写中点了发送，框空了，定稿才到：不在空框里单独冒出一个「。」；接着说的话照常上屏。 */
     @Test fun `a final mark does not land alone in the emptied box`() {
         val text = StreamingVoiceText()
+        caretKnown = true
         text.update(ic, "你好")
         editor.setLength(0) // the app sent the message
         text.update(ic, "你好。")

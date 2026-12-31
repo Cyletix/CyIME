@@ -192,22 +192,27 @@ internal class NumberMemory(entries: Map<String, Entry> = emptyMap()) {
  */
 internal class NumberRunTracker {
     private var run: String? = null
+    /** [run] 前面隔着空格是一小段数字（见 [spacedAfterDigits]）。 */
+    private var runSpaced = false
 
     /**
      * 刚上屏一个数字，[before] 是光标前的文字（null：这里不该记，比如密码框、算式里、邮箱 @ 后面）。
      * 返回上一串已经打完、该记下的号码，没有返回 null。
      */
     fun onDigit(before: String?): String? {
-        // 6222 0212 …：带空格写的长号码（银行卡）每段都不够 16 位，分开记等于把它记下来了；前一段也不记。
-        if (before != null && spacedAfterDigits(before)) { run = null; return null }
         val current = before?.let(::learnableRun)
         val previous = run
         if (previous != null && current != null && current.length > previous.length && current.startsWith(previous)) {
             run = current
             return null
         }
+        // 6222 0212 …：带空格写的长号码（银行卡）每段都不够 16 位，分开记等于把它记下来了。
+        // 四位以内的一段，前面或后面隔着空格还是数字，就不记；「5栋302 13812345678」的号码照记。
+        val spaced = before != null && spacedAfterDigits(before)
+        val piece = previous != null && previous.length <= 4 && (runSpaced || spaced)
         run = current
-        return previous?.takeIf(NumberMemory::learnable)
+        runSpaced = spaced
+        return previous?.takeIf { !piece && NumberMemory.learnable(it) }
     }
 
     /** 选了候选、到了算式里或无痕：这一串不记。 */
@@ -231,6 +236,7 @@ internal class NumberRunTracker {
         // 光标前停在横杠后面（090-1234- 时删字）也是在改这串。
         val atCursor = runAt(before.trimEnd('-', '－'))
         if (atCursor != null && previous.startsWith(atCursor)) return null
+        if (runSpaced && previous.length <= 4) return null
         return previous.takeIf(NumberMemory::learnable)
     }
 
