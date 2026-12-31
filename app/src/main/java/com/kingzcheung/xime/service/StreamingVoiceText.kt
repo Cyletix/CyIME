@@ -106,7 +106,8 @@ internal class StreamingVoiceText(
 
     private fun userModifiedTail(ic: InputConnection, cursor: Int?, nowMs: Long): Boolean {
         val askLen = minOf(visibleTail.length, MAX_VERIFY_CHARS)
-        val before = ic.getTextBeforeCursor(askLen, 0)?.toString()
+        // 接下来要按长度删：限字数的框写满以后，后面的字没进框也不报错，照记着的核对会以为都在，删掉前面的真字。
+        val before = ic.textBeforeToReplace(askLen)
         if (before != null) {
             // 完整匹配，或宿主对 getTextBeforeCursor 做了长度截断但返回的尾部完全吻合：文字仍在光标前未被用户改动。
             if (before == visibleTail.takeLast(askLen) ||
