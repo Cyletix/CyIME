@@ -61,6 +61,20 @@ internal fun zhuyinKeyIsCode(key: String, ascii: Boolean, profile: com.kingzcheu
     !ascii && profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN && ZhuyinKeys.code(key) != null
 
 /**
+ * 键盘自己的框（翻译栏、剪贴板搜索、表情搜索）里，这个键照平常打字那条路走：注音键、注音里跟在音节后面的空格（第一声）、
+ * 韩文字母。框里原来只把 a–z 交给引擎，别的一个字符的键原样写进去：注音打出 ㄋㄧˇ、韩文打出 ㅎㅏㄴ，拼不成字，
+ * 翻译栏里翻出来的还是注音符号（#1175）。实体键盘打注音，字母和数字、符号都是注音键，要按先后走同一条路。
+ */
+internal fun ownFieldKeyTypes(key: String, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile, hardware: Boolean): Boolean {
+    if (ascii) return false
+    if (profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN)
+        return key == "space" || ZhuyinKeys.code(key) != null ||
+            hardware && (key.length == 1 && key[0] in 'a'..'z' || ZhuyinKeys.isHardwareSymbolCode(key))
+    return profile.language == com.kingzcheung.xime.settings.InputLanguage.KOREAN &&
+        key.singleOrNull()?.let { HangulComposer.isJamo(it) } == true
+}
+
+/**
  * 笔画方案的通配键 *（笔画键盘第二排末尾那个键，实体键盘 Shift+8）：笔画方案的字母表里有它，每个 * 代替一笔，
  * 由 lua/cyime_stroke_wildcard.lua 出字（一* → 二 十 七 丁 厂……）。* 在 Unicode 里算标点，以前被 [isLiteralPunctuation]
  * 当成标点直接上屏：打着笔画时先上屏首选再接一个 *，引擎从来收不到（11-22 他：笔画的通配键一直是坏的）。

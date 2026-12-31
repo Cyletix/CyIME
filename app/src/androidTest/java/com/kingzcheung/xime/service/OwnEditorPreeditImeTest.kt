@@ -139,6 +139,63 @@ class OwnEditorPreeditImeTest {
         SystemClock.sleep(400)
     }
 
+    /**
+     * 搜剪贴板的框和翻译栏是同一个框、同一条按键路：在里面打注音、韩文、五笔，出来的字要和在应用里打同样的键一样。
+     * 以前写进去的是注音符号（翻译栏翻出来还是注音，#1175）、散的韩文字母，五笔第五码顶上屏的字丢了。
+     */
+    @Test fun theSameKeysGiveTheSameTextInTheKeyboardsOwnField() {
+        val typed = listOf(
+            Triple("cyime_zhuyin", listOf("ㄋ", "ㄧ", "ˇ", "ㄏ", "ㄠ", "ˇ", "space", "ㄊ", "ㄚ", "space", "space"), 3),
+            Triple("korean", listOf("ㅎ", "ㅏ", "ㄴ", "delete", "ㄱ"), 1),
+            Triple("wubi86", listOf("w", "q", "v", "b", "w", "q", "v", "b", "w", "space"), 4),
+        )
+        // 韩语要先在语言里打开，方案才会编出来。
+        val prefs = SettingsPreferences.getPrefsPublic(instrumentation.targetContext)
+        val languageKey = com.kingzcheung.xime.settings.LanguagePreferences.KEY
+        val languages = prefs.getStringSet(languageKey, null)?.toSet()
+        prefs.edit().putStringSet(languageKey, languages.orEmpty() + listOf(
+            com.kingzcheung.xime.settings.InputLanguage.CHINESE.id, com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id,
+            com.kingzcheung.xime.settings.InputLanguage.KOREAN.id)).commit()
+        val wrong = mutableListOf<String>()
+        try {
+            withKeyboard(typed.map { it.first }) {
+                for ((schema, keys, least) in typed) {
+                    switchTo(schema)
+                    val inApp = typeInto(editor, keys)
+                    onMain { service.openClipboardSearch() }
+                    waitFor("搜索框开出来", 5_000) { ToolPanelEditTextHolder.editText?.isAttachedToWindow == true }
+                    SystemClock.sleep(800)
+                    val before = editor.text.toString()
+                    val own = typeInto(ToolPanelEditTextHolder.editText!!, keys)
+                    Log.i(TAG, "RESULT $schema ${keys.joinToString("")} 应用里=$inApp 自己的框=$own")
+                    if (inApp.trimEnd().length < least || own.trimEnd() != inApp.trimEnd()) wrong += "$schema 应用里=$inApp 自己的框=$own"
+                    assertEquals("后面应用里的字不动", before, editor.text.toString())
+                    onMain { service.closeClipboardSearch(openBoard = false) }
+                    SystemClock.sleep(600)
+                }
+            }
+        } finally {
+            prefs.edit().apply { if (languages == null) remove(languageKey) else putStringSet(languageKey, languages) }.commit()
+        }
+        assertTrue("和应用里打的不一样：$wrong", wrong.isEmpty())
+    }
+
+    /** 清空 [field]，照顺序按 [keys]，读出框里的字，再把没打完的清掉。 */
+    private fun typeInto(field: EditText, keys: List<String>): String {
+        onMain { field.setText("") }
+        SystemClock.sleep(300)
+        for (key in keys) {
+            onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }
+            waitFor("$key 处理完", 10_000) { !service.inputCommands.hasPendingCommands }
+            SystemClock.sleep(250)
+        }
+        SystemClock.sleep(600)
+        var text = ""
+        onMain { text = field.text.toString() }
+        clear()
+        return text
+    }
+
     private fun onScreen(label: String): Rect? = instrumentation.uiAutomation.windows.firstNotNullOfOrNull { window ->
         window.root?.let { find(it, label) }?.let { node -> Rect().also(node::getBoundsInScreen) } }
 

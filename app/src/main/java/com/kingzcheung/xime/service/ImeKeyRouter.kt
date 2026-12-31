@@ -1840,6 +1840,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (service.uiState.value.toolPanelInputFocused) {
             val candState = service.candidateState.value
             val hasComposing = candState.isComposing || candState.inputText.isNotEmpty()
+            // 注音键、韩文字母往下走平常打字那条路，拼成的字经 commitText 进这个框（ownFieldKeyTypes）。
+            val typed = ownFieldKeyTypes(key, service.uiState.value.isAsciiMode, service.uiState.value.inputProfile,
+                hardware = hardwareEvent != null)
+            // 韩文正拼着的音节到此为止：后面直接写进框里的字、清空的框，都不能再接着拼（退格除外，见下）。
+            if (!typed && key != "delete" && hangul.isActive) finishHangulComposition()
             when (key) {
                 "enter" -> {
                     if (hasComposing) {
@@ -1853,6 +1858,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 com.kingzcheung.xime.clipboard.ClipboardSearch.composingInitials(shown,
                                     com.kingzcheung.xime.clipboard.AndroidPinyinInitials::initialOf),
                             )
+                        // 注音：上屏转好的字，和在应用里按回车一样，不把注音符号写进去。
+                        else if (ZhuyinKeys.enterSelectsCandidate(zhuyinHardwareActive(), hasComposing, candState.candidates.size))
+                            candState.candidates.getOrElse(candState.spaceCandidateIndex(profile)) { candState.candidates.first() }
                         else rawCompositionCommitText(candState.inputText, shown,
                             isT9Schema(service.uiState.value.currentSchemaId), usesMergedLetterKeys(profile.layout))
                         service.mainHandler.post {
@@ -1886,13 +1894,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     if (hasComposing) {
                         // 组合态：退格走 Rime，更新候选栏。删空时清掉组合后再读结果，旧结果过期会被丢掉，最后一个字母删不掉（11-03）。
                         sendTransformedResult(service.rimeEngine.tryDeleteCompositionAndGetResult())
+                    } else if (hangul.isActive) {
+                        // 韩文：先拆正拼着的音节（한 → 하），和在应用里一样。
+                        postRimeJob("delete") { if (!deleteHangulLetter()) withEditor { deleteInToolPanelField() } }
                     } else {
                         deleteInToolPanelField()
                     }
                     return
                 }
                 "space" -> {
-                    if (hardwareEvent == null) {
+                    if (hardwareEvent == null && !typed) {
                         if (hasComposing && candState.candidates.isNotEmpty()) {
                             val snapshot = spaceSnapshot ?: candState
                             val index = snapshot.spaceCandidateIndex(service.uiState.value.inputProfile)
@@ -1911,9 +1922,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     // The clipboard search field is one line: a hardware Tab (or other control
                     // character) has nothing to insert there.
                     if (key.length == 1 && key[0].isISOControl() && service.uiState.value.clipboardSearchVisible) return
-                    if (key.length == 1) {
+                    if (key.length == 1 && !typed) {
                         val isLetter = key.matches(Regex("[a-zA-Z]"))
                         val isChineseMode = !service.uiState.value.isAsciiMode
+                        // 方案字母表里的符号（声笔的 ; '、笔画的 *）也是编码键，见 [schemeCodeKey]；引擎不收的照旧写进框里。
+                        val schemeCode = if (isLetter) null else schemeCodeKey(key)
+                        if (schemeCode != null) {
+                            val result = service.rimeEngine.processKeyAndGetResult(schemeCode[0].code, 0, ownField = true)
+                            if (result.processed) {
+                                if (result.committedText.isNotEmpty()) service.commitText(result.committedText)
+                                sendTransformedResult(result)
+                                return
+                            }
+                        }
                         // 微软双拼的分号：打字中和字母一样进 Rime（ing），没在打字时照旧按标点上屏。
                         val semicolonCode = key == ";" && semicolonIsCode()
                         if (semicolonCode && !hasComposing && hardwareEvent == null) {
@@ -1925,6 +1946,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             val keyCode = if (mergedKey) service.rimeEngine.mergedLetterKeyCode(key[0]) else key.lowercase()[0].code
                             val result = service.rimeEngine.processKeyAndGetResult(keyCode, 0, ownField = true)
                             if (result.processed) {
+                                // 引擎自己上屏的字（五笔四码唯一、第五码顶上屏，仓颉、速成）：以前没写进框里，字就没了。
+                                if (result.committedText.isNotEmpty()) service.commitText(result.committedText)
                                 sendTransformedResult(result)
                             }
                             return
