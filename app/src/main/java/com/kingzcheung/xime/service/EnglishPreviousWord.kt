@@ -13,18 +13,11 @@ internal object EnglishPreviousWord {
      * 前面是逗号、数字这类符号时为 null（只看词频）。
      */
     fun context(textBeforeCursor: String, pending: String): String? =
-        before(textBeforeCursor, pending) ?: SENTENCE_START.takeIf { startsSentence(textBeforeCursor, pending) }
+        before(textBeforeCursor, pending) ?: SENTENCE_START.takeIf {
+            textBeforeCursor.endsWith(pending) && com.kingzcheung.xime.glide.startsEnglishSentence(textBeforeCursor.dropLast(pending.length))
+        }
 
     private const val SENTENCE_START = com.kingzcheung.xime.association.TypoCorrection.SENTENCE_START
-
-    /** 输入框开头、新的一行，或句号、问号、感叹号加空格后面；词前面的引号、左括号不算。example.com 这样紧贴着点的不是。 */
-    private fun startsSentence(textBeforeCursor: String, pending: String): Boolean {
-        if (!textBeforeCursor.endsWith(pending)) return false
-        val head = textBeforeCursor.dropLast(pending.length).trimEnd('"', '(', '“', '‘')
-        val end = head.trimEnd()
-        if (end.isEmpty() || '\n' in head.substring(end.length)) return true
-        return head.length > end.length && end.trimEnd('"', ')', '”', '’').lastOrNull()?.let { it in ".!?…。！？" } == true
-    }
 
     fun before(textBeforeCursor: String, pending: String): String? {
         if (!textBeforeCursor.endsWith(pending)) return null

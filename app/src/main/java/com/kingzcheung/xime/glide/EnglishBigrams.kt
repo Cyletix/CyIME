@@ -99,6 +99,17 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>, starts: 
     }
 }
 
+/**
+ * 在 [before] 后面打的词是不是一句话的第一个词：输入框开头、新的一行，或句号、问号、感叹号加空格后面；
+ * 词前面的引号、左括号不算。紧贴着点（example.com）、隔着逗号或数字的不是。
+ */
+internal fun startsEnglishSentence(before: String): Boolean {
+    val head = before.trimEnd('"', '(', '“', '‘')
+    val end = head.trimEnd()
+    if (end.isEmpty() || '\n' in head.substring(end.length)) return true
+    return head.length > end.length && end.trimEnd('"', ')', '”', '’').lastOrNull()?.let { it in ".!?…。！？" } == true
+}
+
 /** 一种划法：[previous] 为空表示前面没有可改的滑行词。 */
 data class GlideChoice(val previous: String?, val word: String, val cost: Float)
 

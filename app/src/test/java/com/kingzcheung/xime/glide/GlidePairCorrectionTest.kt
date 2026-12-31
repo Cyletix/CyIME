@@ -94,8 +94,9 @@ class GlidePairCorrectionTest {
     @Test fun contextWordAndShiftFollowTheRules() {
         assertEquals("dont", glideContextWord("I don't "))
         assertEquals("hello", glideContextWord("say \"hello"))
-        assertNull(glideContextWord("Done. "))
-        assertNull(glideContextWord(""))
+        // 一句话的第一个词按句首表选，逗号、数字后面没有上下文。
+        for (start in listOf("Done. ", "", "Hi\n")) assertEquals(EnglishBigrams.SENTENCE_START, glideContextWord(start))
+        for (none in listOf("well, ", "42 ", "example.")) assertNull(glideContextWord(none))
         val plan = planGlideCommit(glide("dont", Random(2)), { it.replaceFirstChar(Char::uppercaseChar) }, null, "i", lm, contractions)
         assertEquals("Don't", plan.word)
         val were = planGlideCommit(glide("were", Random(3)), { it }, null, "you", lm, contractions)
