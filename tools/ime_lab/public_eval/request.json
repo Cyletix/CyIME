@@ -1,6 +1,6 @@
 {
  "cases": "message-cases.tsv",
- "half": "tune",
+ "half": "final",
  "every": 1,
  "shards": 8,
  "list": 10,
@@ -8,15 +8,14 @@
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "w1m0.5",
+   "tag": "w1",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "1",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0.5"
+    "CYIME_MESSAGE_WEIGHT": "1"
    },
    "java": {
     "context.previous": "true",
@@ -24,15 +23,14 @@
    }
   },
   {
-   "tag": "w1m0",
+   "tag": "w2",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "1",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0"
+    "CYIME_MESSAGE_WEIGHT": "2"
    },
    "java": {
     "context.previous": "true",
@@ -40,79 +38,62 @@
    }
   },
   {
-   "tag": "w1.5m0.5",
+   "tag": "far1",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "1.5",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0.5"
+    "CYIME_MESSAGE_WEIGHT": "1"
    },
    "java": {
     "context.previous": "true",
-    "context.pick": "0"
+    "context.pick": "0",
+    "context.shuffle": "true"
    }
   },
   {
-   "tag": "w2m0.5",
+   "tag": "far2",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "2",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0.5"
+    "CYIME_MESSAGE_WEIGHT": "2"
    },
    "java": {
     "context.previous": "true",
-    "context.pick": "0"
+    "context.pick": "0",
+    "context.shuffle": "true"
    }
   },
   {
-   "tag": "w2m1",
+   "tag": "far1.5",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "2",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "1"
+    "CYIME_MESSAGE_WEIGHT": "1.5"
    },
    "java": {
     "context.previous": "true",
-    "context.pick": "0"
+    "context.pick": "0",
+    "context.shuffle": "true"
    }
   },
   {
-   "tag": "w2m0",
+   "tag": "w1.5",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_MESSAGE_WEIGHT": "2",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0"
-   },
-   "java": {
-    "context.previous": "true",
-    "context.pick": "0"
-   }
-  },
-  {
-   "tag": "w2.5m0.5",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_MESSAGE_WEIGHT": "2.5",
-    "CYIME_WORD_AFTER_MESSAGE_MARGIN": "0.5"
+    "CYIME_MESSAGE_WEIGHT": "1.5"
    },
    "java": {
     "context.previous": "true",
