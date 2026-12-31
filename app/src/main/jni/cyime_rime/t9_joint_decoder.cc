@@ -2027,7 +2027,19 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // have without corrections. Sharing the beam, corrected lines took the places of typed ones that the later
   // ranking would have chosen (我发不了呢 came out 我打不了呢, 自带的 这次的: other readings of the same keys).
   // For `slip_sentences` they get more places: there they are what is asked for, several slips to a sentence.
-  const size_t kCorrectedLines = slip_sentences ? 16 : 6;
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const auto slip_knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
+#else
+  static const auto slip_knob = [](const char*, double usual) { return usual; };
+#endif
+  static const size_t kSlipLines = static_cast<size_t>(slip_knob("CYIME_SLIP_LINES", 16)),
+                      kSlipHanded = static_cast<size_t>(slip_knob("CYIME_SLIP_HANDED", 12)),
+                      kSlipTried = static_cast<size_t>(slip_knob("CYIME_SLIP_TRIED", 24)),
+                      kSlipKept = static_cast<size_t>(slip_knob("CYIME_SLIP_KEPT", 8));
+  static const bool kSlipByTap = slip_knob("CYIME_SLIP_BY_TAP", 0) != 0;
+  static const int kSearchedWordsPerSpan = static_cast<int>(slip_knob("CYIME_SLIP_WORDS", 8)),
+                   kSlipWordsAlone = static_cast<int>(slip_knob("CYIME_SLIP_WORDS_ALONE", 4));
+  const size_t kCorrectedLines = slip_sentences ? kSlipLines : 6;
   // Corrected words a line is extended with at each span, the first by dictionary order: every corrected word was
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
@@ -2049,7 +2061,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     return slip_sentences ? cost + unpaid(slips, cost) : slips * slip_charge(0) + (slip_charge(cost) - slip_charge(0));
   };
   // The search through every tap (wide_slips) tries more corrected words at each span, and hands on more sentences.
-  constexpr int kSearchedWordsPerSpan = 8;
   constexpr size_t kSearchedSlips = 8;
   constexpr size_t kHalfwayLines = 4;
   // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
@@ -2194,9 +2205,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
         // 2: a corrected word past kCorrectedWordsPerSpan, not tried.
         int kept = 0;
+        const int most = slips ? kSearchedWordsPerSpan : slip_sentences ? kSlipWordsAlone : kCorrectedWordsPerSpan;
+        if (kSlipByTap && slip_sentences) {
+          vector<std::pair<double, size_t>> order;
+          for (size_t i = 0; i < corrected.size(); ++i)
+            if (corrected[i] && !edits.count(end.second[i].get()))
+              order.emplace_back(o.t9_touch_joint_weight_ * corrected_cost[i] - T9DictionaryWeight(*end.second[i]), i);
+          std::stable_sort(order.begin(), order.end());
+          for (size_t j = most; j < order.size(); ++j) corrected[order[j].second] = 2;
+        } else
         for (size_t i = 0; i < corrected.size(); ++i)
-          if (corrected[i] && !edits.count(end.second[i].get()) &&
-              ++kept > (slips ? kSearchedWordsPerSpan : kCorrectedWordsPerSpan)) corrected[i] = 2;
+          if (corrected[i] && !edits.count(end.second[i].get()) && ++kept > most) corrected[i] = 2;
       }
       size_t used = 0, used_corrected = 0;
       for (const auto& standing : found->second) {
@@ -2726,7 +2745,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!has_time()) { slips_partial = true; return; }
       const SearchWidth usual = width;
       const auto typed_detour = detour;
-      width = {10, 16, 10, 24, 8};
+      width = {10, 16, 10, kSlipTried, kSlipKept};
       find_detours(graph, true);
       map<size_t, vector<an<T9Line>>> read;
       read[0].push_back(states.at(0).front());
@@ -3146,7 +3165,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // ones the search by both models found: they are the likeliest to lead.
     for (const bool found : {true, false}) for (const auto& ranked : final) {
       if (!ranked.second->corrected || ranked.second->searched != found) continue;
-      if (slip_sentences->size() >= 12) break;
+      if (slip_sentences->size() >= kSlipHanded) break;
       auto sentence = New<Sentence>(q.translator->language());
       vector<an<T9Line>> parts;
       for (auto cursor = ranked.second; cursor && cursor->entry; cursor = cursor->previous) parts.push_back(cursor);
