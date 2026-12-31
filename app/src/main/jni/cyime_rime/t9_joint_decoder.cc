@@ -580,10 +580,6 @@ const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorth
 constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16;
 #endif
 
-// A word typed by its initials costs less, the surer it is that the user means it by them (T9MeantMost). Nine keys: never less than
-// this, so that it is not better typed by them than in full where the same keys are syllables too.
-constexpr double kMeantLeast = 0.5;
-
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
 // led it, at the start of a text (T9DecodeJoint, t9/whole_word_alone_margin).
 double LongWordMargin() {
@@ -1904,12 +1900,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   if (shorthand && T9KeyCame()) return false;
   // Only the words people type by their initials, and what each costs.
-  // `owed` is what the caller takes from the sentence (T9Searched::paid): on letter keyboards what the user means by the initials is
-  // counted there, for the sentences made elsewhere too (T9RescoreSentences).
+  // Letter keyboards: a word costs less in the search, the surer it is that the user means it by these initials (T9MeantGain). `owed`,
+  // what the caller takes from the sentence (T9Searched::paid), is all of it: the gain is counted there, for the sentences made elsewhere
+  // too (T9RescoreSentences). Nine keys do not learn it: two keys mostly read as a syllable in full there, and the words
+  // meant are seldom listed (CyIME-Windows measured 19.1% -> 20.2%).
   struct ShorthandCost { double cost, owed; };
   std::unordered_map<const DictEntry*, ShorthandCost> shorthand_cost;
   if (shorthand) {
-    const cyime::LearnedContext* meant_by = q.translator->learned_context();
+    const cyime::LearnedContext* meant_by = nine_keys ? nullptr : q.translator->learned_context();
     if (meant_by && meant_by->empty()) meant_by = nullptr;
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
@@ -1923,15 +1921,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
-          const double meant = how == 2 && meant_by && entry->code.size() > 1
-              ? meant_by->TypedShare(input.substr(static_cast<size_t>(start.first), static_cast<size_t>(end.first - start.first)), entry->text) : 0.0;
+          const double meant = how == 2 && entry->code.size() > 1
+              ? T9MeantGain(meant_by, q, static_cast<size_t>(start.first), static_cast<size_t>(end.first), entry->text) : 0.0;
           if (how && initials >= kShorthandWords && !(meant > 0)) return true;
           if (how == 2 && entry->code.size() > 1) {
             // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
             const double cost = shorthand->word + (full ? shorthand->rival : 0.0);
-            const double less = cost - T9MeantMost() * meant;
-            const double now = !(meant > 0) ? cost : nine_keys ? std::min(cost, std::max(kMeantLeast, less)) : less;
-            shorthand_cost[entry.get()] = {now, nine_keys ? now : cost};
+            shorthand_cost[entry.get()] = {cost - meant, cost};
             ++initials; return false;
           }
           if (how >= 2 && static_cast<size_t>(end.first) == total) {

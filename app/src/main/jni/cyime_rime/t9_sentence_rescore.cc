@@ -652,14 +652,26 @@ static bool ListedName(const Sentence& sentence, size_t i) {
          lengths.size() == sentence.components().size() && lengths[i] >= 2 * word.code.size() && ListedNames();
 }
 
-double T9MeantMost() {
+double T9MeantGain(const cyime::LearnedContext* learned, const T9ScriptQuery& q, size_t from, size_t to, const string& word) {
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_MEANT=0 is as before 2027-01-01.
   static const double most = [] { const char* v = std::getenv("CYIME_MEANT"); return v && *v ? std::atof(v) : 8.0; }();
-  return most;
 #else
-  return 8.0;
+  constexpr double most = 8.0;
 #endif
+  constexpr double kMostInFull = 3.5;
+  if (!learned || to > q.input.size()) return 0;
+  while (to > from && q.input[to - 1] == '\'') --to;  // 分词键 after it
+  if (to < from + 2) return 0;
+  const double gain = most * learned->TypedShare(q.input.substr(from, to - from), word);
+  if (!(gain > kMostInFull)) return gain;
+  const auto row = q.syllables.edges.find(from);
+  if (row == q.syllables.edges.end()) return gain;
+  const auto syllable = row->second.find(to);
+  const bool in_full = syllable != row->second.end() &&
+      std::any_of(syllable->second.begin(), syllable->second.end(), [](const auto& spelling) {
+        return spelling.second.type == kNormalSpelling && !spelling.second.is_correction; });
+  return in_full ? kMostInFull : gain;
 }
 
 bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram, bool as_typed) {
@@ -1139,14 +1151,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (!learned_context || lengths.size() != parts.size() || sentence.start() < q.start) return parts;
       size_t at = sentence.start() - q.start;
       for (size_t i = 0; i < parts.size(); at += lengths[i++])
-        if (sentence.components()[i].code.size() > 1 && at + lengths[i] <= in.size())
-          parts[i] = T9MeantMost() * learned_context->TypedShare(in.substr(at, lengths[i]), sentence.components()[i].text);
+        if (sentence.components()[i].code.size() > 1)
+          parts[i] = T9MeantGain(learned_context, q, at, at + lengths[i], sentence.components()[i].text);
       return parts;
     };
     auto total = [&](const Sentence& sentence) {
       const auto meant = meant_bonus(sentence);
-      return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
-             learned_share * learned_bonus(sentence) + context_bonus(sentence) + std::accumulate(meant.begin(), meant.end(), 0.0);
+      return std::accumulate(meant.begin(), meant.end(), 0.0) +
+             score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
+             learned_share * learned_bonus(sentence) + context_bonus(sentence);
     };
     // A word learning speaks for by less than this is not given back (KeepUntaught): it would have stood there anyway.
     // A word only learning made is always given back: without it there is no such word to compare.

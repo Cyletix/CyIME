@@ -501,6 +501,7 @@ TEST(LearnedContext, RimeAndTheMenuReadIt) {
   const std::string rescore = ReadAll(jni + "/cyime_rime/t9_sentence_rescore.cc");
   ASSERT_FALSE(rescore.empty());
   EXPECT_NE(rescore.find("learned_share * learned_bonus(sentence) + context_bonus(sentence);"), std::string::npos);
+  EXPECT_NE(rescore.find("const auto meant = meant_bonus(sentence);"), std::string::npos);  // typed by its initials
   const std::string policy = ReadAll(jni + "/librime_jni/candidate_policy.cc");
   ASSERT_FALSE(policy.empty());
   EXPECT_NE(policy.find("cyime::LearnedContext::Leads(where, words, shares)"), std::string::npos);

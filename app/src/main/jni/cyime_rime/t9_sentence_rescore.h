@@ -201,8 +201,10 @@ struct T9KvRescoreOptions {
 
 bool T9InitialsOnly(const string& input);
 
-// What a word gains at most (ln) for being the one the user means by the initials it was typed by (LearnedContext::TypedShare).
-double T9MeantMost();
+// What a word gains (ln) for being the one the user means by the keys from `from` to `to` of `q.input`, its initials
+// (LearnedContext::TypedShare). Less than such a word costs where the keys are a syllable in full too (14 keys: QA is 我是 and 娃; 26
+// keys: an is 爱你 and 安): it is never better typed so than in full.
+double T9MeantGain(const cyime::LearnedContext* learned, const T9ScriptQuery& q, size_t from, size_t to, const string& word);
 
 // Whether `other` still has every learned word of `led` that the word model does not know (a name: 徐梓菡). The small
 // language model finds such a name unlikely wherever it stands and put a common one in its place: a sentence that
