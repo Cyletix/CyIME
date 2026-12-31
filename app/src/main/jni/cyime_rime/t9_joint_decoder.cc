@@ -561,7 +561,7 @@ thread_local int pieces_wanted = 0;
 thread_local bool making_pieces = false;
 thread_local bool before_last_key = false;  // T9BeforeLastKey
 // T9ShorthandSentences: words may be typed by their initials, at this cost each.
-struct Shorthand { double word, tail, rival; };
+struct Shorthand { double word, tail, rival, single; };
 thread_local const Shorthand* shorthand = nullptr;
 constexpr size_t kShorthandKeys = 5;
 // Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried. Half
@@ -575,9 +575,10 @@ size_t ShorthandMost(const char* name, size_t usual) {
   return v && *v ? static_cast<size_t>(std::max(1, std::atoi(v))) : usual;
 }
 const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorthandBeam = ShorthandMost("CYIME_SHORT_BEAM", 96),
-             kFullWords = ShorthandMost("CYIME_SHORT_FULL", 12), kShorthandWords = ShorthandMost("CYIME_SHORT_WORDS", 16);
+             kFullWords = ShorthandMost("CYIME_SHORT_FULL", 12), kShorthandWords = ShorthandMost("CYIME_SHORT_WORDS", 16),
+             kShorthandSingles = ShorthandMost("CYIME_SHORT_SINGLES", 12);
 #else
-constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16;
+constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16, kShorthandSingles = 12;
 #endif
 
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
@@ -856,7 +857,7 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
       const size_t source, pool, beam, whole, shown, more_keys;
       const double tail, margin;
       explicit Scope(T9ScriptOptions& options)
-          : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_},
+          : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_, o.t9_shorthand_single_},
             source(o.t9_source_budget_), pool(o.t9_pool_budget_), beam(o.t9_dictionary_beam_),
             whole(o.t9_whole_input_phrases_), shown(o.t9_display_sentences_),
             more_keys(o.t9_more_sentences_min_keys_), tail(o.t9_tail_completion_weight_),
@@ -1910,10 +1911,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (auto& start : graph)
       for (auto& end : start.second) {
         auto& list = end.second;
-        size_t full = 0, initials = 0;
+        size_t full = 0, initials = 0, singles = 0;
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
+          // One character by its initial inside the sentence (我q上班, 保研名额j两个): the commonest of them.
+          if (how == 2 && entry->code.size() == 1 && static_cast<size_t>(end.first) < total) {
+            if (shorthand->single < 0 || singles >= kShorthandSingles) return true;
+            shorthand_cost[entry.get()] = shorthand->single + (full ? shorthand->rival : 0.0); ++singles; return false;
+          }
           if (how && initials >= kShorthandWords) return true;
           if (how == 2 && entry->code.size() > 1) {
             // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
