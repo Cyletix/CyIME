@@ -1,70 +1,58 @@
 {
- "cases": "dialog-cases.tsv",
+ "cases": "middle-cases.tsv",
  "half": "tune",
- "every": 3,
+ "every": 4,
  "shards": 4,
  "list": 6,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "s0.5",
+   "tag": "s1",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_SHARE": "0.5"
+    "CYIME_AFTER_SHARE": "1"
    },
-   "java": {
-    "context.previous": "true",
-    "context.pick": "0"
-   }
+   "java": {}
   },
   {
-   "tag": "s0.35",
+   "tag": "s1.5",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_SHARE": "0.35"
+    "CYIME_AFTER_SHARE": "1.5"
    },
-   "java": {
-    "context.previous": "true",
-    "context.pick": "0"
-   }
+   "java": {}
   },
   {
-   "tag": "s0.7",
+   "tag": "s2",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_SHARE": "0.7"
+    "CYIME_AFTER_SHARE": "2"
    },
-   "java": {
-    "context.previous": "true",
-    "context.pick": "0"
-   }
+   "java": {}
   },
   {
-   "tag": "s0.85",
+   "tag": "s3",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_SHARE": "0.85"
+    "CYIME_AFTER_SHARE": "3"
    },
-   "java": {
-    "context.previous": "true",
-    "context.pick": "0"
-   }
+   "java": {}
   }
  ]
 }
