@@ -159,7 +159,7 @@ private fun InputConnection.sendLeftKeys(back: Int) {
 /** 光标夹在一对空符号中间时两边一起删掉；不是这种情况返回 false，由调用方照常退格。 */
 internal fun InputConnection.deleteEmptyPairAroundCursor(): Boolean {
     if (!getSelectedText(0).isNullOrEmpty()) return false
-    val before = runCatching { getTextBeforeCursor(1, 0) }.getOrNull()
+    val before = textBeforeToReplace(1)
     val after = runCatching { getTextAfterCursor(1, 0) }.getOrNull()
     if (!PairedSymbols.isEmptyPairAround(before, after)) return false
     return deleteSurroundingText(1, 1)

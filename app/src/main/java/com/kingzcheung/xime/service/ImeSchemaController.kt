@@ -418,7 +418,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                             val own = service.uiState.value.inputTarget
                             val before = if (own.isInternal) own.editText()?.let { box ->
                                 box.text?.getOrNull(box.selectionStart - 1)
-                            } else runCatching { original.getTextBeforeCursor(1, 0) }.getOrNull()?.firstOrNull()
+                            } else original.textBeforeToReplace(1)?.firstOrNull()
                             val last = before ?: return@withContext
                             val next = com.kingzcheung.xime.rime.JapaneseDirectKana.cycleKanaModifier(last) ?: return@withContext
                             if (own.isInternal) {

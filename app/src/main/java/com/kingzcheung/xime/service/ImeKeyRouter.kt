@@ -528,7 +528,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (phrases.isEmpty() && numbers == null && !hasQuickPhrases) return
         val finished = withEditor { showDigitPhrases(phrases, numbers) }
         // 上一串打完了的数字：记一次（文件在后台写）。
-        finished?.let { NumberHistory.record(service, it) }
+        finished.forEach { NumberHistory.record(service, it) }
     }
 
     /**
@@ -560,11 +560,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val before = runCatching {
             service.currentInputConnection?.getTextBeforeCursor(DigitPhrases.CONTEXT_LENGTH, 0)?.toString()
         }.getOrNull()
-        val finished = numberRun.onDelete(before) ?: return
+        val finished = numberRun.onDelete(before)
+        if (finished.isEmpty()) return
         // 跟着数字时已经读过记下的号码（loaded 不为 null），这里不碰文件；文件在后台写。
         if (!NumberHistory.isEnabled(service) || NumberHistory.loaded() == null ||
             com.kingzcheung.xime.settings.IncognitoState.active) return
-        NumberHistory.record(service, finished)
+        finished.forEach { NumberHistory.record(service, it) }
     }
 
     /** 打数字给的那一组：独立常用语（含前 3 位自动联想与快捷码）→「我的短语」→ 记下的常用数字。 */
@@ -610,16 +611,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return before.takeIf { EmailSuffixes.typedDomain(it) == null }
     }
 
-    /** 返回上一串已经打完、该记下的常用数字（没开「联想常用数字」或没有时为 null）。 */
-    private fun showDigitPhrases(phrases: List<com.kingzcheung.xime.settings.DictEntry>, numbers: NumberMemory?): String? {
+    /** 返回已经打完、该记下的常用数字（没开「联想常用数字」或没有时为空）。 */
+    private fun showDigitPhrases(phrases: List<com.kingzcheung.xime.settings.DictEntry>, numbers: NumberMemory?): List<String> {
         // 数字键盘打到横杠后计算器会把 090-1 当成减法：这时候选栏给计算结果，但带横杠的号码照样跟着，打完按号码记。
         val calculating = service.calculatorEngine.isActive()
         val before = digitPhraseContext(inCalculation = numbers != null)
         // 算式里的数字（不是带横杠的号码）、无痕时打的数字不记；这一串也丢掉，不接着算。
         val finished = when {
-            numbers == null -> null
+            numbers == null -> emptyList()
             com.kingzcheung.xime.settings.IncognitoState.active ||
-                calculating && NumberRunTracker.hyphenRun(before) == null -> { numberRun.reset(); null }
+                calculating && NumberRunTracker.hyphenRun(before) == null -> { numberRun.reset(); emptyList() }
             else -> numberRun.onDigit(before)
         }
         val shown = if (calculating) null else digitWordsFor(before, phrases, numbers)
@@ -2323,10 +2324,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             // 校验光标前文本一致才删除并记录撤回，否则只清状态不动已上屏文本。
                             val removed = withEditor {
                                 val ic = service.editorConnection() ?: return@withEditor false
-                                val before = runCatching {
-                                    ic.getTextBeforeCursor(pendingEnglish.length, 0)?.toString()
-                                }.getOrNull()
-                                before == pendingEnglish && ic.deleteSurroundingText(pendingEnglish.length, 0)
+                                // 限字数的框里没进框的字母不能算，见 textBeforeToReplace。
+                                ic.textBeforeToReplace(pendingEnglish.length) == pendingEnglish && ic.deleteSurroundingText(pendingEnglish.length, 0)
                             }
                             if (removed) service.lastClearedText = pendingEnglish
                         } else {

@@ -1276,6 +1276,20 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     /**
+     * 重选当前方案（新存的短语才读得到），方案自己的开关原样留着：librime 重选时按方案写的 reset 复位，
+     * 以前存一条带编码的常用语，导入的粤拼就从简体跳回繁体，按钮还写着简。引擎线程上调用。
+     */
+    internal fun reloadSchemaKeepingSwitches(): Boolean {
+        val engine = service.rimeEngine
+        val options = SchemaManager.getSchemaSwitches(service, engine.getCurrentSchema())
+            .flatMap { if (it.name.isNotEmpty()) listOf(it.name) else it.options }
+        val before = options.map { it to engine.getOption(it) }
+        if (!engine.reloadQueuedSchema()) return false
+        for ((option, value) in before) if (engine.getOption(option) != value) engine.setOption(option, value)
+        return true
+    }
+
+    /**
      * 换到自己有简繁开关的方案（粤拼、简入繁出五笔）时，把用户上次选的简繁写回：librime 换方案会按方案写的 reset 复位，
      * 以前切走再切回变回默认的字，到下次换输入框才又变回来。没选过的不动。
      */

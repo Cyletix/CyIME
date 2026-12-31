@@ -616,8 +616,7 @@ internal object StylusGestureFrameworkBridge {
 
     fun applyWordSpaceBalanceIfNeeded(connection: InputConnection, insertedText: String) {
         if (insertedText.isEmpty()) return
-        val before = runCatching { connection.getTextBeforeCursor(insertedText.length + 1, 0)?.toString() }.getOrNull()
-            ?: return
+        val before = connection.textBeforeToReplace(insertedText.length + 1) ?: return
         if (!before.endsWith(insertedText)) return
         val charBefore = before.dropLast(insertedText.length).lastOrNull()
         val charAfter = runCatching { connection.getTextAfterCursor(1, 0)?.firstOrNull() }.getOrNull()
