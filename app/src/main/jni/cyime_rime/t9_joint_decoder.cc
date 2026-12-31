@@ -1900,8 +1900,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   if (shorthand && T9KeyCame()) return false;
   // Only the words people type by their initials, and what each costs.
-  std::unordered_map<const DictEntry*, double> shorthand_cost;
+  // Letter keyboards: a word costs less in the search, the surer it is that the user means it by these initials (T9MeantGain). `owed`,
+  // what the caller takes from the sentence (T9Searched::paid), is all of it: the gain is counted there, for the sentences made elsewhere
+  // too (T9RescoreSentences). Nine keys do not learn it: two keys mostly read as a syllable in full there, and the words
+  // meant are seldom listed (CyIME-Windows measured 19.1% -> 20.2%).
+  struct ShorthandCost { double cost, owed; };
+  std::unordered_map<const DictEntry*, ShorthandCost> shorthand_cost;
   if (shorthand) {
+    const cyime::LearnedContext* meant_by = nine_keys ? nullptr : q.translator->learned_context();
+    if (meant_by && meant_by->empty()) meant_by = nullptr;
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
     const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
@@ -1914,13 +1921,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
-          if (how && initials >= kShorthandWords) return true;
+          const double meant = how == 2 && entry->code.size() > 1
+              ? T9MeantGain(meant_by, q, static_cast<size_t>(start.first), static_cast<size_t>(end.first), entry->text) : 0.0;
+          if (how && initials >= kShorthandWords && !(meant > 0)) return true;
           if (how == 2 && entry->code.size() > 1) {
             // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
-            shorthand_cost[entry.get()] = shorthand->word + (full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->word + (full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost - meant, cost};
+            ++initials; return false;
           }
           if (how >= 2 && static_cast<size_t>(end.first) == total) {
-            shorthand_cost[entry.get()] = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost, cost}; ++initials; return false;
           }
           return true;
         }), list.end());
@@ -2411,7 +2423,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           double paid = previous->paid;
           if (!shorthand_cost.empty()) {
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) { score -= cost->second; paid += cost->second; by_initials = true; }
+            if (cost != shorthand_cost.end()) { score -= cost->second.cost; paid += cost->second.owed; by_initials = true; }
           }
           const bool line_corrected = previous->corrected || entry_corrected;
           if (!domain.empty() && !tail && !line_corrected && previous->entry &&
@@ -2706,7 +2718,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               slip = slip_sentences ? -cost - unpaid(1, cost) : -slip_charge(cost);
             }
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) slip -= cost->second;
+            if (cost != shorthand_cost.end()) slip -= cost->second.cost;
             best = std::max(best, slip + word_alone(entry, from, to));
           }
           if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
