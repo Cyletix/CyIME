@@ -358,49 +358,68 @@ class ClipboardImages internal constructor(
     private fun cachedFile(image: ClipboardImage): File? =
         Uri.parse(image.uri).lastPathSegment?.let { File(directory, it) }
 
-    /** Saves a verified synced image received from a paired device or encrypted WebDAV relay without triggering local-copy echo. */
-    suspend fun saveReceivedImage(
+    /** Prepare a URI under the history lock. Only a confirmed system write may publish or evict images. */
+    internal suspend fun saveReceivedImage(
         bytes: ByteArray,
         mimeType: String,
         expectedHash: String,
-        timestamp: Long = now(),
-    ): ClipboardImage? = withContext(Dispatchers.IO) {
-        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return@withContext null
-        if (mimeType != "image/png" && mimeType != "image/jpeg" && mimeType != "image/webp") return@withContext null
+        timestamp: Long,
+        write: (ClipboardImage) -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return@withContext false
+        val extension = when (mimeType) {
+            "image/png" -> "png"
+            "image/jpeg" -> "jpg"
+            "image/webp" -> "webp"
+            else -> return@withContext false
+        }
         val actualHash = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
-        if (actualHash != expectedHash) return@withContext null
+        if (actualHash != expectedHash) return@withContext false
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth !in 1..16384 || bounds.outHeight !in 1..16384) return@withContext null
+        if (bounds.outWidth !in 1..16384 || bounds.outHeight !in 1..16384) return@withContext false
 
         mutex.withLock {
-            directory.mkdirs()
-            findSameContent(actualHash, bytes.size.toLong())?.let { same ->
-                val reused = same.copy(timestamp = timestamp, sha256 = actualHash)
-                hidden = hidden - reused.uri
-                prefs.edit().putStringSet("hidden_images", hidden).apply()
-                history = retainHistory(listOf(reused) + history.filterNot { it.uri == same.uri })
-                save()
-                publish()
-                return@withLock reused
-            }
-            val extension = when (mimeType) { "image/jpeg" -> "jpg"; "image/webp" -> "webp"; else -> "png" }
-            val file = File(directory, "${UUID.randomUUID()}.$extension")
+            val same = findSameContent(actualHash, bytes.size.toLong())
+            var staged: File? = null
+            var accepted: ClipboardImage? = null
             try {
-                file.writeBytes(bytes)
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file).toString()
-                val cached = ClipboardImage(uri, mimeType, timestamp, label = "图片", source = "cyime-sync", sha256 = actualHash)
-                history = retainHistory(listOf(cached) + history)
-                reclaimUnreferenced()
-                evictOverBudget(keep = setOf(file.name))
-                save()
-                publish()
-                cached
-            } catch (e: Exception) {
-                file.delete()
-                null
+                val image = same?.copy(timestamp = timestamp, sha256 = actualHash) ?: run {
+                    directory.mkdirs()
+                    val file = File(directory, "${UUID.randomUUID()}.$extension")
+                    staged = file
+                    file.writeBytes(bytes)
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    ClipboardImage(uri.toString(), mimeType, timestamp, source = "cyime-sync", sha256 = actualHash)
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    if (write(image)) accepted = image
+                }
+                accepted != null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            } finally {
+                // Cancellation on the return from Main must never delete an already granted URI.
+                val image = accepted
+                if (image == null) staged?.delete() else recordReceivedImage(image, staged)
             }
         }
+    }
+
+    private fun recordReceivedImage(image: ClipboardImage, staged: File?) {
+        if (image.uri in hidden) {
+            hidden = hidden - image.uri
+            prefs.edit().putStringSet("hidden_images", hidden).apply()
+        }
+        history = retainHistory(listOf(image) + history.filterNot { it.uri == image.uri })
+        if (staged != null) {
+            reclaimUnreferenced()
+            evictOverBudget(keep = setOf(staged.name))
+        }
+        save()
+        publish()
     }
 
     /** A history copy with the same bytes. Old records without a hash are hashed only when the size matches. */

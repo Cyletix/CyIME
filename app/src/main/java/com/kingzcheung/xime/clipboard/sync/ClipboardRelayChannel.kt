@@ -280,7 +280,9 @@ object ClipboardRelayChannel {
                         }
                         val outcome = ClipboardClock.receiveChecked(item.hash, item.stamp) {
                             val mgr = clipboard ?: return@receiveChecked false
-                            mgr.receiveSyncedImage(entry.blobBytes, dataName, item.hash)
+                            mgr.receiveSyncedImage(entry.blobBytes, dataName, item.hash) {
+                                visible && sync === current && clipboard === mgr
+                            }
                         }
                         when (outcome) {
                             ClipboardClock.ReceiveOutcome.ACCEPTED -> receivedKind = "image"

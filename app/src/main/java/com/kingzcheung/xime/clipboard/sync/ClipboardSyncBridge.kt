@@ -125,13 +125,14 @@ class ClipboardSyncBridge(
         if (mesh) {
             // 收起键盘时也要能收到对方推来的内容。先开接收端口：后面网盘那一步出错也不能让局域网同步跟着停。
             DeviceHost.setReceiving(true)
-            (plugin as? WindowsSecureTransport)?.onImagePulled = { profile, bytes ->
-                // Image downloads and saves both suspend. Recheck privacy and the local copy at write time.
+            (plugin as? WindowsSecureTransport)?.beginImagePull = {
                 val before = port.read()
                 val generation = visibilityGeneration
-                if (!visible || before.sensitive) throw WindowsSecureTransport.SyncPaused()
-                clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash) {
-                    visible && visibilityGeneration == generation && port.isUnchanged(before)
+                WindowsSecureTransport.ImageReceiver(
+                    canWrite = { visible && visibilityGeneration == generation && port.isUnchanged(before) },
+                ) { profile, bytes, canWrite ->
+                    clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash,
+                        canWrite = canWrite)
                 }
             }
             clipboardManager.images.onLocalImageCaptured = localImage@{ image, bytes ->
@@ -234,7 +235,7 @@ class ClipboardSyncBridge(
         if (mesh && worker != null) {
             imagePushJob?.cancel(); imagePushJob = null
             clipboardManager.images.onLocalImageCaptured = null
-            (plugin as? WindowsSecureTransport)?.onImagePulled = null
+            (plugin as? WindowsSecureTransport)?.beginImagePull = null
             WindowsDevices.onCatchUp = null; DeviceHost.setReceiving(false); ClipboardRelayChannel.detach()
         }
         pollingWatch?.cancel()

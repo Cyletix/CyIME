@@ -592,7 +592,7 @@ object DeviceHost {
                                     existing,
                                     incoming.dataName ?: "clipboard.png",
                                     incoming.hash,
-                                )
+                                ) { device in _devices.value }
                             }
                         }
                         if (status != 200) return Response(status)
@@ -635,7 +635,11 @@ object DeviceHost {
                     if (pendingBlob?.hash == hash) pendingBlob = null
                 }
                 val status = receiveSyncedImageStatus(hash, reservation.stamp) {
-                    runBlocking { ClipboardManager.getInstance(context).receiveSyncedImage(body, reservation.dataName, hash) }
+                    runBlocking {
+                        ClipboardManager.getInstance(context).receiveSyncedImage(body, reservation.dataName, hash) {
+                            device in _devices.value
+                        }
+                    }
                 }
                 if (status != 200) return Response(status)
                 val profile = ClipboardProfile.fromImage(hash, reservation.size, reservation.dataName, "CyIME-Android")

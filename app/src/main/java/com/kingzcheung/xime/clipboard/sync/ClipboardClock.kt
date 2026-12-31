@@ -28,6 +28,12 @@ object ClipboardClock {
         return stamp
     }
 
+    /** A local copy during a pull wins even if the sender's wall clock runs ahead. */
+    @Synchronized internal fun watch(): () -> Boolean {
+        val before = current
+        return { synchronized(this) { current === before } }
+    }
+
     @Synchronized fun stampOf(hash: String): Long? = current?.takeIf { it.hash == hash }?.stamp
 
     @Synchronized fun isCurrent(hash: String): Boolean = current?.hash == hash

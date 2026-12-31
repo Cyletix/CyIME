@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import com.kingzcheung.xime.clipboard.db.ClipboardDatabase
 import com.kingzcheung.xime.clipboard.db.ClipboardEntry
 import com.kingzcheung.xime.clipboard.db.ClipboardImportRow
+import com.kingzcheung.xime.settings.IncognitoState
 import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1158,13 +1159,24 @@ class ClipboardManager private constructor(private val context: Context) {
             "clipboard.webp" -> "image/webp"
             else -> "image/png"
         }
-        val saved = images.saveReceivedImage(bytes, mime, expectedHash, timestamp) ?: return false
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            canWrite() && runCatching {
-                copyImageUriToSystemClipboard(saved)
-                androidClipboardManager.primaryClip?.getItemAt(0)?.uri?.toString() == saved.uri
-            }.getOrDefault(false)
+        return withContext(Dispatchers.Main.immediate) {
+            val before = writableClipboardStamp() ?: return@withContext false
+            if (!canWrite()) return@withContext false
+            images.saveReceivedImage(bytes, mime, expectedHash, timestamp) { image ->
+                if (writableClipboardStamp() != before || !canWrite()) return@saveReceivedImage false
+                copyImageUriToSystemClipboard(image)
+                androidClipboardManager.primaryClip?.getItemAt(0)?.uri?.toString() == image.uri
+            }
         }
+    }
+
+    /** Incoming pushes and relay downloads also need a final check, even without a visible keyboard. */
+    private fun writableClipboardStamp(): Long? {
+        if (IncognitoState.active || SettingsPreferences.isIncognito(context)) return null
+        val description = try { androidClipboardManager.primaryClipDescription } catch (_: SecurityException) { return null }
+        if (description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
+            description?.label == VerificationCodeSmsReceiver.CLIP_LABEL) return null
+        return description?.timestamp ?: 0L
     }
 
     fun getCurrentClipboardText(): String? {
