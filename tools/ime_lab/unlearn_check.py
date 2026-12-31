@@ -28,13 +28,13 @@ PIECES = [("", [("mingtian", "明天"), ("zige", "自个"), ("chifan", "吃饭")
           ("我们", [("zige", "自个"), ("zhengshi", "正是"), ("yige", "一个"), ("women", "我们")])]
 
 
-def entries(file: Path) -> dict[str, str]:
-    """选词记录逐条，和「跟在哪几个字后面选过」（#@/x/）；不比计数用的表头。「#+ 」接着上一条。"""
+def entries(file: Path, places: bool = False) -> dict[str, str]:
+    """选词记录逐条；places：连「跟在哪几个字后面选过」（#@/x/）；不比计数用的表头。「#+ 」接着上一条。"""
     found, last = {}, None
     for line in file.read_text(encoding="utf-8").splitlines():
         if line.startswith("#+ ") and last:
             found[last] += line[2:]
-        elif line.startswith("#@/x/"):
+        elif places and line.startswith("#@/x/"):
             last, value = line.split("\t", 1)
             found[last] = value
         elif line and not line.startswith("#"):
@@ -68,10 +68,10 @@ def main() -> int:
             probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
             done = [line.split("\t") for line in (run_dir / f"{schema}.out").read_text(encoding="utf-8").splitlines()]
             typed = {row[2]: row[3] for row in done if row[0] == "T"}
-            before = entries(shot("before"))
+            before = entries(shot("before"), places=True)
             for n, (code, text) in enumerate(REJECTED):
                 count += 1
-                now, wrote = entries(shot(n)), entries(shot(f"{n}-typed"))
+                now, wrote = (entries(shot(at), places=True) for at in (n, f"{n}-typed"))
                 changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
                 if not typed.get(text) or wrote == before or changed:
                     bad += 1
@@ -80,7 +80,7 @@ def main() -> int:
                         print(f"    {key!r}：{before.get(key)} → {now.get(key)}")
             for n, (_, pieces) in enumerate(PIECES):
                 count += 1
-                now, wrote = entries(shot(f"p{n}")), entries(shot(f"p{n}-typed"))
+                now, wrote = (entries(shot(at), places=True) for at in (f"p{n}", f"p{n}-typed"))
                 changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
                 if not all(typed.get(text) for _, text in pieces) or wrote == before or changed:
                     bad += 1
