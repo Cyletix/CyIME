@@ -571,7 +571,7 @@ index a575178..6c3579b 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +357,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,14 +357,60 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -610,6 +610,10 @@ index a575178..6c3579b 100644
 +              // a doubled-letter reading must not turn that into a full spelling. It does replace the
 +              // abbreviation as a correction, though (aniu: an'niu, 按钮).
 +              if (it->second.type > kNormalSpelling) it->second = props;
++            } else if (props.cyime_edit && !it->second.cyime_edit && it->second.type >= kAbbreviation) {
++              // 744 with a 4 left out is 74, shi with its i missing, and 74 is also sh, shi by its initial. Here, where the
++              // edits are read (Corrector::ReadEdits), the whole syllable with a key missing is the one looked for.
++              it->second = props;
 +            } else if (props.is_correction && !it->second.is_correction) {
 +              // CyIME (2026-11-29): the letters already read this syllable without a correction (shen as sheng
 +              // through en/eng 模糊音), and a corrected reading of the same letters (the final g added) must not make
@@ -631,7 +635,7 @@ index a575178..6c3579b 100644
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -177,6 +415,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -177,6 +419,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              if (end_vertex_type > props.type && !props.is_correction) {
                end_vertex_type = props.type;
              }
@@ -639,7 +643,7 @@ index a575178..6c3579b 100644
            }
            accessor.Next();
          }
-@@ -208,9 +447,93 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +451,93 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -734,7 +738,7 @@ index a575178..6c3579b 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +544,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +548,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -783,7 +787,7 @@ index a575178..6c3579b 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +598,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +602,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -794,7 +798,7 @@ index a575178..6c3579b 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +609,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +613,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
@@ -845,7 +849,7 @@ index a575178..6c3579b 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +697,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +701,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -892,7 +896,7 @@ index a575178..6c3579b 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +866,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +870,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -907,7 +911,7 @@ index a575178..6c3579b 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +881,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +885,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -945,7 +949,7 @@ index a575178..6c3579b 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +924,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +928,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -956,7 +960,7 @@ index a575178..6c3579b 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -500,6 +968,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -500,6 +972,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
      }
    }
  
@@ -964,7 +968,7 @@ index a575178..6c3579b 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    graph->indices.clear();
-@@ -541,6 +1010,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +1014,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -4066,7 +4070,7 @@ index 1b38958..b92e389 100644
    // 多起点 BFS：队列元素携带来源 start（结果分组键）与当前遍历位置。
    // min_end_pos == 0 means no lower bound (default); otherwise only
    // collect entries ending at or beyond it (T9 incremental compose).
-@@ -598,8 +897,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -598,8 +897,43 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
      size_t origin;       // 结果分组的来源 start
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
@@ -4098,7 +4102,11 @@ index 1b38958..b92e389 100644
 +    auto at = std::find_if(beam.begin(), beam.end(),
 +                           [&](const QueueItem& old) { return better(next, old); });
 +    const size_t width = !sentence_beam_width ? corrected_beam
-+                         : next.corrections > 0 ? std::min(sentence_beam_width, kCorrectedPrefixBeam) : sentence_beam_width;
++                         : !(next.corrections > 0) ? sentence_beam_width
++                         // Where a key may be left out anywhere, four of the hundreds of such syllables at a place are never the
++                         // one meant (开放式 and 提前退租 with a key missing in the first character were not even looked up).
++                         : syll_graph.cyime_edits && corrected_beam ? corrected_beam
++                         : std::min(sentence_beam_width, kCorrectedPrefixBeam);
 +    if (at == beam.end() && beam.size() >= width) return;
 +    beam.insert(at, std::move(next));
 +    if (beam.size() > width) beam.pop_back();
@@ -4106,7 +4114,7 @@ index 1b38958..b92e389 100644
    for (size_t start_pos : start_positions) {
      if (start_pos >= syll_graph.interpreted_length)
        continue;
-@@ -609,11 +939,27 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -609,11 +943,27 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
    }
    if (q.empty())
      return false;
@@ -4138,7 +4146,7 @@ index 1b38958..b92e389 100644
      auto index = syll_graph.indices.find(current_pos);
      if (index == syll_graph.indices.end()) {
        continue;
-@@ -625,16 +971,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -625,16 +975,41 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
        if (collect_here) {
          TableAccessor accessor(query.Access(-1));
          if (!accessor.exhausted()) {
@@ -4184,7 +4192,7 @@ index 1b38958..b92e389 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -648,22 +1019,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -648,22 +1023,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
          double next_credibility = props->credibility + penalty;
  
          // 全碼匹配長度積分

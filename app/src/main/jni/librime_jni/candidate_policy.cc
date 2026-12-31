@@ -3589,6 +3589,44 @@ bool TakeFurtherLook(rime::Context* context) {
   return false;
 }
 
+namespace {
+// Where `edit` is among the first of a menu made again, as that menu shows it (its filters have run over it); null when they
+// took it out.
+an<Candidate> ShownIn(Menu* menu, const an<Candidate>& edit) {
+  const string text = Candidate::GetGenuineCandidate(edit)->text();
+  for (size_t i = 0; i < 10 && menu->Prepare(i + 1) > i; ++i) {
+    const auto shown = menu->GetCandidateAt(i);
+    if (shown && Candidate::GetGenuineCandidate(shown)->text() == text) return shown;
+  }
+  return nullptr;
+}
+
+// A menu as it stands with one candidate more, at `place`; its own copy further down is left out.
+class OneAmong : public Translation {
+ public:
+  OneAmong(const an<Candidate>& one, const an<Menu>& menu, size_t place) : one_(one), menu_(menu), place_(place) { Settle(); }
+  bool Next() override {
+    if (exhausted()) return false;
+    if (!given_ && at_ == place_) given_ = true; else ++at_;
+    Settle();
+    return true;
+  }
+  an<Candidate> Peek() override { return exhausted() ? nullptr : !given_ && at_ == place_ ? one_ : menu_->GetCandidateAt(at_); }
+
+ private:
+  void Settle() {
+    if (!given_ && at_ == place_) return;
+    auto c = menu_->GetCandidateAt(at_);
+    while (given_ && c && c->text() == one_->text()) c = menu_->GetCandidateAt(++at_);
+    if (!c) set_exhausted(true);
+  }
+  an<Candidate> one_;
+  an<Menu> menu_;
+  size_t place_, at_ = 0;
+  bool given_ = false;
+};
+}  // namespace
+
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
@@ -3679,6 +3717,24 @@ bool RefineOmission(rime::Context* context) {
     omission_gave_way = true;
     put_back();
     return false;
+  }
+  // Nine keys: the menu the pause has just weighed stays as it is and only the reading found is put in it, third. Made again,
+  // that menu was the one of the typing, its first two in another order: until 2026-12-31 the reading was thrown away with it
+  // more often than not (12 of the first 16 found in sentences with a key left out). With candidates pinned at places of
+  // their own the menu made again is used as before.
+  if (digit_edit && omission_inserted && pins::Pinned(pins::ActiveCode(context)).empty()) {
+    const auto found = ShownIn(menu.get(), digit_edit);
+    put_back();
+    if (!found) return false;
+    for (size_t i = 0; i < 5; ++i) {
+      const auto present = original.menu->Prepare(i + 1) > i ? original.menu->GetCandidateAt(i) : nullptr;
+      if (present && present->text() == found->text()) return false;
+    }
+    auto with = New<Menu>();
+    with->AddTranslation(New<OneAmong>(found, original.menu, 2));
+    if (with->Prepare(3) < 3) return false;
+    context->composition().back().menu = with;
+    return true;
   }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.

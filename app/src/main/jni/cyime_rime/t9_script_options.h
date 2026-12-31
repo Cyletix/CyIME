@@ -252,6 +252,11 @@ struct T9ScriptOptions {
   double t9_pause_swap_cost_ = 0.0;  // translator/cyime_pause_swap_cost, or cyime_pause_edit_cost without it
   double t9_pause_edit_reads_ = -14.0;
   double t9_pause_edit_doubt_ = 1.0;
+  // t9/pause_edit_offer (nine keys, 0: off): what an edit costs at most, all in all, while such sentences are looked for. The
+  // best one that is still not worth a place at its full price is shown third where it is better than the first by
+  // t9/pause_edit_offer_margin at this one.
+  double t9_pause_edit_offer_ = 0.0;
+  double t9_pause_edit_offer_margin_ = 0.0;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

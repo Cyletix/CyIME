@@ -106,6 +106,8 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   if (config->GetDouble("translator/cyime_pause_swap_cost", &swap) && swap > 0) t9_pause_swap_cost_ = swap;
   config->GetDouble("t9/pause_edit_reads", &t9_pause_edit_reads_);
   config->GetDouble("t9/pause_edit_doubt", &t9_pause_edit_doubt_);
+  config->GetDouble("t9/pause_edit_offer", &t9_pause_edit_offer_);
+  config->GetDouble("t9/pause_edit_offer_margin", &t9_pause_edit_offer_margin_);
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
   config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
