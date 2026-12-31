@@ -1,7 +1,7 @@
 {
  "cases": "spoken-cases.tsv",
  "half": "tune",
- "shards": 10,
+ "shards": 6,
  "list": 4,
  "schemas": "t9_pinyin",
  "touch": [
@@ -39,6 +39,13 @@
    "every": 12,
    "half": "tune",
    "from": 3
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "clean",
+   "every": 12,
+   "half": "tune",
+   "from": 7
   }
  ],
  "runs": [
