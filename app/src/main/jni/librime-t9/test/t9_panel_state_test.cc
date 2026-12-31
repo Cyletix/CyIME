@@ -3,6 +3,10 @@
 // 覆盖 GetLeftPanelState 的分隔符场景和锁定场景
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include "t9_buffer.h"
 #include "t9_panel_state.h"
 #include "t9_state_machine.h"
@@ -218,4 +222,44 @@ TEST(T9LeftPanelModeTest, ExplicitPinyin_OverridesAuto) {
               rime::t9_panel_state::LeftPanelMode::kPinyin);
     EXPECT_EQ(rime::t9_panel_state::ResolveLeftPanelMode(true, "pinyin"),
               rime::t9_panel_state::LeftPanelMode::kPinyin);
+}
+// ════════════════════════════════════════
+// zh、ch、sh 两个键当一个声母（#1399）：9674 点了 wo，剩下 74 要能点 sh 打「我是」
+// ════════════════════════════════════════
+
+static std::vector<std::string> Rail(const std::string& digits, int max_results = 20) {
+    std::vector<std::string> out;
+    rime::t9_panel_state::GetFirstSyllableOptions(digits, max_results, out);
+    return out;
+}
+
+TEST(T9RailInitialTest, TwoKeyInitialAfterTwoKeyReadings) {
+    EXPECT_EQ(Rail("74"), (std::vector<std::string>{"pi|2", "qi|2", "ri|2", "si|2", "sh|2", "p|1", "q|1", "r|1", "s|1"}));
+    EXPECT_EQ(Rail("94"), (std::vector<std::string>{"xi|2", "yi|2", "zi|2", "zh|2", "w|1", "x|1", "y|1", "z|1"}));
+    // 2 本身是一个读音（a），zh、ch、sh 仍在单键的前面。
+    EXPECT_EQ(Rail("24"), (std::vector<std::string>{"ai|2", "bi|2", "ci|2", "ch|2", "a|1", "b|1", "c|1"}));
+}
+
+TEST(T9RailInitialTest, LongerReadingsStayFirst) {
+    const auto rail = Rail("744");
+    ASSERT_FALSE(rail.empty());
+    EXPECT_EQ(rail.front(), "shi|3");
+    const auto sh = std::find(rail.begin(), rail.end(), "sh|2");
+    const auto s = std::find(rail.begin(), rail.end(), "s|1");
+    ASSERT_NE(sh, rail.end());
+    EXPECT_LT(sh, s);
+    EXPECT_EQ(std::count(rail.begin(), rail.end(), "sh|2"), 1);
+}
+
+TEST(T9RailInitialTest, OnlyWhenTheSecondKeyIsH) {
+    for (const auto& digits : {"7", "9", "2", "73", "96", "28", "44", "64"}) {
+        for (const auto& item : Rail(digits)) {
+            EXPECT_TRUE(item != "zh|2" && item != "ch|2" && item != "sh|2") << digits << " " << item;
+        }
+    }
+}
+
+TEST(T9RailInitialTest, KeepsTheLimit) {
+    EXPECT_LE(Rail("74", 3).size(), 3u);
+    EXPECT_EQ(Rail("74", 3), (std::vector<std::string>{"pi|2", "qi|2", "ri|2"}));
 }

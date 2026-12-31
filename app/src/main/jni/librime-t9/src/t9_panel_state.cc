@@ -126,10 +126,24 @@ void GetFirstSyllableOptions(const std::string& digits, int max_results,
     // 委托给 C++ T9PinyinMap 单例，序列化为 "pinyin|digitLength" 格式供 JNI 传输
     auto options = T9PinyinMap::Instance().FirstSyllableOptions(digits, max_results);
     out.clear();
-    out.reserve(options.size());
+    out.reserve(options.size() + 1);
+    // zh、ch、sh 两个键当一个声母（#1399：9674 点了 wo，剩下的 74 只有 pi qi ri si p q r s，「我是」只打声母点不出来）。
+    // 放在两个键的读音后面、单个字母前面，点了就占这两个键，和打全的读音一样。
+    std::string initial;
+    if (digits.size() >= 2 && digits[1] == '4') {
+        if (digits[0] == '9') initial = "zh";
+        else if (digits[0] == '2') initial = "ch";
+        else if (digits[0] == '7') initial = "sh";
+    }
     for (const auto& opt : options) {
+        if (!initial.empty() && opt.digit_length < 2) {
+            out.push_back(initial + "|2");
+            initial.clear();
+        }
         out.push_back(opt.pinyin + "|" + std::to_string(opt.digit_length));
     }
+    if (!initial.empty() && static_cast<int>(out.size()) < max_results) out.push_back(initial + "|2");
+    if (max_results > 0 && static_cast<int>(out.size()) > max_results) out.resize(max_results);
 }
 
 int ConsumeUndoneRightCommitCount(int& count) {

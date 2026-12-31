@@ -617,6 +617,20 @@ TEST(T9RightCommitHandlerTest, CheckExtraSyllable_FullCommit_WhenCoveringSylMatc
     EXPECT_TRUE(check.is_full_commit);
 }
 
+TEST(T9RightCommitHandlerTest, CheckExtraSyllable_FullCommit_WhenLastSelIsTwoKeyInitial) {
+    // #1399：42674 → [hao, sh]，候选「好事 hao shi」。左栏的 sh 是两个键的声母，和 w 一样以它开头的音节都算盖住；
+    // 以前当成全拼，只算 s 一个键，选完还剩 4。
+    auto check = LetterBufferStrategy::CheckExtraSyllableCommit(
+        {"hao", "shi"}, 2, SyllableOption("sh", 2), false, 2);
+    EXPECT_TRUE(check.last_syl_covers_prev_opt);
+    EXPECT_EQ(check.covered_prefix_len, 2);
+    EXPECT_TRUE(check.is_full_commit);
+    // 读音对不上声母的（sh 对 si）不算。
+    auto other = LetterBufferStrategy::CheckExtraSyllableCommit(
+        {"hao", "si"}, 2, SyllableOption("sh", 2), false, 2);
+    EXPECT_FALSE(other.last_syl_covers_prev_opt);
+}
+
 TEST(T9RightCommitHandlerTest, CheckExtraSyllable_NotFullCommit_WhenCoveringSylMismatch) {
     // 末选择 he（全拼），候选"kai hu"：覆盖音节"hu"不匹配"he" → 拒绝 full commit。
     auto check = LetterBufferStrategy::CheckExtraSyllableCommit(

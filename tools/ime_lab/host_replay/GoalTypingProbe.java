@@ -29,6 +29,8 @@ public final class GoalTypingProbe {
   static int sentences, picks, pauses, undone, rails, unclear, edits;
   /** -Dedit=true：九键有时打开编辑条把没选的编码原样改一遍（T9InputController 改编码那一步），以后的选词、退格、拂字母照旧核对。 */
   static final boolean EDIT = Boolean.getBoolean("edit");
+  /** -Dinitials=true：九键只打声母的 zh、ch、sh 有一半打满两个键，左栏点两个字母的那个（#1399）。 */
+  static final boolean INITIALS = Boolean.getBoolean("initials");
 
   /** 一个字：想打的字、它的键、怎么打的。SHOWN：nativeInspectCandidates 最多给这么多个，再后面的看不到。 */
   static final class Syllable {
@@ -115,7 +117,10 @@ public final class GoalTypingProbe {
       s.keys = SentenceEvalProbe.typed(schema, syllables[i], f[3].substring(2 * i, 2 * i + 2));
       // 声母：双拼一个字两个键，只打声母不是常见的打法。
       if (!schema.startsWith("double") && s.keys.length() > 1 && "aoe".indexOf(s.pinyin.charAt(0)) < 0 && r.nextInt(8) == 0) {
-        s.keys = s.keys.substring(0, 1);
+        // -Dinitials=true：zh、ch、sh 开头的一半打两个键，点左栏时点 zh、ch、sh（#1399）。
+        boolean two = INITIALS && nine && s.pinyin.length() > 2 && s.pinyin.charAt(1) == 'h' && "zcs".indexOf(s.pinyin.charAt(0)) >= 0
+            && r.nextBoolean();
+        s.keys = s.keys.substring(0, two ? 2 : 1);
         s.full = false;
       }
       all.add(s);
@@ -202,7 +207,7 @@ public final class GoalTypingProbe {
         int n = 1 + r.nextInt(Math.min(3, typed - done - railed));
         for (int i = 0; i < n; i++) {
           Syllable s = all.get(done + railed);
-          String reading = s.full ? s.pinyin : s.pinyin.substring(0, 1);
+          String reading = s.full ? s.pinyin : s.pinyin.substring(0, s.keys.length());
           log("左" + reading);
           rails++;
           if (!e.nativeT9SelectPinyinDirect(reading, reading.length())) { report("左栏读音没接上", reading + " 对 " + left() + " " + e.nativeT9GetLeftPanelState()); clear(); return; }
