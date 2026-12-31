@@ -1,6 +1,7 @@
 #ifndef CYIME_T9_SENTENCE_SCORER_H_
 #define CYIME_T9_SENTENCE_SCORER_H_
 #include <chrono>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -117,6 +118,8 @@ bool T9LeaveRest();
 // The next one leaves out nothing but that (the letter layouts, whose further look costs little).
 void T9LeaveOnlyRest();
 bool T9RestLeft();
+// Keeps something for that step, until it is made or dropped (T9DropFurtherLook).
+void T9HoldForRest(std::shared_ptr<void> held);
 // Right before the refinement that makes the look: it goes on with the time, with the keys counted and with what was read by the
 // one that left it. False: nothing was left, or something was queued since; then T9DropFurtherLook.
 bool T9GoOnToLook();
@@ -130,8 +133,9 @@ void T9SentenceSearchDone();
 // Whether a second, wider pass may follow: nobody waits for the result, and there is time left.
 bool T9SearchMayGoOn();
 // Whether something that takes `share` of the time the search has taken so far would still end in time: a slow phone does the
-// smaller one instead of losing all of it.
-bool T9SearchHasTimeFor(double share);
+// smaller one instead of losing all of it. In the second step of a pause (T9LeaveRest), where all is read already, the time the
+// first took. `wider`: in time for what T9SearchMayGoOn ends, sooner than the rest.
+bool T9SearchHasTimeFor(double share, bool wider = false);
 // Whether the first pass over so many keys takes less than a fifth of the time there is, going by the searches before: what
 // makes every pass a little longer is for such phones only.
 bool T9SearchIsQuick(size_t keys);

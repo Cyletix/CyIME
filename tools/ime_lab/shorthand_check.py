@@ -31,7 +31,11 @@ SHORT = [("wm mingtian qu nali chifan", "我们明天去哪里吃饭", "26键 14
          ("women yiqi qu kan dianying b", "我们一起去看电影吧", "26键 14键"), ("jintian tianqi zhen buc", "今天天气真不错", ALL),
          ("wo ye kang", "我也看过", "26键 14键"), ("mama rang wo zaodian huij", "妈妈让我早点回家", ALL),
          ("wo yijing z'd le", "我已经知道了", "26键 14键"), ("tamen shenme shihou k's shangke", "他们什么时候开始上课", ALL),
-         ("wo juede h's zhege haokan", "我觉得还是这个好看", ALL), ("h's zhege haokan", "还是这个好看", "26键 九键")]
+         ("wo juede h's zhege haokan", "我觉得还是这个好看", ALL), ("h's zhege haokan", "还是这个好看", "26键 九键"),
+         # 句子中间的单字只打声母（t9_pinyin.schema.yaml 的 shorthand_single，2027-01-01），以前九键停一下也拼不出来。
+         ("fuwuqu d paomian zhangjia le", "服务区的泡面涨价了", "九键"), ("tuipiao kou l baifenzhiershi", "退票扣了百分之二十", "九键"),
+         ("zhongwu q caochang da huier qiu", "中午去操场打会儿球", "九键"), ("yanluobo mingtian j neng chi", "腌萝卜明天就能吃", "九键"),
+         ("shitang erlou d malatang zhangjia le", "食堂二楼的麻辣烫涨价了", "九键")]
 # 打全的：短音节（那、哇、把）在 14 键、九键上也是两个声母。
 FULL = [("na wo xian zou le", "那我先走了", ALL), ("na women mingtian jian", "那我们明天见", ALL), ("wa zhege hao piaoliang", "哇这个好漂亮", ALL),
         ("na tamen shenme shihou lai", "那他们什么时候来", ALL), ("ba men guan shang", "把门关上", ALL), ("ni ba dongxi fang nali le", "你把东西放哪里了", ALL),

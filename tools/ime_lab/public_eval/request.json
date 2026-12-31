@@ -8,28 +8,73 @@
   {
    "schema": "t9_pinyin",
    "mode": "clean",
-   "every": 1
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "clean",
-   "every": 1
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "clean",
-   "every": 1
+   "every": 16
   },
   {
    "schema": "t9_pinyin",
    "mode": "drop",
-   "every": 2
+   "every": 24
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "extra",
+   "every": 24
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "swap",
+   "every": 24
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "slip",
+   "every": 24
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "every": 16
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "drop",
+   "every": 24
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "swap",
+   "every": 24
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "slip",
+   "every": 24
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 16
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "drop",
+   "every": 24
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "slip",
+   "every": 24
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "slip",
+   "every": 24
   }
  ],
  "runs": [
   {
    "tag": "base",
-   "ref": "af5fddccc2aeb7b37873a4ceb3099284ba57b8c7",
+   "ref": "ebe851242bfb244fd1d7ee2ca0499f597e201595",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
@@ -47,6 +92,30 @@
    },
    "env": {
     "JDK_JAVA_OPTIONS": "-Dlook.later=true"
+   }
+  },
+  {
+   "tag": "base250",
+   "ref": "ebe851242bfb244fd1d7ee2ca0499f597e201595",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "JDK_JAVA_OPTIONS": "-Dlook.later=true",
+    "CYIME_SEARCH_MS": "250"
+   }
+  },
+  {
+   "tag": "new250",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "JDK_JAVA_OPTIONS": "-Dlook.later=true",
+    "CYIME_SEARCH_MS": "250"
    }
   }
  ]
