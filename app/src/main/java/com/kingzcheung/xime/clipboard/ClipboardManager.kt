@@ -115,6 +115,12 @@ class ClipboardManager private constructor(private val context: Context) {
             return parts.firstNotNullOfOrNull { part -> part.coerce()?.toString()?.takeIf { it.isNotBlank() } }
         }
 
+        /** 只有网页格式的一条复制转成文字，和系统粘贴时一样；贴得出来的，剪贴板里也要有。 */
+        internal fun htmlClipText(html: String?): String? = html?.takeIf { it.isNotBlank() }
+            ?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString() }
+            // 图片在转出的文字里是一个占位符，单独一张图不算文字。
+            ?.replace("\uFFFC", "")?.trim()?.takeIf { it.isNotEmpty() }
+
         internal const val RECENT_CLIP_ON_OPEN_MS = 30_000L
         /** 弹出键盘时连着来的几次补看（onStartInput、窗口显示、输入框重启）算一次。 */
         internal const val OPEN_CHECK_GAP_MS = 1_500L
@@ -272,12 +278,15 @@ class ClipboardManager private constructor(private val context: Context) {
                 images.dismissPreview()
                 val text = clipText((0 until clipData.itemCount).map { index ->
                     val entry = clipData.getItemAt(index)
-                    ClipPart(entry.text, entry.uri?.toString(), entry.intent?.toUri(0)) { entry.coerceToText(context) }
+                    ClipPart(entry.text, entry.uri?.toString(), entry.intent?.toUri(0)) {
+                        // 系统转文字不看网页格式那一份；网页「复制」按钮只给了网页格式时文字是空串，长按粘贴却贴得出来（#1288）。
+                        entry.coerceToText(context)?.takeIf { it.isNotBlank() } ?: htmlClipText(entry.htmlText)
+                    }
                 })
                 // 只记这条复制长什么样（类型、标签、各项有什么），不记内容：排查哪种复制没进剪贴板。
                 Log.i(TAG, "clip read: mimes=" + (0 until clipData.description.mimeTypeCount).map { clipData.description.getMimeType(it) } +
                     " label=" + clipData.description.label + " items=" + (0 until clipData.itemCount).map { index ->
-                        clipData.getItemAt(index).let { "t${it.text?.length ?: -1}u${if (it.uri != null) 1 else 0}i${if (it.intent != null) 1 else 0}" }
+                        clipData.getItemAt(index).let { "t${it.text?.length ?: -1}h${it.htmlText?.length ?: -1}u${if (it.uri != null) 1 else 0}i${if (it.intent != null) 1 else 0}" }
                     } + " sensitive=" + sensitive + " privacy=" + privacy + " empty=" + text.isNullOrEmpty())
                 if (!text.isNullOrEmpty()) {
                     // 读到内容才算读过：系统不给读时拿到的是空的，弹出键盘时还要补读。
@@ -436,7 +445,8 @@ class ClipboardManager private constructor(private val context: Context) {
                 missed = timestamp >= listeningSince, boardOpened = boardOpened)
         ) {
             openTries++
-            readClipboard(retries = 0, live = false)
+            // 主动打开面板就是要看刚复制的：有的系统第一次读给空的、稍等才给，和监听一样多试几次（#1288）。
+            readClipboard(retries = if (boardOpened) 3 else 0, live = false)
         }
     }
 
