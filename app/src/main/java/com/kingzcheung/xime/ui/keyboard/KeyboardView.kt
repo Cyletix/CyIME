@@ -3216,7 +3216,6 @@ fun KeyboardView(
                             val layoutTraits = remember(state.inputProfile.layout) {
                                 com.kingzcheung.xime.settings.LayoutTraits.of(state.inputProfile.layout)
                             }
-                            val isMergedLetterSwipeTyping = layoutTraits.mergedKeys && inputPreferences.fourteenLetterSwipeActive
                             val isChineseGlideTyping = !state.isAsciiMode && inputPreferences.chineseGlideActive &&
                                 com.kingzcheung.xime.glide.chineseGlideEncoding(
                                     state.inputProfile, state.currentSchemaId, inputPreferences.externalGlideEncodings,
@@ -3230,7 +3229,6 @@ fun KeyboardView(
                                 auxPad,
                                 strokeTable,
                                 showHandwritingCandidates,
-                                isMergedLetterSwipeTyping,
                                 isChineseGlideTyping,
                                 isT9DragTyping,
                             ) {
@@ -3240,7 +3238,7 @@ fun KeyboardView(
                                         com.kingzcheung.xime.settings.LayoutFeatures.supports(
                                             com.kingzcheung.xime.settings.LayoutFeature.KEY_SLIDE_STROKE, state.inputProfile) &&
                                         strokeTable != null && !showHandwritingCandidates &&
-                                        !isMergedLetterSwipeTyping && !isChineseGlideTyping && !isT9DragTyping &&
+                                        !isChineseGlideTyping && !isT9DragTyping &&
                                         candidateState.value.isComposing
                                 }
                             }

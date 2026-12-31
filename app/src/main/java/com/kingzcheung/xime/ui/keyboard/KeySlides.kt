@@ -95,13 +95,15 @@ enum class SlideKeyboard(val title: String, val prefKey: String, val options: Li
     /**
      * 两样能不能在这个键盘上同时开（他 12-17 要的冲突表；12-18 起「输入角标」和任何一项都不冲突）。
      * 不冲突：输入角标+任何一项（上下滑被占着时角标临时只长按）、笔画+手写（打拼音时 / 没打拼音时）、
-     * 光标+笔画（只在打拼音时重叠，那时归笔画）。其余都冲突。
+     * 光标+笔画（只在打拼音时重叠，那时归笔画）、合并键的选字母+笔画（同上：没在打拼音时滑出左右字母，
+     * 打拼音时筛字，#1147）。其余都冲突；九键的拂动四个方向都出字母，和笔画照旧二选一。
      */
     fun compatible(a: KeySlide, b: KeySlide): Boolean {
         if (a == b) return true
         // 「输入角标」和别的任何一项都能同时开（12-18）：上下滑被占着时角标临时按「仅长按」走，不用二选一。
         if (a == KeySlide.CORNER || b == KeySlide.CORNER) return true
-        return setOf(a, b) in ALWAYS_COMPATIBLE
+        val pair = setOf(a, b)
+        return pair in ALWAYS_COMPATIBLE || this == MERGED && pair == LETTERS_AND_STROKE
     }
 
     /** [current] 里和 [slide] 冲突的那几样（设置页卡片下面写「和谁冲突」，开它时关掉这几样）。 */
@@ -126,6 +128,7 @@ enum class SlideKeyboard(val title: String, val prefKey: String, val options: Li
             setOf(KeySlide.CURSOR, KeySlide.STROKE),
             setOf(KeySlide.STROKE, KeySlide.HANDWRITING),
         )
+        private val LETTERS_AND_STROKE = setOf(KeySlide.KEY_LETTERS, KeySlide.STROKE)
 
         /**
          * 屏幕上这一刻显示的是哪类键盘：只有字母主键盘和九键算；数字、符号页、笔画键盘、注音、假名、手写板返回 null。

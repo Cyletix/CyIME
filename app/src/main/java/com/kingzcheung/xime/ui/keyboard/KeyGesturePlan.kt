@@ -150,16 +150,18 @@ private fun KeyboardInputPreferences.planLeftToRight(
     val t9Glide = t9 && kp.t9GlideTyping
     val flick = t9 && kp.t9FlickLettersActive && key.flick.isNotEmpty()
     val mergedLetters = keyboard == SlideKeyboard.MERGED && kp.fourteenLetterSwipeActive && key.pair != null
-    val strokeOn = kp.strokeAssistSlideActive && !english && !mergedLetters
+    val strokeOn = kp.strokeAssistSlideActive && !english
     val route = keySwipeRoute(letterGlide, t9Glide, flick, strokeOn, kp.cornersOnLongPress, true, kp.symbolInputMode)
     val corners = kp.cornerSymbolInput
     val upper = key.upper?.takeIf { it.isNotBlank() }
     val lower = key.lower?.takeIf { it.isNotBlank() }
     val tap = KeyOutcome.Commit(key.tap)
-    val pairLeft = if (mergedLetters) key.pair?.first?.let { KeyOutcome.Commit(it) } else null
-    val pairRight = if (mergedLetters) key.pair?.second?.let { KeyOutcome.Commit(it) } else null
-    // 打拼音时笔画在外层先接走所有方向的短划（KeyboardView 的 strokeSlideOn），角标只剩长按。
+    // 打拼音时笔画在外层先接走所有方向的短划（KeyboardView 的 strokeSlideOn），角标只剩长按，左右也不选字母。
     val strokeTakes = composing && strokeOn
+    fun side(letter: String?): KeyOutcome? = letter?.takeIf { mergedLetters }
+        ?.let { if (strokeTakes) KeyOutcome.Feature(KeySlide.STROKE.label) else KeyOutcome.Commit(it) }
+    val pairLeft = side(key.pair?.first)
+    val pairRight = side(key.pair?.second)
     val feature = slides.verticalFeature(keyboard, composing)
     // 字母气泡：开「滑动＋字母气泡」或这个键盘开着滑行（26 键滑行时 LocalLetterGlide 也打开气泡；九键滑行另有一排）。
     val bubbleShown = key.bubble.isNotEmpty() && (kp.letterLongPressMenu || localLetterGlide || t9Glide || key.letterLongPress)

@@ -48,11 +48,12 @@ class KeySlidesTest {
 
     /**
      * 12-18 他批的规格：「输入角标」和哪样都不冲突（上下滑被占着时角标临时只长按）；其余只有光标+笔画、笔画+手写能同时开。
+     * 合并键另有选字母+笔画（#1147：没在打拼音时滑出左右字母，打拼音时筛字）；九键的拂动不行。
      */
     @Test fun conflictTableIsTheOneHeApproved() {
         val ok = setOf(setOf(U, S), setOf(S, H))
         for (kb in SlideKeyboard.entries) for (a in kb.features) for (b in kb.features) if (a != b) {
-            val expected = a == C || b == C || setOf(a, b) in ok
+            val expected = a == C || b == C || setOf(a, b) in ok || kb == SlideKeyboard.MERGED && setOf(a, b) == setOf(L, S)
             assertEquals("$kb $a+$b", expected, kb.compatible(a, b))
         }
         assertTrue(SlideKeyboard.T9.compatible(C, L))
@@ -60,7 +61,7 @@ class KeySlidesTest {
         assertFalse(SlideKeyboard.CHINESE_LETTERS.compatible(G, U))
     }
 
-    /** 每类键盘能选的组合数（含全关）：别的几样合法的组合 × 输入角标开/关。26 键 14、合并键 16（已支持合并键滑行）、九键 12、英文 6。 */
+    /** 每类键盘能选的组合数（含全关）：别的几样合法的组合 × 输入角标开/关。26 键 14、合并键 18（滑行、选字母+笔画都算上）、九键 12、英文 6。 */
     @Test fun everyKeyboardOffersExactlyTheListedCombinations() {
         fun combos(kb: SlideKeyboard): List<Set<KeySlide>> {
             val f = kb.features
@@ -68,7 +69,7 @@ class KeySlidesTest {
                 .filter { kb.legal(it) }
         }
         assertEquals(14, combos(SlideKeyboard.CHINESE_LETTERS).size)
-        assertEquals(16, combos(SlideKeyboard.MERGED).size)
+        assertEquals(18, combos(SlideKeyboard.MERGED).size)
         assertEquals(12, combos(SlideKeyboard.T9).size)
         assertEquals(6, combos(SlideKeyboard.OTHER_LETTERS).size)
         assertTrue(setOf(C, U, S) in combos(SlideKeyboard.CHINESE_LETTERS))
@@ -96,6 +97,10 @@ class KeySlidesTest {
         assertEquals(s, s.set(SlideKeyboard.CHINESE_LETTERS, setOf(G, U)))
         // 合并键：光标和选字母冲突，和角标不冲突。
         assertEquals(setOf(C, U), KeySlides().with(SlideKeyboard.MERGED, U).merged)
+        // 合并键：开笔画不关掉选字母，反过来也一样（#1147）；九键照旧二选一。
+        assertEquals(setOf(C, L, S), KeySlides().with(SlideKeyboard.MERGED, S).merged)
+        assertEquals(setOf(C, L, S), KeySlides().with(SlideKeyboard.MERGED, L).with(SlideKeyboard.MERGED, S).with(SlideKeyboard.MERGED, L).merged)
+        assertEquals(setOf(C, S), KeySlides().with(SlideKeyboard.T9, L).with(SlideKeyboard.T9, S).t9)
     }
 
     @Test fun keyboardRunsEveryChosenSlideOnItsOwnGesture() {

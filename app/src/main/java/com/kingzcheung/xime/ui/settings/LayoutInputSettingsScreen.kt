@@ -279,7 +279,7 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                         val mergedKey = remember { com.kingzcheung.xime.settings.InputProfiles.current(SettingsPreferences.getCurrentSchema(context)).gestureLayoutKey }
                         val mergedOwn = settings.ownGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey) != null
                         SettingsToggleItem(Icons.TwoTone.SwapHoriz, "左右滑选字母",
-                            "双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开" +
+                            "双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；开着打拼音时划笔画的话，打拼音时划动归笔画；和键上手写、左右滑移动光标不能同时开" +
                                 if (mergedOwn) "。现在改的是单独设置过的「${gestureLayoutName(mergedKey)}」" else "",
                             checked = com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS in settings.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey).keySlides[com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED], onCheckedChange = { on ->
                                 settings = settings.editGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey) { toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS, on) }

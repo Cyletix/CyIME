@@ -458,7 +458,7 @@ fun SwipeableKeyButton(
     val letterSwipeLayout = letterSwipeAvailable(LocalFourteenKeyLayout.current,
         customLayout?.mergedGroups?.isNotEmpty() == true)
     val mergedLetterSwipeActive = letterSwipeLayout && inputPreferences.fourteenLetterSwipeActive
-    val strokeOn = inputPreferences.strokeAssistSlideActive && !inputActions.englishLetters && !mergedLetterSwipeActive && isTypingKey
+    val strokeOn = inputPreferences.strokeAssistSlideActive && !inputActions.englishLetters && isTypingKey
     // 角标和笔画一起开（12-17 自由组合）：打拼音时那一笔由外层笔画手势在 Initial 阶段先接走（keyboardStrokeAssistGesture，
     // 20dp 起），键自己不用知道在不在打拼音——上下滑照旧给角标，长按另外弹出上下两个角标，打拼音时也出得了符号。
     // 不读 LocalStrokeAssistSlideActive：它跟着「在不在组词」变，读了每个词首、每次上屏整排字母键重组（12-15 平板 20261622，
