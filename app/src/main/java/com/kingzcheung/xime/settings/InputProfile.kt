@@ -90,6 +90,8 @@ data class InputCapabilities(
     val caseSensitiveCode: Boolean = false,
     val kanaCase: Boolean = false,
     val japaneseConversion: Boolean = false,
+    /** 导入的方案在 speller/delimiter 里写明 ' 是音节分隔符（粤拼等）：「Shift 键分词」「逗号键分词」对它也生效（#790）。 */
+    val declaredSeparator: Boolean = false,
 ) {
     /** 组字区的编码能打开编辑条改：拼音系或笔画。 */
     val editableCode: Boolean get() = editablePinyin || editableStrokeCode
@@ -162,7 +164,8 @@ object InputProfiles {
         if ((language == null || language == base.language) && (scheme == null || scheme == base.scheme) && actualLayout == base.layout) return base
         val actualScheme = scheme ?: base.scheme
         return base.copy(language = language ?: base.language, scheme = actualScheme,
-            layout = actualLayout, capabilities = capabilities(actualScheme, id))
+            layout = actualLayout, capabilities = capabilities(actualScheme, id)
+                .copy(declaredSeparator = base.capabilities.declaredSeparator))
     }
 
     internal fun builtin(id: String): InputProfile = descriptions.getOrPut(id) { describeBackend(id) }
@@ -173,7 +176,7 @@ object InputProfiles {
         installed = entries.associate { entry ->
             val base = builtin(entry.schemaId)
             entry.schemaId to base.copy(language = entry.language, scheme = entry.scheme,
-                capabilities = capabilities(entry.scheme, entry.schemaId))
+                capabilities = capabilities(entry.scheme, entry.schemaId).copy(declaredSeparator = entry.declaredSeparator))
         }
     }
 

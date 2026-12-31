@@ -83,12 +83,14 @@ internal fun cangjieComposingSplitActive(ascii: Boolean, profile: com.kingzcheun
         profile.scheme == com.kingzcheung.xime.settings.InputScheme.CANGJIE
 
 /**
- * 「逗号键分词」「Shift 键分词」（默认关）管中文全拼、双拼与仓颉：英文、日文、注音等没有 ' 分词，照旧。
+ * 「逗号键分词」「Shift 键分词」（默认关）管中文全拼、双拼与仓颉，和写明 ' 是分隔符的导入方案（粤拼等，#790）：
+ * 英文、日文、注音等没有 ' 分词，照旧。
  * 开着时：空格旁的标点键左下角是 '；组字时它是分词，空闲时上屏 '（印什么出什么）。
  */
 internal fun syllableSplitActive(setting: Boolean, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile): Boolean =
-    setting && !ascii && profile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
-        (profile.capabilities.editablePinyin || profile.scheme == com.kingzcheung.xime.settings.InputScheme.CANGJIE)
+    setting && !ascii && (profile.capabilities.declaredSeparator ||
+        profile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+        (profile.capabilities.editablePinyin || profile.scheme == com.kingzcheung.xime.settings.InputScheme.CANGJIE))
 
 /**
  * 英文（含中文键盘的英文状态）和西、德、法、意语也用「逗号键分词」「Shift 键分词」这两个开关（用户 11-16：英文打 what's 时撇号不顺手）：
