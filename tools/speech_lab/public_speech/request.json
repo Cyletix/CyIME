@@ -1,1 +1,1 @@
-{"groups": ["yuefleurs", "yuecv", "wild", "ascend", "fleurs", "aishell", "cv"], "more": 1, "parts": 10, "models": ["tongues", "xasr", "xstream", "para"]}
+{"clips": 53046713657, "only": "yue", "parts": 10, "models": ["frames", "sense", "xasr", "xstream", "para"]}

@@ -1,6 +1,6 @@
 """SenseVoice 听每一小段（60 毫秒）时最像的几个字：frames.py 录音目录 结果.bin。和 App 里的 SenseVoiceCtc.kt 同一个算法、同一份模型，
 给「换个同音字，声音上差多少」用。一句一行：编号、帧数、去掉静音帧后每帧的 帧号、静音分、前 20 个 token 和分（ln P × −1000）。"""
-import csv, struct, sys
+import struct, sys
 from pathlib import Path
 
 import kaldi_native_fbank as knf
@@ -8,7 +8,7 @@ import numpy as np
 import onnxruntime as ort
 import soundfile as sf
 
-from hear import OURS, get
+from hear import OURS, get, pick
 
 KEEP = 20  # 和 SenseVoiceCtc.kt 的 TOP_K 一样
 
@@ -23,8 +23,8 @@ def main(folder, out, part=0, parts=1):
     lang, itn = np.array([int(meta["lang_zh"])], np.int32), np.array([int(meta["with_itn"])], np.int32)
     o = knf.FbankOptions(); o.frame_opts.dither = 0; o.frame_opts.window_type = "hamming"; o.frame_opts.samp_freq = 16000
     o.mel_opts.num_bins = 80; o.frame_opts.snip_edges = True
-    with open(Path(folder) / "clips.tsv", encoding="utf-8") as f, open(out, "wb") as g:
-        for _, file, _, _ in list(csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]:
+    with open(out, "wb") as g:
+        for _, file, _, _ in pick(folder, part, parts):
             x, _ = sf.read(Path(folder) / file, dtype="float32")
             b = knf.OnlineFbank(o); b.accept_waveform(16000, (x * 32768).tolist()); b.input_finished()
             fb = np.stack([b.get_frame(i) for i in range(b.num_frames_ready)])

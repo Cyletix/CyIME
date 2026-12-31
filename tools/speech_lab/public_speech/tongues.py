@@ -1,7 +1,7 @@
 """听得出是粤语还是普通话吗：tongues.py 录音目录 结果.tsv [第几份 共几份]。和 App 同一份 SenseVoice，每句分别按普通话、按粤语、自动判断各解一遍，
 记下每遍的字、每遍开头那一帧觉得是哪种语言（ln P × 1000：zh yue en ja ko nospeech）。另外只听开头 1、2、3 秒再判断一次，看话短时认不认得准。
 一行：组、录音、人工文字、秒数、三遍的字、三遍的语言分、开头 1/2/3 秒的语言分（zh 提示、auto 提示）。"""
-import csv, sys
+import sys
 from pathlib import Path
 
 import kaldi_native_fbank as knf
@@ -9,7 +9,7 @@ import numpy as np
 import onnxruntime as ort
 import soundfile as sf
 
-from hear import OURS, get
+from hear import OURS, get, pick
 
 TAGS = ["zh", "yue", "en", "ja", "ko", "nospeech"]
 
@@ -41,7 +41,7 @@ def main(folder, out, part=0, parts=1):
         # 整句解得顺不顺：每帧最像的那个字的 ln P 平均。
         return text, ",".join(str(round(1000 * float(y[0, t]))) for t in tags) + f",{round(1000 * float(y[4:].max(axis=1).mean()))}"
 
-    rows = list(csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]
+    rows = pick(folder, part, parts)
     with open(out, "w", encoding="utf-8") as g:
         for group, file, text, seconds in rows:
             x, _ = sf.read(Path(folder) / file, dtype="float32")
