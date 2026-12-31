@@ -21,10 +21,15 @@ import mixed_word_check as probe
 CASES = {
     "14键": [("zhegexiaoqu", "这个校区", "zhegexiaoqutingchefangbianma", "这个小区停车方便吗"),
              ("tingchefeiyixiaoshishikuai", "停车费一小时是快", "tingchefeiyixiaoshishikuaiqian", "停车费一小时十块钱"),
-             ("woyaochidao", "我要吃到", "jiumingwoyaochidaole", "救命我要迟到了")],
+             ("woyaochidao", "我要吃到", "jiumingwoyaochidaole", "救命我要迟到了"),
+             # 整句学错一次（2026-12-31）：以前学错的那句后面什么整句都没有。
+             ("shixizhengmingzhaoshuigaizhang", "实习正名找谁盖章", "shixizhengmingzhaoshuigaizhang", "实习证明找谁盖章"),
+             ("kaoyanbaomingjiezhilema", "考研报名戒指了吗", "kaoyanbaomingjiezhilema", "考研报名截止了吗")],
     "26键": [("zhegexiaoqu", "这个校区", "zhegexiaoqutingchefangbianma", "这个小区停车方便吗"),
              ("haimeibaojia", "还没保价", "gongyingshanghaimeibaojia", "供应商还没报价"),
-             ("fangdongshuoyajin", "房东说压紧", "fangdongshuoyajinyueditui", "房东说押金月底退")],
+             ("fangdongshuoyajin", "房东说压紧", "fangdongshuoyajinyueditui", "房东说押金月底退"),
+             ("wanglechetingzaijiceng", "忘了车停在基层", "wanglechetingzaijiceng", "忘了车停在几层"),
+             ("shedengtaihuangyanle", "射灯太谎言了", "shedengtaihuangyanle", "射灯太晃眼了")],
     # 九键 2026-12-31 起去掉学习分整句重搜：整段学成一个词的、离光标远的也在第二；最后一条是整句学错一次。
     "九键": [("zhegezuqiu", "这个足球", "zhegexuqiumingtiannengzuowanma", "这个需求明天能做完吗"),
              ("lemashangzhadan", "了马上炸弹", "zhongcaolemashangxiadan", "种草了马上下单"),

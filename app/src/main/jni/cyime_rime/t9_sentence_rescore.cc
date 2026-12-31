@@ -694,13 +694,20 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   struct KeepUntaught {
     deque<an<Sentence>>* list;
     an<Sentence> taught, untaught;
+    an<Sentence> read;  // what the models put first; where the user's choices at a place passed it, it is the untaught one
     ~KeepUntaught() {
-      if (!untaught || list->empty() || list->front()->text() != taught->text()) return;
+      string& text = T9UntaughtText();
+      text.clear();
+      if (!untaught || list->empty() || list->front()->text() != taught->text()) {
+        if (read && !list->empty() && list->front()->text() != read->text()) text = read->text();
+        return;
+      }
       list->erase(std::remove_if(list->begin() + 1, list->end(),
                                  [&](const an<Sentence>& s) { return s->text() == untaught->text(); }), list->end());
       list->insert(list->begin() + 1, untaught);
+      text = untaught->text();
     }
-  } keep_untaught{sentences, nullptr, nullptr};
+  } keep_untaught{sentences, nullptr, nullptr, nullptr};
   // The reading through several slips (`fixes`, below) goes before what the other rules put first, however they end:
   // what led while typing, itself perhaps a correction, follows it and does not vanish from the menu at the pause.
   struct PutFirst {
@@ -1487,6 +1494,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
             read_lead = incumbent;
             read_winner = cands[win].sent;
+            keep_untaught.read = read_winner;
             read_chosen = chosen;
             for (size_t j = 0; read_lead && j < cands.size(); ++j)
               if (j != win && std::isfinite(neural[j]) && (!j || T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)))
@@ -2096,6 +2104,11 @@ double T9TextLogProb(const T9NgramModel* ngram, const string& text) {
   return best;
 }
 }  // namespace
+
+string& T9UntaughtText() {
+  thread_local string text;
+  return text;
+}
 
 void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, double margin,
                             const an<DictEntry>& word, deque<an<Sentence>>* sentences) {

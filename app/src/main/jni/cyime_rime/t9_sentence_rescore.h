@@ -242,6 +242,10 @@ constexpr double kT9MisreadMargin = 8.0;
 void T9PreferMergedTailWord(const T9ScriptQuery& q, const T9NgramModel* ngram, double margin,
                             const an<DictEntry>& word, deque<an<Sentence>>* sentences);
 
+// The sentence that would lead had nothing been picked, by the last T9RescoreSentences: the one it put second for that, or the
+// one the models chose where the user's choices put another first. Empty where there is none, and while typing.
+string& T9UntaughtText();
+
 }  // namespace rime
 
 #endif  // CYIME_T9_SENTENCE_RESCORE_H_
