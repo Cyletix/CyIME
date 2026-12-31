@@ -41,7 +41,9 @@ ALONE += [("明天要去3", "tianle", "天了", "九键")]
 KEPT = [("", "buyiding", "不一定", ALL), ("", "youmeiyou", "有没有", ALL), ("", "naliyou", "哪里有", "26键"),
         ("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
         ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
-        ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL)]
+        ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL),
+        # 2026-12-31：前文份量加大以后，整句模型一个字都不认识的 㖏㖏㖏 顶掉了它。
+        ("你干嘛，", "biebiebie", "别别别", ALL), ("别闹了，", "biebiebie", "别别别", ALL)]
 
 # 打字时排第一、停一下被换下来的那句，还要翻得到（以前整个从候选里消失），排前三。
 SEEN = [("很好，多谢。另外", "womenhaiding", "我们还定", "14键"), ("你好，我想问一下", "youshenmetuijiancai", "有什么推荐才", "14键"),
