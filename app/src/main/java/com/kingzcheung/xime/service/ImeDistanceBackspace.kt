@@ -114,6 +114,15 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
         }
     }
 
+    /** 松手了，排在滑动的删字任务后面：刚上屏的词整个滑掉了，「删掉刚打的词不学习」也算（#1403）。滑回去的不算。 */
+    fun finish() {
+        if (internal) return
+        service.keyRouter.postRimeJob("distance-backspace-finish") {
+            val text = document ?: return@postRimeJob
+            if (!invalid && current()) service.keyRouter.unlearnSwiped(text.textBefore, text.removedUnits)
+        }
+    }
+
     /**
      * 撤回这次左右滑删掉的字，放回原位、光标回到滑之前的位置（别人 11-05 的需求）。
      * 只在同一个输入框、滑完后没再改过时放回（[DistanceBackspace.move] 自己核对光标和两边的字）。

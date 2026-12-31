@@ -4705,7 +4705,7 @@ index 953c59c..f3d3c19 100644
  #include <rime/language.h>
  #include <rime/schema.h>
  #include <rime/service.h>
-@@ -21,9 +27,108 @@
+@@ -21,9 +27,110 @@
  #include <rime/dict/table.h>
  #include <rime/dict/user_dictionary.h>
  #include <rime/dict/vocabulary.h>
@@ -4725,10 +4725,12 @@ index 953c59c..f3d3c19 100644
 +  bool loaded = false;
 +  // The places written since the transaction began: read back from the database when it is aborted.
 +  vector<string> pending;
-+  // The last commit, for Unlearn: its text and what each of its words was counted.
++  // The last commits (kLearnedCommitsKept), for Unlearn: the text of each and what each of its words was counted. Several,
++  // for a line typed in pieces is deleted from its end, one piece after the other (2026-12-31).
 +  struct Counted { string before, word; double amount; };
-+  string commit_text;
-+  vector<Counted> commit, counting;
++  struct Commit { string text; vector<Counted> words; };
++  std::deque<Commit> commits;
++  vector<Counted> counting;
 +};
 +
 +namespace {
@@ -4814,7 +4816,7 @@ index 953c59c..f3d3c19 100644
  struct DfsState {
    size_t depth_limit;
    size_t predict_word_from_depth;
-@@ -31,18 +136,24 @@ struct DfsState {
+@@ -31,18 +138,24 @@ struct DfsState {
    // 0 = no lower bound; otherwise only collect entries ending at or beyond
    // it (T9 incremental compose). DFS recursion is unaffected.
    size_t min_end_pos = 0;
@@ -4840,7 +4842,7 @@ index 953c59c..f3d3c19 100644
    }
    bool IsPrefixMatch(const string& prefix) {
      return boost::starts_with(key, prefix);
-@@ -58,11 +169,24 @@ struct DfsState {
+@@ -58,11 +171,24 @@ struct DfsState {
      return true;
    }
    bool ForwardScan(const string& prefix) {
@@ -4865,7 +4867,7 @@ index 953c59c..f3d3c19 100644
    bool Backdate(const string& prefix) {
      DLOG(INFO) << "backdate; prefix: " << prefix;
      if (!accessor->Reset()) {
-@@ -74,7 +198,7 @@ struct DfsState {
+@@ -74,7 +200,7 @@ struct DfsState {
  };
  
  void DfsState::RecruitEntry(size_t pos,
@@ -4874,7 +4876,7 @@ index 953c59c..f3d3c19 100644
    string full_code;
    auto e = UserDictionary::CreateDictEntry(
        key, value, present_tick, credibility.back(), quality_len.back(),
-@@ -98,6 +222,8 @@ void DfsState::RecruitEntry(size_t pos,
+@@ -98,6 +224,8 @@ void DfsState::RecruitEntry(size_t pos,
      } else {
        e->code = code;
      }
@@ -4883,7 +4885,7 @@ index 953c59c..f3d3c19 100644
      DLOG(INFO) << "add entry at pos " << pos;
      query_result[pos].push_back(e);
    }
-@@ -117,6 +243,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
+@@ -117,6 +245,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
    cache_.SortRange(start, count);
  }
  
@@ -4908,7 +4910,7 @@ index 953c59c..f3d3c19 100644
  void UserDictEntryIterator::AddFilter(DictEntryFilter filter) {
    DictEntryFilterBinder::AddFilter(filter);
    // the introduced filter could invalidate the current or even all the
-@@ -169,8 +313,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
+@@ -169,8 +315,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
    prism_ = prism;
  }
  
@@ -4987,7 +4989,7 @@ index 953c59c..f3d3c19 100644
      return false;
    if (!db_->loaded() && !db_->Open()) {
      // try to recover managed db in available work thread
-@@ -182,10 +395,99 @@ bool UserDictionary::Load() {
+@@ -182,10 +397,101 @@ bool UserDictionary::Load() {
      }
      return false;
    }
@@ -5059,8 +5061,10 @@ index 953c59c..f3d3c19 100644
 +void UserDictionary::EndContextCommit(const string& text) {
 +  if (!context_ || !context_->loaded) return;
 +  cyime::TypedText::Here().Learned(text);
-+  context_->commit_text = text;
-+  context_->commit.swap(context_->counting);
++  if (!text.empty() && !context_->counting.empty()) {
++    context_->commits.push_back({text, std::move(context_->counting)});
++    if (context_->commits.size() > kLearnedCommitsKept) context_->commits.pop_front();
++  }
 +  context_->counting.clear();
 +  if (context_->places.size() > cyime::kContextPlaces) StoreContextPlaces(context_->places.DropOldest());
 +}
@@ -5088,7 +5092,7 @@ index 953c59c..f3d3c19 100644
    return db_ && !db_->disabled() && db_->loaded();
  }
  
-@@ -216,17 +518,37 @@ bool UserDictionary::readonly() const {
+@@ -216,17 +522,37 @@ bool UserDictionary::readonly() const {
  // note that backdating works only for normal or fuzzy spellings, but not for
  // abbreviations such as 'shsh' in the previous example.
  
@@ -5127,7 +5131,7 @@ index 953c59c..f3d3c19 100644
      DLOG(INFO) << "prefix: '" << current_prefix << "'"
                 << ", syll_id: " << spelling.first
                 << ", num_spellings: " << spelling.second.size();
-@@ -235,39 +557,112 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -235,39 +561,112 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -5247,7 +5251,7 @@ index 953c59c..f3d3c19 100644
        auto next_index = syll_graph.indices.find(end_pos);
        if (next_index == syll_graph.indices.end()) {
          // reached the end of input, predict word if requested
-@@ -302,12 +697,71 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -302,12 +701,71 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
          }
        }
      }
@@ -5319,7 +5323,7 @@ index 953c59c..f3d3c19 100644
  static an<UserDictEntryCollector> collect(
      hash_map<int, DictEntryList>* source) {
    auto result = New<UserDictEntryCollector>();
-@@ -317,6 +771,21 @@ static an<UserDictEntryCollector> collect(
+@@ -317,6 +775,21 @@ static an<UserDictEntryCollector> collect(
    return result;
  }
  
@@ -5341,7 +5345,7 @@ index 953c59c..f3d3c19 100644
  an<UserDictEntryCollector> UserDictionary::Lookup(
      const SyllableGraph& syll_graph,
      size_t start_pos,
-@@ -327,21 +796,47 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
+@@ -327,21 +800,47 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
    if (!table_ || !prism_ || !loaded() ||
        start_pos >= syll_graph.interpreted_length)
      return nullptr;
@@ -5394,7 +5398,7 @@ index 953c59c..f3d3c19 100644
    for (auto& v : state.query_result) {
      auto& entries = v.second;
      entries.Sort();
-@@ -368,6 +863,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
+@@ -368,6 +867,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                     bool predictive,
                                     size_t limit,
                                     string* resume_key) {
@@ -5404,7 +5408,7 @@ index 953c59c..f3d3c19 100644
    TickCount present_tick = tick_ + 1;
    size_t len = input.length();
    size_t start = result->cache_size();
-@@ -430,9 +928,255 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
+@@ -430,9 +932,256 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
    return UpdateEntry(entry, commits, "");
  }
  
@@ -5445,13 +5449,15 @@ index 953c59c..f3d3c19 100644
 +    }
 +    db_->Update(k, v.Pack());
 +  }
-+  // The commit taken back is the last one counted by the characters before its words: those go too.
-+  if (context_ && context_->loaded && !readonly() && !context_->commit.empty() && context_->commit_text == text) {
-+    for (const auto& counted : context_->commit)
-+      StoreContextPlaces(context_->places.Remove(counted.before, counted.word, counted.amount));
-+    context_->commit.clear();
-+    context_->commit_text.clear();
-+    T9InvalidateUserDictionary();
++  // What the commit taken back counted by the characters before its words goes too.
++  if (context_ && context_->loaded && !readonly()) {
++    auto& counted = context_->commits;
++    const auto last = std::find_if(counted.rbegin(), counted.rend(), [&](const auto& c) { return c.text == text; });
++    if (last != counted.rend()) {
++      for (const auto& c : last->words) StoreContextPlaces(context_->places.Remove(c.before, c.word, c.amount));
++      counted.erase(std::next(last).base());
++      T9InvalidateUserDictionary();
++    }
 +  }
 +  if (taken)
 +    T9InvalidateUserDictionary();
@@ -5629,8 +5635,7 @@ index 953c59c..f3d3c19 100644
 +    if (store && store->loaded) {
 +      store->places.Clear();
 +      store->pending.clear();
-+      store->commit.clear();
-+      store->commit_text.clear();
++      store->commits.clear();
 +      if (auto accessor = db_->QueryMetadata()) {
 +        const size_t prefix = sizeof kContextMeta - 1;
 +        string key, value;
@@ -5660,7 +5665,7 @@ index 953c59c..f3d3c19 100644
    string code_str(entry.custom_code);
    if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
      return false;
-@@ -448,23 +1192,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
+@@ -448,23 +1197,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
      key.insert(0, new_entry_prefix);
    }
    if (commits > 0) {
@@ -5767,7 +5772,7 @@ index 953c59c..f3d3c19 100644
    tick_ += increment;
    try {
      return db_->MetaUpdate("/tick", std::to_string(tick_));
-@@ -496,6 +1321,18 @@ bool UserDictionary::NewTransaction() {
+@@ -496,6 +1326,18 @@ bool UserDictionary::NewTransaction() {
    if (!db)
      return false;
    CommitPendingTransaction();
@@ -5786,7 +5791,7 @@ index 953c59c..f3d3c19 100644
    transaction_time_ = time(NULL);
    return db->BeginTransaction();
  }
-@@ -506,7 +1343,26 @@ bool UserDictionary::RevertRecentTransaction() {
+@@ -506,7 +1348,25 @@ bool UserDictionary::RevertRecentTransaction() {
      return false;
    if (time(NULL) - transaction_time_ > 3 /*seconds*/)
      return false;
@@ -5806,15 +5811,14 @@ index 953c59c..f3d3c19 100644
 +    for (const string& key : context_->pending)
 +      context_->places.Restore(key, db_->MetaFetch(kContextMeta + key, &value) ? value : string());
 +    context_->pending.clear();
-+    context_->commit.clear();
++    context_->commits.clear();
 +    context_->counting.clear();
-+    context_->commit_text.clear();
 +  }
 +  return aborted;
  }
  
  bool UserDictionary::CommitPendingTransaction() {
-@@ -522,10 +1378,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
+@@ -522,10 +1382,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
      return false;
    result->clear();
    for (const SyllableId& syllable_id : code) {
@@ -5826,7 +5830,7 @@ index 953c59c..f3d3c19 100644
      if (spelling.empty()) {
        LOG(ERROR) << "Error translating syllable_id '" << syllable_id << "'.";
        result->clear();
-@@ -565,6 +1418,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
+@@ -565,6 +1422,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
    e = New<DictEntry>();
    e->text = key.substr(separator_pos + 1);
    e->commit_count = v.commits;

@@ -187,41 +187,54 @@ internal class NumberMemory(entries: Map<String, Entry> = emptyMap()) {
 }
 
 /**
- * 跟着光标前正在打的那串数字，打完（下一次打数字时已经不是接着这串）才交出去记。
+ * 跟着光标前正在打的那串数字，打完（下一次打数字时已经不是接着这串，也不是隔着空格接着写）才交出去记。
  * 只看光标前的文字，不另存打过的字；退格或不该记的时候直接丢掉。
  */
 internal class NumberRunTracker {
     private var run: String? = null
-    /** [run] 前面隔着空格是一小段数字（见 [spacedAfterDigits]）。 */
-    private var runSpaced = false
+    /** 和 [run] 隔着空格连着写的前几段，最后一段紧挨着它；整排打完才知道是不是银行卡、身份证，先不交。 */
+    private val chain = ArrayList<Piece>()
+
+    /** [number] 为空：只知道有这么多位（不是在这里打的、不该记的），占个位置算总位数。 */
+    private class Piece(val number: String?, val digits: Int)
 
     /**
      * 刚上屏一个数字，[before] 是光标前的文字（null：这里不该记，比如密码框、算式里、邮箱 @ 后面）。
-     * 返回上一串已经打完、该记下的号码，没有返回 null。
+     * 返回已经打完、该记下的号码，没有返回空。
      */
-    fun onDigit(before: String?): String? {
+    fun onDigit(before: String?): List<String> {
         val current = before?.let(::learnableRun)
         val previous = run
         if (previous != null && current != null && current.length > previous.length && current.startsWith(previous)) {
             run = current
-            return null
+            return emptyList()
         }
-        // 6222 0212 …：带空格写的长号码（银行卡）每段都不够 16 位，分开记等于把它记下来了。
-        // 四位以内的一段，前面或后面隔着空格还是数字，就不记；「5栋302 13812345678」的号码照记。
-        val spaced = before != null && spacedAfterDigits(before)
-        val piece = previous != null && previous.length <= 4 && (runSpaced || spaced)
+        val left = before?.let(::spacedDigitsBefore)
+        if (left != null && previous != null && left == previous) {
+            // 隔着空格接着打下一段：前一段等整排打完再说。
+            chain += Piece(previous, digitsOf(previous))
+            run = current
+            return emptyList()
+        }
+        // 刚把这一段删短了重打：前面几段还是那几段。
+        if (left != null && previous == null && chain.lastOrNull()?.number == left) {
+            run = current
+            return emptyList()
+        }
+        val finished = finish()
         run = current
-        runSpaced = spaced
-        return previous?.takeIf { !piece && NumberMemory.learnable(it) }
+        if (left != null) chain += Piece(null, digitsOf(left))
+        return finished
     }
 
     /** 选了候选、到了算式里或无痕：这一串不记。 */
     fun reset() {
         run = null
+        chain.clear()
     }
 
-    /** 有还没交出去的一串（退格时先看这个，没有就不读输入框）。 */
-    val pending: Boolean get() = run != null
+    /** 有还没交出去的（退格时先看这个，没有就不读输入框）。 */
+    val pending: Boolean get() = run != null || chain.isNotEmpty()
 
     /**
      * 退格前调用，[before] 是退格前光标前的文字（null：读不到，这时丢掉不记）。
@@ -229,15 +242,34 @@ internal class NumberRunTracker {
      * 光标前已经不是它（打完号码又打了中文再删字、发出去后在新的一行删字）：这一串早就打完了，返回它去记。
      * 12-01 以前不管哪种都丢掉：两次号码之间只要删过一个字就记不上，「联想常用数字」几乎从来出不来。
      */
-    fun onDelete(before: String?): String? {
-        val previous = run ?: return null
-        run = null
-        if (before == null) return null
+    fun onDelete(before: String?): List<String> {
+        if (!pending) return emptyList()
+        if (before == null) { reset(); return emptyList() }
+        // 正在打的这一段；整段删掉以后就是它前面那一段。
+        val last = run ?: chain.last().number
+        // 正删着的这一段前面还挨着它：一位一位删，前面几段先留着。
+        if (run == null && last != null && spacedDigitsBefore(before) == last) return emptyList()
         // 光标前停在横杠后面（090-1234- 时删字）也是在改这串。
         val atCursor = runAt(before.trimEnd('-', '－'))
-        if (atCursor != null && previous.startsWith(atCursor)) return null
-        if (runSpaced && previous.length <= 4) return null
-        return previous.takeIf(NumberMemory::learnable)
+        if (last != null && atCursor != null && last.startsWith(atCursor)) {
+            if (run != null) run = null else chain.removeAt(chain.lastIndex)
+            return emptyList()
+        }
+        // 停在这一段后面的空格上：删的是空格，这一段还没打完（6222 后面删掉空格再接着打）。
+        val beforeSpace = runAt(before.trimEnd(*SPACES))
+        if (beforeSpace != null && beforeSpace == last) return emptyList()
+        return finish()
+    }
+
+    /** 这一排打完了：挑出该记的，清空。 */
+    private fun finish(): List<String> {
+        val row = chain + listOfNotNull(run?.let { Piece(it, digitsOf(it)) })
+        reset()
+        // 6222 0212 …、110101 19900101 1234：带空格写的银行卡、身份证，每段都不够 16 位，分开记等于把它记下来了。
+        // 两个完整的号码（每段都有 10 位以上）隔着空格写不算。
+        if (row.sumOf { it.digits } > NumberMemory.MAX_LENGTH && row.any { it.digits < WHOLE_NUMBER }) return emptyList()
+        // 四位以内的一段，前面或后面隔着空格还是数字，就不记；「5栋302 13812345678」的号码照记。
+        return row.filter { row.size == 1 || it.digits > 4 }.mapNotNull { it.number }.filter(NumberMemory::learnable)
     }
 
     companion object {
@@ -252,12 +284,18 @@ internal class NumberRunTracker {
             return code(run)
         }
 
-        /** 光标前最后那串数字前面隔着空格是一小段（四位以内）数字：在打分段写的长号码。 */
-        internal fun spacedAfterDigits(before: String): Boolean {
-            val run = hyphenRun(before) ?: DigitPhrases.typedDigits(before) ?: return false
+        private val SPACES = charArrayOf(' ', '\u3000', '\u00a0')
+        /** 有这么多位的一段自己就是一个完整的号码（电话、QQ 号），不是卡号里的一截。 */
+        private const val WHOLE_NUMBER = 10
+
+        private fun digitsOf(number: String) = number.count { it in '0'..'9' }
+
+        /** 光标前最后那串数字前面隔着空格的那一串数字（带横杠的连横杠，换成半角）；没有为 null。 */
+        internal fun spacedDigitsBefore(before: String): String? {
+            val run = hyphenRun(before) ?: DigitPhrases.typedDigits(before) ?: return null
             val rest = before.dropLast(run.length)
-            val left = rest.trimEnd(' ', '\u3000', '\u00a0')
-            return left.length < rest.length && (DigitPhrases.typedDigits(left)?.length ?: 0) in 1..4
+            val left = rest.trimEnd(*SPACES)
+            return if (left.length < rest.length) runAt(left) else null
         }
 
         /** 光标前最后那串（带横杠的连横杠，换成半角），只用来比是不是还在同一串上。 */

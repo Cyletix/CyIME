@@ -264,9 +264,9 @@ internal fun presentSchemaSwitch(sw: SchemaSwitchUiState): SwitchPresentation {
             )
         }
         "simplification" -> {
-            // 仓颉/速成默认 states = [繁, 简]（0=繁, 1=简），统一映射为左简右繁，与其他中文方案保持一致。
-            val inverted = cleaned.firstOrNull()?.contains("繁") == true
-            val trad = if (inverted) idx == 0 else idx > 0
+            // 仓颉/速成是 [繁, 简]，朙月拼音、粤拼一类导入的方案是 [漢字, 汉字]（0=繁, 1=简），也有写成 [简, 繁] 的：
+            // 按文字认哪边是繁，统一映射为左简右繁。以前只认「繁」字，[漢字, 汉字] 的显示是反的（#1404）。
+            val trad = com.kingzcheung.xime.keyboard.showsTraditional(sw)
             SwitchPresentation.PairToggle(
                 firstLabel = "简", secondLabel = "繁",
                 selectedSide = if (trad) 1 else 0,

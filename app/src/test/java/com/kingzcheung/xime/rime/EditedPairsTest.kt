@@ -37,7 +37,7 @@ class EditedPairsTest {
         val p = pairs().words { it == "抱猫" }!!
         tracker.committed(p.sentence, true)
         tracker.rememberPairs(p)
-        assertEquals(p.sentence, tracker.beforeClear(p.sentence))
+        assertEquals(listOf(p.sentence), tracker.beforeClear(p.sentence))
         assertEquals("\n抱猫\t1", tracker.takePairUndo(p.sentence))
         assertEquals("", tracker.takePairUndo(p.sentence))
         tracker.committed(p.sentence, false)

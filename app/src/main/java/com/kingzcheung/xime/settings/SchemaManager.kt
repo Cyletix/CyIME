@@ -54,6 +54,8 @@ data class SchemaMeta(
     val generatedLayout: Boolean = false,
     /** schema.dependencies 中声明的依赖方案 ID（用于详情页展示与关联文件跳转）。 */
     val dependencies: List<String> = emptyList(),
+    /** 见 [InputCapabilities.declaredSeparator]。 */
+    val declaredSeparator: Boolean = false,
 ) {
     fun toSchemaInfo() = SchemaInfo(schemaId, name, version, author, description,
         isDownloaded = true, language = language, scheme = scheme)
@@ -858,6 +860,7 @@ object SchemaManager {
             }
             val builtinLanguage = InputProfiles.builtin(entry.schemaId).language
             val isInternal = CyimeInputDefaults.isInternalDependencyYaml(entry.schemaId, text)
+            val scheme = entry.inputScheme?.let(InputScheme::fromId) ?: InputProfiles.builtin(entry.schemaId).scheme
 
             SchemaMeta(
                 schemaId = entry.schemaId,
@@ -866,16 +869,32 @@ object SchemaManager {
                 author = author,
                 description = entry.description ?: "",
                 language = declared ?: builtinLanguage,
-                scheme = entry.inputScheme?.let(InputScheme::fromId) ?: InputProfiles.builtin(entry.schemaId).scheme,
+                scheme = scheme,
                 languageAssignable = !isInternal && declared == null && builtinLanguage == InputLanguage.UNSPECIFIED,
                 generatedLayout = text.lineSequence().firstOrNull() == DoublePinyinScheme.GENERATED_MARK + entry.schemaId &&
                     DoublePinyinScheme.splitLayoutVariant(entry.schemaId) != null,
                 dependencies = dependencies,
+                declaredSeparator = scheme == InputScheme.EXTERNAL && declaresSeparator(text),
             )
         } catch (e: Exception) {
             try { Log.w(TAG, "Failed to parse schema file: $fileName, error=${e.message}, skip", e) } catch (_: Exception) {}
             null
         }
+    }
+
+    /** speller/delimiter 里有 '，而且 ' 不是编码字母（声笔等方案把它当编码键，那时不能当分词）。 */
+    internal fun declaresSeparator(yamlText: String): Boolean {
+        val speller = topLevelSection(yamlText, "speller") ?: return false
+        // 只读这两行，不解析整段：algebra 里的 __include、锚点会让 kaml 报错。
+        fun value(key: String): String {
+            val raw = Regex("""(?m)^\s+$key:[ \t]*([^\r\n]*)""").find(speller)?.groupValues?.get(1).orEmpty()
+            return when {
+                raw.startsWith('"') -> raw.drop(1).substringBefore('"')
+                raw.startsWith('\'') -> Regex("""^'((?:[^']|'')*)'""").find(raw)?.groupValues?.get(1).orEmpty().replace("''", "'")
+                else -> raw.substringBefore(" #")
+            }
+        }
+        return '\'' in value("delimiter") && '\'' !in value("alphabet")
     }
 
     internal fun parseDependenciesFromSchemaBlock(schemaBlock: String): List<String> {

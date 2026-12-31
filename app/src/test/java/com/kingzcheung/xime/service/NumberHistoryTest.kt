@@ -9,6 +9,8 @@ import java.io.File
 import java.nio.file.Files
 
 class NumberHistoryTest {
+    private val none = emptyList<String>()
+
     private val day = 24L * 60 * 60 * 1000
 
     @Test
@@ -91,12 +93,12 @@ class NumberHistoryTest {
     fun trackerHandsOverRunWhenNextNumberStarts() {
         val t = NumberRunTracker()
         var text = "电话 "
-        for (c in "13812345678") { text += c; assertNull(t.onDigit(text)) }
+        for (c in "13812345678") { text += c; assertEquals(none, t.onDigit(text)) }
         text += "，再打 2"
-        assertEquals("13812345678", t.onDigit(text))
+        assertEquals(listOf("13812345678"), t.onDigit(text))
         // 太短的不交。
         text += " 9"
-        assertNull(t.onDigit(text))
+        assertEquals(none, t.onDigit(text))
     }
 
     @Test
@@ -110,7 +112,7 @@ class NumberHistoryTest {
         assertEquals("010-12345678", NumberRunTracker.learnableRun("010-12345678"))
         val t = NumberRunTracker()
         t.onDigit("user1234")
-        assertNull(t.onDigit("user1234 5"))
+        assertEquals(none, t.onDigit("user1234 5"))
     }
 
     @Test
@@ -118,17 +120,18 @@ class NumberHistoryTest {
         val t = NumberRunTracker()
         t.onDigit("1234")
         t.reset()
-        assertNull(t.onDigit("5"))
+        assertEquals(none, t.onDigit("5"))
         // 删了一位再打：从输入框重新读整串，接着跟。
         t.onDigit("12345")
         t.reset()
         t.onDigit("12346")
-        assertNull(t.onDigit("123467"))
-        assertEquals("123467", t.onDigit("123467 8"))
+        assertEquals(none, t.onDigit("123467"))
+        // 隔着空格接着写的，等整排打完再交（可能是分段写的证件号）。
+        assertEquals(none, t.onDigit("123467 8"))
+        assertEquals(listOf("123467"), t.onDigit("123467 8，99998"))
         // 上一串打完后到了不该记的地方（null）：上一串照样交出，新的不跟。
-        t.onDigit("99998")
-        assertEquals("99998", t.onDigit(null))
-        assertNull(t.onDigit("1"))
+        assertEquals(listOf("99998"), t.onDigit(null))
+        assertEquals(none, t.onDigit("1"))
     }
 
     @Test
@@ -139,10 +142,10 @@ class NumberHistoryTest {
         for (c in "13812345678") { text += c; t.onDigit(text) }
         text += "好的谢谢"
         assertTrue(t.pending)
-        assertEquals("13812345678", t.onDelete(text))
+        assertEquals(listOf("13812345678"), t.onDelete(text))
         assertFalse(t.pending)
         // 交过了：下一串开始时不再交一次。
-        assertNull(t.onDigit(text.dropLast(1) + "1"))
+        assertEquals(none, t.onDigit(text.dropLast(1) + "1"))
     }
 
     @Test
@@ -151,17 +154,17 @@ class NumberHistoryTest {
         var text = ""
         for (c in "13812345679") { text += c; t.onDigit(text) }
         // 光标还在这串后面删：是在改，打错的不记。
-        assertNull(t.onDelete(text))
+        assertEquals(none, t.onDelete(text))
         // 删了一位改对：从输入框重新读整串，接着跟，打完照常交出。
         text = text.dropLast(1) + "8"
-        assertNull(t.onDigit(text))
-        assertEquals("13812345678", t.onDigit("$text 1"))
+        assertEquals(none, t.onDigit(text))
+        assertEquals(listOf("13812345678"), t.onDigit("$text，1"))
         // 读不到输入框：丢掉。
         t.onDigit("99998888")
-        assertNull(t.onDelete(null))
+        assertEquals(none, t.onDelete(null))
         // 太短的不交。
         t.onDigit("12")
-        assertNull(t.onDelete("12，"))
+        assertEquals(none, t.onDelete("12，"))
     }
 
     @Test
@@ -171,12 +174,12 @@ class NumberHistoryTest {
         val t = NumberRunTracker()
         fun typeNumber(prefix: String, number: String): String {
             var text = prefix
-            for (c in number) { text += c; t.onDigit(text)?.let { m.record(it, 1) } }
+            for (c in number) { text += c; t.onDigit(text).forEach { m.record(it, 1) } }
             return text
         }
         repeat(2) {
             val text = typeNumber("", "13812345678") + "收到了吗"
-            t.onDelete(text)?.let { m.record(it, 1) }
+            t.onDelete(text).forEach { m.record(it, 1) }
         }
         assertEquals(listOf("13812345678"), m.suggestions("13"))
     }
@@ -230,21 +233,21 @@ class NumberHistoryTest {
             var text = prefix
             for (c in keys) {
                 text += c
-                if (c in '0'..'9') t.onDigit(text)?.let { m.record(it, 1) }
+                if (c in '0'..'9') t.onDigit(text).forEach { m.record(it, 1) }
             }
             return text
         }
         repeat(2) {
             val text = type("", "090-1234-5678") + "です"
-            t.onDelete(text)?.let { m.record(it, 1) }
+            t.onDelete(text).forEach { m.record(it, 1) }
         }
         assertEquals(listOf("090-1234-5678"), m.suggestions("09"))
         // 算式 12-3 打完接着打别的：不记。
         val text = type("", "12-3") + "="
-        assertNull(t.onDelete(text))
+        assertEquals(none, t.onDelete(text))
         // 号码打到横杠后删字是在改它：不记。
         type("", "090-1234-")
-        assertNull(t.onDelete("090-1234-"))
+        assertEquals(none, t.onDelete("090-1234-"))
     }
 
     /** 银行卡常带空格四位一段地写：每段都不记，前一段也不交；隔开的两个完整号码照旧各记各的。 */
@@ -254,14 +257,48 @@ class NumberHistoryTest {
         var text = ""
         for (c in "6222 0212 3456 7890 123") {
             text += c
-            if (c != ' ') assertNull(text, t.onDigit(text))
+            if (c != ' ') assertEquals(text, none, t.onDigit(text))
         }
-        assertNull(t.onDelete("好"))
+        assertEquals(none, t.onDelete("好"))
         // 门牌号后面隔着空格的手机号照记。
         text = "5栋302 "
-        for (c in "13812345678") { text += c; assertNull(t.onDigit(text)) }
-        assertEquals("13812345678", t.onDelete("$text，谢谢"))
+        for (c in "13812345678") { text += c; assertEquals(none, t.onDigit(text)) }
+        assertEquals(listOf("13812345678"), t.onDelete("$text，谢谢"))
         t.onDigit("13812345678")
-        assertEquals("13812345678", t.onDigit("13812345678 9"))
+        assertEquals(none, t.onDigit("13812345678 9"))
+        assertEquals(listOf("13812345678"), t.onDelete("13812345678 9楼"))
+    }
+
+    /** 身份证常写成 6 + 8 + 4：生日、地区码、尾号都不记；中途删空格、删几位重打也一样。 */
+    @Test
+    fun spacedIdNumbersAreNeverRemembered() {
+        val t = NumberRunTracker()
+        fun type(start: String, keys: String): String {
+            var text = start
+            for (c in keys) { text += c; if (c in '0'..'9') assertEquals(text, none, t.onDigit(text)) }
+            return text
+        }
+        for (id in listOf("110101 19900101 1234", "110101 1990 0101 1234", "622202 0212345678901", "6222021 2345 67890")) {
+            val text = type("", id)
+            assertEquals(id, none, t.onDelete("$text，"))
+            assertFalse(t.pending)
+        }
+        // 打完第一段和空格，退格删掉空格，再打空格接着写。
+        var text = type("", "110101 ")
+        assertEquals(none, t.onDelete(text))
+        text = type("110101", " 19900102")
+        // 第二段连删三位再打对。
+        for (left in listOf(text, text.dropLast(1), text.dropLast(2))) assertEquals(none, t.onDelete(left))
+        text = type("110101 19900", "101 1234")
+        assertEquals(none, t.onDelete("$text。"))
+        // 第二段整段删光，接着改第一段：改过的那段不记，后面照旧。
+        text = type("", "110101 1")
+        assertEquals(none, t.onDelete(text))
+        assertEquals(none, t.onDelete("110101 "))
+        assertEquals(none, t.onDelete("110101"))
+        assertFalse(t.pending)
+        // 两个电话隔着空格写：都记。
+        text = type("", "13812345678 13912345678")
+        assertEquals(listOf("13812345678", "13912345678"), t.onDelete("$text，"))
     }
 }

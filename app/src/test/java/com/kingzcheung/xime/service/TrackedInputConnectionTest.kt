@@ -248,6 +248,30 @@ class TrackedInputConnectionTest {
         assertEquals("123456", ic.getTextBeforeCursor(16, 0).toString())
     }
 
+    /** 同样的框里语音听写：多出来的字没进框，识别回头改前面的字时不能按全长删，删掉框里原来的字。 */
+    @Test fun `dictation revising its words in a full box keeps what was there before`() {
+        val text = StringBuilder("甲乙丙丁戊己庚辛")
+        val host = mock<InputConnection> {
+            on { getTextBeforeCursor(any(), any()) } doAnswer { text.takeLast(it.getArgument<Int>(0)).toString() }
+            on { commitText(any(), any()) } doAnswer {
+                text.append(it.getArgument<CharSequence>(0).take(10 - text.length)); true
+            }
+            on { deleteSurroundingText(any(), any()) } doAnswer { text.setLength(text.length - it.getArgument<Int>(0)); true }
+            on { finishComposingText() } doReturn true
+        }
+        val ic = TrackedInputConnection(host).also { it.memory.started(8, 8, enabled = true) }
+        ic.getTextBeforeCursor(16, 0)
+        var now = 0L
+        val voice = StreamingVoiceText { now }
+        voice.update(ic, "你")
+        ic.memory.selectionReported(9, 9, -1, -1)
+        now += 300; voice.update(ic, "你好")
+        ic.memory.selectionReported(10, 10, -1, -1)
+        now += 300; voice.update(ic, "你好世界和平") // 后四个字没进框
+        now += 300; voice.update(ic, "泥号世界和平")
+        assertEquals("甲乙丙丁戊己庚辛你好", text.toString())
+    }
+
     /** 上屏后回旧文字、空串的宿主，光标走到位了就信记着的，5. 照样变 5。 */
     @Test fun `a host that answers with old text still gets its mark fixed`() {
         val text = StringBuilder("5")

@@ -21,6 +21,7 @@ import android.view.View
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import com.kingzcheung.xime.keyboard.KeyboardPanelLaunch
+import com.kingzcheung.xime.keyboard.outputsTraditional
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputConnection
 import com.kingzcheung.xime.data.KaomojiData
@@ -1802,7 +1803,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 // Saved custom phrases: an open session re-reads them only when its schema is selected again.
                 // Not tied to an editor: the keyboard may be hidden while phrases are edited in settings.
                 com.kingzcheung.xime.settings.PersonalDictManager.CUSTOM_PHRASE_REVISION -> inputCommands.submit {
-                    if (!rimeEngine.reloadQueuedSchema()) return@submit
+                    if (!sessionController.reloadSchemaKeepingSwitches()) return@submit
                     t9PartialSegments.clear()
                     withContext(Dispatchers.Main) { updateUI() }
                 }
@@ -2185,10 +2186,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         predictionManager.getPrediction(contextText, afterWholeWord, chained)
     }
 
-    /** 中文输出字形：拼音、双拼、仓颉、注音都跟「繁体输出」这一个开关。 */
+    /**
+     * 中文输出字形：拼音、双拼、仓颉、注音都跟「繁体输出」这一个开关；导入的方案和简入繁出五笔看方案自己的简繁开关，
+     * 联想、语音、手写跟着出同一种字，联想也先把上文转成简体再查（以前打「開會」查不到联想，查到的也是简体，#1404）。
+     */
     internal fun traditionalChineseOutput(): Boolean =
-        SettingsPreferences.getPrefsPublic(this)
-            .getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.TRADITIONAL_OUTPUT_KEY, false)
+        uiState.value.outputsTraditional(SettingsPreferences.getPrefsPublic(this)
+            .getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.TRADITIONAL_OUTPUT_KEY, false))
     
     private var rimeInitializationJob: kotlinx.coroutines.Job? = null
 
@@ -3835,7 +3839,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                             var cardCoversTyping by remember { mutableStateOf(false) }
                             // 实体键盘的候选也按输入语言的写法画汉字（见 inputTextLocaleTag）。
                             com.kingzcheung.xime.ui.keyboard.ProvideInputTextLocale(state.inputProfile.language, state.inputProfile.scheme,
-                                keyboardPrefs.traditionalOutput) {
+                                state.outputsTraditional(keyboardPrefs.traditionalOutput)) {
                                 HardwareKeyboardCandidateBar(
                                     inputSessionId = state.inputSessionId,
                                     frostedGlass = glass,
@@ -8967,10 +8971,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** 打出来的汉字按当前输入语言的写法标上（和键盘上一样，见 inputTextLocaleTag）；粘贴的原文不标。 */
     private fun withTextLocale(text: String): CharSequence {
         val profile = uiState.value.inputProfile
-        val traditional = SettingsPreferences.getPrefsPublic(this)
-            .getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.TRADITIONAL_OUTPUT_KEY, false)
         return com.kingzcheung.xime.ui.keyboard.withTextLocale(text,
-            com.kingzcheung.xime.ui.keyboard.inputTextLocaleTag(profile.language, profile.scheme, traditional))
+            com.kingzcheung.xime.ui.keyboard.inputTextLocaleTag(profile.language, profile.scheme, traditionalChineseOutput()))
     }
 
     /** 打字统计按输入方式分类：只看当前状态，不看文字。 */
@@ -9038,7 +9040,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val ic = currentInputConnection ?: return
         // 按看到的一个字删：👍🏽、国旗、家人这类表情由几个码位拼成，只删一个码位会剩下半截。
         val code = inlineComposition.text.orEmpty()
-        val before = runCatching { ic.getTextBeforeCursor(64 + code.length, 0)?.toString() }.getOrNull()
+        val before = ic.textBeforeToReplace(64 + code.length)
         val length = before?.let { lastCharacterLength(if (code.isNotEmpty()) it.removeSuffix(code) else it) } ?: 0
         if (length > 1) ic.deleteSurroundingText(length, 0) else ic.deleteSurroundingTextInCodePoints(1, 0)
     }

@@ -528,7 +528,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (phrases.isEmpty() && numbers == null && !hasQuickPhrases) return
         val finished = withEditor { showDigitPhrases(phrases, numbers) }
         // 上一串打完了的数字：记一次（文件在后台写）。
-        finished?.let { NumberHistory.record(service, it) }
+        finished.forEach { NumberHistory.record(service, it) }
     }
 
     /**
@@ -560,11 +560,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val before = runCatching {
             service.currentInputConnection?.getTextBeforeCursor(DigitPhrases.CONTEXT_LENGTH, 0)?.toString()
         }.getOrNull()
-        val finished = numberRun.onDelete(before) ?: return
+        val finished = numberRun.onDelete(before)
+        if (finished.isEmpty()) return
         // 跟着数字时已经读过记下的号码（loaded 不为 null），这里不碰文件；文件在后台写。
         if (!NumberHistory.isEnabled(service) || NumberHistory.loaded() == null ||
             com.kingzcheung.xime.settings.IncognitoState.active) return
-        NumberHistory.record(service, finished)
+        finished.forEach { NumberHistory.record(service, it) }
     }
 
     /** 打数字给的那一组：独立常用语（含前 3 位自动联想与快捷码）→「我的短语」→ 记下的常用数字。 */
@@ -610,16 +611,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return before.takeIf { EmailSuffixes.typedDomain(it) == null }
     }
 
-    /** 返回上一串已经打完、该记下的常用数字（没开「联想常用数字」或没有时为 null）。 */
-    private fun showDigitPhrases(phrases: List<com.kingzcheung.xime.settings.DictEntry>, numbers: NumberMemory?): String? {
+    /** 返回已经打完、该记下的常用数字（没开「联想常用数字」或没有时为空）。 */
+    private fun showDigitPhrases(phrases: List<com.kingzcheung.xime.settings.DictEntry>, numbers: NumberMemory?): List<String> {
         // 数字键盘打到横杠后计算器会把 090-1 当成减法：这时候选栏给计算结果，但带横杠的号码照样跟着，打完按号码记。
         val calculating = service.calculatorEngine.isActive()
         val before = digitPhraseContext(inCalculation = numbers != null)
         // 算式里的数字（不是带横杠的号码）、无痕时打的数字不记；这一串也丢掉，不接着算。
         val finished = when {
-            numbers == null -> null
+            numbers == null -> emptyList()
             com.kingzcheung.xime.settings.IncognitoState.active ||
-                calculating && NumberRunTracker.hyphenRun(before) == null -> { numberRun.reset(); null }
+                calculating && NumberRunTracker.hyphenRun(before) == null -> { numberRun.reset(); emptyList() }
             else -> numberRun.onDigit(before)
         }
         val shown = if (calculating) null else digitWordsFor(before, phrases, numbers)
@@ -2323,10 +2324,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             // 校验光标前文本一致才删除并记录撤回，否则只清状态不动已上屏文本。
                             val removed = withEditor {
                                 val ic = service.editorConnection() ?: return@withEditor false
-                                val before = runCatching {
-                                    ic.getTextBeforeCursor(pendingEnglish.length, 0)?.toString()
-                                }.getOrNull()
-                                before == pendingEnglish && ic.deleteSurroundingText(pendingEnglish.length, 0)
+                                // 限字数的框里没进框的字母不能算，见 textBeforeToReplace。
+                                ic.textBeforeToReplace(pendingEnglish.length) == pendingEnglish && ic.deleteSurroundingText(pendingEnglish.length, 0)
                             }
                             if (removed) service.lastClearedText = pendingEnglish
                         } else {
@@ -2364,7 +2363,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             isShowingRecentClipboard = stripNow.isShowingRecentClipboard,
                             candidateActions = emptyList()
                         )
-                        var rejected: String? = null
+                        var rejected = emptyList<String>()
                         withEditor {
                             service.lastClearedText = ""
                             service.lastClearedDocument = null
@@ -2378,7 +2377,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             }
                             if (service.lastClearedDocument == null) service.lastClearedText = composedText
                         }
-                        rejected?.let(::unlearnRejectedCommit)
+                        rejected.forEach(::unlearnRejectedCommit)
                     }
                     if (savedComposition) {
                         val saved = withEditor {
@@ -3734,27 +3733,43 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     /**
      * 「删掉刚上屏的词不学习」（默认关）和「自动记下打错的句子」（默认关）：这一下退格（或上滑清空）
-     * 把 Rime 刚上屏的那段整个删掉时，返回那段。两个开关都关着、没有在跟踪时不读输入框。主线程调用。
+     * 把 Rime 刚上屏的几段整个删掉时，从后往前返回它们。两个开关都关着、没有在跟踪时不读输入框。主线程调用。
      */
-    private fun rejectedCommitBefore(clearing: Boolean): String? {
+    private fun rejectedCommitBefore(clearing: Boolean): List<String> {
         val tracker = service.rimeEngine.rejectedCommit
         val needed = tracker.neededLength()
-        if (needed == 0) return null
+        if (needed == 0) return emptyList()
         val ic = service.currentInputConnection
-        val wanted = SettingsPreferences.isUnlearnRejectedCommit(service) || com.kingzcheung.xime.report.TypoReports.tracking()
-        if (!wanted || service.uiState.value.inputTarget.isInternal || ic == null) {
+        if (!tracksRejected() || service.uiState.value.inputTarget.isInternal || ic == null) {
             tracker.clear()
-            return null
+            return emptyList()
         }
         val before = runCatching { ic.getTextBeforeCursor(needed, 0) }.getOrNull()
         if (clearing) return tracker.beforeClear(before)
         val selected = runCatching { !ic.getSelectedText(0).isNullOrEmpty() }.getOrDefault(true)
-        return tracker.beforeBackspace(before, selected)
+        return listOfNotNull(tracker.beforeBackspace(before, selected))
+    }
+
+    private fun tracksRejected() =
+        SettingsPreferences.isUnlearnRejectedCommit(service) || com.kingzcheung.xime.report.TypoReports.tracking()
+
+    /**
+     * 左滑删字松手了：[before] 是滑以前光标前的字，删掉了末尾 [units] 个（UTF-16）。输入队列里调用。
+     * 滑掉的还能下滑撤回，不当成「打错了删掉重打」去记。
+     */
+    internal fun unlearnSwiped(before: String, units: Int) {
+        val tracker = service.rimeEngine.rejectedCommit
+        if (units <= 0 || tracker.neededLength() == 0) return
+        if (tracksRejected()) tracker.beforeRemoval(before, units).forEach(::takeBackLearning) else tracker.clear()
     }
 
     /** 刚上屏的一段被整段删掉：记进「打错的句子」；开着「删掉刚打的词不学习」时在引擎线程上减去这一次学习。 */
     private fun unlearnRejectedCommit(word: String) {
         com.kingzcheung.xime.report.TypoReports.onWholeDeleted(word)
+        takeBackLearning(word)
+    }
+
+    private fun takeBackLearning(word: String) {
         if (!SettingsPreferences.isUnlearnRejectedCommit(service)) return
         // 繁体输出时词库里记的是简体（#698），减学习按简体对；输入框里比对仍用显示的 word。
         val taken = service.rimeEngine.unlearn("${service.rimeEngine.learnedText(word)}\t1" +
@@ -3886,18 +3901,21 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val layoutState = service.keyboardViewModel.keyboardState.value
         if ((layoutState is KeyboardLayoutState.Number || layoutState is KeyboardLayoutState.Symbol) &&
             target == DeletionTarget.DOCUMENT) {
-            withEditor {
-                if (owner != service.uiState.value.inputSessionId) return@withEditor
+            val rejected = withEditor {
+                if (owner != service.uiState.value.inputSessionId) return@withEditor emptyList<String>()
                 dismissDeletionRecovery()
                 val digitsBefore = if (candState.isDigitPhraseList) digitPhraseContext() else null
                 // 正在改的那串数字不按打的记（接着打时从输入框里重新读整串）；早就打完的那串这时记下。
                 finishNumberRunBeforeDelete()
+                val words = rejectedCommitBefore(clearing = false)
                 service.sendDeleteKey()
                 // 打数字给的短语：按删后剩下的数字重新给。
                 if (digitsBefore != null) refreshDigitPhrasesAfterDelete(digitsBefore.dropLastCharacter())
                 else if (candState.isDigitPhraseList) service.candidateState.value = service.candidateState.value.copy(
                     associationCandidates = emptyList(), digitPhrases = emptyList(), digitPhraseText = "")
+                words
             }
+            rejected.forEach(::unlearnRejectedCommit)
         } else when {
             // 1. 英文待处理文本：逐个删除字符，重新加载联想
             target == DeletionTarget.ENGLISH -> {
@@ -4003,11 +4021,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
                 // 一次编辑器操作内完成删除和发布。撤销学习可能阻塞，不能等它结束后再回写旧候选。
                 val rejected = withEditor {
-                    if (owner != service.uiState.value.inputSessionId) return@withEditor null
+                    if (owner != service.uiState.value.inputSessionId) return@withEditor emptyList<String>()
                     // 框里彻底空了：这一下退格才收起建议条（「退格不删建议条」开着、条还在时）。框里还有字就删字。
                     if (strip.isShowingRecentClipboard && editorIsEmpty()) {
                         dismissClipboardStrip()
-                        return@withEditor null
+                        return@withEditor emptyList<String>()
                     }
                     val word = rejectedCommitBefore(clearing = false)
                     val digitsBefore = if (candState.isDigitPhraseList) digitPhraseContext() else null
@@ -4052,7 +4070,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     if (!keepBar || recovery.isEmpty()) service.maybeCollapseCandidatePage()
                     word
                 }
-                rejected?.let(::unlearnRejectedCommit)
+                rejected.forEach(::unlearnRejectedCommit)
             }
         }
     }
