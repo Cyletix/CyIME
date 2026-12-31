@@ -3,6 +3,7 @@ package com.kingzcheung.xime.keyboard
 import com.kingzcheung.xime.settings.InputScheme
 import com.kingzcheung.xime.ui.menubar.SwitchPresentation
 import com.kingzcheung.xime.ui.menubar.presentSchemaSwitch
+import com.kingzcheung.xime.viewmodel.KeyboardUiState
 import com.kingzcheung.xime.viewmodel.SchemaSwitchUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +74,20 @@ class ScriptSwitchTest {
         assertEquals(4, ownScriptSwitch(listOf(single("ascii_mode", "中文", "西文"), group(0)), InputScheme.EXTERNAL)?.options?.size)
         assertEquals("zh_trad", ownScriptSwitch(listOf(single("zh_trad", "简体", "繁体")), InputScheme.WUBI)?.name)
         assertNull(ownScriptSwitch(listOf(single("ascii_mode", "中", "英")), InputScheme.EXTERNAL))
+    }
+
+    @Test
+    fun `联想语音和字形跟着方案自己的开关，没有的跟设置`() {
+        fun state(id: String, vararg switches: SchemaSwitchUiState) =
+            KeyboardUiState(currentSchemaId = id, schemaSwitches = switches.toList())
+        assertTrue("粤拼出繁体，设置没开也按繁体", state("jyut6ping3", group(1)).outputsTraditional(false))
+        assertFalse("粤拼切到简化字，设置开着也按简体", state("jyut6ping3", group(3)).outputsTraditional(true))
+        for (setting in listOf(true, false)) {
+            assertEquals(setting, state("rime_ice", single("traditionalization", "简", "繁")).outputsTraditional(setting))
+            assertEquals(setting, state("no_switch").outputsTraditional(setting))
+            assertEquals("注音切到英文时仍跟设置", setting,
+                state("cyime_zhuyin", single("zh_tw", "简", "繁", 1)).copy(isAsciiMode = true).outputsTraditional(setting))
+        }
     }
 
     @Test

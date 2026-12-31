@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.keyboard
 
+import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.InputScheme
+import com.kingzcheung.xime.viewmodel.KeyboardUiState
 import com.kingzcheung.xime.viewmodel.SchemaSwitchUiState
 
 /**
@@ -78,6 +80,14 @@ internal fun ownScriptSwitch(switches: List<SchemaSwitchUiState>, scheme: InputS
 
 internal fun showsTraditional(sw: SchemaSwitchUiState): Boolean =
     scriptSides(sw)?.traditional?.contains(sw.currentIndex) == true
+
+/** 现在出的是不是繁体：方案自己有简繁开关的看那个开关（粤拼、朙月拼音、简入繁出五笔），其余看设置「繁体输出」[setting]。 */
+internal fun KeyboardUiState.outputsTraditional(setting: Boolean): Boolean {
+    // 英文状态下 [KeyboardUiState.inputProfile] 是英文键盘；这里要的是中文那边的方案，注音等才不会被当成导入方案。
+    val entry = schemas.firstOrNull { it.schemaId == currentSchemaId }
+    val scheme = InputProfiles.current(currentSchemaId, asciiMode = false, entry?.language, entry?.scheme).scheme
+    return ownScriptSwitch(schemaSwitches, scheme)?.let(::showsTraditional) ?: setting
+}
 
 /**
  * 点一下在简体和繁体之间来回，不把几种繁体挨个转一遍。多选一的开关点下去走到「现在的下一项」，

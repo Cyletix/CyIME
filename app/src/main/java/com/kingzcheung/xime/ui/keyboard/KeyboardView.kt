@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.keyboard.outputsTraditional
 import com.kingzcheung.xime.service.originalRemainingStart
 import com.kingzcheung.xime.service.retypedOriginal
 import com.kingzcheung.xime.service.reselectRange
@@ -545,6 +546,7 @@ fun KeyboardView(
     val handwritingBlocksHostDelete = remember { booleanArrayOf(false) }
     val handwritingDeleteGuard = remember { booleanArrayOf(false) }
     val penControlKeyBounds = remember { PenControlKeyBounds() }
+    val traditionalText = state.outputsTraditional(inputPreferences.traditionalOutput)
     CompositionLocalProvider(
         LocalInlineQuickActionEditor provides inlineEditor,
         LocalSpaceVoiceLock provides spaceVoiceLock,
@@ -572,7 +574,7 @@ fun KeyboardView(
         // 汉字按当前输入语言的写法画（见 inputTextLocaleTag）：注音按台湾字形（#371：大陆字形把 ㄧ 画成竖线），
         // 简体按大陆字形，日语、韩语各按自己的；日文系统上打中文不再是日本写法。系统字体没有那种字形时不变。
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.let { base ->
-            inputTextLocaleTag(state.inputProfile.language, state.inputProfile.scheme, inputPreferences.traditionalOutput)
+            inputTextLocaleTag(state.inputProfile.language, state.inputProfile.scheme, traditionalText)
                 ?.let { base.copy(localeList = remember(it) { androidx.compose.ui.text.intl.LocaleList(it) }) } ?: base
         },
         LocalTextModeLabel provides when {
