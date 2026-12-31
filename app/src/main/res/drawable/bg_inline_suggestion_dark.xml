@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自动填充建议胶囊：和剪贴板胶囊一样两头圆、细边、淡底（12-02）。整张会被染成键盘的强调色，这里只定深浅。 -->
+<!-- 自动填充建议胶囊：和剪贴板胶囊一样两头圆、细边、淡底（12-02）。整张会被染成键盘的强调色，这里只定深浅。
+     按下的水波要半透明：以前写成不透明的，一按整条盖成一块黑（浅色键盘）或白，字看不见（#1326）。 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#FFFFFFFF">
+    android:color="#33FFFFFF">
     <item
         android:bottom="4dp"
         android:top="4dp">

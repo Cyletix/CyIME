@@ -4,5 +4,15 @@
         <!-- 测试用的网页输入框：在测试包自己的进程里，键盘像对着别的应用那样跨进程读写它（EnglishReplaceHostImeTest）。 -->
         <activity android:name="com.kingzcheung.xime.service.WebFieldActivity" android:exported="true"
             android:windowSoftInputMode="stateHidden|adjustResize" />
+        <!-- 假的密码管理器和登录页（InlineAutofillImeTest）：点候选栏里的自动填充建议以后，键盘画成什么样。 -->
+        <activity android:name="com.kingzcheung.xime.service.FillFieldActivity" android:exported="true"
+            android:theme="@android:style/Theme.Light.NoTitleBar.Fullscreen" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.kingzcheung.xime.service.FillUnlockActivity" android:exported="true"
+            android:theme="@android:style/Theme.Light.NoTitleBar.Fullscreen" />
+        <service android:name="com.kingzcheung.xime.service.FakeFillService" android:exported="true" android:label="Fake fill"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter><action android:name="android.service.autofill.AutofillService" /></intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/fake_fill" />
+        </service>
     </application>
 </manifest>
