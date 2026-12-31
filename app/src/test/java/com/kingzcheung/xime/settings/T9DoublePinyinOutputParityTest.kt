@@ -25,7 +25,7 @@ class T9DoublePinyinOutputParityTest {
 
         /** 九键全拼 t9 段有、九键双拼故意不写的设置。 */
         val T9_EXCEPTIONS = mapOf(
-            "shorthand_word" to "双拼没有简拼", "shorthand_tail" to "双拼没有简拼", "erhua_alone_cost" to "双拼没有只打一个 r 的儿化",
+            "shorthand_word" to "双拼没有简拼", "shorthand_single" to "双拼没有简拼", "shorthand_tail" to "双拼没有简拼", "erhua_alone_cost" to "双拼没有只打一个 r 的儿化",
             "digit_edit_margin" to "漏键、打反不查：两个数字几乎都读得成一个字", "cache_with_correction" to "同上", "correction_penalty" to "同上",
             "border_slip_margin" to "按偏不查，同上", "pause_slip_charge" to "同上", "pause_slip_weight" to "同上",
             "pause_slip_margin" to "同上", "pause_slip_cut_margin" to "同上", "pause_edit_reads" to "同上", "pause_edit_doubt" to "同上",

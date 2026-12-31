@@ -133,8 +133,9 @@ void T9SentenceSearchDone();
 // Whether a second, wider pass may follow: nobody waits for the result, and there is time left.
 bool T9SearchMayGoOn();
 // Whether something that takes `share` of the time the search has taken so far would still end in time: a slow phone does the
-// smaller one instead of losing all of it. In the second step of a pause (T9LeaveRest), where all is read already, the time the first took.
-bool T9SearchHasTimeFor(double share);
+// smaller one instead of losing all of it. In the second step of a pause (T9LeaveRest), where all is read already, the time the
+// first took. `wider`: in time for what T9SearchMayGoOn ends, sooner than the rest.
+bool T9SearchHasTimeFor(double share, bool wider = false);
 // Whether the first pass over so many keys takes less than a fifth of the time there is, going by the searches before: what
 // makes every pass a little longer is for such phones only.
 bool T9SearchIsQuick(size_t keys);

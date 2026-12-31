@@ -1658,10 +1658,11 @@ bool T9SearchMayGoOn() {
   return T9SearchHasTime() && (!kTimed || 2 * MsSince(search_began) < kIdleMs);
 }
 
-bool T9SearchHasTimeFor(double share) {
+bool T9SearchHasTimeFor(double share, bool wider) {
   if (!kTimed) return T9SearchHasTime();
   const double took = MsSince(search_began);
-  return T9SearchHasTime() && kWiderUntil * kIdleMs - took >= share * (found_again ? std::max(took, search_took) : took);
+  const double measure = found_again ? std::max(took, search_took) : took;
+  return T9SearchHasTime() && (wider ? 0.5 : kWiderUntil) * kIdleMs - took >= share * measure;
 }
 
 bool T9SearchIsQuick(size_t keys) { return !kTimed || 5 * ms_per_key * static_cast<double>(keys) < kIdleMs; }

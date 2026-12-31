@@ -330,11 +330,13 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/shorthand_word", &t9_shorthand_word_);
     config->GetDouble("t9/shorthand_tail", &t9_shorthand_tail_);
     config->GetDouble("t9/shorthand_rival", &t9_shorthand_rival_);
+    config->GetDouble("t9/shorthand_single", &t9_shorthand_single_);
     config->GetDouble("t9/last_key_begun", &t9_last_key_begun_);
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (const char* v = std::getenv("CYIME_SHORT_WORD")) t9_shorthand_word_ = std::atof(v);
     if (const char* v = std::getenv("CYIME_SHORT_RIVAL")) t9_shorthand_rival_ = std::atof(v);
     if (const char* v = std::getenv("CYIME_SHORT_TAIL")) t9_shorthand_tail_ = std::atof(v);
+    if (const char* v = std::getenv("CYIME_SHORT_SINGLE")) t9_shorthand_single_ = std::atof(v);
 #endif
     // 26-key uses the decoder only with the word model; without the model file it keeps
     // the ordinary Rime phrase/sentence path rather than dictionary weights + word penalty.

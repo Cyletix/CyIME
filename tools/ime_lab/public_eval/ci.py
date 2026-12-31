@@ -15,6 +15,8 @@ accent would (fuzzy.py); both belong to a run.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
 "cases": "shorthand-cases.tsv", "short": true: common words typed by their initials (build_shorthand_set.py).
 "cases": "initials-cases.tsv", "short": true: words of 1-3 characters after some text, typed in full and by initials (build_initials_set.py).
+"cases": "one-cases.tsv", "short": true: one or two single characters inside the sentence typed by their initials (build_one_set.py);
+"oneonly-cases.tsv" has the first kind alone, for "touch".
 "learn": 900 with "sets": [{"cases": "stream-cases.tsv", "half": "review", "start": 0, "then": "stream-cases.tsv:daily:300"}] takes one set
 to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_stream_set.py.
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
@@ -111,6 +113,9 @@ def evaluate_run(request, work, run, engine, shard, out):
     subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file("e0"), "-C", str(cases), "eval"])
     if request.get("cases") == "initials-cases.tsv":  # the pieces, typed in full and not
         subprocess.check_call([sys.executable, "-I", str(HERE / "build_initials_set.py"), str(cases / "eval/piece-cases.tsv"), str(cases / "eval/initials-cases.tsv")])
+    if request.get("cases") in ("one-cases.tsv", "oneonly-cases.tsv"):  # one character of the sentence typed by its initial
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "jieba"])
+        subprocess.check_call([sys.executable, str(HERE / "build_one_set.py"), str(cases / "eval")])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))]
