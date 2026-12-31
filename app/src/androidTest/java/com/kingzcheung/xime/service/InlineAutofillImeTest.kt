@@ -132,7 +132,7 @@ class InlineAutofillImeTest {
                 .putParcelableArrayListExtra("accounts", arrayListOf(slice("user0@example.invalid"), slice("user1")))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             SystemClock.sleep(3000)
-            tap(300f, 300f)
+            tap(300f, 430f)   // 挖孔屏顶上让出 128 像素，账号框在 330～510
             val chips = waitChips()
             if (chips.isEmpty()) {
                 instrumentation.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { dump("$name-none", it) }
@@ -143,7 +143,7 @@ class InlineAutofillImeTest {
                 val accounts = waitChips()
                 if (accounts.isEmpty()) failures += "解锁以后没有账号" else watch("unlocked", accounts.first(), 60, 2500)
             }
-            tap(300f, 500f); SystemClock.sleep(2500)
+            tap(300f, 620f); SystemClock.sleep(2500)
             chips().firstOrNull()?.let { frame(SystemClock.uptimeMillis(), it)?.let { f ->
                 Log.i(TAG, "RESULT $name then the password box: ${f.dark}/${f.light}"); dump("$name-next", f.crop) } }
         }
