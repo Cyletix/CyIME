@@ -993,6 +993,7 @@ bool sentences_kept = false, goes_on_next = false;
 bool rest_left = false, found_again = false;
 bool only_rest_next = false, only_rest = false;  // T9LeaveOnlyRest
 double search_took = 0, search_resumes = 0;
+std::shared_ptr<void> held_for_rest;  // T9HoldForRest
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
 
@@ -1643,8 +1644,11 @@ static void ForgetRead() {
 }
 void T9DropFurtherLook() {
   leave_next = look_left = goes_on_next = rest_left = only_rest_next = false;
+  held_for_rest.reset();
   if (std::exchange(still_read, false)) ForgetRead();
 }
+
+void T9HoldForRest(std::shared_ptr<void> held) { held_for_rest = std::move(held); }
 
 bool T9SearchHasTime() { return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp(); }
 
@@ -1657,7 +1661,7 @@ bool T9SearchMayGoOn() {
 bool T9SearchHasTimeFor(double share) {
   if (!kTimed) return T9SearchHasTime();
   const double took = MsSince(search_began);
-  return T9SearchHasTime() && kWiderUntil * kIdleMs - took >= share * took;
+  return T9SearchHasTime() && kWiderUntil * kIdleMs - took >= share * (found_again ? std::max(took, search_took) : took);
 }
 
 bool T9SearchIsQuick(size_t keys) { return !kTimed || 5 * ms_per_key * static_cast<double>(keys) < kIdleMs; }

@@ -514,7 +514,7 @@ struct T9LookedUp {
 };
 struct T9JointCache {
   T9DecodeCache<vector<T9Path>> results;
-  T9LookedUp looked_up;
+  std::weak_ptr<T9LookedUp> looked_up;  // held by T9HoldForRest until that step is made or dropped
   deque<T9JointFrame> frames;
   size_t frame_bytes = 0;
   uint32_t dict_checksum = 0, schema_checksum = 0;
@@ -1648,7 +1648,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         cache->blacklist != q.translator->blacklist() || cache->options != options) {
       cache->results.Clear();
       cache->frames.clear(); cache->frame_bytes = 0;
-      cache->looked_up = T9LookedUp();
+      cache->looked_up.reset();
       cache->dict_checksum = prism->dict_file_checksum();
       cache->schema_checksum = prism->schema_file_checksum();
       cache->user_revision = revision;
@@ -1738,19 +1738,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   };
   const size_t stable = previous && previous->total > 0
       ? std::min(previous->total - 1, dirty.empty() ? previous->total - 1 : *dirty.begin()) : 0;
-  // Taken once: whatever is decoded next, the words are not kept beyond it.
-  T9LookedUp looked_up;
-  if (cache) std::swap(looked_up, cache->looked_up);
-  const bool looked = cache && searching && looked_up.key == cache_key && sameEdges(looked_up.edges, syllables.edges);
+  std::shared_ptr<T9LookedUp> looked_up;
+  if (cache) { looked_up = cache->looked_up.lock(); cache->looked_up.reset(); }  // taken once
+  const bool looked = looked_up && searching && looked_up->key == cache_key && sameEdges(looked_up->edges, syllables.edges);
   WordGraph graph, system;
   map<int, size_t> system_reach, user_reach, omitted_end;
   map<int, DictEntryList> learned_whole;
   DictEntryList tentative;
   vector<size_t> starts;
   if (looked) {
-    graph = std::move(looked_up.graph);
-    learned_whole = std::move(looked_up.learned_whole);
-    tentative = std::move(looked_up.tentative);
+    graph = std::move(looked_up->graph);
+    learned_whole = std::move(looked_up->learned_whole);
+    tentative = std::move(looked_up->tentative);
   } else for (const auto& row : syllables.edges) {
     const bool needs_evicted_edges = previous && previous->omitted_end.count(row.first) &&
         previous->omitted_end.at(row.first) > stable;
@@ -2876,8 +2875,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     static const double behind_wider = knob("CYIME_BEHIND_WIDER", 15), between_wider = knob("CYIME_BETWEEN_WIDER", 22),
                         behind_slip = knob("CYIME_BEHIND_SLIP", 15), between_slip = knob("CYIME_BETWEEN_SLIP", 22),
                         behind_edit = knob("CYIME_BEHIND_EDIT", 10), between_edit = knob("CYIME_BETWEEN_EDIT", 16);
+    // The numbers were found where the sentence model has a weight of 2.05 (nine keys, 14 keys). What a line is behind grows
+    // with it, and full pinyin has 4: held to the same numbers, sentences that came right there no longer did.
+    const double to_scale = (1.0 + o.t9_sentence_weight_) / 3.05;
     const auto follow_within = [&](double behind, double between) {
       least.clear();
+      behind *= to_scale;
+      between *= to_scale;
       if (!(behind > 0) || lead_at.empty() || lead_at.rbegin()->first != total) return;
       least.assign(total + 1, kNone);
       size_t from = 0;
@@ -2927,7 +2931,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // short finds nothing: a phone half as fast found fewer than before (host, CYIME_SEARCH_MS=200), so with less time left
       // it is done as before.
       static const bool always_brief = knob("CYIME_BRIEF", 0) != 0;
-      static const double brief_share = knob("CYIME_BRIEF_SHARE", 0.3);
+      static const double brief_share = knob("CYIME_BRIEF_SHARE", 0.35);
       static const size_t brief_weighed = static_cast<size_t>(knob("CYIME_BRIEF_WEIGHED", 500)), brief_read = static_cast<size_t>(knob("CYIME_BRIEF_READ", 20)),
                           brief_span = static_cast<size_t>(knob("CYIME_BRIEF_SPAN", 8)), brief_beam = static_cast<size_t>(knob("CYIME_BRIEF_BEAM", 16));
       const bool may_offer = !slip_sentences && o.t9_pause_edit_offer_ > 0;
@@ -3256,7 +3260,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (!search_failed && !rest_left) search_edits();
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
-    if (cache && T9RestLeft()) cache->looked_up = {cache_key, syllables.edges, graph, learned_whole, tentative};
+    if (cache && T9RestLeft()) {
+      const auto kept = std::make_shared<T9LookedUp>(T9LookedUp{cache_key, syllables.edges, graph, learned_whole, tentative});
+      cache->looked_up = kept;
+      T9HoldForRest(kept);
+    }
   }
   // Last syllable still being typed (t9/tail_completion_weight, ln units for each key still to type; 0 = off): 542 is
   // jia, and also the start of jian, jiang, jiao. Nine keys spell every prefix of jian as a syllable of its own, so
