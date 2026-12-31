@@ -347,7 +347,9 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val words = VoiceWords.forFiles(filesDir)
         val ids = if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)
         val second = sv.text(ids)
-        return cleanSenseVoiceText(fuseWith(first, second, r.frames, sv, samples.size), r.lang, keepMarks = punctuated)
+        // 说的是粤语：流式首遍只会普通话，写的是照音凑的字，一处也不留（#1413）。
+        val text = if (r.cantonese) second else fuseWith(first, second, r.frames, sv, samples.size)
+        return cleanSenseVoiceText(text, r.lang, keepMarks = punctuated)
     }
 
     /**
@@ -371,6 +373,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val first = sv.text(if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames))
         // SenseVoice 觉得没人说话、或者把中文听成了日文韩文时不拿它的字，X-ASR 的照旧（混进一个假名，整段定稿都会作废）。
         if (cleanSenseVoiceText(first, r.lang).isEmpty() || hasForeignScript(first)) return cleanSenseVoiceText(second, keepMarks = true)
+        // 说的是粤语：X-ASR 只会普通话，写的是照音凑的字，只用 SenseVoice 的（#1413）。
+        if (r.cantonese) return cleanSenseVoiceText(first, r.lang, keepMarks = true)
         val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds) { text ->
             sv.encodeText(text)?.let(scorer::logLikelihood) }
@@ -455,7 +459,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             prev = id
         }
         val second = sv.text(ids.toIntArray())
-        val fused = fuseWith(preview, second, r.frames, sv, samples.size)
+        val fused = if (r.cantonese) second else fuseWith(preview, second, r.frames, sv, samples.size)
         // 逐字时间只描述 SenseVoice 自己的文字；融合换回了首遍的字时不带时间。
         return if (fused == second) RichTranscript(second, r.lang, r.event, Array(ids.size) { sv.tokens[ids[it]] }, times.toFloatArray())
             else RichTranscript(fused, r.lang, r.event)
