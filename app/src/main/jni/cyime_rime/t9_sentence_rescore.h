@@ -201,6 +201,9 @@ struct T9KvRescoreOptions {
 
 bool T9InitialsOnly(const string& input);
 
+// What a word gains at most (ln) for being the one the user means by the initials it was typed by (LearnedContext::TypedShare).
+double T9MeantMost();
+
 // Whether `other` still has every learned word of `led` that the word model does not know (a name: 徐梓菡). The small
 // language model finds such a name unlikely wherever it stands and put a common one in its place: a sentence that
 // drops one does not go before. Nor one that drops an address the dictionary lists (苏州虎丘区; ListedName), when `led` reads the

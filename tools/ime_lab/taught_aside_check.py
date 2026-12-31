@@ -43,7 +43,7 @@ def dictionary(work: Path) -> dict[str, tuple[list[str], int]]:
     return words
 
 
-def measure(work: Path, layout: str, rows: list[str]) -> list[list[str]]:
+def measure(work: Path, layout: str, rows: list[str], most_failed: float = 0.1) -> list[list[str]]:
     with tempfile.TemporaryDirectory(dir=work) as directory:
         run_dir = Path(directory)
         (run_dir / "classes").mkdir()
@@ -56,7 +56,7 @@ def measure(work: Path, layout: str, rows: list[str]) -> list[list[str]]:
         done = [line.split("\t") for line in (run_dir / f"{schema}.out").read_text(encoding="utf-8").splitlines()
                 if line.startswith("T\t")]
         failed = sum(row[3] not in ("whole", "pieces") for row in done)
-        if done and failed > len(done) // 10:
+        if done and failed > len(done) * most_failed:
             raise SystemExit(f"教了 {len(done)} 次，{failed} 次没上屏，量出来的数不能用")
         return measured
 

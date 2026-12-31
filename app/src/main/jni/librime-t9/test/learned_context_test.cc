@@ -601,3 +601,61 @@ TEST(LearnedContext, BothWaysOfTypingAskWhatTheSentenceOffered) {
       << "no place keeps a picked part without asking";
 }
 #endif  // CYIME_RIME_PATCH
+
+// Which word the user means by its initials (typed_initials.h, 2027-01-01).
+static std::string InitialsOf(const std::string& keys, const std::vector<std::string>& syllables) {
+  std::string shown;
+  for (const auto& run : cyime::InitialsRuns(keys, syllables))
+    shown += (shown.empty() ? "" : " ") + std::to_string(run.first) + "+" + std::to_string(run.count) + ":" + keys.substr(run.from, run.to - run.from);
+  return shown;
+}
+
+TEST(TypedInitials, ThePartsOfAWordTypedSo) {
+  EXPECT_EQ(InitialsOf("sf", {"sha", "fa"}), "0+2:sf");
+  EXPECT_EQ(InitialsOf("shf", {"sha", "fa"}), "0+2:shf");
+  EXPECT_EQ(InitialsOf("73", {"sha", "fa"}), "0+2:73");
+  EXPECT_EQ(InitialsOf("sh", {"shi", "he"}), "0+2:sh");
+  EXPECT_EQ(InitialsOf("aq", {"an", "quan"}), "0+2:aq");
+  EXPECT_EQ(InitialsOf("zhegexq", {"zhe", "ge", "xu", "qiu"}), "2+2:xq");
+  EXPECT_EQ(InitialsOf("jdzaocan", {"jiu", "dian", "zao", "can"}), "0+2:jd");
+  EXPECT_EQ(InitialsOf("wdxmhao", {"wo", "de", "xiang", "mu", "hao"}), "0+4:wdxm");
+  EXPECT_EQ(InitialsOf("wdxmh", {"wo", "de", "xiang", "mu", "hao"}), "");  // five are a sentence, not a word
+  EXPECT_EQ(InitialsOf("shafa", {"sha", "fa"}), "");
+  EXPECT_EQ(InitialsOf("shaf", {"sha", "fa"}), "");
+  EXPECT_EQ(InitialsOf("ax", {"a", "xi"}), "");  // 啊 is typed in full
+  EXPECT_EQ(InitialsOf("sg", {"sha", "fa"}), "");
+  EXPECT_EQ(InitialsOf("sfx", {"sha", "fa"}), "");
+  EXPECT_EQ(InitialsOf("", {}), "");
+}
+
+TEST(TypedInitials, RememberedGivenBackAndForgotten) {
+  LearnedContext learned;
+  EXPECT_EQ(learned.TypedShare("sf", "沙发"), 0);
+  learned.AddTyped("sf", "沙发", 1, 1);
+  const double once = learned.TypedShare("sf", "沙发");
+  EXPECT_GT(once, 0.7);
+  EXPECT_LT(once, 1);
+  EXPECT_EQ(learned.TypedShare("sf", "身份"), 0);
+  EXPECT_EQ(learned.TypedShare("sc", "沙发"), 0);
+  learned.AddTyped("sf", "沙发", 1, 2);
+  EXPECT_GT(learned.TypedShare("sf", "沙发"), once);
+  learned.AddTyped("sf", "身份", 1, 3);
+  EXPECT_LT(learned.TypedShare("sf", "沙发"), once);
+  EXPECT_GT(learned.TypedShare("sf", "沙发"), learned.TypedShare("sf", "身份"));
+  learned.RemoveTyped("sf", "身份", 1);
+  EXPECT_EQ(learned.TypedShare("sf", "身份"), 0);
+  // Not a place characters stand at.
+  EXPECT_EQ(learned.CharacterGain("", "沙发"), 0);
+  EXPECT_EQ(learned.TypedAnywhere("沙发"), 0);
+  LearnedContext again;
+  EXPECT_TRUE(again.Unpack("isf", learned.Pack("isf")));
+  EXPECT_GT(again.TypedShare("sf", "沙发"), once);
+  learned.Forget("沙发");
+  EXPECT_TRUE(learned.empty());
+  // Somebody's name forgotten: the given name typed by its initials with it.
+  for (int i = 0; i < 6; ++i) learned.AddTyped("hy", "皓宇", 1, i);
+  learned.AddTyped("cy", "陈皓", 1, 7);
+  learned.ForgetPieces("陈皓宇", 6);
+  EXPECT_EQ(learned.TypedShare("hy", "皓宇"), 0);
+  EXPECT_GT(learned.TypedShare("cy", "陈皓"), 0);
+}

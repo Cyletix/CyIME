@@ -61,6 +61,7 @@
 #include "learned_characters.h"
 #include "learned_evidence.h"
 #include "recent_pronoun.h"
+#include "typed_initials.h"
 
 namespace cyime {
 
@@ -88,6 +89,9 @@ constexpr size_t kContextWords = 8;
 constexpr size_t kContextPlaces = 6000;
 // What is left of a word at a place is dropped below this.
 constexpr double kContextLeast = 0.02;
+// TypedShare: what is not known of the initials, in choices. A word taken as offered (kAccepted) is then half known, one picked
+// by hand nine tenths. (At 0.3: 65.0% instead of 67.1% of the sentences counted in cyime_rime/t9_shorthand.h.)
+constexpr double kTypedPrior = 0.1;
 // Stands in the text before for "not known from here back" (the app could not read the text before the cursor).
 constexpr char kUnknownBefore = '\x1a';
 
@@ -154,24 +158,28 @@ class LearnedContext {
     for (int level = 1; level <= 2; ++level) {
       const std::string key = Key(before, level);
       if (key.empty()) continue;
-      Place& place = places_[key];
-      const double kept = std::pow(kEvidenceKept, amount);
-      bool found = false;
-      for (auto& entry : place.words) {
-        entry.second = std::min(entry.second, EvidenceMost()) * kept;
-        if (entry.first == word) {
-          entry.second = std::min(entry.second + amount, EvidenceMost());
-          found = true;
-        }
-      }
-      if (!found) place.words.emplace_back(word, amount);
-      Trim(&place, word);
-      place.used = now;
-      place.brought = 1;
+      Count(key, word, amount, now);
       lasts_.insert(Last(key));
       changed.push_back(key);
     }
     return changed;
+  }
+
+  // `word` was typed by its initials, `keys` (typed_initials.h). Returns the key of the place.
+  std::string AddTyped(const std::string& keys, const std::string& word, double amount, uint64_t now) {
+    if (keys.empty() || word.empty() || !(amount > 0)) return std::string();
+    const std::string key = kInitialsKey + keys;
+    Count(key, word, amount, now);
+    return key;
+  }
+  // The share `word` has of what the user meant by these initials: 0 never, near 1 always. Little is known from one choice.
+  double TypedShare(const std::string& keys, const std::string& word) const {
+    const Place* place = places_.empty() ? nullptr : Find(kInitialsKey + keys);
+    if (!place) return 0;
+    double here = 0;
+    for (const auto& entry : place->words)
+      if (entry.first == word) here = entry.second;
+    return here / (place->total() + kTypedPrior);
   }
 
   // `amount` of `word` after `before` from a record that does not say when (context_brought.h). Its rows come most
@@ -256,7 +264,8 @@ class LearnedContext {
     if (stale_) {
       characters_.Clear();
       for (const auto& place : places_)
-        for (const auto& word : place.second.words) characters_.Add(place.first, word.first, word.second);
+        if (place.first[0] != kInitialsKey)
+          for (const auto& word : place.second.words) characters_.Add(place.first, word.first, word.second);
       characters_.Finish();
       stale_ = false;
     }
@@ -332,6 +341,18 @@ class LearnedContext {
     return changed;
   }
 
+  // Takes back `amount` of AddTyped. Returns the key of the place; empty when there is none.
+  std::string RemoveTyped(const std::string& keys, const std::string& word, double amount) {
+    const std::string key = kInitialsKey + keys;
+    const auto it = places_.find(key);
+    if (it == places_.end()) return std::string();
+    for (auto& entry : it->second.words)
+      if (entry.first == word) entry.second = std::max(0.0, entry.second - amount);
+    Trim(&it->second, std::string());
+    EraseIfEmpty(key);
+    return key;
+  }
+
   // The word is forgotten (the user's "forget this word"): gone from every place. Returns the keys changed.
   std::vector<std::string> Forget(const std::string& word) {
     std::vector<std::string> changed;
@@ -390,7 +411,21 @@ class LearnedContext {
         }
       }
     }
+    // 皓宇 by hy, counted when 陈皓宇 was typed chenhy (AddTyped); 需求 by xq of 这个需求 loses that much as well.
     for (auto& place : places_) {
+      if (place.first[0] != kInitialsKey) continue;
+      bool any = false;
+      for (auto& entry : place.second.words)
+        if (entry.first.size() < word.size() && ends(word, entry.first)) {
+          entry.second = std::max(0.0, entry.second - (long_word ? uses : amount));
+          any = true;
+        }
+      if (!any) continue;
+      Trim(&place.second, std::string());
+      changed.push_back(place.first);
+    }
+    for (auto& place : places_) {
+      if (place.first[0] == kInitialsKey) continue;
       bool at_start;
       const std::string before = before_of(place.first, &at_start);
       if (before.empty()) continue;
@@ -446,7 +481,7 @@ class LearnedContext {
 
   // Reads one stored place; a value that does not parse is ignored (false).
   bool Unpack(const std::string& key, const std::string& value) {
-    if (key.size() < 2 || (key[0] != '1' && key[0] != '2')) return false;
+    if (key.size() < 2 || (key[0] != '1' && key[0] != '2' && key[0] != kInitialsKey)) return false;
     std::vector<std::string> fields;
     size_t from = 0;
     for (;;) {
@@ -537,6 +572,23 @@ class LearnedContext {
     c = lead & (0xFF >> (length + 1));
     for (size_t i = from + 1; i < to; ++i) c = (c << 6) | (static_cast<unsigned char>(text[i]) & 0x3F);
     return (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x20000 && c <= 0x323AF);
+  }
+
+  void Count(const std::string& key, const std::string& word, double amount, uint64_t now) {
+    Place& place = places_[key];
+    const double kept = std::pow(kEvidenceKept, amount);
+    bool found = false;
+    for (auto& entry : place.words) {
+      entry.second = std::min(entry.second, EvidenceMost()) * kept;
+      if (entry.first == word) {
+        entry.second = std::min(entry.second + amount, EvidenceMost());
+        found = true;
+      }
+    }
+    if (!found) place.words.emplace_back(word, amount);
+    Trim(&place, word);
+    place.used = now;
+    place.brought = 1;
   }
 
   void EraseIfEmpty(const std::string& key) {

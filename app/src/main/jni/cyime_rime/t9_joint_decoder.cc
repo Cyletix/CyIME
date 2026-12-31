@@ -580,6 +580,10 @@ const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorth
 constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16;
 #endif
 
+// A word typed by its initials costs less, the surer it is that the user means it by them (T9MeantMost). Nine keys: never less than
+// this, so that it is not better typed by them than in full where the same keys are syllables too.
+constexpr double kMeantLeast = 0.5;
+
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
 // led it, at the start of a text (T9DecodeJoint, t9/whole_word_alone_margin).
 double LongWordMargin() {
@@ -1900,8 +1904,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   if (shorthand && T9KeyCame()) return false;
   // Only the words people type by their initials, and what each costs.
-  std::unordered_map<const DictEntry*, double> shorthand_cost;
+  // `owed` is what the caller takes from the sentence (T9Searched::paid): on letter keyboards what the user means by the initials is
+  // counted there, for the sentences made elsewhere too (T9RescoreSentences).
+  struct ShorthandCost { double cost, owed; };
+  std::unordered_map<const DictEntry*, ShorthandCost> shorthand_cost;
   if (shorthand) {
+    const cyime::LearnedContext* meant_by = q.translator->learned_context();
+    if (meant_by && meant_by->empty()) meant_by = nullptr;
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
     const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
@@ -1914,13 +1923,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
-          if (how && initials >= kShorthandWords) return true;
+          const double meant = how == 2 && meant_by && entry->code.size() > 1
+              ? meant_by->TypedShare(input.substr(static_cast<size_t>(start.first), static_cast<size_t>(end.first - start.first)), entry->text) : 0.0;
+          if (how && initials >= kShorthandWords && !(meant > 0)) return true;
           if (how == 2 && entry->code.size() > 1) {
             // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
-            shorthand_cost[entry.get()] = shorthand->word + (full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->word + (full ? shorthand->rival : 0.0);
+            const double less = cost - T9MeantMost() * meant;
+            const double now = !(meant > 0) ? cost : nine_keys ? std::min(cost, std::max(kMeantLeast, less)) : less;
+            shorthand_cost[entry.get()] = {now, nine_keys ? now : cost};
+            ++initials; return false;
           }
           if (how >= 2 && static_cast<size_t>(end.first) == total) {
-            shorthand_cost[entry.get()] = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0); ++initials; return false;
+            const double cost = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0);
+            shorthand_cost[entry.get()] = {cost, cost}; ++initials; return false;
           }
           return true;
         }), list.end());
@@ -2411,7 +2427,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           double paid = previous->paid;
           if (!shorthand_cost.empty()) {
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) { score -= cost->second; paid += cost->second; by_initials = true; }
+            if (cost != shorthand_cost.end()) { score -= cost->second.cost; paid += cost->second.owed; by_initials = true; }
           }
           const bool line_corrected = previous->corrected || entry_corrected;
           if (!domain.empty() && !tail && !line_corrected && previous->entry &&
@@ -2706,7 +2722,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               slip = slip_sentences ? -cost - unpaid(1, cost) : -slip_charge(cost);
             }
             const auto cost = shorthand_cost.find(entry.get());
-            if (cost != shorthand_cost.end()) slip -= cost->second;
+            if (cost != shorthand_cost.end()) slip -= cost->second.cost;
             best = std::max(best, slip + word_alone(entry, from, to));
           }
           if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);

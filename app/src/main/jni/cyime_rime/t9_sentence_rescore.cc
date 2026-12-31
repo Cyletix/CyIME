@@ -652,6 +652,16 @@ static bool ListedName(const Sentence& sentence, size_t i) {
          lengths.size() == sentence.components().size() && lengths[i] >= 2 * word.code.size() && ListedNames();
 }
 
+double T9MeantMost() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons: CYIME_MEANT=0 is as before 2027-01-01.
+  static const double most = [] { const char* v = std::getenv("CYIME_MEANT"); return v && *v ? std::atof(v) : 8.0; }();
+  return most;
+#else
+  return 8.0;
+#endif
+}
+
 bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram, bool as_typed) {
   if (!ngram) return true;
   for (size_t i = 0; i < led.components().size(); ++i) {
@@ -1122,9 +1132,21 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
       return bonus;
     };
+    // The word was typed by its initials, and the user means it by them (typed_initials.h).
+    auto meant_bonus = [&](const Sentence& sentence) {
+      vector<double> parts(sentence.components().size(), 0.0);
+      const auto& lengths = sentence.word_lengths();
+      if (!learned_context || lengths.size() != parts.size() || sentence.start() < q.start) return parts;
+      size_t at = sentence.start() - q.start;
+      for (size_t i = 0; i < parts.size(); at += lengths[i++])
+        if (sentence.components()[i].code.size() > 1 && at + lengths[i] <= in.size())
+          parts[i] = T9MeantMost() * learned_context->TypedShare(in.substr(at, lengths[i]), sentence.components()[i].text);
+      return parts;
+    };
     auto total = [&](const Sentence& sentence) {
+      const auto meant = meant_bonus(sentence);
       return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
-             learned_share * learned_bonus(sentence) + context_bonus(sentence);
+             learned_share * learned_bonus(sentence) + context_bonus(sentence) + std::accumulate(meant.begin(), meant.end(), 0.0);
     };
     // A word learning speaks for by less than this is not given back (KeepUntaught): it would have stood there anyway.
     // A word only learning made is always given back: without it there is no such word to compare.
@@ -1133,11 +1155,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // (KeepUntaught).
     auto taught_words = [&](const Sentence& sentence, bool is_built) {
       vector<double> parts;
+      const auto meant = meant_bonus(sentence);
       string before = learned_before;
       int32_t prev = ::T9NgramModel::kUnseen;
       for (const auto& word : sentence.components()) {
         const Read read = word_read(word.text);
-        double part = (rime_weight + (is_built ? built_rime_weight : 0.0)) * std::max(0.0, word.evidence_bonus);
+        double part = meant[parts.size()] + (rime_weight + (is_built ? built_rime_weight : 0.0)) * std::max(0.0, word.evidence_bonus);
         if (learned_share > 0 && learned_prior > 0 && word.evidence_bonus > 0 && read.id != ::T9NgramModel::kUnseen)
           part += learned_share * cyime::LearnedTextBonus(word.evidence_bonus, word.evidence / learned_prior,
                                                           std::max(read.modern, ngram->LogProb(::T9NgramModel::kUnseen, read.id)));
