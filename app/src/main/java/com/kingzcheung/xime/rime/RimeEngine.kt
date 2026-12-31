@@ -134,6 +134,7 @@ class RimeEngine {
         private const val TAG = "RimeEngine"
         /** 九键先算的附带条件（字母键用邻键表，九键没有）。 */
         private const val T9_SPECULATION_TAG = "t9"
+        private const val PEEK_WAIT_MS = 100L
         private var instance: RimeEngine? = null
         private var deploymentCallback: ((Boolean, String) -> Unit)? = null
 
@@ -2923,6 +2924,17 @@ class RimeEngine {
             if (before != null && isInitialized && nativeHasSession() && !nativeIsMaintaining()) return before
         }
         return readQueuedComposition()?.input
+    }
+
+    /**
+     * 点符号、数字时问「现在在打什么」：主线程上问的，引擎正忙（改了词库设置后重编、整理长句）最多等 [PEEK_WAIT_MS]，
+     * 等不到返回 null，按没在打字处理；按键排到队里还会再判一次。以前一直等，重编十来秒键盘就卡十来秒，系统报没响应
+     * （2027-01-01 乱点测试查出，1.16.14 起就有）。按键队列上问的照旧等。
+     */
+    internal fun peekQueuedInput(): String? {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return readQueuedInput()
+        if (!rimeLock.tryLock(PEEK_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) return null
+        try { return readQueuedInput() } finally { rimeLock.unlock() }
     }
 
     /**

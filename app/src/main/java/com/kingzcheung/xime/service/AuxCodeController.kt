@@ -271,7 +271,7 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
     fun hasActiveConditions(): Boolean = !session.isEmpty
 
     private fun hasActiveOrQueuedComposition(): Boolean =
-        service.candidateState.value.isComposing || !service.rimeEngine.readQueuedInput().isNullOrEmpty()
+        service.candidateState.value.isComposing || !service.rimeEngine.peekQueuedInput().isNullOrEmpty()
 
     /** 分号引导开关已就绪（供主线程按键回调把分号排入按键队列，避免连打时主线程 isComposing 尚未刷新而提前当标点上屏）。 */
     fun semicolonTriggerArmed(): Boolean {
@@ -295,21 +295,24 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
      */
     fun acceptsCommittedText(text: String): String? {
         val state = service.uiState.value
-        if (state.isAsciiMode || !layoutSupports(state.inputProfile) || !hasActiveOrQueuedComposition()) return null
+        if (state.isAsciiMode || !layoutSupports(state.inputProfile)) return null
         val c = text.singleOrNull() ?: return null
-        return when {
+        // 先看这个字和辅助码有没有关系，有关系才问引擎在不在打字：句号、逗号这些每点一下都从这里过。
+        val code = when {
             toneOfDigit(c) != null && ((open && (toneOn() || toneDigitsOn())) || toneDigitsOn()) -> text
-            (c == ';' || c == '；') && semicolonTriggersAux() -> ";"
-            c in 'A'..'Z' && uppercaseAuxAppliesToCurrentInput(hardwareEvent = null) -> text
-            else -> null
+            (c == ';' || c == '；') && semicolonTriggerArmed() -> ";"
+            c in 'A'..'Z' && uppercaseAuxOn() -> text
+            else -> return null
         }
+        if (!hasActiveOrQueuedComposition()) return null
+        return code.takeUnless { c in 'A'..'Z' && !uppercaseAuxAppliesToCurrentInput(hardwareEvent = null) }
     }
 
     private fun uppercaseAuxAppliesToCurrentInput(hardwareEvent: KeyEvent?): Boolean {
         if (!uppercaseAuxOn() || activeShapeSchema(hardware = hardwareEvent != null) == null) return false
         if (service.keyboardViewModel.shiftMode.value == com.kingzcheung.xime.viewmodel.ShiftMode.CAPS) return false
         if (hardwareEvent?.isCapsLockOn == true && !hardwareEvent.isShiftPressed) return false
-        val input = service.rimeEngine.readQueuedInput()?.takeIf { it.isNotEmpty() }
+        val input = service.rimeEngine.peekQueuedInput()?.takeIf { it.isNotEmpty() }
             ?: service.candidateState.value.inputText
         if (input.isEmpty() || isUnicodeCodeInput(input) || input.all { it in 'A'..'Z' }) return false
         if (session.shapeCountAtEnd(input) >= 2) return false
