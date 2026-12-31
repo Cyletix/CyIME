@@ -1232,6 +1232,8 @@ val prepareChineseDictionaries by tasks.registering {
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
             // 2026-12-25 一句里夹着简拼（ws 为什么、最后一个字只打声母），见 pinyin_14jian.schema.yaml 的 shorthand_word。
             "  shorthand_word: 4\n  shorthand_tail: 4\n" +
+            // 2027-01-01 句子中间的单字只打声母（我 q 上班），见 pinyin_14jian.schema.yaml 的 shorthand_single。
+            "  shorthand_single: 4\n" +
             // 2026-12-27 停在一个字中间，前面已经对的字更少跟着变，见 pinyin_14jian.schema.yaml 的 last_key_begun。
             "  last_key_begun: 1\n" +
             // 2026-12-14 停一下后整句再加句尾概率 ln P(</s> | 末两词)（t9/pause_eos_weight，见 T9ScriptOptions）：打字途中不加（句子可能
