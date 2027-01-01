@@ -39,7 +39,9 @@ def main():
             group[2] += loose(case[2]) in [loose(t) for t in out[key][10].split("|")[:3]]
         waits = sorted(int(o[6]) / 1000 for o in out.values())
         keys = sum(len(o[1]) for o in out.values())
+        empty = sum(not o[7] for o in out.values())  # 打完最后一键、停手以前，候选栏一个字也没有（2027-01-01）
         line = f"{tag:12s} 首选对 {sum(right.values())} / {len(right)}"
+        line += f"；打完时候选空 {empty}"
         line += "".join(f"；{g} {v[1]}/{v[0]}={v[1] / v[0]:.1%}（前三 {v[2] / v[0]:.1%}）" for g, v in sorted(groups.items()))
         line += f"；第二 {second}；换了首选 {seen}，打字时那句不在前三 {gone}"
         line += f"；停一下 p50 {waits[len(waits) // 2]:.0f} p95 {waits[int(len(waits) * .95)]:.0f} ms；每键 {sum(int(o[11]) for o in out.values()) / 1000 / keys:.2f} ms"
