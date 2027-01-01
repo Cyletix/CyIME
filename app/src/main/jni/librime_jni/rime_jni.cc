@@ -2071,7 +2071,9 @@ public:
         else if (rime::T9FurtherLookLeft()) look_left_for_ = session->context()->input();
         cyime::NoteWeighedSentences(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
-        return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
+        const bool homophone = rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context());
+        if (rime::T9LettersQueued() == queued) cyime::NoteWeighedLead(session->context());
+        return homophone || pronoun || refined || chosen;
     }
 
     // What refineT9Sentences left out (T9LeaveFurtherLook) for the same keys; the sentences found then are kept, only the look is made.
@@ -2114,8 +2116,11 @@ public:
         if (!session) return false;
         const unsigned queued = rime::T9LettersQueued();
         const bool chosen = cyime::RefineWordChoice(session->context());
+        cyime::NoteWeighedSentences(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
-        return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || chosen;
+        const bool homophone = rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context());
+        if (rime::T9LettersQueued() == queued) cyime::NoteWeighedLead(session->context());
+        return homophone || pronoun || chosen;
     }
 
     bool refineT9Sentences() {

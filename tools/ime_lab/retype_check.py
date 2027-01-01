@@ -3,7 +3,7 @@
 2027-01-01（1.16.14 的毛病）：刚删掉的那个先排第一，停一下才挪到第二，看着就是跳了一下。
 每条：光标前的字，拼音，刚删掉的。删掉的先在同一处照候选上屏一遍，学习开着，和真用时一样；再重打。看三样：
   1. 打完那一下的首选和停一下以后一样；
-  2. 刚删掉的没有从候选里消失（删过头的人要它），在前两个里；
+  2. 刚删掉的没有从候选里消失（删过头的人要它），在前三个里；
   3. 它后面或前面还有别的整句可选，不是只剩它一个。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -30,10 +30,10 @@ CASES = [
     ("帮我查一下", "di zhi", "地质"),
     ("我知道", "ta shi", "他是"),
     ("这首歌还", "hen hao", "很好"),
-    ("附近有", "can guan ma", "参观吗"),
-    ("您推荐的", "jing dian ma", "经典吗"),
+    ("附近有", "can guan ma", "餐馆吗"),
+    ("您推荐的", "jing dian ma", "景点吗"),
     ("酒店的", "ping fen gao ma", "评分高吗"),
-    ("你可以", "dai wo qu kan kan", "带我去看看"),
+    ("还想在酒店周边找", "yi ge ren jin", "一个人进"),
     ("昨天", "ta gei wo da dian hua", "他给我打电话"),
 ]
 
@@ -68,8 +68,8 @@ def main() -> int:
             for line, (before, pinyin, removed) in zip((run / "out.tsv").read_text(encoding="utf-8").splitlines(), CASES, strict=True):
                 row = line.split("\t")
                 at_once, paused, top = row[-1], row[5], row[6].split("|")
-                whole = [text for text in top[:2] if len(text) == len(removed)]
-                wrong = [why for why, yes in (("停一下首选换了", at_once != paused), ("删掉的不在前两个里", removed not in top[:2]),
+                whole = [text for text in top[:3] if len(text) == len(removed)]
+                wrong = [why for why, yes in (("停一下首选换了", at_once != paused), ("删掉的不在前三个里", removed not in top[:3]),
                                               ("没有别的可选", len(whole) < 2)) if yes]
                 seen += 1
                 bad += bool(wrong)

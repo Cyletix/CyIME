@@ -553,10 +553,11 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 }
 
 // Consumed synchronously while the menu is built. No editor text is kept across compositions.
-// What a pause made of the words or the sentences of some keys after some text (DeletedBehind).
+// What a pause made of the words or the sentences of some keys after some text (DeletedBehind). In memory only, the last few.
 struct WeighedBefore {
   string input, before;
-  bool again = false;  // noted while what was deleted there was typed again
+  string removed;  // what had just been deleted there when they were weighed: it lost for that already
+  string lead;     // what led when the pause was done (by learning, a correction, an English word too); empty: not done
   struct Item {
     string text;
     double worth = 0, less = 0;  // `less`: what it loses when it was just deleted there
@@ -2018,46 +2019,63 @@ class PolicyTranslation : public Translation {
   // from the first look on (WeighedBefore), and the pause keeps to it: nothing moves. What is not first stands second,
   // and so does the next best where the models still prefer what was deleted: learned as one word it kept every other
   // sentence of these keys from being listed.
+  // Only the very text that was deleted, and by what led then: where the user had picked another one, the one that led leads.
   void DeletedBehind(const PhraseContext& context) {
-    if (context.removed.empty() || head_.empty() || head_.front()->end() != end_ ||
-        !As<Phrase>(Candidate::GetGenuineCandidate(head_.front()))) return;
-    const auto weighed = context.before || !context.weighed ? nullptr : context.weighed();
-    const string shown = Candidate::GetGenuineCandidate(head_.front())->text();
-    if (!context.before && (!weighed || !T9BeginsWith(shown, context.removed))) return;
+    const string& removed = context.removed;
+    if (removed.empty() || head_.empty() || head_.front()->end() != end_) return;
+    const auto text_of = [](const an<Candidate>& c) { return Candidate::GetGenuineCandidate(c)->text(); };
+    // Nothing to go by where it led alone, far ahead: this pause weighs it.
+    const auto* before = context.before && (context.before->lead != removed || context.before->items.size() > 1) ? context.before.get() : nullptr;
+    const auto weighed = before || !context.weighed ? nullptr : context.weighed();
+    if (!before && (!weighed || text_of(head_.front()) != removed)) return;
+    const size_t start = head_.front()->start();
+    const auto find = [&](const string& text) {
+      return std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->start() == start && c->end() == end_ && text_of(c) == text; });
+    };
     struct Best { string text; double worth = -std::numeric_limits<double>::infinity(); an<Candidate> candidate; } gone, other;
     const auto look = [&](const string& text, double worth, const an<Candidate>& candidate) {
       if (!std::isfinite(worth) || hidden.count(text)) return;
-      auto& best = T9BeginsWith(text, context.removed) ? gone : other;
+      auto& best = text == removed ? gone : other;
       if (worth > best.worth) best = {text, worth, candidate};
     };
-    if (context.before)
-      for (const auto& item : context.before->items)
-        look(item.text, item.worth - (T9BeginsWith(item.text, context.removed) ? item.less : 0.0), item.candidate);
-    else
-      for (const auto& item : weighed->sentences) look(item.first->text(), item.second, item.first);
-    if (gone.text.empty() || other.text.empty()) return;
-    const bool behind = context.before && other.worth >= gone.worth;
-    const size_t start = head_.front()->start();
-    const auto put = [&](const Best& one, size_t place) {
-      const auto at = std::find_if(head_.begin(), head_.end(), [&](const auto& c) {
-        return c->start() == start && c->end() == end_ && Candidate::GetGenuineCandidate(c)->text() == one.text;
-      });
-      if (at != head_.end()) {
-        const size_t from = at - head_.begin();
-        const auto moved = *at;
-        head_.erase(at);
-        head_.insert(head_.begin() + std::min(place, head_.size()), moved);
-        return from != place;
+    bool behind = false;
+    if (before) {
+      for (const auto& item : before->items) look(item.text, item.worth - (item.text == removed ? item.less : 0.0), item.candidate);
+      if (before->lead != removed) {
+        // Led by another one, or this pause has decided.
+        behind = true;
+        if (before->lead != other.text) {
+          const auto item = std::find_if(before->items.begin(), before->items.end(), [&](const auto& one) { return one.text == before->lead; });
+          if (item != before->items.end()) other = {before->lead, 0.0, item->candidate};
+          else if (find(before->lead) != head_.end()) other = {before->lead, 0.0, nullptr};
+        }
+      } else {
+        behind = before->removed != removed && !gone.text.empty() && other.worth >= gone.worth;
       }
-      if (!one.candidate || one.candidate->start() != start || one.candidate->end() != end_) return false;
-      const auto& describe = context.before ? context.before->describe : weighed->describe;
-      if (const auto sentence = As<Sentence>(one.candidate); sentence && describe) describe(sentence);
-      head_.insert(head_.begin() + std::min(place, head_.size()), one.candidate);
-      seen_.insert(one.text);
-      return true;
+      if (hidden.count(other.text)) return;
+    } else {
+      for (const auto& item : weighed->sentences) look(item.first->text(), item.second, item.first);
+    }
+    if (other.text.empty()) return;
+    // Taken out of the menu, or as it was weighed where the menu has not got it (nine keys list two sentences at most).
+    const auto take = [&](const string& text, const an<Candidate>& known) -> an<Candidate> {
+      if (const auto at = find(text); at != head_.end()) {
+        const auto found = *at;
+        head_.erase(at);
+        return found;
+      }
+      if (!known || known->start() != start || known->end() != end_) return nullptr;
+      const auto& describe = before ? before->describe : weighed->describe;
+      if (const auto sentence = As<Sentence>(known); sentence && describe) describe(sentence);
+      seen_.insert(text);
+      return known;
     };
-    put(behind ? gone : other, 0);
-    put(behind ? other : gone, 0);
+    if (find(removed) == head_.end() && !gone.candidate) return;
+    const auto next = take(other.text, other.candidate);
+    if (!next) return;
+    const auto deleted = take(removed, gone.candidate);
+    if (deleted) head_.insert(head_.begin(), deleted);
+    head_.insert(head_.begin() + (deleted && !behind ? 1 : 0), next);
   }
   void KeepFixedOrder() {
     static const std::pair<const char*, const char*> kPairs[] = {{"那个", "哪个"}};
@@ -3518,25 +3536,48 @@ class CandidatePolicy : public Filter {
     return NineKeys(context->input()) || (context->get_property(cyime::exact_letter::kProperty).empty() &&
                                           !cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()));
   }
-  // The last few pauses, the newest first. What was deleted there lost `less` already.
+  // The last few pauses, the newest first.
   void NoteWeighed(WeighedBefore note) {
+    words_weighed_ = false;
+    if (engine_->context()->get_option("_cyime_incognito")) return weighed_before_.clear();
     if (note.items.size() < 2 || !ReadsAnyWay()) return;
-    const string removed = T9TextRemovedAt(TextBefore(engine_->context()));
-    for (auto& item : note.items)
-      if (T9BeginsWith(item.text, removed)) item.worth += item.less;
+    words_weighed_ = true;
+    KeepNote(std::move(note));
+  }
+  void KeepNote(WeighedBefore note) {
+    note.removed = T9TextRemovedAt(TextBefore(engine_->context()));
     // What went in and was deleted was learned on the way: what it was weighed at before that stays. Nor do the pauses on the
     // way to the last key push it out.
-    note.again = !removed.empty();
-    if (note.again && FindWeighed(note.input, note.before)) return;
+    if (!note.removed.empty() && FindWeighed(note.input, note.before)) return;
     weighed_before_.remove_if([&](const auto& old) {
-      return (note.again && old->again) || (old->input == note.input && old->before == note.before);
+      return (!note.removed.empty() && !old->removed.empty()) || (old->input == note.input && old->before == note.before);
     });
-    weighed_before_.push_front(std::make_shared<const WeighedBefore>(std::move(note)));
+    weighed_before_.push_front(std::make_shared<WeighedBefore>(std::move(note)));
     if (weighed_before_.size() > 6) weighed_before_.pop_back();
   }
-  void NoteWeighedWords(WeighedBefore note) {
-    words_weighed_ = note.items.size() > 1;
-    NoteWeighed(std::move(note));
+  void BeginPause() { words_weighed_ = false; }
+  // The pause is done: what leads the menu now. (It may have weighed nothing, one being far ahead: 什么好玩的.)
+  void NoteLead() {
+    const auto* context = engine_->context();
+    const size_t rest = RestStart(context->composition());
+    if (rest == kNoRest || rest >= context->input().size() || context->get_option("_cyime_incognito") || !ReadsAnyWay()) return;
+    const auto& menu = context->composition().back().menu;
+    const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
+    if (!first || first->end() != context->input().size()) return;
+    const string input = context->input().substr(rest), before = cyime::TextRead(context);
+    if (weighed_before_.empty() || weighed_before_.front()->input != input || weighed_before_.front()->before != before) {
+      if (FindWeighed(input, before)) return;
+      WeighedBefore note;
+      note.input = input, note.before = before;
+      KeepNote(std::move(note));
+    }
+    auto& note = *weighed_before_.front();
+    if (!note.lead.empty()) return;
+    const auto genuine = Candidate::GetGenuineCandidate(first);
+    note.lead = genuine->text();
+    if (std::none_of(note.items.begin(), note.items.end(), [&](const auto& item) { return item.text == note.lead; }) &&
+        As<Phrase>(genuine) && first->type() != "cyime_omission" && first->type() != "cyime_spelling_edit")
+      note.items.push_back({note.lead, -std::numeric_limits<double>::infinity(), 0.0, genuine});
   }
   // The sentences of the pause just made, when they are of these keys here and no words were weighed: those decided then.
   void NoteWeighedSentences() {
@@ -3553,7 +3594,7 @@ class CandidatePolicy : public Filter {
   }
   std::shared_ptr<const WeighedBefore> FindWeighed(const string& input, const string& before) const {
     for (const auto& note : weighed_before_)
-      if (note->input == input && note->before == before) return note;
+      if (note->input == input && note->before == before && !note->lead.empty()) return note;
     return nullptr;
   }
   // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h), which costs what a
@@ -3610,7 +3651,7 @@ class CandidatePolicy : public Filter {
   Chosen chosen_;
   struct Seen { string input, left; an<Candidate> first; };
   Seen seen_;
-  std::list<std::shared_ptr<const WeighedBefore>> weighed_before_;
+  std::list<std::shared_ptr<WeighedBefore>> weighed_before_;
   bool words_weighed_ = false;  // by the last RefineWordChoice
   string word_model_;
   double word_weight_ = 0, word_margin_ = 1.5, code_prior_ = 0, line_weight_ = 2.05;
@@ -4119,6 +4160,7 @@ class HiddenAsShown : public Filter {
 
 bool RefineWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
+  if (registered != spelling_policies.end()) registered->second->BeginPause();
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
       context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
       context->input().size() == RestStart(context->composition()) ||
@@ -4148,7 +4190,7 @@ bool RefineWordChoice(rime::Context* context) {
   CandidatePolicy::Choice choice;
   string word = registered->second->ChooseWord(original.menu.get(), pieces && registered->second->ChoosesPieces(original.menu.get()),
                                                &choice);
-  registered->second->NoteWeighedWords(std::move(choice.weighed));
+  registered->second->NoteWeighed(std::move(choice.weighed));
   if (word.empty() && choice.open) {
     const auto first = WholeWithPronoun(context, original.menu->GetCandidateAt(0));
     // Whole sentences: RefinePronoun, when they are weighed.
@@ -4182,6 +4224,11 @@ bool RefineWordChoice(rime::Context* context) {
 void NoteWeighedSentences(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (registered != spelling_policies.end()) registered->second->NoteWeighedSentences();
+}
+
+void NoteWeighedLead(rime::Context* context) {
+  const auto registered = spelling_policies.find(context);
+  if (registered != spelling_policies.end()) registered->second->NoteLead();
 }
 
 void DropWeighedSentences() { T9ForgetWeighed(); }
