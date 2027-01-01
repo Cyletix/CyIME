@@ -100,7 +100,14 @@ internal fun InputConnection.commitTextWithCaret(text: String, caret: CommitCare
     try {
         caret.overtype?.let { overtype ->
             val after = runCatching { getTextAfterCursor(overtype.length, 0)?.toString() }.getOrNull()
-            if (after == overtype && getSelectedText(0).isNullOrEmpty()) deleteSurroundingText(0, overtype.length)
+            if (after == overtype && getSelectedText(0).isNullOrEmpty()) {
+                // 有的网页编辑器（CodeMirror）时不时把往后删当成退格，吃掉括号里最后一个字：按右方向键跨过去。
+                if (overtype == text && (this as? TrackedInputConnection)?.webText?.invoke() == true) {
+                    repeat(overtype.length) { pressKey(android.view.KeyEvent.KEYCODE_DPAD_RIGHT) }
+                    return true
+                }
+                deleteSurroundingText(0, overtype.length)
+            }
         }
         if (!commitText(text.dropLast(back), 1)) return false
         if (back != 0 && !commitText(text.takeLast(back), 0)) return false
@@ -162,5 +169,11 @@ internal fun InputConnection.deleteEmptyPairAroundCursor(): Boolean {
     val before = textBeforeToReplace(1)
     val after = runCatching { getTextAfterCursor(1, 0) }.getOrNull()
     if (!PairedSymbols.isEmptyPairAround(before, after)) return false
+    // 有的网页编辑器（CodeMirror）只删前面那个，后一半括号留在框里：改发按键。先删后面的，它把退格推迟一帧才做。
+    if ((this as? TrackedInputConnection)?.webText?.invoke() == true) {
+        pressKey(android.view.KeyEvent.KEYCODE_FORWARD_DEL)
+        pressKey(android.view.KeyEvent.KEYCODE_DEL)
+        return true
+    }
     return deleteSurroundingText(1, 1)
 }

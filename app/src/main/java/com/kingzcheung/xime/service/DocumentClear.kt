@@ -146,10 +146,14 @@ internal fun InputConnection.restoreDocument(document: ClearedDocument, limit: I
     val before = getTextBeforeCursor(limit, 0)?.toString()
     val after = getTextAfterCursor(limit, 0)?.toString()
     if (!document.canRestoreInto(before, after)) return false
+    // 网页里藏着的标记读到的是占位字符，放回去就成了乱码（[HIDDEN]）。
+    fun String.shown() = replace(HIDDEN.toString(), "")
+    val back = if ((this as? TrackedInputConnection)?.webText?.invoke() != true || HIDDEN !in document.text) document
+        else document.copy(before = document.before.shown(), selected = document.selected.shown(), after = document.after.shown())
     beginBatchEdit()
     try {
         // 一次提交太长会超出跨进程传输上限，按 limit 分段放回；不把一个字的两半拆到两段。
-        val text = document.text
+        val text = back.text
         var start = 0
         while (start < text.length) {
             var end = minOf(text.length, start + limit)
@@ -159,7 +163,7 @@ internal fun InputConnection.restoreDocument(document: ClearedDocument, limit: I
         }
         // 剩下的字在光标前时不知道绝对位置，光标留在恢复内容末尾；整框都清掉的常见情况恢复原选区。
         if (document.remainingBefore.isEmpty()) {
-            val selection = document.restoredSelection
+            val selection = back.restoredSelection
             setSelection(selection.first, selection.last)
         }
     } finally {
