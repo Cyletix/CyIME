@@ -299,9 +299,7 @@ class WholeSessionRereadTest {
             val s = LocalSpeechSession(SoftThenLoud(listOf("", "不", "不用了谢谢")), { output.add(it) }, {}, wholeSentence = true, pace = pace)
             s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, 6000))
             assertEquals("不用了谢谢。", s.finish())
-            val from = output.indexOf("不用了")
-            assertTrue("$pace $output", from >= 0)
-            assertTrue("$pace $output", output.drop(from).all { it.startsWith("不用了") })
+            assertTrue("$pace $output", output.size > 1 && output.zipWithNext().all { (before, after) -> after.startsWith(before) })
         }
     }
 

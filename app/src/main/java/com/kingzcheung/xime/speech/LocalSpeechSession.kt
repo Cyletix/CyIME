@@ -123,7 +123,7 @@ internal class RichTranscript(val text: String, val language: String = "", val e
     val tokens: Array<String> = emptyArray(), val timestamps: FloatArray = FloatArray(0))
 
 /** 排着这么多块（每块约 100 毫秒）还没听，就不再给轻声短句途中出字。 */
-private const val SOFT_BACKLOG = 5
+private const val SOFT_BACKLOG = 30
 
 /** Bounded queues: capture never waits for decode; refinements cannot overwrite another region/session. */
 internal class LocalSpeechSession(
