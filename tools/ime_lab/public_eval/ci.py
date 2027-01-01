@@ -17,6 +17,7 @@ accent would (fuzzy.py); both belong to a run.
 "cases": "initials-cases.tsv", "short": true: words of 1-3 characters after some text, typed in full and by initials (build_initials_set.py).
 "cases": "one-cases.tsv", "short": true: one or two single characters inside the sentence typed by their initials (build_one_set.py);
 "oneonly-cases.tsv" has the first kind alone, for "touch".
+"cases": "anyword-cases.tsv", "short": true: any two-character word inside the sentence typed by its initials (build_anyword_set.py).
 "learn": 900 with "sets": [{"cases": "stream-cases.tsv", "half": "review", "start": 0, "then": "stream-cases.tsv:daily:300"}] takes one set
 to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_stream_set.py.
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
@@ -116,6 +117,9 @@ def evaluate_run(request, work, run, engine, shard, out):
     if request.get("cases") in ("one-cases.tsv", "oneonly-cases.tsv"):  # one character of the sentence typed by its initial
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "jieba"])
         subprocess.check_call([sys.executable, str(HERE / "build_one_set.py"), str(cases / "eval")])
+    if request.get("cases") == "anyword-cases.tsv":  # any word of the sentence typed by its initials
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "jieba"])
+        subprocess.check_call([sys.executable, str(HERE / "build_anyword_set.py"), str(cases / "eval")])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))]
