@@ -98,6 +98,7 @@ internal object KeySettingsBackup {
             "reverse_symbol_swipe",
             KeyboardInputPreferences.CORNER_SYMBOL_INPUT_KEY,
             "fourteen_letter_swipe",
+            KeyboardInputPreferences.SYMBOL_FIRST_ON_HOLD_KEY,
             "letter_long_press_menu",
             "glide_typing",
             "glide_typing_v2",

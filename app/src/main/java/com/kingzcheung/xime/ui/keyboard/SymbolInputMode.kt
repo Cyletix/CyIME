@@ -129,3 +129,21 @@ internal fun KeyGestureActions.withLetterBubbleCorners(
         onLongPressSelect = pick,
     )
 }
+
+internal fun KeyboardInputPreferences.preferTopHint(key: String, ascii: Boolean, text: String?, action: GestureAction?) =
+    symbolFirstOnHold && cornerSymbolInput && symbolInputValue(text, action) != null &&
+        com.kingzcheung.xime.settings.KeysConfigHelper.supportsTopHintHold(key, ascii)
+
+/** 复用气泡的提交回调，保留滑动输入；靠近按键的前两项固定为上角标和大写字母。 */
+internal fun KeyGestureActions.withTopHintFirst(
+    key: String, upper: String?, lower: String?, timeout: Long,
+): KeyGestureActions? {
+    val c = key.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' } ?: return null
+    val top = upper?.takeIf { it.isNotBlank() && onUp != null } ?: return null
+    if (c.uppercase() !in longPressCenterItems || c.toString() !in longPressCenterItems ||
+        onLongPress != null || onLongPressSelect == null || longPressDrawableIds.isNotEmpty()) return null
+    return withLetterBubbleCorners(top, lower).copy(
+        longPressCenterItems = listOf(top, c.uppercase(), c.toString()).distinct(),
+        longPressTimeoutMillis = timeout,
+    )
+}

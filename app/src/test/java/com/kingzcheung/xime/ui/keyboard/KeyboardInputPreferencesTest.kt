@@ -549,6 +549,18 @@ class KeyboardInputPreferencesTest {
         assertEquals(SpaceHoldAction.CURSOR, KeyboardInputPreferences.read(context).spaceHold)
     }
 
+    @Test fun symbolFirstOnHoldIsOptInAndIndependent() {
+        val before = KeyboardInputPreferences.read(context)
+        assertFalse(before.symbolFirstOnHold)
+        for (enabled in listOf(true, false)) {
+            before.copy(symbolFirstOnHold = enabled).save(context)
+            val after = KeyboardInputPreferences.read(context)
+            assertEquals(enabled, after.symbolFirstOnHold)
+            assertEquals(before, after.copy(symbolFirstOnHold = false))
+        }
+        assertTrue(com.kingzcheung.xime.ui.settings.searchSettings("长按字母优先").any { it.title == "长按字母优先输入上角标" })
+    }
+
     @Test fun `symbol input keeps swipe default and persists an explicit hold choice`() {
         assertEquals(SymbolInputMode.SWIPE_UP, KeyboardInputPreferences.read(context).symbolInputMode)
         val hold = KeyboardInputPreferences(symbolInputMode = SymbolInputMode.LONG_PRESS,

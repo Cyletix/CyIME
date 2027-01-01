@@ -515,6 +515,18 @@ internal fun SharedGestureSettings(
         }
         if (!withSliders) return@Column
         HorizontalDivider()
+        Row(Modifier.settingsSearchAnchor("长按字母优先输入上角标").fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("长按字母优先输入上角标", style = MaterialTheme.typography.titleSmall)
+                Text("中英文全键盘长按松手输入上角标，向键盘中间滑一格选大写。需开启输入角标。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = settings.symbolFirstOnHold, colors = settingsSwitchColors(),
+                modifier = Modifier.testTag("symbol-first-on-hold"),
+                onCheckedChange = { onChange(settings.copy(symbolFirstOnHold = it)); onCommit() })
+        }
+        HorizontalDivider()
         Column(Modifier.settingsSearchAnchor("长按时长", bleed = 16.dp, bleedVertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("长按时长：${symbolLongPressLabel(settings.symbolLongPressSeconds)} 秒", style = MaterialTheme.typography.titleSmall)
