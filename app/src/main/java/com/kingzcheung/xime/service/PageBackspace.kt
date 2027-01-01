@@ -84,7 +84,7 @@ internal class PageBackspace(
         val rest = outward(if (forward) wanted.after else wanted.before.toString())
         // 删到链接跟前，网址露出来；放回字以后离开了，又藏起来。
         return far && shown.isNotEmpty() && rest.isNotEmpty() && (!shown[0].isLetterOrDigit() && shown[0] !in deleted && within(rest, shown) ||
-            inserted.isNotEmpty() && shown.startsWith(outward(inserted)) && within(shown, rest))
+            shown.take(1) == outward(inserted).take(1) && within(shown, rest))
     }
 
     /** 删的那一边，从光标往外数。 */
