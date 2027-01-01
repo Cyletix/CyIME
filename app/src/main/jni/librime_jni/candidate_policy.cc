@@ -2733,7 +2733,7 @@ class CandidatePolicy : public Filter {
     text.replace(cyime::PronounAt(text, true), pronoun.size(), pronoun);
     if (hidden.count(text)) return {};
     const double weight = sentence ? line_weight_ : word_weight_;
-    pull *= PronounShare(sentence) * (sentence ? line_weight_ : 1.0);
+    pull *= PronounShare(sentence) * weight;  // what the sentence model says counts that much too
     const auto value = [&](const string& words) {
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
@@ -3170,8 +3170,10 @@ class CandidatePolicy : public Filter {
       }
     }
     // The first words again with the 他/她/它 typed here last, where the engine has them with another one only.
-    // Of kPronounPull. build_pronoun_piece_set.py, `tune` half, pieces after a Chinese character: 1, 1.7, 2.5, 4 gave 337,
-    // 357, 358, 352 of 495 (nine keys) and 377, 400, 399, 394 (26 keys), and fewer and fewer where the talk turns to another.
+    // Of kPronounPull, in the sentence model's units. Until 2027-01-01 it was 1.5 whatever that model counts for, set when it
+    // counted for 0.75; counting for 2 since 2026-12-31 it outweighed the pull (好的， after 她: 他说 again).
+    // build_pronoun_piece_set.py, 1,246 pieces of the `final` half, 0.75, 1.5, 2 of it: 866, 922, 931 right on nine keys, 784,
+    // 826, 832 on 14, 945, 1005, 1015 on 26, and of the 152 where the talk turns to another 47, 27, 19 on nine keys.
     constexpr double kWordPronoun = 1.5;
     constexpr size_t kOthers = 3;
     const auto& recent = cyime::TypedText::Here().pronoun();
@@ -3256,17 +3258,18 @@ class CandidatePolicy : public Filter {
     if (std::isfinite(scores[0]) && !deleted(words[0]) && T9KnowsCharacters(word_model_, words[0]))
       for (size_t i = 1; i < words.size(); ++i)
         if (scores[i] > scores[0] && !(picks[i] > 0) && !hand[i] && !T9KnowsCharacters(word_model_, words[i])) scores[i] = scores[0];
+    const double model_weight = after_mark ? kAfterMarkWeight : word_weight_;
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       // 餐馆 just deleted here is not what is wanted, however often people say it (everyday_words.h).
       if (deleted(words[i])) scores[i] -= cyime::EverydayInSentence(words[i], {words[i]}, [&](const char* text, size_t bytes) {
         return model.Gain(model.Id(text, bytes));
       });
-      values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
+      values[i] += model_weight * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);
       turns.push_back(!pronoun.empty() && cyime::PronounIn(words[i], true) != pronoun
-                          ? kWordPronoun * PronounShare(false) * pull : 0.0);
+                          ? kWordPronoun * model_weight * PronounShare(false) * pull : 0.0);
       values[i] -= turns.back();
     }
     double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
