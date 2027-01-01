@@ -3579,7 +3579,8 @@ class CandidatePolicy : public Filter {
       KeepNote(std::move(note));
     }
     auto& note = *weighed_before_.front();
-    if (!note.lead.empty()) return;
+    // The second step of the same pause (TakeFurtherLook) has the last word, a later typing after a deletion has none.
+    if (!note.lead.empty() && note.removed != T9TextRemovedAt(TextBefore(context))) return;
     const auto genuine = Candidate::GetGenuineCandidate(first);
     note.lead = genuine->text();
     if (std::none_of(note.items.begin(), note.items.end(), [&](const auto& item) { return item.text == note.lead; }) &&

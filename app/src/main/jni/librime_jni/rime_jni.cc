@@ -2082,7 +2082,9 @@ public:
         struct Drop { ~Drop() { rime::T9DropFurtherLook(); } } drop;  // however this ends, what was read is given back
         if (!rime || !session_id_ || input.empty()) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session && session->context()->input() == input && cyime::TakeFurtherLook(session->context());
+        if (!session || session->context()->input() != input || !cyime::TakeFurtherLook(session->context())) return false;
+        cyime::NoteWeighedLead(session->context());
+        return true;
     }
 
     // The same for the letter layouts, after refineOmission: the whole of it once more, now with what it left out.
