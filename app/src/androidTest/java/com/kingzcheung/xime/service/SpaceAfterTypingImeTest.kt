@@ -321,8 +321,7 @@ class SpaceAfterTypingImeTest {
                 Log.i(TAG, "retype $schema before: ${service.rimeEngine.t9ScoringStatus()}")
                 rule.runOnUiThread { editor.setText(before); editor.setSelection(before.length) }
                 drain(); SystemClock.sleep(300)
-                // 应用上一次让键盘等过 30 毫秒以上，5 秒内不再问光标前是什么（慢模拟器上常有）：那样打的词引擎不知道前文，
-                // 和重打时对不上，也就没有记下的分数。等到看得见了再打。
+                // 编辑框刚换了字，键盘要看得见光标前是「这个」再打：不然引擎不知道前文，和重打时对不上，也就没有记下的分数。
                 repeat(8) { if (com.kingzcheung.xime.rime.CursorText.before(context()) != before) SystemClock.sleep(1_500) }
                 check(com.kingzcheung.xime.rime.CursorText.before(context()) == before, "$schema 打之前光标前是「${context()}」")
                 val wrong = firstAfterPause(schema, word)
