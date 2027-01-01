@@ -143,7 +143,8 @@ private fun liquidLens33(radius: Dp, dark: Boolean, held: androidx.compose.runti
     val lens = strength.lens ?: return null
     val shader = LiquidLensShader.shared ?: return null
     val root = LocalView.current.rootView
-    val backdrop = LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root && it.opacity >= .99f }
+    val slide = LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root && it.opacity >= .99f }?.duringSlide()
+    val backdrop = slide?.backdrop
     val image = backdrop?.image
     var origin by remember { mutableStateOf<Offset?>(null) }
     val located = if (image != null) Modifier.onGloballyPositioned { origin = it.positionInRoot() }
@@ -166,10 +167,10 @@ private fun liquidLens33(radius: Dp, dark: Boolean, held: androidx.compose.runti
                 val frame = backdrop.currentFrame
                 if (frame.size.width > 0 && frame.size.height > 0 && bitmap.width > 0 && bitmap.height > 0) {
                     val offset = frame.origin + backdrop.windowToRoot - at
-                    val motion = backdrop.motion?.transform?.dominant ?: BackgroundMotionTransform.Identity
+                    val motion = slide.pose()
                     val width = frame.size.width.toFloat()
                     val height = frame.size.height.toFloat()
-                    // 和 liquidRefraction33、withSharedBackdropMotion 同一个中心和位移。
+                    // 和 liquidRefraction33、withBackgroundMotion 同一个中心和位移。
                     val left = offset.x + width * ((1f - motion.scale) / 2f + motion.shiftX)
                     val top = offset.y + height * ((1f - motion.scale) / 2f + motion.shiftY)
                     LiquidLensShader.bindImage(shader, imageShader, left, top,
@@ -342,8 +343,9 @@ private fun Modifier.liquidRefraction(radius: Dp, strength: LiquidGlassStrength)
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun Modifier.liquidRefraction33(radius: Dp, strength: LiquidGlassStrength): Modifier = composed {
     val root = LocalView.current.rootView
-    val backdrop = LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root && it.opacity >= .99f }
+    val slide = LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root && it.opacity >= .99f }?.duringSlide()
         ?: return@composed this
+    val backdrop = slide.backdrop
     val image = backdrop.image ?: return@composed this
     val shader = LiquidRefractionShader.shared ?: return@composed this
     var origin by remember { mutableStateOf<Offset?>(null) }
@@ -357,10 +359,10 @@ private fun Modifier.liquidRefraction33(radius: Dp, strength: LiquidGlassStrengt
             val frame = backdrop.currentFrame
             if (frame.size.width <= 0 || frame.size.height <= 0 || bitmap.width <= 0 || bitmap.height <= 0) return@onDrawBehind
             val offset = frame.origin + backdrop.windowToRoot - at
-            val motion = backdrop.motion?.transform?.dominant ?: BackgroundMotionTransform.Identity
+            val motion = slide.pose()
             val width = frame.size.width.toFloat()
             val height = frame.size.height.toFloat()
-            // Same centre and translation as withSharedBackdropMotion. Both the frame and the key
+            // Same centre and translation as withBackgroundMotion. Both the frame and the key
             // are relative to the Compose root, including while the IME window slides into place.
             val left = offset.x + width * ((1f - motion.scale) / 2f + motion.shiftX)
             val top = offset.y + height * ((1f - motion.scale) / 2f + motion.shiftY)

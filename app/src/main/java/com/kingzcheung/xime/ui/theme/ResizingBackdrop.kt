@@ -75,6 +75,8 @@ internal class FrostedBackdropPixels(
      * allocating a new viewport bitmap on drag start or release.
      */
     private val alwaysUsePicture: Boolean = false,
+    /** Path of the picture these pixels are of (not the one being loaded); null when they are not one persistent picture. */
+    val source: String? = null,
 ) {
     /** Null: draw [image] over the whole surface, as before. */
     fun layer(viewport: IntSize): BackdropLayer? {

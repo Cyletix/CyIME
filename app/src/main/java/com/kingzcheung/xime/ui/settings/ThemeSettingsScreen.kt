@@ -543,6 +543,20 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                     }
                 },
                 onAdjustSlide = { src -> editingSlide = src },
+                onMove = { src, forward ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching { com.kingzcheung.xime.ui.theme.CustomImageTheme.moveImage(context, src, forward) }
+                        }.onSuccess { moved ->
+                            if (!moved) return@onSuccess
+                            com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(context)
+                            onImageChanged()
+                        }.onFailure {
+                            com.kingzcheung.xime.util.FileLogger.e("Appearance", "Background order save failed", it)
+                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "没有保存成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 onApplySlideToOthers = { src ->
                     scope.launch(Dispatchers.IO) {
                         val placement = com.kingzcheung.xime.ui.theme.CustomImageTheme.slidePlacement(context, src)
