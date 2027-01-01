@@ -1294,7 +1294,8 @@ private fun ClipboardRecordCard(
         .semantics { focused = keyboardFocused; if (selecting) selected = chosen }
         .testTag("clipboard-card:${card.key}")
         .combinedClickable(role = if (selecting) Role.Checkbox else Role.Button,
-            onClick = { feedback?.invoke(); onClick() }, onLongClick = onLongClick,
+            // 上屏的那一下由上屏处（onClipboardRecordCommitted）按回车键出声、振动，这里再来一次就成了两声（#1429）。
+            onClick = { if (selecting) feedback?.invoke(); onClick() }, onLongClick = onLongClick,
             onLongClickLabel = if (selecting) "切换选择" else "更多操作")) {
         when (card) {
             is ClipboardCard.Text -> {
@@ -1400,13 +1401,12 @@ private fun ClipboardRecordCard(
 @Composable
 private fun ClipboardSnippetRow(snippets: List<String>, key: String, onSnippet: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val feedback = LocalClipboardFeedback.current
     FlowRow(modifier.fillMaxWidth().testTag("clipboard-snippets:$key"), maxLines = 2,
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         snippets.forEachIndexed { index, part ->
             Box(Modifier.heightIn(min = 30.dp).widthIn(max = 220.dp).clip(RoundedCornerShape(8.dp))
                 .background(colors.onSurface.copy(alpha = .07f))
-                .clickable(role = Role.Button, onClickLabel = "只上屏这一段") { feedback?.invoke(); onSnippet(part) }
+                .clickable(role = Role.Button, onClickLabel = "只上屏这一段") { onSnippet(part) }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .testTag("clipboard-snippet:$key:$index"), contentAlignment = Alignment.CenterStart) {
                 Text(part, color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp,
