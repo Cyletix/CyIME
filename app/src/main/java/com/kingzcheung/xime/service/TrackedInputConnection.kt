@@ -84,8 +84,13 @@ internal class TrackedInputConnection(
         return read
     }
 
+    /** 键盘改过几次框里的字（上屏、组字、删除、按键、粘贴）。上滑清空记下它，之后变了就不再让网页自己撤销，见 [WebDocumentClear]。 */
+    internal var textEdits = 0
+        private set
+
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.commitText(text, newCursorPosition).also {
+            textEdits++
             memory.committed(text, newCursorPosition, it)
             keepsNoText.committed(text, it)
             if (it && newCursorPosition == 1) typed.committed(text) else typed.clear()
@@ -95,6 +100,7 @@ internal class TrackedInputConnection(
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.setComposingText(text, newCursorPosition).also {
+            textEdits++
             memory.composingSet(text, it)
             keepsNoText.composingSet(text)
             if (it) typed.composingSet(text) else typed.clear()
@@ -119,6 +125,7 @@ internal class TrackedInputConnection(
     }
 
     private fun erase(beforeLength: Int, afterLength: Int): Boolean {
+        textEdits++
         memory.edited()
         typed.deleted(beforeLength)
         removed.erased(beforeLength)
@@ -140,6 +147,7 @@ internal class TrackedInputConnection(
     }
 
     override fun sendKeyEvent(event: KeyEvent?): Boolean {
+        textEdits++
         memory.edited()
         // 退格去掉一个字；别的键（方向、回车、终端里的字母）以后从头算。
         if (event == null || event.keyCode != KeyEvent.KEYCODE_DEL || event.isCtrlPressed || event.isAltPressed) typed.clear()
@@ -157,6 +165,7 @@ internal class TrackedInputConnection(
     }
 
     override fun performContextMenuAction(id: Int): Boolean {
+        textEdits++
         memory.edited()
         typed.clear()
         runCatching(onErased)
