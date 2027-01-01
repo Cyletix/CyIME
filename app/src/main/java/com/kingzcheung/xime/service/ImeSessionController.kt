@@ -151,8 +151,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         omissionJob?.cancel()
         unrefined = null
         omissionPause.onComposition(state.inputText.length, now)
-        // 选了前半句：编码一个没变，候选换成了剩下那段的。
-        val picked = state.inputText == omissionInput
+        // 选了前半句：编码一个没变，候选换成了剩下那段的。首选是刚删掉又重打的那个，也一样早点整理。
+        val picked = state.inputText == omissionInput || service.rimeEngine.typedAgain(state.candidates.firstOrNull())
         omissionInput = state.inputText
         val ui = service.uiState.value
         val profile = ui.inputProfile
