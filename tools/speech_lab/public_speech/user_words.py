@@ -21,7 +21,7 @@ COMMON = {x.strip() for x in open(APP / "resources/speech/voice-common-words.txt
 JUDGE = json.load(open(APP / "assets/speech/fusion-model.json"))
 GATE, MANUAL, LEARNED = 1.0, 2.0, 1.0  # VoiceWords：SV_ACOUSTIC_GATE、SV_MANUAL_LAMBDA、SV_USER_LAMBDA
 CHANGED = 3.0  # VoiceWords.SV_MANUAL_CHANGED：手工加的词每改一个字最多准许声音差这么多
-FLOOR = 10.0  # EvidenceFusion.WORD_FLOOR：写出用户词的那个结果声音上差得比这多就不硬留
+FLOOR = 5.0  # EvidenceFusion.WORD_FLOOR：写出用户词的那个结果，每个字声音上差得比这多就不硬留
 OPPOSITE = [a + b for a, b in ("上下", "买卖", "男女", "大小", "多少", "前后", "左右", "开关", "进出", "来去", "能不", "早晚", "新旧", "高低", "长短", "东西", "南北", "他我", "有没")]
 
 
@@ -116,7 +116,7 @@ def fuse(first, second, frames, tokens, m1, m2, manual, learned):
     for r, d, x in found:
         (a, b), (c, e) = [(touches(p, r[0], r[1]), touches(q, r[2], r[3])) for p, q in at]
         mine = a if a != b else c if c != e else None
-        if mine is not None and d is not None and (-d if mine else d) <= FLOOR: first_wins = mine
+        if mine is not None and d is not None and (-d if mine else d) <= FLOOR * max(r[1] - r[0], r[3] - r[2]): first_wins = mine
         else: first_wins = probability(x) > JUDGE["threshold"]
         if first_wins: keep.append(r)
     return fusion.splice(first, second, f, s, keep) if keep else second

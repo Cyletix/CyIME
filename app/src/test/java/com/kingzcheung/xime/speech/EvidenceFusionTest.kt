@@ -92,7 +92,10 @@ class EvidenceFusionTest {
         assertEquals("等张有才", fused("等张有财", "等张有才", true, "张有财", manual = "张有才"))
         // 声音上差得太多（别的模型照词表硬凑的）：听判定模型的。
         assertEquals("等张有材", fused("等张有材", "等张有才", true, "张有才", gap = -20.0))
-        assertEquals("等张有才", fused("等张有材", "等张有才", true, "张有才", gap = -5.0))
+        assertEquals("等张有才", fused("等张有材", "等张有才", true, "张有才", gap = -4.0))
+        // 准许差多少按字数算：一个字差 8 太多，两个字可以。
+        assertEquals("等张有材", fused("等张有材", "等张有才", true, "张有才", gap = -8.0))
+        assertEquals("等张有才", fused("等张又材", "等张有才", true, "张有才", gap = -8.0))
         // 两个都没写出用户词，或者名单里的词和这一处不相干：听判定模型的。
         assertEquals("李想的店", fused("李想的店", "理想的店", true, "张有才"))
         assertEquals("张有才再说", fused("张有才再说", "张有才在说", true, "张有才"))
