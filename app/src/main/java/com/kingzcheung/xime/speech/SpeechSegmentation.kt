@@ -99,6 +99,34 @@ internal class SpeechLift {
 }
 
 /**
+ * 说话途中的同一个判断（[SPEECH_LIFT_DB]），只往回看 10 秒：VAD 一直没打开、却明显比底噪响，多半是轻声短句
+ * （2027-01-02，#1439：一个字都不出，停下来整段重识别才有）。全是 0 的帧不算底噪，底噪不按低于 −80 dB 算，
+ * 否则刚开麦的静音、降噪压到底的安静会让一点杂音就够格。
+ */
+internal class SoftSpeechGate {
+    private val recent = ArrayDeque<Float>()
+
+    /** 最近约 0.3 s 比底噪高出多少 dB；听得还太短时为 0。 */
+    fun accept(frame: FloatArray): Float {
+        if (frame.all { it == 0f }) return 0f
+        var energy = 0.0
+        for (v in frame) energy += v.toDouble() * v
+        recent.addLast((energy / frame.size).toFloat())
+        if (recent.size > 312) recent.removeFirst()
+        if (recent.size < 12) return 0f
+        val floor = maxOf(recent.sorted()[((recent.size - 1) * .1).toInt()], 1e-8f)
+        var window = 0.0
+        for (i in recent.size - 9 until recent.size) window += recent[i]
+        return (10 * kotlin.math.log10(window / 9 / floor)).toFloat()
+    }
+
+    companion object {
+        /** 靠响度打开的一段，低于这么多就算安静。 */
+        const val QUIET_DB = 12f
+    }
+}
+
+/**
  * Splits [total] samples into blocks of at most [maxSamples] for the end-of-input re-read: each
  * cut is the last real pause (a region end, from [pauses]) at least 8 s into the block; without
  * one, the longest short pause heard while speaking ([softPauses]: middle sample, length in ms),
@@ -149,7 +177,12 @@ internal class SpeechSegmenter(
     private val carryPauseTail: Boolean = false,
     /** 说话中一段 ≥256 ms 的安静结束时：安静中点（从开始输入算起的样本数）和长度（毫秒）。整段重识别拿它当切块的后备切点。 */
     private val onQuietRun: ((Int, Int) -> Unit)? = null,
+    /** VAD 还一段都没打开时，够响也开一段（[SoftSpeechGate]）；这样开的段 [voiced] 为 false。 */
+    private var softSpeech: SoftSpeechGate? = null,
 ) {
+    /** 现在这一段里 VAD 打开过。 */
+    var voiced = false
+        private set
     private val energy = SpeechEnergyGate()
     private val preRoll = ArrayDeque<FloatArray>()
     private val audio = ArrayList<FloatArray>()
@@ -182,7 +215,10 @@ internal class SpeechSegmenter(
         } else false
         // Exact digital silence cannot start a region during VAD's trailing hangover.
         // Otherwise a VAD-only recognizer accepts quiet speech without an RMS veto.
-        val quiet = !active || pcm.all { it == 0f } || useEnergyPause && energyQuiet
+        val unheard = !active || pcm.all { it == 0f } || useEnergyPause && energyQuiet
+        if (!unheard) { voiced = true; softSpeech = null }
+        val lift = softSpeech?.accept(pcm)
+        val quiet = unheard && (lift == null || lift < if (speaking) SoftSpeechGate.QUIET_DB else SPEECH_LIFT_DB)
         val frameStart = processed
         processed += pcm.size
         if (!speaking) {
@@ -230,7 +266,7 @@ internal class SpeechSegmenter(
         kept.forEach { it.copyInto(all, offset); offset += it.size }
         val tail = audio.subList(audio.size - carried, audio.size).toList()
         onEnd(id, all, reason)
-        audio.clear(); preRoll.clear(); samples = 0; quietFrames = 0; speaking = false
+        audio.clear(); preRoll.clear(); samples = 0; quietFrames = 0; speaking = false; voiced = false
         preRoll.addAll(tail)
         // A real pause can clear loudness history before a softer speaker. A forced cut
         // must keep VAD warm so continuous speech is not treated as a new recording.

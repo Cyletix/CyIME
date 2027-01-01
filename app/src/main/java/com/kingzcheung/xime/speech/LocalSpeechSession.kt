@@ -222,7 +222,7 @@ internal class LocalSpeechSession(
             if (engine.isStreaming) {
                 val text = engine.accept(samples)
                 segmenter.charactersPerSecond = cleanSpeechText(text).length / (segmentSamples / 16000f).coerceAtLeast(.5f)
-                publish(id, text)
+                if (segmenter.voiced) { softRegions.remove(id); publish(id, text) } else publishSoft(id, text)
             } else if (engine.hasRollingPreview) {
                 previewAudio.add(samples)
             }
@@ -230,7 +230,16 @@ internal class LocalSpeechSession(
         onEnd = { id, samples, boundary -> endRegion(id, samples, boundary) },
         minimumPauseMs = engine.minimumPauseMs, useEnergyPause = engine.useEnergyPause,
         resetDetectorOnPause = engine.resetDetectorOnPause,
-        onQuietRun = if (wholeSentenceActive) { at, ms -> sessionSoftPauses.add(at to ms) } else null) }
+        onQuietRun = if (wholeSentenceActive) { at, ms -> sessionSoftPauses.add(at to ms) } else null,
+        softSpeech = if (wholeSentenceActive && engine.isStreaming) SoftSpeechGate() else null) }
+
+    /** VAD 没听到、只靠响度开的段：只在说话途中给人看，只出一个字的（敲桌、咳嗽）不给看。最终文字照旧由整段重识别定。 */
+    private val softRegions = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
+    private fun publishSoft(id: Long, text: String) {
+        if (spokenUnits(text) < 2) return
+        softRegions.add(id)
+        publish(id, text)
+    }
 
     /** Called after a capture chunk, including all VAD pre-roll; no timer or minimum audio window. */
     private fun previewLatestAudio() {
@@ -286,6 +295,7 @@ internal class LocalSpeechSession(
 
     private fun endRegion(id: Long, samples: FloatArray, boundary: SpeechBoundary) {
         synchronized(outputLock) { ended[id] = boundary }
+        if (!segmenter.voiced) { publishSoft(id, engine.finishStream()); return }
         heardSpeech = true
         // The region ends inside the current capture chunk, after at least 1 s of quiet.
         if (wholeSentenceActive && boundary == SpeechBoundary.PAUSE) sessionPauses.add(sessionSamples)
@@ -436,6 +446,9 @@ internal class LocalSpeechSession(
             held.forEach { (id, v) -> transcript.update(id, v.first, v.second) }
             held.isNotEmpty().also { held.clear() }
         }
+        val softCleared = synchronized(outputLock) {
+            softRegions.toList().onEach { transcript.update(it, ""); unconfirmed.remove(it) }.isNotEmpty()
+        }
         var stopFallbackApplied = false
         val whole = try { val reread = try {
             if (wholeSentenceActive && drained && refined && !failed.get() && !abandoned.get()) wholeSessionText(deadline)
@@ -473,7 +486,7 @@ internal class LocalSpeechSession(
             abandoned.set(true)
             if (whole != null && whole != previous) onText(whole)
             val result = whole ?: transcript.text()
-            if (whole == null && (heldApplied || stopFallbackApplied || pacer != null) && result != previous) onText(result)
+            if (whole == null && (heldApplied || stopFallbackApplied || softCleared || pacer != null) && result != previous) onText(result)
             return result
         }
     }

@@ -198,4 +198,66 @@ class WholeSessionRereadTest {
         assertEquals(34f, lift.liftDb(), .5f)
         assertEquals(0f, SpeechLift().apply { accept(FloatArray(4000) { .05f }) }.liftDb(), 0f)
     }
+
+    /** 轻声短句（#1439）：VAD 一直不开，说的时候一个字都不出，停下来才有。 */
+    private fun soft(answer: String, preview: String, pcmOf: (LocalSpeechSession) -> Unit): Triple<String, List<String>, DeafOrNot> {
+        val engine = DeafOrNot(answer, preview)
+        val output = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val s = LocalSpeechSession(engine, { output.add(it) }, {}, wholeSentence = true)
+        pcmOf(s)
+        return Triple(s.finish(), output.toList(), engine)
+    }
+    private class DeafOrNot(val answer: String, val preview: String) : Engine() {
+        var heard = 0
+        override fun detector(): SpeechDetector = object : SpeechDetector {
+            override fun speech(frame: FloatArray) = frame.any { kotlin.math.abs(it) > .1f }
+            override fun reset() { }
+        }
+        override fun accept(samples: FloatArray): String { heard += samples.size; return preview }
+        override fun finishStream() = preview
+        override fun refinePunctuated(samples: FloatArray): String { reread.add(samples.size); return answer }
+    }
+
+    @Test fun `a soft phrase the VAD missed shows while it is spoken and ends as the re-read says`() {
+        val (text, shown, engine) = soft("不用了。", "不用") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, floor)) }
+        assertEquals("不用了。", text)
+        assertEquals(listOf("不用", "不用了。"), shown)
+        assertEquals(listOf(72000), engine.reread)  // no second pass of its own for that stretch
+    }
+
+    @Test fun `a knock the VAD missed shows nothing, whatever one character the model makes of it`() {
+        val (text, shown, _) = soft("我。", "嗯") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, floor)) }
+        assertEquals("", text); assertEquals(emptyList<String>(), shown)
+    }
+
+    @Test fun `what was shown of a sound the re-read finds empty is taken back`() {
+        val (text, shown, _) = soft("", "不用") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, floor)) }
+        assertEquals("", text); assertEquals(listOf("不用", ""), shown)
+    }
+
+    @Test fun `room noise opens nothing, nor does the first sound after digital silence`() {
+        val noise = soft("我。", "不用") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, floor * 3)); s.acceptPcm(pcm(16000, floor)) }
+        assertEquals(0, noise.third.heard)
+        val start = soft("我。", "不用") { s -> s.acceptPcm(pcm(32000, 0)); s.acceptPcm(pcm(32000, floor)) }
+        assertEquals(0, start.third.heard)
+    }
+
+    @Test fun `once the VAD has heard something loudness alone opens no more`() {
+        val (_, shown, _) = soft("大声。", "说话") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(16000, 6000)); s.acceptPcm(pcm(48000, floor))
+            s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, floor)) }
+        assertFalse(shown.any { it.contains("说话 说话") || it.contains("说话说话") })
+    }
+
+    @Test fun `a stretch that began soft and went on loud is an ordinary one`() {
+        val (text, shown, engine) = soft("不用了谢谢。", "不用") { s ->
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(16000, 6000)); s.acceptPcm(pcm(8000, floor)) }
+        assertEquals("不用了谢谢。", text)
+        assertEquals("不用", shown.first())
+        assertEquals(64000, engine.reread.last())
+    }
 }
