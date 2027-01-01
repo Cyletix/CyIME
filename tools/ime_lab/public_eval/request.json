@@ -19,6 +19,17 @@
    }
   },
   {
+   "tag": "s4",
+   "ref": "71476448563e927591658eefde59cf43351c2d22",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_SHORT_SINGLE": "4"
+   }
+  },
+  {
    "tag": "s55",
    "ref": "71476448563e927591658eefde59cf43351c2d22",
    "files": {
@@ -49,17 +60,6 @@
    },
    "env": {
     "CYIME_SHORT_SINGLE": "8.5"
-   }
-  },
-  {
-   "tag": "s10",
-   "ref": "71476448563e927591658eefde59cf43351c2d22",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_SHORT_SINGLE": "10"
    }
   }
  ]
