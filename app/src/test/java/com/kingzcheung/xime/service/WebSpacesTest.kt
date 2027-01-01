@@ -203,8 +203,8 @@ class WebSpacesTest {
             assertTrue(drag.to(11))
             assertEquals(all.dropLast(11), page.text.toString())
             assertTrue(drag.back())
-            // 那一步里有滑之前打的字，不能撤：放回读到的字，只少了图片。
-            assertEquals("$merged $typed", if (merged) all.dropLast(11) + all.takeLast(11).replace(HIDDEN.toString(), "") else all, page.text.toString())
+            // 图片那一步撤得回来；和滑之前打的字并成一步的不能撤，放回读到的字。
+            assertEquals("$merged $typed", all, page.text.toString())
             assertEquals(page.text.length, page.caret)
         }
     }
