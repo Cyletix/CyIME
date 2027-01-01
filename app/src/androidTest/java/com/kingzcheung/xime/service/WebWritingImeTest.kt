@@ -137,6 +137,11 @@ class WebWritingImeTest {
             case("按住删除", at("，下午")) { held(3); null },
             case("按住删除再撤回", at("，下午")) { held(3); press("undo_clear"); null },
             case("按住删过加粗再撤回", at("，下午")) { held(9); press("undo_clear"); null },
+            case("滑到链接跟前再撤回", LINK.length, LINK) { swipe(1, 2); press("undo_clear"); null },
+            case("滑过链接再撤回", LINK.length, LINK) { swipe(3, 5); press("undo_clear"); null },
+            case("慢慢滑过加粗滑回一点再撤回", at("，下午")) { swipe(1, 3, 6, 5); press("undo_clear"); null },
+            case("长文末尾滑过加粗再撤回", LONG.length, LONG) { swipe(7, 9); press("undo_clear"); null },
+            case("刚打完就滑过加粗再撤回", LONG.length, LONG) { press("，"); swipe(9); press("undo_clear"); null },
             case("成对括号", at("，下午")) { press("（"); pinyin("nihao"); press("）"); pinyin("ma"); null },
             case("成对括号 末尾", DOC.length) { press("（"); pinyin("nihao"); press("）"); pinyin("ma"); null },
             case("成对括号空的退格", DOC.length) { press("（"); SystemClock.sleep(700); press("delete"); null },
@@ -271,6 +276,8 @@ class WebWritingImeTest {
     private companion object {
         const val TAG = "WebWritingImeTest"
         const val ENGLISH = "go to the park  with me"
+        const val LINK = "请见[文档](https://x.cn)再来"
+        val LONG = (1..60).joinToString("\n") { "第${it}行，**重点$it**在这里，后面是普通文字。" } + "\n最后去**图书馆**还书啦"
         const val DOC = "上午去**图书馆**还书，下午写周报。\n第二行普通文字"
     }
 }

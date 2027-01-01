@@ -8,6 +8,11 @@ import {defaultKeymap, history, historyKeymap} from "@codemirror/commands"
 const marks = /(\*\*|==)([^*=\n]+)\1|^#+ /gm
 function hidden(view) {
   const found = [], text = view.state.doc.toString(), touch = (a, b) => view.state.selection.ranges.some(r => r.from <= b && r.to >= a)
+  // 链接只画出文字，方括号和网址藏起来。
+  for (const m of text.matchAll(/\[([^\]\n]+)\]\([^)\n]+\)/g)) {
+    const a = m.index, b = a + m[0].length, end = a + 1 + m[1].length
+    if (!touch(a, b)) found.push(Decoration.replace({}).range(a, a + 1), Decoration.replace({}).range(end, b))
+  }
   for (const m of text.matchAll(marks)) {
     const a = m.index, b = a + m[0].length
     if (m[1]) {
