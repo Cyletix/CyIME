@@ -5890,3 +5890,5 @@ X-ASR 整句	X-ASR full-sentence
 光标调整	Cursor control
 光标调整遮罩	Cursor control overlay
 移动光标时压淡按键并显示光标调整图标，关闭后仅在空格键上提示	Dim keys and show the cursor control icon while moving the cursor; when off, show a hint on the Space key only
+往前移	Move earlier
+往后移	Move later

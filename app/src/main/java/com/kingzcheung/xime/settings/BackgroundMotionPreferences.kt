@@ -41,6 +41,7 @@ data class BackgroundMotionSettings(
 /**
  * 主题与外观 › 背景图片 › 动态背景（默认关）。只对图片背景（内置图片主题、我的图片）起作用；
  * 键盘怎么画、什么时候停见 ui/theme/KeyboardBackgroundMotion.kt。
+ * 改图片列表、摆放的地方都拿这个对象当锁（CustomImageTheme 也是）：加图要读几秒，这时调顺序，后写的会把先写的盖掉。
  */
 object BackgroundMotionPreferences {
     const val KEY_ENABLED = "keyboard_background_motion"
@@ -65,7 +66,7 @@ object BackgroundMotionPreferences {
     }
 
     /** 记下一张轮播图片的摆放；铺满居中（默认）就不记。 */
-    internal fun setSlidePlacement(context: Context, src: String, placement: com.kingzcheung.xime.ui.theme.ThemeImagePlacement) {
+    internal fun setSlidePlacement(context: Context, src: String, placement: com.kingzcheung.xime.ui.theme.ThemeImagePlacement) = synchronized(this) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val map = decodePlacements(prefs.getString(KEY_SLIDE_PLACEMENTS, null)).toMutableMap()
         if (placement == com.kingzcheung.xime.ui.theme.ThemeImagePlacement.DEFAULT) map.remove(src) else map[src] = placement
@@ -73,7 +74,7 @@ object BackgroundMotionPreferences {
     }
 
     /** 去掉几张图的摆放（删图、清空、顶上去做主图时）。 */
-    internal fun forgetSlidePlacements(context: Context, sources: Collection<String>? = null) {
+    internal fun forgetSlidePlacements(context: Context, sources: Collection<String>? = null): Unit = synchronized(this) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         if (sources == null) { check(prefs.edit().remove(KEY_SLIDE_PLACEMENTS).commit()) { "无法保存设置" }; return }
         val map = decodePlacements(prefs.getString(KEY_SLIDE_PLACEMENTS, null))

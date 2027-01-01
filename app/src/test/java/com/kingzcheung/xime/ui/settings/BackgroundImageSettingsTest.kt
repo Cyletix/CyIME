@@ -20,6 +20,7 @@ import com.kingzcheung.xime.settings.BackgroundMotionPreferences
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.theme.CustomImageTheme
+import com.kingzcheung.xime.ui.theme.ThemeImagePlacement
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.viewmodel.ThemeSettingsViewModel
@@ -49,7 +50,8 @@ class BackgroundImageSettingsTest {
     @After fun clear() {
         SettingsPreferences.getPrefsPublic(context).edit()
             .remove("custom_theme_image_src").remove("custom_theme_image_base").remove("custom_theme_image_placement")
-            .remove(BackgroundMotionPreferences.KEY_SLIDES).remove(BackgroundMotionPreferences.KEY_ENABLED).commit()
+            .remove(BackgroundMotionPreferences.KEY_SLIDES).remove(BackgroundMotionPreferences.KEY_SLIDE_PLACEMENTS)
+            .remove(BackgroundMotionPreferences.KEY_ENABLED).commit()
         themesDir.listFiles()?.filter { it.name.startsWith("custom-keyboard-bg-") }?.forEach { it.delete() }
     }
 
@@ -83,6 +85,63 @@ class BackgroundImageSettingsTest {
         rule.waitForIdle()
         assertEquals(listOf("remove:themes/custom-keyboard-bg-slide-b.jpg", "remove-main", "add", "adjust", "replace"), calls)
         rule.onNodeWithText("共 3 张，打开「动态背景」后轮流显示").assertExists()
+    }
+
+    /** #1416：每张都能往前、往后移；第一张没有「往前移」，最后一张没有「往后移」。 */
+    @Test fun everyImageCanMoveOnePlaceEitherWay() {
+        val calls = mutableListOf<String>()
+        val main = "themes/custom-keyboard-bg-1.jpg"
+        val a = "themes/custom-keyboard-bg-slide-a.jpg"
+        val b = "themes/custom-keyboard-bg-slide-b.jpg"
+        rule.setContent {
+            XimeTheme(darkTheme = false) {
+                Column {
+                    BackgroundImageStrip(main = main, slides = listOf(a, b), imageOn = true, motionOn = true,
+                        onAdjust = {}, onReplace = {}, onRemoveMain = {}, onAdd = {}, onRemoveSlide = {},
+                        onMove = { src, forward -> calls += "${src.substringAfterLast('-')} $forward" })
+                }
+            }
+        }
+        rule.onNodeWithTag("background-slide:$main").performClick()
+        rule.onAllNodesWithTag("background-image-move-earlier:$main").assertCountEquals(0)
+        rule.onNodeWithTag("background-image-move-later:$main").performClick()
+        rule.onNodeWithTag("background-slide:$a").performClick()
+        rule.onNodeWithTag("background-image-move-later:$a").performClick()
+        rule.onNodeWithTag("background-slide:$b").performClick()
+        rule.onAllNodesWithTag("background-image-move-later:$b").assertCountEquals(0)
+        rule.onNodeWithTag("background-image-move-earlier:$b").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("1.jpg true", "a.jpg true", "b.jpg false"), calls)
+    }
+
+    /** A、B、C 调成 C、A、B：图、各自的摆放、配色都跟着，重新读设置还是这个顺序，不留没人管的文件。 */
+    @Test fun movingTheLastImageToTheFrontKeepsEveryImageAndItsPlacement() {
+        prepareImages()
+        val placements = listOf("cover,1.5,0.2,0.3", "cover,2.0,0.4,0.5", "contain,1.0,0.6,0.7").map { ThemeImagePlacement.decode(it) }
+        SettingsPreferences.getPrefsPublic(context).edit().putString("custom_theme_image_placement", placements[0].encode()).commit()
+        BackgroundMotionPreferences.setSlidePlacement(context, "themes/custom-keyboard-bg-slide-a.jpg", placements[1])
+        BackgroundMotionPreferences.setSlidePlacement(context, "themes/custom-keyboard-bg-slide-b.jpg", placements[2])
+        fun order() = listOf(CustomImageTheme.imageSource(context)!!) +
+            CustomImageTheme.slides(context, BackgroundMotionPreferences.read(context).slides)
+        fun bytes(src: String) = File(themesDir, src.removePrefix("themes/")).readBytes().toList()
+        val before = order().map { bytes(it) }
+
+        assertTrue(CustomImageTheme.moveImage(context, "themes/custom-keyboard-bg-slide-b.jpg", forward = false))
+        assertEquals("C 到第二", listOf(before[0], before[2], before[1]), order().map { bytes(it) })
+        assertTrue(CustomImageTheme.moveImage(context, "themes/custom-keyboard-bg-slide-b.jpg", forward = false))
+
+        assertEquals("C、A、B", listOf(before[2], before[0], before[1]), order().map { bytes(it) })
+        val slides = BackgroundMotionPreferences.read(context)
+        assertEquals(listOf(placements[2], placements[0], placements[1]),
+            listOf(CustomImageTheme.placement(context)) + slides.slides.map { CustomImageTheme.slidePlacement(context, it) })
+        assertEquals("没用到的摆放不留", slides.slides.toSet(), slides.slidePlacements.keys)
+        assertEquals("配色不变", "soft_blue", CustomImageTheme.baseFor(context, CustomImageTheme.ID))
+        assertEquals("不多不少三个文件", 3, themesDir.listFiles()!!.count { it.name.startsWith("custom-keyboard-bg-") })
+        assertTrue("第一张往前、最后一张往后都不动", !CustomImageTheme.moveImage(context, order().first(), forward = false) &&
+            !CustomImageTheme.moveImage(context, order().last(), forward = true))
+        // 第一张往后移，和第二张对调回来。
+        assertTrue(CustomImageTheme.moveImage(context, order().first(), forward = true))
+        assertEquals(listOf(before[0], before[2], before[1]), order().map { bytes(it) })
     }
 
     @Test fun noAddTileOnceNineImagesAreSet() {

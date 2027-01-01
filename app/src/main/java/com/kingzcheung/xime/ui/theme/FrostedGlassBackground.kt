@@ -118,15 +118,29 @@ internal fun Modifier.frostedGlassBackground(
                     val offset = activeFrame.offsetIn(originState.value)
                     // 不在这里裁成卡片大小：图层按整窗的 frame 平移、缩放，卡片比窗口窄时（横屏调窄）
                     // 裁过的图挪不了那么远，边上露底色。外面那层 clipToBounds 在变形之后再裁。
+                    if (shared.opacity >= .99f) fillAround(activeFrame, offset, shared.fallback)
                     translate(offset.x, offset.y) {
                         if (!drawGif(activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))
                             drawImage(image, dstSize = activeFrame.size, alpha = shared.opacity, filterQuality = FilterQuality.Medium)
                     }
                 }
             })
-            val slotKey: Any? = if (image == null) null else (source ?: image)
+            // 用手里这张图的来源，不是要换成的那张（见 keyboardBackground）。
+            val slotKey: Any? = if (image == null) null else (shared.source ?: source ?: image)
             imageSlot.update(slotKey, frame, draw)
         }
+        val layers = rememberSlideLayers(shared.source, if (shared.image == null) null else ({ transform ->
+            val activeFrame = shared.currentFrame
+            val offset = activeFrame.offsetIn(originState.value)
+            if (shared.opacity >= .99f) fillAround(activeFrame, offset, shared.fallback)
+            withBackgroundMotion(transform, androidx.compose.ui.geometry.Rect(offset, androidx.compose.ui.geometry.Size(
+                activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))) {
+                translate(offset.x, offset.y) {
+                    if (!drawGif(activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))
+                        drawImage(shared.image, dstSize = activeFrame.size, alpha = shared.opacity, filterQuality = FilterQuality.Medium)
+                }
+            }
+        }))
         return onGloballyPositioned {
             val nextOrigin = if (useRoot) it.positionInRoot() else it.positionInWindow()
             if (origin != nextOrigin) origin = nextOrigin
@@ -146,14 +160,7 @@ internal fun Modifier.frostedGlassBackground(
                         offset.y + activeFrame.size.height, androidx.compose.ui.graphics.ClipOp.Difference) {
                         drawRect(shared.fallback, alpha = shared.opacity)
                     }
-                    if (imageSlot == null) clipRect {
-                        withSharedBackdropMotion(shared, offset) {
-                            translate(offset.x, offset.y) {
-                                if (!drawGif(activeFrame.size.width.toFloat(), activeFrame.size.height.toFloat()))
-                                    drawImage(image, dstSize = activeFrame.size, alpha = shared.opacity, filterQuality = FilterQuality.Medium)
-                            }
-                        }
-                    }
+                    if (imageSlot == null) clipRect { drawSlides(layers, shared.motion) }
                 }
             }
             drawContent()
@@ -182,10 +189,27 @@ internal fun Modifier.frostedGlassBackground(
             else drawImage(image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 alpha = normalized.backgroundOpacity, filterQuality = FilterQuality.Medium)
         })
-        val slotKey: Any? = if (image == null) null else (nonSharedSource ?: image)
+        val slotKey: Any? = if (image == null) null else (pixels.source ?: nonSharedSource ?: image)
         imageSlot.update(slotKey, { null }, draw)
     }
 
+    val ownMotion = LocalKeyboardBackgroundMotion.current
+    val ownLayers = rememberSlideLayers(pixels.source, { _ ->
+        val opacity = normalized.backgroundOpacity
+        val layer = pixels.layer(IntSize(size.width.roundToInt(), size.height.roundToInt()))
+        if (gif != null) drawGif(size.width, size.height)
+        else if (layer != null) drawBackdropLayer(layer, opacity)
+        else if (blurredImage != null && coverImage) drawBackdropLayer(BackdropLayer(blurredImage,
+            coverRect(IntSize(blurredImage.width, blurredImage.height), IntSize(size.width.roundToInt(), size.height.roundToInt())),
+            null), opacity)
+        else if (blurredImage != null) drawImage(
+            blurredImage,
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+            alpha = opacity,
+            filterQuality = FilterQuality.Medium,
+        )
+    })
     // 底部圆角时没有共用背景，各层自己画；柔化上沿要知道自己在窗口里的位置。
     var featherRootY by remember { mutableStateOf(0f) }
     val featherLoc = remember { IntArray(2) }
@@ -197,22 +221,17 @@ internal fun Modifier.frostedGlassBackground(
         if (opacity > 0f) drawUnderTopFeather(feather?.localTop(view, featherRootY, featherLoc), feather?.heightPx ?: 0f) {
             val image = blurredImage
             val layer = pixels.layer(IntSize(size.width.roundToInt(), size.height.roundToInt()))
-            if (gif != null) { if (imageSlot == null) drawGif(size.width, size.height) }
-            else if (layer != null) { if (imageSlot == null) drawBackdropLayer(layer, opacity) }
-            else if (image == null) drawRect(fallbackColor, alpha = opacity)
-            else if (imageSlot == null && coverImage) drawBackdropLayer(BackdropLayer(image,
-                coverRect(IntSize(image.width, image.height), IntSize(size.width.roundToInt(), size.height.roundToInt())),
-                null), opacity)
-            else if (imageSlot == null) drawImage(
-                image,
-                dstOffset = IntOffset.Zero,
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                alpha = opacity,
-                filterQuality = FilterQuality.Medium,
-            )
+            if (gif == null && layer == null && image == null) drawRect(fallbackColor, alpha = opacity)
+            else if (imageSlot == null) drawSlides(ownLayers, ownMotion)
         }
         drawContent()
     }
+}
+
+/** 图没盖满时露出的地方铺 [color]。每张图连着自己的留白一起淡入淡出：换图时旧图的留白不会先没了，新图的留白不会最后才跳出来。 */
+private fun DrawScope.fillAround(frame: KeyboardBackdropFrame, offset: Offset, color: Color) {
+    clipRect(offset.x, offset.y, offset.x + frame.size.width, offset.y + frame.size.height,
+        androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(color) }
 }
 
 /** 悬浮小条（实体键盘浮条、候选条）固定按这个大小画一张背景：模糊的小一点就够，不模糊时 1024 宽。 */
@@ -284,7 +303,7 @@ internal fun rememberFrostedBackgroundImage(
     val fallbackArgb = fallbackColor.toArgb()
     val persistentKey = remember(usePersistentUnblurredImage, sourceCacheKey, isDark, fallbackArgb, overlayHex, overlayAlpha) {
         if (!usePersistentUnblurredImage || sourceCacheKey == null) null
-        else "$sourceCacheKey|$isDark|$fallbackArgb|$overlayHex|${overlayAlpha.toBits()}"
+        else unblurredKey(sourceCacheKey, isDark, fallbackArgb, overlayHex, overlayAlpha)
     }
     val cachedPersistent = remember(persistentKey, sourceImage) {
         if (!usePersistentUnblurredImage || sourceImage == null || persistentKey == null) null
@@ -294,10 +313,11 @@ internal fun rememberFrostedBackgroundImage(
                 sourceImage = sourceImage,
                 image = sourceImage.bitmap.asImageBitmap(),
                 uncovered = Color(fallbackArgb or 0xff000000.toInt()),
+                source = source,
             )
         } else {
             FrostedBackdropMemoryCache.getUnblurred(persistentKey)?.let { hit ->
-                PersistentUnblurredBackdrop(persistentKey, sourceImage, hit.image, hit.uncovered)
+                PersistentUnblurredBackdrop(persistentKey, sourceImage, hit.image, hit.uncovered, source)
             }
         }
     }
@@ -314,11 +334,12 @@ internal fun rememberFrostedBackgroundImage(
                 sourceImage = sourceImage,
                 image = sourceImage.bitmap.asImageBitmap(),
                 uncovered = Color(fallbackArgb or 0xff000000.toInt()),
+                source = source,
             )
             return@LaunchedEffect
         }
         FrostedBackdropMemoryCache.getUnblurred(persistentKey)?.let { hit ->
-            persistentBackdrop = PersistentUnblurredBackdrop(persistentKey, sourceImage, hit.image, hit.uncovered)
+            persistentBackdrop = PersistentUnblurredBackdrop(persistentKey, sourceImage, hit.image, hit.uncovered, source)
             return@LaunchedEffect
         }
         val rendered = withContext(Dispatchers.Default) {
@@ -328,14 +349,18 @@ internal fun rememberFrostedBackgroundImage(
                 checkCancelled = { coroutineContext.ensureActive() },
             ).also { FrostedBackdropMemoryCache.putUnblurred(persistentKey, it) }
         }
-        persistentBackdrop = PersistentUnblurredBackdrop(persistentKey, sourceImage, rendered.image, rendered.uncovered)
+        persistentBackdrop = PersistentUnblurredBackdrop(persistentKey, sourceImage, rendered.image, rendered.uncovered, source)
     }
-    return if (usePersistentUnblurredImage && background != null) {
+    // 新图解出来之前接着画旧图，摆放也得是旧图的，不然旧图先跳一下再换（#1417；不开玻璃那条路 #864 已这样做）。
+    val placed = remember { arrayOf(background) }
+    if (persistentBackdrop.let { it == null || it.source == source }) placed[0] = background
+    val shown = placed[0]
+    return if (usePersistentUnblurredImage && shown != null) {
         val active = persistentBackdrop
-        val activePicture = remember(active, background.fit, background.zoom, background.alignX, background.alignY) {
+        val activePicture = remember(active, shown.fit, shown.zoom, shown.alignX, shown.alignY) {
             active?.let { entry ->
                 ResizingBackdropImage(entry.image, entry.uncovered) { size ->
-                    val rect = frostedImageBounds(entry.sourceImage, size, background)
+                    val rect = frostedImageBounds(entry.sourceImage, size, shown)
                     androidx.compose.ui.geometry.Rect(rect.left, rect.top, rect.right, rect.bottom)
                 }
             }
@@ -347,6 +372,7 @@ internal fun rememberFrostedBackgroundImage(
             isImage = active != null,
             picture = activePicture,
             alwaysUsePicture = activePicture != null,
+            source = active?.source,
         )
     } else {
         val resizeCache = remember { ClipboardBackdropSizeCache() }
@@ -401,7 +427,31 @@ private data class PersistentUnblurredBackdrop(
     val sourceImage: FrostedSourceImage,
     val image: ImageBitmap,
     val uncovered: Color,
+    /** 图片路径：换图时用它认是不是同一张。 */
+    val source: String?,
 )
+
+private fun unblurredKey(sourceCacheKey: String, isDark: Boolean, fallbackArgb: Int, overlayHex: Long, overlayAlpha: Float): String =
+    "$sourceCacheKey|$isDark|$fallbackArgb|$overlayHex|${overlayAlpha.toBits()}"
+
+/** 提前备好一张「我的图片」（下一张轮播图），和 [rememberFrostedBackgroundImage] 不模糊的那条路同一份缓存。 */
+internal suspend fun preloadFrostedImage(context: Context, background: BackgroundConfig?, isDark: Boolean, fallbackColor: Color) {
+    val source = (if (isDark) background?.srcDark ?: background?.src else background?.src)?.takeIf { it.isNotBlank() } ?: return
+    val key = "$source|${themeImageFileStamp(context, source)}"
+    val image = FrostedBackdropMemoryCache.getSource(key) ?: withContext(Dispatchers.IO) {
+        decodeFrostedImage(context, source)?.also { FrostedBackdropMemoryCache.putSource(key, it) }
+    } ?: return
+    val alpha = (if (isDark) background?.overlayAlphaDark ?: background?.overlayAlpha else background?.overlayAlpha)?.coerceIn(0f, 1f) ?: 0f
+    if (alpha <= 0f) return
+    val overlay = (if (isDark) background?.overlayColorDark ?: background?.overlayColor else background?.overlayColor) ?: 0L
+    val unblurred = unblurredKey(key, isDark, fallbackColor.toArgb(), overlay, alpha)
+    if (FrostedBackdropMemoryCache.getUnblurred(unblurred) != null) return
+    withContext(Dispatchers.Default) {
+        val coroutineContext = currentCoroutineContext()
+        FrostedBackdropMemoryCache.putUnblurred(unblurred, renderUnblurredImageTexture(image.bitmap, fallbackColor.toArgb(), overlay, alpha,
+            checkCancelled = { coroutineContext.ensureActive() }))
+    }
+}
 
 private object FrostedBackdropMemoryCache {
     private val sources = android.util.LruCache<String, FrostedSourceImage>(3)

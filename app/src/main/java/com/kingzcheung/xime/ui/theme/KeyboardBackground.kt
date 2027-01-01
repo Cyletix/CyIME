@@ -352,17 +352,22 @@ fun Modifier.keyboardBackground(
                     }
                 })
                 // 按图片来源路径做逻辑身份，同一张图重排或重包时不触发 800ms 淡入置零闪白。
-                imageSlot.update(if (bitmap == null) null else src, { null }, draw)
+                // 用解出来的那张，不是要换成的那张：新图还没解好就换身份，旧图会自己淡入自己，新图到了再硬换（#1417）。
+                imageSlot.update(if (bitmap == null) null else loaded.first, { null }, draw)
             }
             if (bitmap != null && imageSlot != null) return this
+            val layers = rememberSlideLayers(loaded?.first, if (bitmap == null) null else ({ _ ->
+                val fullH = size.height + bottomExtPx
+                clipRect {
+                    drawImageBackground(bitmap, shown, fallbackColor, size.width, fullH)
+                    drawImageOverlay(shown, isDark, Size(size.width, fullH))
+                }
+            }))
+            val motion = LocalKeyboardBackgroundMotion.current
             if (bitmap != null) {
                 return this.then(
                     Modifier.drawWithContent {
-                        val fullH = size.height + bottomExtPx
-                        clipRect {
-                            drawImageBackground(bitmap, shown, fallbackColor, size.width, fullH)
-                            drawImageOverlay(shown, isDark, Size(size.width, fullH))
-                        }
+                        drawSlides(layers, motion)
                         drawContent()
                     }
                 )
@@ -422,21 +427,30 @@ private fun rememberThemeImage(src: String): Pair<String, ThemeImage>? {
             return@LaunchedEffect
         }
         decoded = try {
-            withContext(Dispatchers.Default) {
-                ThemeImageMemoryCache.get(cacheKey)?.let { return@withContext it }
-                // 按屏幕宽度降采样：4000 px 的主题图整张解码要占几十 MB，键盘只铺满一屏宽。
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                openThemeImageStream(context, src)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target / 2) sample *= 2
-                openThemeImageStream(context, src)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                }?.also { ThemeImageMemoryCache.put(cacheKey, it) }
-            }
+            decodeThemeImage(context, src, target, cacheKey)
         } catch (e: Exception) { null }?.let { src to it }
     }
     val active = cached ?: decoded
     return remember(active) { active?.let { (from, image) -> from to ThemeImage(still = image) } }
+}
+
+private suspend fun decodeThemeImage(context: android.content.Context, src: String, target: Int, cacheKey: String): ImageBitmap? =
+    withContext(Dispatchers.Default) {
+        ThemeImageMemoryCache.get(cacheKey)?.let { return@withContext it }
+        // 按屏幕宽度降采样：4000 px 的主题图整张解码要占几十 MB，键盘只铺满一屏宽。
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openThemeImageStream(context, src)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target / 2) sample *= 2
+        openThemeImageStream(context, src)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+        }?.also { ThemeImageMemoryCache.put(cacheKey, it) }
+    }
+
+/** 提前解好一张图（下一张轮播图），和 [rememberThemeImage] 同一份缓存、同一个大小。 */
+internal suspend fun preloadThemeImage(context: android.content.Context, src: String) {
+    val target = context.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
+    decodeThemeImage(context, src, target, ThemeImageMemoryCache.key(context, src, target))
 }
 
 /** 半透明遮罩（默认黑色）压住图片，提升按键与候选字对比度。 */
@@ -478,17 +492,46 @@ fun Modifier.keyboardBackgroundBelowCard(
         else -> false
     }
     if (!continued || background == null) return keyboardBackground(background, isDark, fallbackColor, frostedGlass)
-    val bitmap = if (background.type == "image") rememberThemeImage(themeImageSource(background, isDark)!!)?.second else null
+    val loaded = if (background.type == "image") rememberThemeImage(themeImageSource(background, isDark)!!) else null
+    val bitmap = loaded?.second
+    // 新图解出来之前接着画旧图，摆放也得是旧图的（同键盘本体，#864）。
+    val placed = remember { arrayOf(background) }
+    if (loaded == null || loaded.first == themeImageSource(background, isDark)) placed[0] = background
+    val shown = placed[0]
     val motion = LocalKeyboardBackgroundMotion.current
     val view = LocalView.current
     val windowLoc = remember { IntArray(2) }
     var rootOrigin by remember { mutableStateOf<Offset?>(null) }
     val bottomExtPx = with(LocalDensity.current) { LocalKeyboardBackdropBottomExtensionDp.current.toPx() }.coerceAtLeast(0f)
-    return onGloballyPositioned { rootOrigin = it.positionInRoot() }.drawWithContent {
-        val frame = rootOrigin?.let { r ->
-            val o = view.liveWindowPosition(r, windowLoc)
-            card()?.takeIf { it.width > 0f && it.height > 0f }?.translate(-o.x, -o.y)
+    fun cardFrame(): Rect? = rootOrigin?.let { r ->
+        val o = view.liveWindowPosition(r, windowLoc)
+        card()?.takeIf { it.width > 0f && it.height > 0f }?.translate(-o.x, -o.y)
+    }
+    val layers = rememberSlideLayers(loaded?.first, if (bitmap == null) null else ({ transform ->
+        val frame = cardFrame()
+        if (frame != null) {
+            // 窄于整宽的固定卡片两侧没有图，先铺底边代表色。
+            drawRect(fallbackColor)
+            clipRect {
+                // 单张连续整图从卡片顶边直铺到屏幕底边，不再沿卡片底边做上下翻转镜像。
+                val fullH = frame.height + (if (bottomExtPx > 0f) bottomExtPx else size.height)
+                translate(frame.left, frame.top) {
+                    drawMovingImageBackground(bitmap, shown, fallbackColor, frame.width, fullH, transform)
+                }
+                // 「填满留空处」开启时：左右两侧只做水平镜像，竖向与主图保持连续不翻转。
+                if (filledSides) for (x in listOf(frame.left, frame.right + frame.width)) {
+                    translate(x, frame.top) {
+                        scale(-1f, 1f, pivot = Offset.Zero) {
+                            drawMovingImageBackground(bitmap, shown, fallbackColor, frame.width, fullH, transform)
+                        }
+                    }
+                }
+            }
+            drawImageOverlay(shown, isDark)
         }
+    }))
+    return onGloballyPositioned { rootOrigin = it.positionInRoot() }.drawWithContent {
+        val frame = cardFrame()
         val stripExt = if (bottomExtPx > 0f) bottomExtPx else size.height
         if (background.type == "gradient") {
             val colors = gradientColors(background, isDark)!!
@@ -533,25 +576,7 @@ fun Modifier.keyboardBackgroundBelowCard(
                 }
             }
         } else if (frame != null && bitmap != null) {
-            // 窄于整宽的固定卡片两侧没有图，先铺底边代表色。
-            drawRect(fallbackColor)
-            clipRect {
-                // 单张连续整图从卡片顶边直铺到屏幕底边，不再沿卡片底边做上下翻转镜像。
-                val fullH = frame.height + stripExt
-                val transform = motion?.transform
-                translate(frame.left, frame.top) {
-                    drawMovingImageBackground(bitmap, background, fallbackColor, frame.width, fullH, transform)
-                }
-                // 「填满留空处」开启时：左右两侧只做水平镜像，竖向与主图保持连续不翻转。
-                if (filledSides) for (x in listOf(frame.left, frame.right + frame.width)) {
-                    translate(x, frame.top) {
-                        scale(-1f, 1f, pivot = Offset.Zero) {
-                            drawMovingImageBackground(bitmap, background, fallbackColor, frame.width, fullH, transform)
-                        }
-                    }
-                }
-            }
-            drawImageOverlay(background, isDark)
+            drawSlides(layers, motion)
         } else {
             drawRect(fallbackColor)
         }
@@ -585,12 +610,32 @@ fun Modifier.keyboardBackgroundBesideCard(
     val gradient = background?.takeIf { !frostedGlass.enabled && it.type == "gradient" }?.let { gradientColors(it, isDark) }
     val image = !frostedGlass.enabled && background?.type == "image"
     val imageBackground = background?.takeIf { image }
-    val bitmap = imageBackground?.let { themeImageSource(it, isDark) }?.takeIf { it.isNotBlank() }?.let { rememberThemeImage(it)?.second }
+    val wanted = imageBackground?.let { themeImageSource(it, isDark) }?.takeIf { it.isNotBlank() }
+    val loaded = wanted?.let { rememberThemeImage(it) }
+    val bitmap = loaded?.second
+    val placed = remember { arrayOf(imageBackground) }
+    if (loaded == null || loaded.first == wanted) placed[0] = imageBackground
+    val shown = placed[0]
     val motion = LocalKeyboardBackgroundMotion.current
     fun frame(): Rect? = rootOrigin?.let { r ->
         val o = view.liveWindowPosition(r, windowLoc)
         card()?.takeIf { it.width > 0f && it.height > 0f }?.translate(-o.x, -o.y)
     }
+    // 卡片的图、渐变往下接着铺到导航条底（keyboardBackground 的 fullH），两侧照同样的高度铺，卡片左右边上才接得住。
+    val stripPx = with(LocalDensity.current) { LocalKeyboardBackdropBottomExtensionDp.current.toPx() }.coerceAtLeast(0f)
+    val layers = rememberSlideLayers(loaded?.first, if (bitmap == null || shown == null) null else ({ transform ->
+        val f = frame()
+        if (f != null) {
+            for (x in listOf(f.left, f.right + f.width)) {
+                translate(x, f.top) {
+                    scale(-1f, 1f, pivot = Offset.Zero) {
+                        drawMovingImageBackground(bitmap, shown, fallbackColor, f.width, f.height + stripPx, transform)
+                    }
+                }
+            }
+            drawImageOverlay(shown, isDark)
+        }
+    }))
     val band = onGloballyPositioned { rootOrigin = it.positionInRoot() }.drawWithContent {
         val f = frame() ?: return@drawWithContent
         val top = CornerRadius(topCorner.toPx())
@@ -604,22 +649,12 @@ fun Modifier.keyboardBackgroundBesideCard(
             clipRect(f.left, f.top, f.right, f.bottom, ClipOp.Difference) {
                 when {
                     gradient != null -> {
-                        val (start, end) = gradientLine(background!!, f)
+                        val (start, end) = gradientLine(background!!, Rect(f.left, f.top, f.right, f.bottom + stripPx))
                         drawRect(Brush.linearGradient(gradient, start, end), size = size)
                     }
                     image -> {
                         drawRect(fallbackColor)
-                        if (bitmap != null && imageBackground != null) {
-                            val transform = motion?.transform
-                            for (x in listOf(f.left, f.right + f.width)) {
-                                translate(x, f.top) {
-                                    scale(-1f, 1f, pivot = Offset.Zero) {
-                                        drawMovingImageBackground(bitmap, imageBackground, fallbackColor, f.width, f.height, transform)
-                                    }
-                                }
-                            }
-                            drawImageOverlay(imageBackground, isDark)
-                        }
+                        drawSlides(layers, motion)
                     }
                     else -> this@drawWithContent.drawContent()
                 }
