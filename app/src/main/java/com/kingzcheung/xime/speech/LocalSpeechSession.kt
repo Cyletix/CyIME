@@ -122,6 +122,9 @@ internal class RichTranscript(val text: String, val language: String = "", val e
     /** Token pieces and their start times in seconds from the start of the refined audio (may be empty). */
     val tokens: Array<String> = emptyArray(), val timestamps: FloatArray = FloatArray(0))
 
+/** 排着这么多块（每块约 100 毫秒）还没听，就不再给轻声短句途中出字。 */
+private const val SOFT_BACKLOG = 5
+
 /** Bounded queues: capture never waits for decode; refinements cannot overwrite another region/session. */
 internal class LocalSpeechSession(
     private val engine: LocalSpeechEngine,
@@ -245,13 +248,17 @@ internal class LocalSpeechSession(
 
     private fun previewSoftSpeech(samples: FloatArray) {
         val gate = softGate ?: return
-        if (softFeeding) { showSoft(engine.accept(samples)); return }
-        softRecent.addLast(samples); softRecentSamples += samples.size
-        while (softRecentSamples - softRecent.first().size >= 16000) softRecentSamples -= softRecent.removeFirst().size
-        if (!gate.loud(samples)) return
-        softFeeding = true
-        softRecent.forEach { showSoft(engine.accept(it)) }
-        softRecent.clear()
+        try {
+            if (!softFeeding) {
+                softRecent.addLast(samples); softRecentSamples += samples.size
+                while (softRecentSamples - softRecent.first().size >= 16000) softRecentSamples -= softRecent.removeFirst().size
+                if (!gate.loud(samples)) return
+                softFeeding = true
+                softRecent.forEach { showSoft(engine.accept(it)) }
+                softRecent.clear()
+            } else if (audio.queue.size > SOFT_BACKLOG) endSoftPreview() // 手机跟不上：不能让收尾等它
+            else showSoft(engine.accept(samples))
+        } catch (_: Exception) { endSoftPreview() } // 只是途中多看几个字，出错不连累这次输入
     }
     private fun showSoft(text: String) = synchronized(outputLock) {
         val shown = cleanSpeechText(text)
@@ -259,12 +266,12 @@ internal class LocalSpeechSession(
         softText = shown; previous = shown
         if (pacer != null) pacer.offer(shown) else onText(shown)
     }
-    /** VAD 打开了：流还给正常的一段，由它从头出字。 */
+    /** VAD 打开了：流还给正常的一段，由它从头出字。已经给人看的字留到它出了别的字为止（[publish]）。 */
     private fun endSoftPreview() {
         if (softGate == null) return
         softGate = null; softRecent.clear()
-        if (softFeeding) engine.finishStream()
-        softFeeding = false; softText = ""
+        if (softFeeding) try { engine.finishStream() } catch (_: Exception) { }
+        softFeeding = false
     }
 
     /** Called after a capture chunk, including all VAD pre-roll; no timer or minimum audio window. */
@@ -382,6 +389,12 @@ internal class LocalSpeechSession(
         if (abandoned.get() || failed.get()) return@synchronized
         if (confirmed) unconfirmed.remove(id) else unconfirmed.add(id)
         val result = transcript.update(id, text, boundary)
+        if (softText.isNotEmpty()) {
+            // 正常的一段刚开头，还没追上轻声时给人看的字：不闪空，也不缩回去。
+            if (boundary == null && softText.startsWith(result)) return@synchronized
+            softText = ""
+            if (result.isEmpty()) { previous = ""; pacer?.offer(""); onText(""); return@synchronized }
+        }
         if (result != previous) { previous = result; if (pacer != null) pacer.offer(result) else onText(result) }
     }
     private fun fail(message: String) {
