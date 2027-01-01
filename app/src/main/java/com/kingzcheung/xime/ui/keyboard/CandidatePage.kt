@@ -1118,6 +1118,10 @@ private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: Candidat
             val rowHeight = if (state.choosingMergedLetter && items.isNotEmpty()) maxHeight / items.size else metrics.rowHeightDp.dp
             // 九键读音（不是 14 键挑字母）和候选字一样大，各自缩到放得下（用户 11-13、11-15）。
             val pinyin = state.railPinyinOptions.isNotEmpty() && !state.choosingMergedLetter
+            // 没有读音时这一栏是标点，和键盘左栏一样大、一样居中（GitHub 1438）。
+            val symbols = state.railPinyinOptions.isEmpty() && !state.choosingMergedLetter
+            val symbolFont = railSymbolSp(metrics.fontSizeSp, LocalKeyboardInputPreferences.current.keyTextScale,
+                metrics.rowHeightDp, LocalDensity.current.fontScale).sp
             LazyColumn(Modifier.fillMaxSize().testTag("expanded-pinyin-options"),
                 state = remember(items, state.railSyllableStart) { LazyListState() }) {
                 // 换音节或切回符号时，旧按压不能在松手时点中新一栏的同一位置。
@@ -1129,9 +1133,9 @@ private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: Candidat
                         else callbacks.onCommitText?.invoke(item)
                     }, onPress = { callbacks.onKeyPressDown?.invoke(item) }, textColor = state.textColor,
                         backgroundColor = keyBg, accentColor = state.railAccentColor,
-                        fontSize = if (pinyin) metrics.pinyinFontSizeSp.sp else font,
+                        fontSize = if (pinyin) metrics.pinyinFontSizeSp.sp else if (symbols) symbolFont else font,
                         isSelected = index == state.railSelectedPinyinIndex,
-                        approximate = state.railPinyinNear.getOrNull(index) == true, fitWidth = pinyin,
+                        approximate = state.railPinyinNear.getOrNull(index) == true, fitWidth = pinyin || symbols, centerInk = symbols,
                         fitTo = if (pinyin) items else emptyList(),
                         modifier = Modifier.fillMaxWidth().height(rowHeight))
                 }

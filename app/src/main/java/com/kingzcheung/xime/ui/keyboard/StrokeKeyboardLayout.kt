@@ -491,7 +491,8 @@ private fun StrokeKeyboardContent(
                         }
                         item(key = "edit") {
                             SideRailEditItem(SideSymbolTarget.STROKE, keyTextColor, keyBackgroundColor,
-                                iconSize = (symbolFontSize.value * 1.1f).dp, onPress = { onKeyPressDown?.invoke("edit") },
+                                iconSize = (symbolFontSize.value * 1.1f *
+                                    railSymbolGrowth(LocalKeyboardInputPreferences.current.keyTextScale)).dp, onPress = { onKeyPressDown?.invoke("edit") },
                                 modifier = Modifier.fillMaxWidth().height(rowHeight).testTag("stroke-side-symbols-edit"))
                         }
                     }
@@ -749,9 +750,12 @@ private fun StrokeSymbolItem(
             },
         contentAlignment = Alignment.Center
     ) {
-        val fittedSize = keyLabelSizeSp(text, fontSize.value, maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
+        val fittedSize = keyLabelSizeSp(text, fontSize.value, maxWidth.value, maxHeight.value, LocalDensity.current.fontScale,
+            railSymbolGrowth(LocalKeyboardInputPreferences.current.keyTextScale))
+        val shown = if (preserveWidth) text else punctuationKeyLabel(text)
         Text(
-            text = if (preserveWidth) text else punctuationKeyLabel(text),
+            text = shown,
+            modifier = Modifier.centerRailInk(shown, fittedSize.sp, AppFonts.candidateFontFamily),
             color = textColor,
             fontSize = fittedSize.sp,
             lineHeight = (fittedSize * 1.2f).sp,
