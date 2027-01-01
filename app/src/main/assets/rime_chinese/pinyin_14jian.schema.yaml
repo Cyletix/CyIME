@@ -343,6 +343,12 @@ t9:
   shorthand_word: 4
   shorthand_tail: 2
   shorthand_rival: 4
+  # shorthand_single（2027-01-01）：句子中间的单字只打声母也拼（我 q 上班、保研名额 j 两个），每个扣这么多。那个键和前一个键相同或挨着、
+  # 和后一个键相同时再扣 shorthand_single_near：手指多碰一下就是这样。选中过这样打的句子，说明他真的这样打，扣的最多少
+  # shorthand_single_habit（shorthand_single_near 也少扣四分之三）。shorthand_single 不写 = 不拼。数字见 DEVELOPMENT.md「14 键、26 键：一句中间夹一个只打声母的单字」。
+  shorthand_single: 9
+  shorthand_single_near: 8
+  shorthand_single_habit: 5
   # last_key_begun（2026-12-27）：停在一个字中间（只打了它的头一个键），前面已经对的字更少跟着变。那个字屏上只是猜了一个，整句模型以前就
   # 拿猜的这个字（评分是 只打到 A，猜成「评分啊」）和按键读满的句子（平的吧）比，常常比输。现在照「这个键能起头的所有字加起来」算，
   # 另加这么多分（ln，整句模型的单位）：停在这里的人，多半是还没打完。不写 = 不管。见 cyime_rime/last_key.h

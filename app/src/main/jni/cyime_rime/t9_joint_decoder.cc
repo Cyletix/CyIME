@@ -591,11 +591,13 @@ const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorth
 constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16, kShorthandSingles = 12, kSingleLines = 4;
 #endif
 
+// Single characters by their initials (t9/shorthand_single_habit): with so many of them typed the habit is half known, and how much
+// of t9/shorthand_single_near it takes away when it is known.
 #if defined(CYIME_T9_WORK_COUNTERS)
 double ShorthandShare(const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; }
-const double kHabitPrior = ShorthandShare("CYIME_HABIT_PRIOR", 1.0), kHabitNear = ShorthandShare("CYIME_HABIT_NEAR", 0.5);
+const double kHabitPrior = ShorthandShare("CYIME_HABIT_PRIOR", 2.0), kHabitNear = ShorthandShare("CYIME_HABIT_NEAR", 0.75);
 #else
-constexpr double kHabitPrior = 1.0, kHabitNear = 0.5;
+constexpr double kHabitPrior = 2.0, kHabitNear = 0.75;
 #endif
 
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
@@ -1976,7 +1978,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         const size_t next = static_cast<size_t>(end.first);
         const bool beside = shorthand->near > 0 && at < q.input.size() &&
             ((at > 0 && HitBeside(o.t9_key_neighbors_, q.input[at - 1], q.input[at])) ||
-             (next < q.input.size() && q.input[next] == q.input[at]));
+             (next < q.input.size() && q.input[next] == q.input[next - 1]));
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
