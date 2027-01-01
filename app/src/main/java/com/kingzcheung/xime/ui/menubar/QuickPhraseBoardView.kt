@@ -358,10 +358,8 @@ internal fun QuickPhraseBoardContent(
                         items(items, key = { it.id }) { item ->
                             QuickPhraseCard(
                                 item = item,
-                                onClick = {
-                                    onFeedback?.invoke()
-                                    onSelectPhrase(item.text)
-                                },
+                                // 上屏处自己出声、振动，这里不再来一次（#1429）。
+                                onClick = { onSelectPhrase(item.text) },
                                 onLongClick = {
                                     val rect = cardBounds[item.id]?.let(::toLocal) ?: Rect.Zero
                                     itemMenu = PhraseMenuAnchor(item, rect)
