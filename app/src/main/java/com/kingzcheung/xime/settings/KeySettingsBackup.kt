@@ -83,6 +83,7 @@ internal object KeySettingsBackup {
             // 12-18 单独设置过的布局。
             LayoutGestures.KEY,
             // 12-14 英文长按弹出哪些分类。
+            KeyboardInputPreferences.ENGLISH_HOLD_CASE_KEY,
             EnglishLongPress.PREF_KEY,
         ).forEach { put(it, "s") }
         listOf(
@@ -305,6 +306,9 @@ internal object KeySettingsBackup {
                     in cornerModePrefKeys -> if (strictEnumsAndRanges) require(CornerMode.fromName(raw) != null) { "角标输入方式无效：$raw" }
                     LayoutGestures.KEY -> if (strictEnumsAndRanges) require(LayoutGestures.isValidStored(raw)) { "单独设置的布局无效：$raw" }
                         else require(raw.length <= 16_384) { "按键设置内容过长：$key" }
+                    KeyboardInputPreferences.ENGLISH_HOLD_CASE_KEY -> if (strictEnumsAndRanges)
+                        require(com.kingzcheung.xime.ui.keyboard.EnglishHoldCase.entries.any { it.name == raw })
+                        else require(raw.length <= 32)
                     EnglishLongPress.PREF_KEY ->
                         if (strictEnumsAndRanges) require(EnglishLongPress.isValidStored(raw)) { "英文长按分类无效：$raw" }
                         else require(raw.length <= 256) { "按键设置内容过长：$key" }

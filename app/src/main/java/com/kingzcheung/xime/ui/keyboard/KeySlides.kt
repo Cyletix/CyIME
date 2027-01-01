@@ -707,7 +707,9 @@ fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, profile:
             else -> SymbolInputMode.SWIPE_UP
         },
         // 输入角标关着时气泡照旧（气泡不是角标，原来关总开关的人长按照样弹气泡）；「仅长按」带不带气泡看 longOnlyBubble。
-        letterLongPressMenu = if (mode == null) stored.letterLongPressMenu
+        letterLongPressMenu = if (keyboard == SlideKeyboard.OTHER_LETTERS && profile?.language == InputLanguage.ENGLISH &&
+            englishHoldCase != EnglishHoldCase.LAYOUT) true
+            else if (mode == null) stored.letterLongPressMenu
             else mode == CornerMode.SWIPE_BUBBLE || mode == CornerMode.LONG_ONLY && longOnlyBubble,
         // 四类键盘上上下滑没有动作的方向不吞按键：滑出键松手按手指下的键（KeyButton 的 slideTaps，12-18）。
         cornerSettings = cornerSettings.copy(cornersOnLongPress = corner && mode == CornerMode.LONG_ONLY,

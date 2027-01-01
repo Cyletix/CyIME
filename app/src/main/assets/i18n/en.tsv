@@ -2068,6 +2068,13 @@ Ctrl + .：切换中英文标点(英文模式固定半角)。\nCtrl + 回车：�
 a b c  A B C  拼音	=
 盲打模式	Touch typing mode
 隐藏字母、数字和角标，保留功能键	Hide letters, digits and hints but keep function keys
+英文长按弹出	English long-press menu
+英文长按大小写	English letters on hold
+跟随布局	Follow layout
+保留大小写	Both cases
+仅大写	Uppercase only
+隐藏大小写	Hide both
+跟随布局保留原有手势。其他选项在英文单字母键上启用长按气泡，下方分类仍可单独选择。	Follow layout keeps your current gestures. The other choices enable a popup on single English letters. You can still pick categories below.
 键帽字母大小写	Key label case
 收起{0}	Collapse {0}
 展开{0}	Expand {0}
