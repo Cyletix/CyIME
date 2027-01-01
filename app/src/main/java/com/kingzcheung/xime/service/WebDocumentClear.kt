@@ -7,7 +7,7 @@ import android.view.inputmethod.InputConnection
 import kotlinx.coroutines.delay
 
 /**
- * 网页里的多行框（[webMultiLine]）的上滑清空、下滑撤回：让网页自己全选、删除、撤销，和外接键盘按 Ctrl+A、退格、Ctrl+Z 一样。
+ * 网页里的多行框（[webMultiLine]）的上滑清空、下滑撤回：让网页自己全选、删除、撤销，和外接键盘按 Ctrl+Shift+Home、退格、Ctrl+Z 一样。
  *
  * 照普通输入框那样按字数删，在 Obsidian 这类编辑器（CodeMirror）里只删得掉光标所在的一小段，键盘却记成每一轮都删掉了，
  * 撤回时把整篇一遍遍插回去（云端模拟器：72 个字变成 646 个）。就算删成了，键盘读到的也只是画在屏幕上的字：
@@ -29,7 +29,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
     }
 
     /**
-     * 网页动了就返回能撤回的记录（[ClearedDocument.byEditor]；有的编辑器全选只选当前一段，就只清那一段）；
+     * 网页动了就返回能撤回的记录（[ClearedDocument.byEditor]；有的编辑器只选得到当前一段，就只清那一段）；
      * 一个字没变、或中途换了输入框（[stillCurrent]）返回 null。
      */
     suspend fun clear(ic: InputConnection, document: ClearedDocument, limit: Int, beforeOnly: Boolean,
@@ -37,12 +37,17 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         if ((if (beforeOnly) document.beforeCursorOnly() else document).text.isEmpty()) return null
         val original = Shown(document.before, document.selected, document.after)
         // 几个键同一条路过去，网页按先后处理；用菜单的全选再发退格，两边各走各的，先后说不准。
-        if (beforeOnly) {
-            // 有选中的字时先收到后面那头，再一路选到开头，选中的和前面的一次删掉。从右往左的文字后面那头在左边。
-            if (document.selected.isNotEmpty()) ic.press(if (rightToLeft(document.selected)) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+        // 先删光标前、再删光标后，不用 Ctrl+A：撤销会把删的时候选着的一起选回来，全选着时再打一个字整篇就没了。
+        // 有选中的字时先收到后面那头，和前面的一起删。
+        ic.collapse(document.selected, toEnd = true)
+        if (document.before.isNotEmpty() || document.selected.isNotEmpty()) {
             ic.press(KeyEvent.KEYCODE_MOVE_HOME, CTRL or SHIFT)
-        } else ic.press(KeyEvent.KEYCODE_A, CTRL)
-        ic.press(KeyEvent.KEYCODE_DEL)
+            ic.press(KeyEvent.KEYCODE_DEL)
+        }
+        if (!beforeOnly && document.after.isNotEmpty()) {
+            ic.press(KeyEvent.KEYCODE_MOVE_END, CTRL or SHIFT)
+            ic.press(KeyEvent.KEYCODE_DEL)
+        }
         var now: Shown? = null
         for (check in 1..CHECKS) {
             pause(CHECK_MS)
@@ -64,26 +69,43 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         if (((ic as? TrackedInputConnection)?.textEdits ?: 0) != document.editsAtClear) return false
         val cleared = ic.shown(limit) ?: return false
         if (cleared.selected.isNotEmpty() || !document.canRestoreInto(cleared.before, cleared.after)) return false
-        ic.press(KeyEvent.KEYCODE_Z, CTRL)
         // 只清光标前的，[document] 里没有光标后那段，它一直在框里。
-        val after = document.after.ifEmpty { document.remainingAfter }
-        var back = false
-        for (check in 1..CHECKS) {
-            pause(CHECK_MS)
-            if (!stillCurrent()) return true
-            val now = ic.shown(limit) ?: continue
-            if (now.text.length <= cleared.text.length) continue
-            back = true
-            // 光标（选区）前后几个字都和清空前一样才算原样回来；整篇不比：长文没画出来的段落每次读到的不一样多。
-            if (now.before.takeLast(NEAR) == document.before.takeLast(NEAR) && now.after.trimEnd().take(NEAR) == after.trimEnd().take(NEAR) &&
-                now.selected.length == document.selected.length) return true
+        val after = head(document.after.ifEmpty { document.remainingAfter })
+        val before = tail(document.before + document.selected)
+        var undone = 0
+        var now: Shown = cleared
+        // 光标前、光标后是分两次删的，多数网页要撤两次；有的并成一次。光标前那段回来了就停，不多撤。
+        while (undone < 2) {
+            ic.press(KeyEvent.KEYCODE_Z, CTRL)
+            undone++
+            val last = now.text
+            var moved = false
+            var onlyAfter = false
+            for (check in 1..CHECKS) {
+                pause(CHECK_MS)
+                if (!stillCurrent()) return true
+                now = ic.shown(limit) ?: continue
+                moved = now.text != last
+                if (!moved) continue
+                if (before.isNotEmpty() && tail(now.before + now.selected) == before && head(now.after) == after) {
+                    // 撤销把光标前那段选回来了：收到后面那头，就是清空以前光标的地方。
+                    ic.collapse(now.selected, toEnd = true)
+                    return true
+                }
+                onlyAfter = now.before == cleared.before && head(now.selected + now.after) == after
+                if (onlyAfter) break
+            }
+            if (!moved) { undone--; break }
+            if (!onlyAfter) break
+            if (before.isEmpty()) { ic.collapse(now.selected, toEnd = false); return true }
         }
-        if (!back) return false
+        if (undone == 0) return false
+        // 选着一大段时下一个字会把它整个换掉。
+        ic.collapse(now.selected, toEnd = true)
         // 少了光标前刚打的字才重做；别的不一样（撤销后不恢复光标的编辑器）字都在，不再动。
-        val now = ic.shown(limit) ?: return true
         if (document.partial || document.text.length > SHORT ||
             now.text.length >= document.text.length + cleared.text.trim('\n').length) return true
-        ic.press(KeyEvent.KEYCODE_Z, CTRL or SHIFT)
+        repeat(undone) { ic.press(KeyEvent.KEYCODE_Z, CTRL or SHIFT) }
         for (check in 1..CHECKS) {
             pause(CHECK_MS)
             if (!stillCurrent()) return true
@@ -92,8 +114,19 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         return true
     }
 
-    private fun rightToLeft(text: String) = text.last { !it.isWhitespace() || text.isBlank() }.let {
-        Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT || Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+    /** 比对用：只看字母、汉字、数字，实时预览时有时无的 `**`、`==`、`#` 不算；全是标点时照原样比。 */
+    private fun words(text: String) = text.filter(Char::isLetterOrDigit).ifEmpty { text.trim('\n') }
+    private fun tail(text: String) = words(text.takeLast(FAR)).takeLast(NEAR)
+    private fun head(text: String) = words(text.take(FAR)).take(NEAR)
+
+    /** 收起选区。从右往左的文字，后面那头在左边。 */
+    private fun InputConnection.collapse(selected: String, toEnd: Boolean) {
+        if (selected.isEmpty()) return
+        val letter = selected.lastOrNull { it.isLetter() }
+        val rightToLeft = letter != null && Character.getDirectionality(letter).let {
+            it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+        press(if (toEnd != rightToLeft) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+    }
 
     private fun InputConnection.press(key: Int, meta: Int = 0) {
         val now = SystemClock.uptimeMillis()
@@ -109,6 +142,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         const val CHECKS = 15
         /** 撤回以后核对光标两边这么多个字。 */
         const val NEAR = 8
+        const val FAR = 40
         /** 比这长的文章读不全，少了几个字看不准，不重做。 */
         const val SHORT = 600
     }

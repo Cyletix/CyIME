@@ -14,13 +14,13 @@ class WebDocumentClearTest {
 
     /**
      * 实时预览的网页编辑器：键盘读到的字里没有 `**`；照字数删只删得掉光标所在那一行（[deletes]）；
-     * 认 Ctrl+A、Ctrl+Shift+Home、退格、Ctrl+Z（[knowsKeys]）。
+     * 认 Ctrl+Shift+Home、Ctrl+Shift+End、退格、Ctrl+Z（[knowsKeys]）。
      */
     private inner class Page(var source: String, var start: Int, var end: Int = start,
         val knowsKeys: Boolean = true, val deletes: Boolean = true, val undoes: Boolean = true,
         val locked: Boolean = false, val selectsParagraph: Boolean = false, val mergesWith: String? = null) {
-        private var history: Triple<String, Int, Int>? = null
-        private var undone: String? = null
+        private val history = ArrayDeque<Triple<String, Int, Int>>()
+        private val undone = ArrayDeque<String>()
         private fun shown(text: String) = text.replace("**", "")
         val connection = mock<InputConnection> {
             on { getTextBeforeCursor(any(), any()) } doAnswer { shown(source.substring(0, start)).takeLast(it.getArgument(0)) }
@@ -39,7 +39,9 @@ class WebDocumentClearTest {
         }
 
         private fun replace(text: String) {
-            history = mergesWith?.let { Triple(it, it.length, it.length) } ?: Triple(source, start, end)
+            // 和刚打的字并成一步的编辑器：这一步撤回到打字以前。
+            if (mergesWith == null) history.addLast(Triple(source, start, end))
+            else if (history.isEmpty()) history.addLast(Triple(mergesWith, mergesWith.length, mergesWith.length))
             source = source.replaceRange(start, end, text); start += text.length; end = start
         }
 
@@ -48,16 +50,16 @@ class WebDocumentClearTest {
             if (!knowsKeys || action != KeyEvent.ACTION_DOWN) return
             val ctrl = meta and KeyEvent.META_CTRL_ON != 0; val shift = meta and KeyEvent.META_SHIFT_ON != 0
             when {
-                ctrl && code == KeyEvent.KEYCODE_A -> {
-                    val from = start
-                    start = if (selectsParagraph) source.lastIndexOf('\n', from - 1) + 1 else 0
-                    end = if (selectsParagraph) source.indexOf('\n', from).let { if (it < 0) source.length else it } else source.length
-                }
-                ctrl && shift && code == KeyEvent.KEYCODE_MOVE_HOME -> start = 0
+                ctrl && shift && code == KeyEvent.KEYCODE_MOVE_HOME -> start = if (selectsParagraph) source.lastIndexOf('\n', start - 1) + 1 else 0
+                ctrl && shift && code == KeyEvent.KEYCODE_MOVE_END ->
+                    end = if (selectsParagraph) source.indexOf('\n', end).let { if (it < 0) source.length else it } else source.length
                 code == KeyEvent.KEYCODE_DPAD_RIGHT -> start = end
+                code == KeyEvent.KEYCODE_DPAD_LEFT -> end = start
                 code == KeyEvent.KEYCODE_DEL -> if (start != end && !locked) replace("")
-                ctrl && shift && code == KeyEvent.KEYCODE_Z -> undone?.let { source = it; start = it.length; end = start }
-                ctrl && code == KeyEvent.KEYCODE_Z -> if (undoes) history?.let { (text, from, to) -> undone = source; source = text; start = from; end = to; history = null }
+                ctrl && shift && code == KeyEvent.KEYCODE_Z -> undone.removeLastOrNull()?.let { source = it; start = it.length; end = start }
+                ctrl && code == KeyEvent.KEYCODE_Z -> if (undoes) history.removeLastOrNull()?.let { (text, from, to) ->
+                    undone.addLast(source); source = text; start = from; end = to
+                }
             }
         }
     }
@@ -80,6 +82,8 @@ class WebDocumentClearTest {
         verify(page.connection, never()).deleteSurroundingText(any(), any())
         assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
         assertEquals(note, page.source)
+        // 光标回原处，什么都没选着：全选着时再打一个字整篇就没了。
+        assertEquals(note.indexOf("打电话"), page.start); assertEquals(page.start, page.end)
         verify(page.connection, never()).commitText(any(), any())
     }
 
@@ -91,6 +95,17 @@ class WebDocumentClearTest {
             assertEquals(note.substring(from + selected), page.source)
             assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
             assertEquals(note, page.source)
+        }
+    }
+
+    @Test fun `clearing from either end comes back in one undo with the caret in place`() = withKeys {
+        for (caret in listOf(0, note.length)) {
+            val page = Page(note, caret)
+            val cleared = clear(page)!!
+            assertEquals("", page.source)
+            assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
+            assertEquals(note, page.source)
+            assertEquals(caret, page.start); assertEquals(caret, page.end)
         }
     }
 
@@ -129,6 +144,7 @@ class WebDocumentClearTest {
         verify(page.connection, never()).deleteSurroundingText(any(), any())
         assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
         assertEquals("第一行\n第二行\n第三行", page.source)
+        assertEquals(5, page.start); assertEquals(5, page.end)
     }
 
     // 有的编辑器把刚打的几个字和清空并成一步撤：撤过头了要退回来，放回读到的整句。
