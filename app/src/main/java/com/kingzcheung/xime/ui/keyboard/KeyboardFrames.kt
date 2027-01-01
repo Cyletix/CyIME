@@ -31,8 +31,13 @@ internal object HandwritingFrame {
     val sideKeyFraction: Float get() = bottom.enter / bottom.total
 
     /** 底排从左到右：!@#、123、全屏（全屏时是收起，占 26 键标点键的位置）、空格、语言、回车。 */
-    fun bottomKeys(expanded: Boolean): List<Pair<String, Float>> = listOf(
-        "symbol" to bottom.mode, "number" to bottom.mode,
-        (if (expanded) "collapse" else "expand") to bottom.punctuation,
-        "space" to bottom.space, "ime_switch" to bottom.language, "enter" to bottom.enter)
+    fun bottomKeys(expanded: Boolean, hold: SpaceHoldAction = SpaceHoldAction.CURSOR): List<Pair<String, Float>> = buildList {
+        val row = bottom.forSpaceHold(hold)
+        add("symbol" to row.mode)
+        add("number" to row.mode)
+        add((if (expanded) "collapse" else "expand") to row.punctuation)
+        add("space" to row.space)
+        if (row.language > 0f) add("ime_switch" to row.language)
+        add("enter" to row.enter)
+    }
 }

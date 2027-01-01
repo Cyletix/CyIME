@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.ui.keyboard.*
 import org.junit.Assert.*
@@ -240,5 +241,40 @@ class SpaceKeyGestureTest {
         rule.mainClock.advanceTimeBy(400L)
         rule.onNodeWithTag("space").performTouchInput { moveTo(center + Offset(12f * density, 0f)); up() }
         rule.runOnIdle { assertEquals(0, voices); assertEquals(0, voiceEnds); assertEquals(0, spaces); assertEquals(listOf(1), moves) }
+    }
+
+    @Test fun holdSpaceKeepsTheLanguageListOpenAndDoesNotTypeOrStartVoice() {
+        val chosen = mutableListOf<String>()
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalKeyboardInputPreferences provides KeyboardInputPreferences(
+                    spaceHold = SpaceHoldAction.LANGUAGE, languageKeyImePicker = true),
+                LocalKeyboardInputActions provides KeyboardInputActions(
+                    schemas = listOf(com.kingzcheung.xime.settings.SchemaInfo("first", "拼音", "", "", "")),
+                    currentInputModeId = "first", onSwitchSchema = { chosen += it },
+                    onVoiceToggle = { voices++ }, onCursorMove = { moves += it })
+            ) {
+                Box(Modifier.size(320.dp, 320.dp), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                    SpaceKeyButton(onClick = { spaces++ }, backgroundColor = Color.White, textColor = Color.Black,
+                        modifier = Modifier.size(200.dp, 64.dp))
+                }
+            }
+        }
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("space-key").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(320)
+        rule.onNodeWithTag("space-key").performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        val english = com.kingzcheung.xime.settings.InputModes.ENGLISH
+        rule.onNodeWithTag("language-schema:$english").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("language-menu").assertDoesNotExist()
+        rule.runOnIdle {
+            assertEquals(listOf(english), chosen)
+            assertEquals(0, spaces)
+            assertEquals(0, voices)
+            assertTrue(moves.isEmpty())
+        }
+        rule.onNodeWithTag("space-key").performTouchInput { down(center); up() }
+        rule.runOnIdle { assertEquals(1, spaces) }
     }
 }

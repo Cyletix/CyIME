@@ -2041,6 +2041,8 @@ Ctrl + .：切换中英文标点(英文模式固定半角)。\nCtrl + 回车：�
 拂动时显示方向圆盘	Show direction wheel when flicking
 假名方向提示	Kana direction hints
 长按空格	Hold space
+按住选语言	Hold to choose
+长按空格选择语言，底排的语言键并入空格。快速左右滑动空格仍可移动光标。	Hold Space to choose a language. Space expands into the language key’s spot. Swipe sideways before the menu opens to move the cursor.
 上滑取消	Swipe up to cancel
 键盘面板滑动光标	Swipe on the key area to move the cursor
 长按空格多久开始	How long to hold space

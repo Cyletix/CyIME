@@ -864,6 +864,7 @@ private fun MoreQuestions(facts: SetupMoreFacts, answers: SetupMoreChoices, onAn
     GuideQuestion("长按空格键", com.kingzcheung.xime.ui.keyboard.CursorChoices.spaceHoldChoices.map { action ->
         Triple(action, action.label, when (action) {
             com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.CURSOR -> "按住空格键左右滑动可移动光标"
+            com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.LANGUAGE -> "长按空格选择语言，底排的语言键并入空格。快速左右滑动空格仍可移动光标。"
             com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> "连续输入空格"
             com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.VOICE_TOGGLE -> "按住空格键说话，松开后插入文字" +
                 if (facts.sttEnabled) "" else "。请先开启「语音转文本」"

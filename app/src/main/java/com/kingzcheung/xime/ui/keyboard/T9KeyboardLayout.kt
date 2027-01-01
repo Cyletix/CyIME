@@ -893,6 +893,7 @@ private fun T9KeyboardContent(
                         candidateState.value.let { it.isComposing || it.inputText.isNotEmpty() || it.preeditText.isNotEmpty() }
                     }
                 }
+                val wideSpace = LocalKeyboardInputPreferences.current.effectiveSpaceHold == SpaceHoldAction.LANGUAGE
                 T9SpaceKey(
                     // 12-17 起九键空格也写布局名（和 26 键、14 键、笔画同一个）：原来写死「拼音」，换布局闪示和关了淡出都看不出是哪个布局。
                     schemaName = uiState.schemaName, isSttEnabled = uiState.isSttEnabled,
@@ -906,10 +907,10 @@ private fun T9KeyboardContent(
                     onKeyPress = onKeyPress, onKeyPressDown = onKeyPressDown,
                     onVoiceModeChange = callbacks.onVoiceModeChange,
                     backgroundColor = keyBackgroundColor, textColor = keyTextColor,
-                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE + if (foldHalf) NineGridFrame.BOTTOM_MODE else 0f),
+                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE + (if (wideSpace) NineGridFrame.BOTTOM_LANGUAGE else 0f) + if (foldHalf) NineGridFrame.BOTTOM_MODE else 0f),
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                 )
-                LanguageKeyButton(
+                if (!wideSpace) LanguageKeyButton(
                     icon = rememberVectorPainter(Icons.Default.Language),
                     onClick = { onKeyPress("ime_switch") },
                     backgroundColor = specialKeyBackgroundColor, iconColor = specialKeyTextColor,

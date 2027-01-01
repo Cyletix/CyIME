@@ -332,4 +332,10 @@ class SettingsSearchTest {
         assertTrue(searchSettings("主题", english = english).any { it.title == "主题与外观" })
         assertFalse(searchSettings("appearance").any { it.title == "主题与外观" })
     }
+
+    @Test fun languageMenuAndWiderSpaceAreFoundUnderHoldSpace() {
+        for (q in listOf("选择语言", "地球键", "加宽空格", "globe", "spacebar")) {
+            assertTrue(q, "长按空格" in titles(q))
+        }
+    }
 }

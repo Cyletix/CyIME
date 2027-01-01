@@ -420,7 +420,7 @@ private fun LegendNote(text: String) {
     Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 1)
 }
 
-/** 长按空格三选一：移动光标、连续空格、按住说话。 */
+/** 长按空格的四种操作。 */
 @Composable
 internal fun SpaceHoldChoiceIllustration(action: com.kingzcheung.xime.ui.keyboard.SpaceHoldAction) {
     val primary = MaterialTheme.colorScheme.primary
@@ -431,6 +431,7 @@ internal fun SpaceHoldChoiceIllustration(action: com.kingzcheung.xime.ui.keyboar
             Box(Modifier.width(2.dp).height(15.dp).background(primary))
             Text("世界", fontSize = 13.sp, color = onSurface)
         }
+        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.LANGUAGE -> Text("中  ⇄  EN", fontSize = 13.sp, color = onSurface, maxLines = 1)
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> Text("a␣␣␣␣", fontSize = 13.sp, color = onSurface, maxLines = 1)
         // 麦克风用工具栏语音按钮同一个图标，不用 emoji。
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.VOICE_TOGGLE -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -448,6 +449,7 @@ internal fun SpaceHoldChoiceIllustration(action: com.kingzcheung.xime.ui.keyboar
     Spacer(Modifier.height(4.dp))
     Text(when (action) {
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.CURSOR -> "按住左右拖"
+        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.LANGUAGE -> "按住选语言"
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> "按住一直出空格"
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.VOICE_TOGGLE -> "按住说，松手上屏"
     }, fontSize = 11.sp, color = primary, maxLines = 1)

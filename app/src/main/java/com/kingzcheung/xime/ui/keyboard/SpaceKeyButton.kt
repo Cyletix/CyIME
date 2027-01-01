@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -102,6 +103,8 @@ fun SpaceKeyButton(
     val onVoiceHoldCancel by rememberUpdatedState(actions.onVoiceHoldCancel)
     val voiceOn by rememberUpdatedState(isVoiceMode)
     val holdAction = settings.effectiveSpaceHold
+    val languageMenu = if (holdAction == SpaceHoldAction.LANGUAGE) rememberLanguageMenu() else null
+    val suppressCursorMove = LocalSuppressCursorMove.current
     val cursorUnitPx = rememberCursorUnitPx()
     // 滑到左右两把锁上锁定（SpaceVoiceLock）：键盘外没有提供时为 null，长按说话照旧、不能锁定。
     val voiceLock = LocalSpaceVoiceLock.current
@@ -234,7 +237,13 @@ fun SpaceKeyButton(
             .onGloballyPositioned {
                 it.positionInRoot().let { p -> spaceOrigin[0] = p.x; spaceOrigin[1] = p.y }
                 spaceBounds = it.boundsInRoot()
+                languageMenu?.anchor(it)
             }
+            .then(if (languageMenu == null || voiceOn) Modifier else Modifier.semantics {
+                onLongClick(label = "选择语言") {
+                    languageMenu.open().also { if (it) languageMenu.release() }
+                }
+            })
             // 正在语音输入时空格是结束键，手势照旧，不给读屏「点一下出空格」。
             .then(if (voiceOn) Modifier else Modifier.screenReaderKey("空格") { currentPress?.invoke(); currentClick(); currentRelease?.invoke() })
             .pointerInput(holdAction, settings.cursorStepDp, settings.cursorSwipeLines, cursorUnitPx, settings.spaceHoldDelayMs,
@@ -273,12 +282,29 @@ fun SpaceKeyButton(
                     // A line is a much larger edit than a character. Keep its threshold
                     // independent of fast horizontal settings; coalesced events never skip rows.
                     val verticalSteps = CursorStepAccumulator(maxOf(48f * cursorUnitPx, step * 5f))
-                    val timer = scope.launch {
+                    lateinit var timer: kotlinx.coroutines.Job
+                    // 和字母键排同一队（[KeyPressOrder]）：空格还按着、后按的键先抬手出字时，这一下还是点按就先输入空格
+                    // （以前字母先进了正在打的拼音，空格后到），之后只等手指抬起。
+                    var settled = false
+                    val press = KeyPressOrder.begin {
+                        if (!settled && !endsLock && !guarded && !held && !movedBeforeHold && !(swipeUp != null && swipeUpArmed)) {
+                            settled = true
+                            timer.cancel()
+                            com.kingzcheung.xime.stats.TouchStats.count(com.kingzcheung.xime.stats.TouchStatsData.Count.EARLY_SPACE)
+                            gapLightTrigger.tap()
+                            currentClick()
+                        }
+                    }
+                    timer = scope.launch {
                         if (endsLock) return@launch
                         delay(settings.spaceHoldDelayMs)
                         held = true
                         view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                         when (holdAction) {
+                            SpaceHoldAction.LANGUAGE -> {
+                                KeyPressOrder.settleOlderThan(press)
+                                if (languageMenu?.open() == true) suppressCursorMove.value = true
+                            }
                             SpaceHoldAction.CURSOR -> {
                                 cursorActive = true
                                 gapLightTrigger.cursorAt(lastX)
@@ -296,18 +322,6 @@ fun SpaceKeyButton(
                             }
                         }
                     }
-                    // 和字母键排同一队（[KeyPressOrder]）：空格还按着、后按的键先抬手出字时，这一下还是点按就先输入空格
-                    // （以前字母先进了正在打的拼音，空格后到），之后只等手指抬起。
-                    var settled = false
-                    val press = KeyPressOrder.begin {
-                        if (!settled && !endsLock && !guarded && !held && !movedBeforeHold && !(swipeUp != null && swipeUpArmed)) {
-                            settled = true
-                            timer.cancel()
-                            com.kingzcheung.xime.stats.TouchStats.count(com.kingzcheung.xime.stats.TouchStatsData.Count.EARLY_SPACE)
-                            gapLightTrigger.tap()
-                            currentClick()
-                        }
-                    }
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -318,6 +332,16 @@ fun SpaceKeyButton(
                                 continue
                             }
                             if (change.isConsumed) break
+                            // 菜单弹出后不再移光标，按返回或滑出取消也不补空格。
+                            if (held && languageMenu != null) {
+                                change.consume()
+                                languageMenu.point(change.position)
+                                if (!change.pressed) {
+                                    languageMenu.release()
+                                    break
+                                }
+                                continue
+                            }
                             if (held && holdAction == SpaceHoldAction.REPEAT &&
                                 (change.position.x < 0f || change.position.x > size.width ||
                                     change.position.y < 0f || change.position.y > size.height)) break
@@ -409,6 +433,10 @@ fun SpaceKeyButton(
                             }
                         }
                     } finally {
+                        if (held && languageMenu != null) {
+                            languageMenu.cancelDrag()
+                            suppressCursorMove.value = false
+                        }
                         KeyPressOrder.end(press)
                         if (cursorActive) {
                             SpaceAfterCursorGuard.mark(android.os.SystemClock.uptimeMillis())
@@ -473,6 +501,7 @@ fun SpaceKeyButton(
                 capsule = isCapsule),
         contentAlignment = Alignment.Center
     ) {
+        languageMenu?.PopupContent()
         val cornerEndPadding = if (isCapsule) (maxHeight * 0.36f).coerceAtLeast(14.dp) else 5.dp
         val cornerTopPadding = if (isCapsule) 3.dp else 2.dp
         val iconSize = keyIconSizeDp(maxWidth.value, maxHeight.value)
@@ -608,6 +637,7 @@ fun SpaceKeyButton(
                 SpaceHoldAction.VOICE_TOGGLE -> "SPACE AND VOICE"
                 SpaceHoldAction.CURSOR -> "SPACE AND CURSOR"
                 SpaceHoldAction.REPEAT -> "SPACE"
+                SpaceHoldAction.LANGUAGE -> "SPACE AND LANGUAGE"
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(

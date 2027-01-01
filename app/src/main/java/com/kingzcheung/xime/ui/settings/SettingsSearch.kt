@@ -330,7 +330,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("光标每移动一字所需距离", gestures, gesturePage, "光标 距离 灵敏 灵敏度 速度 dp 毫米", section = "时长与距离"),
         SettingsSearchEntry("移动光标时振动", gestures, gesturePage, "光标 振动 震动 触感", section = "光标与空格"),
         SettingsSearchEntry("移动光标时播放按键音", gestures, gesturePage, "光标 声音 按键音", section = "光标与空格"),
-        SettingsSearchEntry("长按空格", gestures, gesturePage, "空格 长按 移动光标 连续空格 语音 语音开关 按住说话 麦克风 上滑取消 松手取消 取消语音", section = "光标与空格"),
+        SettingsSearchEntry("长按空格", gestures, gesturePage, "空格 长按 选择语言 语言列表 语言键 地球键 切换语言 加宽空格 language globe spacebar hold space 移动光标 连续空格 语音 语音开关 按住说话 麦克风 上滑取消 松手取消 取消语音", section = "光标与空格"),
         // 只在长按空格选了语音时显示；不显示时亮「光标与空格」那一组。
         SettingsSearchEntry("上滑取消", gestures, gesturePage, "空格 按住说话 语音 上滑 松手取消 取消语音 不上屏", section = "光标与空格"),
         SettingsSearchEntry("光标调整遮罩", gestures, gesturePage, "长按空格 空格 光标 光标调整 移动光标 遮罩 压淡 压暗 图标 提示", section = "光标与空格"),

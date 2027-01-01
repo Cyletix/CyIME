@@ -588,19 +588,20 @@ private fun StrokeKeyboardContent(
                     modifier = Modifier.weight(NineGridFrame.BOTTOM_MODE), onKeyPressDown = onKeyPressDown,
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                 )
+                val wideSpace = LocalKeyboardInputPreferences.current.effectiveSpaceHold == SpaceHoldAction.LANGUAGE
                 StrokeSpaceButton(
                     schemaName = schemaName,
                     onKeyPress = onKeyPress,
                     onKeyPressDown = onKeyPressDown,
                     backgroundColor = keyBackgroundColor,
                     textColor = keyTextColor,
-                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE),
+                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE + (if (wideSpace) NineGridFrame.BOTTOM_LANGUAGE else 0f)),
                     shadowEnabled = shadowEnabled,
                     shadowElevation = shadowElevation,
                     shadowShapeRadius = shadowShapeRadius,
                 )
                 // 与九键底排同位：原来这里是半角「.」（上游遗留），语言键原在第 3 行占着 9 的位置。
-                LanguageKeyButton(
+                if (!wideSpace) LanguageKeyButton(
                     icon = rememberVectorPainter(Icons.Default.Language),
                     onClick = { onKeyPress("ime_switch") },
                     backgroundColor = specialKeyBackgroundColor, iconColor = specialKeyTextColor,
