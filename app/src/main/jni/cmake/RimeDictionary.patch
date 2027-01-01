@@ -643,7 +643,7 @@ index a575178..c25e473 100644
            }
            accessor.Next();
          }
-@@ -208,9 +451,93 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +451,113 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -687,13 +687,16 @@ index a575178..c25e473 100644
 +  const bool spelled_stretches = !keep_initials_ && input.size() > 1 && last_type >= kAbbreviation &&
 +      input.find_first_not_of("23456789' ") != std::string::npos;
 +  // spelled_until[i]: the farthest position, still connected to the end, that the letters read in full up to from
-+  // a position at or before i; -1 when there is none. slipped_until: the same with a slip (hzi for zhi) read in full too.
++  // a position at or before i that the kept readings still reach from the start; -1 when there is none. slipped_until: the
++  // same with a slip (hzi for zhi) read in full too. Until 2027-01-01 it did not matter whether such a position was reached:
++  // two stretches that overlap an odd letter apart (double pinyin with a key too many, dcuiyyzrhwogddiwubm) each dropped the
++  // initial that led to the other, nothing led from the start to the end any more, and no candidate at all was left.
 +  vector<int> spelled_until(farthest + 1, -1), slipped_until;
 +  // Only slips stand between the letters and a full reading to the end: nothing is left to be typed by its initial but
 +  // what the slips cover, and the last letters are no more likely to be initials than after the same word spelled right.
 +  const bool slips_only = slips && graph->vertices[farthest] < kAbbreviation;
-+  const auto read_until = [&](bool with_slips, vector<int>& far_reading) {
-+    set<int> connected{static_cast<int>(farthest)};
++  set<int> connected{static_cast<int>(farthest)};
++  const auto read_until = [&](bool with_slips) {
 +    map<int, int> full_until;
 +    for (auto v = graph->vertices.rbegin(); v != graph->vertices.rend(); ++v) {
 +      const int at = static_cast<int>(v->first);
@@ -714,17 +717,35 @@ index a575178..c25e473 100644
 +      }
 +      if (until >= 0) full_until[at] = until;
 +    }
-+    int until = -1;
-+    for (int i = 0; i <= static_cast<int>(farthest); ++i) {
-+      const auto at = full_until.find(i);
-+      if (at != full_until.end()) until = (std::max)(until, at->second);
-+      far_reading[i] = until;
-+    }
++    return full_until;
++  };
++  // Whether an initial up to `to` goes, where the letters read in full up to `full`, and up to `slipped` with slips.
++  const auto goes = [&](int full, int slipped, int to) {
++    return full >= to && (slips_only || slipped >= to + kSpelledInitialsWindow);
 +  };
 +  if (spelled_stretches) {
-+    read_until(false, spelled_until);
++    const auto full_until = read_until(false), with_slips = slips ? read_until(true) : full_until;
 +    slipped_until = spelled_until;
-+    if (slips) read_until(true, slipped_until);
++    set<int> reached{0};
++    int full = -1, slipped = -1;
++    for (int i = 0; i <= static_cast<int>(farthest); ++i) {
++      const bool here = reached.count(i) > 0;
++      if (here) {
++        if (const auto at = full_until.find(i); at != full_until.end()) full = (std::max)(full, at->second);
++        if (const auto at = with_slips.find(i); at != with_slips.end()) slipped = (std::max)(slipped, at->second);
++      }
++      spelled_until[i] = full;
++      slipped_until[i] = slipped;
++      const auto edges = graph->edges.find(i);
++      if (!here || edges == graph->edges.end()) continue;
++      for (const auto& to : edges->second) {
++        const int end = static_cast<int>(to.first);
++        if (connected.count(end) && std::any_of(to.second.begin(), to.second.end(), [&](const auto& spelling) {
++              return spelling.second.is_correction || spelling.second.type < kAbbreviation ||
++                  (spelling.second.type == kAbbreviation && !goes(full, slipped, end)); }))
++          reached.insert(end);
++      }
++    }
 +  }
 +  const bool t9_settled = (!keep_initials_ || settle_initials_) && last_type >= kAbbreviation && input.size() > kT9SettledMinDigits &&
 +      input.find_first_not_of("23456789' ") == std::string::npos;
@@ -732,13 +753,12 @@ index a575178..c25e473 100644
 +  // Letters from `from` to `to` lie inside such a stretch, its last kSpelledInitialsWindow letters aside.
 +  const auto spelled = [&](int from, int to) {
 +    if (t9_settled) return t9_settled_until[from] >= to + kT9SettledWindow;
-+    return from >= 0 && spelled_until[from] >= to &&
-+        (slips_only || (slipped_until.empty() ? spelled_until : slipped_until)[from] >= to + kSpelledInitialsWindow);
++    return from >= 0 && spelled_stretches && goes(spelled_until[from], slipped_until[from], to);
 +  };
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +548,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +568,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -787,7 +807,7 @@ index a575178..c25e473 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +602,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +622,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -798,7 +818,7 @@ index a575178..c25e473 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +613,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +633,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
@@ -849,7 +869,7 @@ index a575178..c25e473 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +701,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +721,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -896,7 +916,7 @@ index a575178..c25e473 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +870,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +890,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -911,7 +931,7 @@ index a575178..c25e473 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +885,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +905,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -949,7 +969,7 @@ index a575178..c25e473 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +928,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +948,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -960,7 +980,7 @@ index a575178..c25e473 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -500,6 +972,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -500,6 +992,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
      }
    }
  
@@ -968,7 +988,7 @@ index a575178..c25e473 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    graph->indices.clear();
-@@ -541,6 +1014,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +1034,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  

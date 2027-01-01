@@ -2,6 +2,7 @@
 // 1. 长一点的输入里，能读成拼全音节的地方不再留首字母；只在混合词里出现的音节（P一 的 Pyi = 794）不算读成了拼全的音节，不然
 //    「还是这个个」（4 7 943 43 43）的 7 就没有首字母可读，整句一句也拼不出来，以前候选里只剩「个」。
 // 2. KeepInitials：每个键的首字母读法都留着（停一下另拼夹着简拼的句子）；带 settle 时照 1 去掉。
+// 4. 字母键盘的同一条规矩（2027-01-01）：错开一个键的两段都读得成拼全的音节时，别把连着它们的首字母都去掉，不然从头读不到尾，一个候选也没有。
 // 3. cyime_unmixed_words：那时查词只跟着「整个打全、整个首字母、打全只差最后一个键」的走，一半一半的不查（table.cc）。
 #include <rime/algo/algebra.h>
 #include <rime/algo/syllabifier.h>
@@ -68,6 +69,34 @@ int main() {
     rime::SyllableGraph graph;
     syllabifier.BuildSyllableGraph(input, prism, &graph);
     check(reads(graph, 1, 2, 4) && !reads(graph, 5, 6, 2), "settle：拼得全的地方照旧去掉");
+  }
+  {
+    // 双拼多按一个键的样子：ab ab ab ab ab | a | cd cd cd cd cd，从第一个 b 起也能一路读成 ba ba … cd cd。
+    const rime::Syllabary pairs{"ab", "ba", "cd"};
+    rime::Script letters;
+    const auto put = [&](const char* keys, const char* syllable, rime::SpellingType type) {
+      rime::Spelling spelling{std::string(syllable)};
+      spelling.properties.type = type;
+      letters[keys].push_back(spelling);
+    };
+    for (const char* syllable : {"ab", "ba", "cd"}) {
+      put(syllable, syllable, rime::kNormalSpelling);
+      put(std::string(syllable, 1).c_str(), syllable, rime::kAbbreviation);
+    }
+    const auto pairs_file = std::filesystem::temp_directory_path() / "cyime_initials_graph_test.pairs.bin";
+    rime::Prism pairs_prism{rime::path(pairs_file)};
+    check(pairs_prism.Build(pairs, &letters), "建不出两键一个音节的拼写表");
+    const std::string typed = "ababababab" "a" "cdcdcdcdcd";
+    rime::Syllabifier syllabifier(" '");
+    rime::SyllableGraph graph;
+    check(syllabifier.BuildSyllableGraph(typed, pairs_prism, &graph) == static_cast<int>(typed.size()), "两段错开一个键：没读到底");
+    std::set<size_t> reached{0};
+    for (const auto& from : graph.edges)
+      if (reached.count(from.first)) for (const auto& to : from.second) if (!to.second.empty()) reached.insert(to.first);
+    check(reached.count(typed.size()) > 0, "两段错开一个键：从头读不到尾，一个候选也没有");
+    check(!reads(graph, 0, 1, 0), "离得远的地方照旧不留首字母");
+    std::error_code gone;
+    std::filesystem::remove(pairs_file, gone);
   }
   // 还（hai）、个还（ge hai）、还这（hai zhe）、个还这（ge hai zhe）各从头查到哪些键为止。
   const auto table_file = std::filesystem::temp_directory_path() / "cyime_initials_graph_test.table.bin";
