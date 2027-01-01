@@ -656,13 +656,8 @@ private fun T9KeyboardContent(
                 val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value,
                     LocalDensity.current.fontScale, rememberCandidateTextSize().toFloat(),
                     keyContentScale(maxWidth.value, maxHeight.value / 4f))
-                val sample = rememberTextMeasurer().measure("shuang",
-                    TextStyle(fontSize = metrics.fontSizeSp.sp, fontFamily = AppFonts.candidateFontFamily),
-                    maxLines = 1, softWrap = false)
-                val availableTextWidth = with(LocalDensity.current) { (maxWidth - 8.dp).toPx() }.coerceAtLeast(1f)
-                val candidateFontSize = metrics.fontSizeSp * minOf(1f, availableTextWidth / sample.size.width.coerceAtLeast(1))
-                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。上面那次按 shuang 的宽度缩小只管读音：
-                // 以前连标点一起缩，默认也只有设计的八成多大（GitHub 1438「明显偏小」）。
+                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。以前标点还按最长的读音 shuang 放不放得下缩过一次，
+                // 默认也只有设计的八成多大（GitHub 1438「明显偏小」）。
                 val symbolFontSize = railSymbolSp(metrics.fontSizeSp, LocalKeyboardInputPreferences.current.keyTextScale,
                     metrics.rowHeightDp, LocalDensity.current.fontScale)
                 // 超出四格时右缘显示滚动条；空闲的符号列末尾放「编辑」，点开这一栏的符号设置。

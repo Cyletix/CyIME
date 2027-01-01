@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -142,7 +142,7 @@ internal fun Modifier.centerRailInk(text: String, fontSize: TextUnit, fontFamily
         paint.getTextBounds(text, 0, text.length, ink)
         if (ink.isEmpty) 0 else (paint.measureText(text) / 2f - ink.exactCenterX()).roundToInt()
     }
-    return if (shift == 0) this else offset { IntOffset(shift, 0) }
+    return if (shift == 0) this else absoluteOffset { IntOffset(shift, 0) }
 }
 
 /** 侧栏末尾的「编辑」格：点一下打开「按键符号」里这一栏的编辑页（用户 10-30：能调整符号但别人找不到）。 */
