@@ -36,7 +36,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
     }
 
     /** 直接问网页：[TrackedInputConnection] 记着的是刚才读到的，等网页处理时看不出变没变。 */
-    private fun InputConnection.shown(limit: Int): Shown? {
+    internal fun InputConnection.shown(limit: Int): Shown? {
         val page = (this as? TrackedInputConnection)?.base ?: this
         return Shown(page.getTextBeforeCursor(limit, 0)?.plainSpaces() ?: return null, page.getSelectedText(0)?.plainSpaces().orEmpty(),
             page.getTextAfterCursor(limit, 0)?.plainSpaces() ?: return null)
@@ -131,11 +131,6 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         return true
     }
 
-    fun shown(ic: InputConnection, limit: Int): Shown? = ic.shown(limit)
-
-    /** 收起网页选着的 [selected]。 */
-    fun collapse(ic: InputConnection, selected: String, toEnd: Boolean) = ic.collapse(selected, toEnd)
-
     suspend fun collapseSelection(ic: InputConnection) {
         val selected = ic.getSelectedText(0)?.toString().orEmpty()
         if (selected.isEmpty()) return
@@ -149,7 +144,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
     private fun head(text: String) = words(text.take(FAR)).take(NEAR)
 
     /** 收起选区。从右往左的文字，后面那头在左边。 */
-    private fun InputConnection.collapse(selected: String, toEnd: Boolean) {
+    internal fun InputConnection.collapse(selected: String, toEnd: Boolean) {
         if (selected.isEmpty()) return
         val letter = selected.lastOrNull { it.isLetter() }
         val rightToLeft = letter != null && Character.getDirectionality(letter).let {

@@ -192,14 +192,14 @@ internal class PageBackspace(
         fun whole(shown: WebDocumentClear.Shown) = open || (if (forward) shown.selected + shown.after else shown.before + shown.selected).length >= length
         var got = 0
         val page = WebDocumentClear(pause)
-        var now = page.shown(ic, LIMIT) ?: return false
+        var now = with(page) { ic.shown(LIMIT) } ?: return false
         for (step in 1..edits) {
             val last = now
             ic.pressKey(KeyEvent.KEYCODE_Z, CTRL)
             for (check in 1..UNDO_CHECKS) {
                 pause(CHECK_MS)
                 if (!stillCurrent()) return false
-                now = page.shown(ic, LIMIT) ?: continue
+                now = with(page) { ic.shown(LIMIT) } ?: continue
                 if (now != last) break
             }
             if (now == last) break
@@ -210,22 +210,22 @@ internal class PageBackspace(
                 for (check in 1..UNDO_CHECKS) {
                     pause(CHECK_MS)
                     if (!stillCurrent()) return false
-                    now = page.shown(ic, LIMIT) ?: continue
+                    now = with(page) { ic.shown(LIMIT) } ?: continue
                     if (now.text == last.text) break
                 }
                 // 重做没成：现在是什么样说不准，别再往里写字。
-                if (now.text != last.text) { page.collapse(ic, now.selected, toEnd = !forward); return true }
+                if (now.text != last.text) { with(page) { ic.collapse(now.selected, toEnd = !forward) }; return true }
                 break
             }
             got = count
             if (got == goal.length && whole(now)) break
         }
         // 撤销会把删的时候选着的一起选回来：还选着时下一个字会把它换掉。
-        page.collapse(ic, now.selected, toEnd = !forward)
+        with(page) { ic.collapse(now.selected, toEnd = !forward) }
         if (got == goal.length) return true
         for (check in 0..CHECKS) {
             known = read() ?: known
-            if (page.shown(ic, LIMIT)?.selected?.isEmpty() == true) break
+            if (with(page) { ic.shown(LIMIT) }?.selected?.isEmpty() == true) break
             pause(CHECK_MS)
             if (!stillCurrent()) return false
         }
