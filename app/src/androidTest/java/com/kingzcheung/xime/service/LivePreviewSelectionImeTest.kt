@@ -109,24 +109,10 @@ class LivePreviewSelectionImeTest {
         (if (selecting) "select_" else "") + if (key.startsWith("line")) key else "arrow_$key"
 
     @Test fun selectsTheSameTextAsShiftAndArrowKeys() {
-        val context = instrumentation.targetContext
-        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
-        val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
-        shell("ime enable $imeId"); shell("ime set $imeId")
+        prepare()
         val failures = mutableListOf<String>()
         for (preview in listOf(false, true)) {
-            page = Bundle()
-            val number = if (preview) 1 else 0
-            val inbox = Messenger(Handler(Looper.getMainLooper()) { message ->
-                if (message.data.getInt("number") == number) { page = message.data; reports++ }
-                true
-            })
-            instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, LivePreviewActivity::class.java.name)
-                .putExtra("to", inbox).putExtra("number", number).putExtra("preview", preview).putExtra("doc", DOC)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            waitFor("网页打开", 60_000) { page.containsKey("doc") }
-            SystemClock.sleep(1500)
-            open()
+            show(preview, DOC)
             for (case in cases()) {
                 place(case.at)
                 for ((_, key) in case.steps) key(key, case.selecting)
@@ -152,6 +138,63 @@ class LivePreviewSelectionImeTest {
             if (page.getString("doc") != DOC) failures += "预览=$preview 原文变了：${page.getString("doc")}"
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private var opened = 0
+
+    private fun prepare() {
+        val context = instrumentation.targetContext
+        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
+        val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
+        shell("ime enable $imeId"); shell("ime set $imeId")
+    }
+
+    private fun show(preview: Boolean, doc: String) {
+        page = Bundle()
+        val number = ++opened
+        val inbox = Messenger(Handler(Looper.getMainLooper()) { message ->
+            if (message.data.getInt("number") == number) { page = message.data; reports++ }
+            true
+        })
+        instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, LivePreviewActivity::class.java.name)
+            .putExtra("to", inbox).putExtra("number", number).putExtra("preview", preview).putExtra("doc", doc)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        waitFor("网页打开", 60_000) { page.containsKey("doc") }
+        SystemClock.sleep(1500)
+        open()
+    }
+
+    private fun press(key: String) { onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }; settle() }
+
+    @Test fun editsInALivePreviewEditor() {
+        prepare()
+        val long = (1..400).joinToString("\n") { if (it % 5 == 0) "## 第${it}节" else "第${it}行，**重点$it**在这里，==标记==也有，后面是普通文字。" }
+        for (preview in listOf(false, true)) for ((name, doc) in listOf("短" to DOC, "长" to long)) {
+            show(preview, doc)
+            Log.i(TAG, "RESULT schema ${service.rimeEngine.getCurrentSchema()} ascii=${service.uiState.value.isAsciiMode}")
+            fun report(what: String, wanted: String) {
+                SystemClock.sleep(400); settle()
+                val got = page.getString("doc")!!
+                Log.i(TAG, "RESULT ${if (got == wanted) "ok" else "WRONG"} 预览=$preview $name $what 长 ${wanted.length} → ${got.length} 光标 ${spot()} " +
+                    "行 ${wanted.count { it == '\n' }} → ${got.count { it == '\n' }} 星号 ${wanted.count { it == '*' }} → ${got.count { it == '*' }}" +
+                    if (got != wanted && doc === DOC) "「${got.replace("\n", "⏎")}」" else "")
+            }
+            fun reset() { if (page.getString("doc") != doc) show(preview, doc) }
+            val middle = if (doc === DOC) DOC.indexOf("打电话") else doc.indexOf("第201行") + 3
+            place(middle); press("clear_all"); report("上滑清空", "")
+            press("undo_clear"); report("下滑撤回", doc); reset()
+            place(middle); press("clear_all"); SystemClock.sleep(500); tool("undo"); report("清空后点撤销", doc); reset()
+            place(middle); tool("select_all"); tool("cut"); report("全选剪切", ""); tool("paste"); report("粘贴回来", doc); reset()
+            val bold = if (doc === DOC) DOC.indexOf("打电话") else doc.indexOf("在这里", doc.indexOf("第201行"))
+            place(bold); repeat(4) { press("delete") }; report("加粗后面退格四下", doc.removeRange(bold - 4, bold)); reset()
+            place(bold); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
+            report("加粗后面打你好", doc.substring(0, bold) + "你好" + doc.substring(bold)); reset()
+            place(bold - 3); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
+            report("加粗里面打你好", doc.substring(0, bold - 3) + "你好" + doc.substring(bold - 3)); reset()
+            val end = doc.length
+            place(end); press("（"); report("末尾打括号", "$doc（）"); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
+            report("括号里打你好", "$doc（你好）"); reset()
+        }
     }
 
     private fun compare(failures: MutableList<String>, name: String, wanted: Pair<Int, Int>, got: Pair<Int, Int>) {
