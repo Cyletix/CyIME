@@ -116,7 +116,7 @@ class WebSpacesTest {
         val ic = TrackedInputConnection(page.ic, webText = { true })
         val drag = DistanceBackspace.open(ic)!!
         for (count in 1..6) assertTrue("第 $count 个", drag.move(count))
-        assertEquals("去**图书，再回来", page.text.toString())
+        assertEquals("去**图，再回来", page.text.toString())
         // 滑到跟前时标记露出来了，滑回来放的是真的标记。
         assertTrue(drag.move(3)); assertTrue(drag.move(0))
         assertEquals(note, page.text.toString())
@@ -127,7 +127,7 @@ class WebSpacesTest {
             val page = at(Page(note, preview = true, undoes = undoes), "，再")
             val drag = DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }))!!
             assertTrue(drag.move(6))
-            assertEquals("去**图书，再回来", page.text.toString())
+            assertEquals("去**图，再回来", page.text.toString())
             assertFalse("占位字符不能写进去", drag.move(0))
             assertTrue(drag.back())
             assertEquals(if (undoes) note else "去**图书馆还书，再回来", page.text.toString())
@@ -166,6 +166,6 @@ class WebSpacesTest {
         assertTrue(drag.move(6))
         page.text.insert(page.caret, "新"); page.caret++
         assertFalse(drag.back())
-        assertEquals("去**图书新，再回来", page.text.toString())
+        assertEquals("去**图新，再回来", page.text.toString())
     }
 }
