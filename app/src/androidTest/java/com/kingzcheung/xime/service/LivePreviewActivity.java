@@ -43,7 +43,7 @@ public final class LivePreviewActivity extends Activity {
     }
 
     private String script() {
-        try (InputStream in = getAssets().open("live-preview.js")) {
+        try (InputStream in = getAssets().open("live_preview/page.js")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] part = new byte[65536];
             for (int read; (read = in.read(part)) > 0; ) out.write(part, 0, read);
