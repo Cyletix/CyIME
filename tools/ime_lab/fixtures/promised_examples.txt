@@ -1,0 +1,120 @@
+# 说明里写给人试的例子：一行一条，说的是哪件事 | 键盘 | 步骤（分号隔开，同一行里前面上屏的会记住，每行从新装开始）
+# 键=话@n 前 n 个里要有（不写 @ 就是首选）；键!话 首选不许是它；键~话 整串里翻得到就行
+# 选 键=话 选它上屏；选×3 键=话 选三次；段 键=甲 乙 丙 照这几段选；删 键=话 长按删除；前 话 光标前是这些字，只写「前」是空框
+# 首 键 上屏首选。键盘：26、14、九、小鹤。九键写拼音或数字都行，14 键写拼音。
+夹单字简拼 14 | 14 | 前 ; woybuxiangjiehun=我也不想结婚
+夹单字简拼 九 | 九 | 前 ; fuwuqudpaomianzhangjiale=服务区的泡面涨价了
+简拼换一句也认 | 26 | 段 sfhuaile=沙发 坏了 ; woyaomaisf=我要买沙发
+漏一个键 九 | 九 | 前 ; kafangshichufangyouyantaida=开放式厨房油烟太大@3
+左栏 sh | 九 | 9674@wo=我是@9
+选错一次的整句 26 | 26 | 选 wanglechetingzaijiceng=忘了车停在基层 ; wanglechetingzaijiceng=忘了车停在几层@2
+选错一次带偏 九 | 九 | 选 536274264942326=了马上炸弹 ; 94664226536274264942326=种草了马上下单@2
+前文挑词 26 | 26 | 前 下一站 ; huancheng=换乘
+前文挑词 九 | 九 | 前 我都行 ; 643464=你定
+带数的句子 | 26 | meijinsikuaiwu=每斤四块五 ; yigongsiwei=一共四位
+学过的词领先太多 九 | 九 | 选 7443864648426223426=师傅明天拔掉 ; 74438646484262234267426463654264244286=师傅明天八点上门量尺寸@2
+动词加人 | 26 | jiaotashuxuewoxueyadougaole=教他数学我血压都高了 ; tashuozhoumojiuhuanwomen=他说周末就还我们
+14 键末字简拼 | 14 | 选 jilins=吉林省 ; jilins=吉林省
+打到一半的词 九 | 九 | 选×3 63448=美股 ; 63448=美国@2
+选过的词带偏 26 | 26 | 选 zhegexiaoqu=这个校区 ; zhegexiaoqutingchefangbianma=这个小区停车方便吗@2
+选过的词带偏 九 | 九 | 选 9434398748=这个足球 ; 943439874864648426636498692662=这个需求明天能做完吗@2
+给熟人发东西 九 | 九 | 9662742643264=我马上发你
+给熟人发东西 26 | 26 | yunfeiwozhuanniba=运费我转你吧
+学歪了改得回来 | 九 | 选×10 782654=权力 ; 选×10 782654=权利 ; 782654=权利
+长按删除逐字选的 | 26 | 段 xiaomajiu=小 马 酒 ; xiaomajiu=小马酒 ; 删 xiaomajiu=小马酒 ; xiaomajiu!小马酒
+他她在第二 | 26 | taweishenmebujiedianhua=她为什么不接电话@2 ; aositawei!奥司她韦
+得字误伤收回 | 26 | woyongdeshangyigebanbenmeiwenti=我用的上一个版本没问题 ; zhewokandechulai=这我看得出来
+得字后面跟小句 | 26 | tiandewoyateng=甜得我牙疼 ; gangxidetoufadouganle=刚洗的头发都干了
+九键长句 | 九 | feichangganxieninsuozuodeyiqie=非常感谢您所做的一切@2
+常说的词 九 | 九 | 946894326486=周一到货
+常说的词 26 | 26 | congxiadandaoshouhuozhiyongleyitian=从下单到收货只用了一天 ; zhejinianshouhuohenda=这几年收获很大
+得地 | 26 | toufabaidehenkuai=头发白得很快 ; chenggongdehezuo=成功的合作
+新规则误伤收回 26 | 26 | dazhehoujiushiwukuaiqian=打折后就是五块钱
+新规则误伤收回 九 | 九 | chongdianxianjiewoyongyong=充电线借我用用
+大写 Apple | 26 | Apple=Apple@3
+停一下早出来 14 | 14 | chiwanfanqugongyuansansanbu=吃完饭去公园散散步
+问句用吗 | 26 | nibushihaiyoujitianjiadema=你不是还有几天假的吗 ; nijiupeipeiwoma=你就陪陪我嘛
+九键 把 | 九 | 前 ; 22=把
+这事 | 26 | zheshimeinamejiandan=这事没那么简单 ; zenmegeibayanglao=怎么给爸养老 ; nashiguoquhenjiudeshile=那是过去很久的事了
+拼音打的数 | 26 | yuexinbaqianjiu=月薪八千九
+还差两个人 | 九 | 4242425426443736=还差两个人
+推荐一家 14 | 14 | 选 fujinyoushenmehaochide=附近有什么好吃的 ; 前 ; bangwotuijianjijiaba=帮我推荐几家吧
+九十 | 26 | tizhongjiushijiujin=体重九十九斤 ; shuolejiushishuole=说了就是说了
+收款码发我 | 九 | shoukuanmafawo=收款码发我 ; womadawo=我妈打我
+办事说的词 | 26 | tangshihaishiwaidai=堂食还是外带 ; fawo=发我 ; beitangshisanbaishou=背唐诗三百首
+你妈我妈 | 26 | nimashengrikuaidaole=你妈生日快到了 ; haijidewomahaojiumeijianle=还记得我吗好久没见了
+房间号 | 26 | wozhusilinger=我住四零二 ; jintianqizheqi=今天七折起 ; yijingyidianle=已经一点了
+九键等得短 | 九 | 548342633349449246263=酒店的地址在哪呢
+那事 | 26 | nashijiusuanleba=那事就算了吧 ; tazheshizenmele=他这是怎么了
+年份 | 26 | jinnianshierlingerliunian=今年是二零二六年 ; erlingerliunian=二零二六年@2
+得 多认几种 | 26 | lushangdudeyidongbudong=路上堵得一动不动 ; gaishuodewodoushuole=该说的我都说了
+前字声母 | 26 | 前 ; hzi=孩子 ; hse=红色@2 ; hzidao=知道
+新说法 九 | 九 | 前 ; 64542967493422=你加我企微吧
+新说法 26 | 26 | gongsilouxiayoujiakudi=公司楼下有家库迪 ; tasiweihenkuai=他思维很快
+您 | 26 | haixiangmafannin=还想麻烦您
+药名 | 九 | 前 ; 2265264365824966492653=板蓝根快用完了
+胃镜 | 26 | mingtianquzuoweijing=明天去做胃镜
+挑过一次的人 | 九 | 选 826942=陶霞 ; 43682694274869474364=跟陶霞说一声
+地址 九 | 九 | 前 ; 7894687444874878=苏州市虎丘区
+地址 26 | 26 | wojiazhuzaisuzhouhuqiuqunabian=我家住在苏州虎丘区那边
+三层展厅 | 26 | tayousancengzhanting=它有三层展厅@2
+叫人 | 26 | 前 ; ligebanggemang=李哥帮个忙 ; 选 xulaoshi=许老师 ; xiexiexulaoshi=谢谢许老师 ; zhegezhangjiehennan=这个章节很难
+单独发过写的 | 26 | 选 xiede=写的 ; xiedetailiaocaole=写得太潦草了
+体温价钱 | 26 | fashaosanshibaduwu=发烧三十八度五 ; mingtianbadianqi=明天八点起
+句首啊 | 26 | aqingwenzhejiajiudiantigong=啊请问这家酒店提供
+开头叫人 26 | 26 | 前 ; manichilema=妈你吃了吗
+开头叫人 九 | 九 | 前 ; 9464946494649694432653=行行行我知道了
+小鹤推荐餐馆 | 小鹤 | qkgwwotvjmyijxcjgr=请给我推荐一家餐馆
+写得 | 26 | xiedetailiaocaole=写得太潦草了 ; zhejiacanguandepingfen=这家餐馆的评分
+不停地 | 九 | 28846433323426482=不停地打电话
+九键长词 | 九 | 前 ; 342694242643=电子表格 ; 33646494744=风靡一时
+逐字选的名字 | 26 | 段 qiuyuheng=邱 禹 珩 ; qiuyuheng=邱禹珩
+停在半个字 14 | 14 | wodasuanshizuoditiec=我打算是坐地铁吃
+frank | 26 | wojiushixiangyangfrankma=我就是想养frank吗@3
+PDF | 26 | pdfgeshicuobuliaodeya=PDF格式错不了的呀@3
+前面打全的字 | 九 | 62496379494264244~那
+单打长词 九 | 九 | 前 ; 94894744=休息室
+单打长词 26 | 26 | 前 ; weixinzhifu=微信支付
+首选错了少点几下 | 九 | 9628942647892642492686883649464543393684=我不想去玩还要头疼行李的问题@2
+九键慢手机短词 | 九 | 前 我们学校的 ; 5267=老师
+ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=但是我们
+误读在后 | 26 | yilouyoushangxialiangcengzhanting=一楼有上下两层展厅
+没打全的词 | 26 | 前 我们学校的 ; laos=老师 ; 前 今天我请你 ; cf=吃饭
+儿化 26 | 26 | woyihuirqu=我一会儿去
+儿化 九 | 九 | 9249437336496=在这儿等我
+半个字 九 | 九 | 385469687436633263=附近有什么饭店
+半个字 14 | 14 | jiudiandefanhaoguiy=酒店的饭好贵呀
+很长一句 | 26 | haodenenazhegecanguandefujinhaiyoubiedetesecanguanwanyixiangquchangchangbiedemeishi=好的呢那这个餐馆的附近还有别的特色餐馆万一想去尝尝别的美食
+错两处 九 | 九 | 92443983966369447424878926=下个月我们一起出去玩
+错两处 小鹤 | 小鹤 | wommfktmxxwuiyqiqukjdmyk=我们明天下午一起去看电影
+口语音 九 | 九 | 前 ; dongwan=东莞@3
+没打过他她 | 九 | woxiawudaitaquyiyuan=我下午带他去医院
+多按一下 小鹤 | 小鹤 | qkgwwotvjmmyijxcjgr=请给我推荐一家餐馆
+按反了 九 | 九 | 99642644348232433426482=我想给他打个电话
+按反了 小鹤 | 小鹤 | wmofmktmxxwuyiqiqukjdmyk=我们明天下午一起去看电影
+人名 26 | 26 | 前 ; zhangjie=张姐@6 ; chenzhiqiang=陈志强
+人名 九 | 九 | bawenjianfageizhangjianguo=把文件发给张建国
+价格 九 | 九 | 542437443867426=价格是多少
+短话 26 | 26 | 前 ; tarangwo=他让我@3
+短话 九 | 九 | 前 ; youdianlan=有点懒@5
+要依我说 | 九 | 前 ; 92694967486=要@20
+新词 | 九 | 前 ; dagongren=打工人
+煎饼果子 | 26 | 前 ; jianbingguozi=煎饼果子@3
+夹简拼 九 | 九 | 96289393663986=我不知道怎么做 ; 4794343426526=还是这个好看
+反选世界 | 九 | 选×3 shijie=师姐 ; 选×3 shijie=世界 ; shijie=世界
+九键单打常用词 | 九 | 前 ; 52443=来个 ; 746843=首歌 ; 5354=科技 ; 942654=着急 ; 946946=信心
+14 键口头话 | 14 | 前 ; gaoxiao=搞笑
+26 键口头话 | 26 | 前 ; taimei=太美
+聊同一个人 | 26 | 选 wozuotianjiandaotale=我昨天见到她了 ; tamingtianlaima=她明天来吗 ; gangcaigeitadadianhuale=刚才给她打电话了
+我们还定 | 14 | womenhaiding=我们还定@4
+书面长句 | 26 | youfaxingrenxiangzhengquanjiaoyisuoshenbao=由发行人向证券交易所申报
+前文 餐馆 | 26 | 前 附近有什么 ; canguan=餐馆
+另起一条 | 14 | 前 ; gongsishi=公司是
+分段 14 | 14 | 前 这个景点的 ; dizhishi=地址是
+分段 九 | 九 | 前 周边还有其他 ; jingdianma=景点吗
+数字后面 | 26 | 前 8 ; hao=号 ; 前 10 ; kuai=块 ; 前 3 ; lou=楼 ; 前 25 ; sui=岁
+车牌 | 26 | bachexinghechepaigaosuwo=把车型和车牌告诉我
+准点下班 | 14 | nazhezhouyoubiexiangzhundianxiabanle=那这周又别想准点下班了
+这家店 九 | 九 | zhejiadiandedizhizainali=这家店的地址在哪里
+单打的跟着她 | 26 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的 ; tamen=他们
+单打的跟着她 九 | 九 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的

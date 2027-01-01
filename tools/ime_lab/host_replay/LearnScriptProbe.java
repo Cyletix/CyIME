@@ -26,6 +26,7 @@ import java.nio.file.Files;
  *   K keys mark         type the keys, then `mark` through Rime (a mark of the scheme commits the first candidate)
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
  *                       composition starts (no text: unknown, as before any C line)
+ *   E                   an empty text field: the app knows that nothing stands before the cursor
  *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
  *   I 1|0               incognito on or off for the lines that follow, as the app sets it
  *   N 1|0               the keyboard went to another text field (1: of another app), as the app tells the engine:
@@ -212,6 +213,8 @@ public final class LearnScriptProbe {
         touch = c[0].equals("T") && c.length > 3 ? c[3] : c[0].equals("M") && c.length > 4 ? c[4] : null;
         if (c[0].equals("C")) {
           left = c.length > 1 ? c[1] : null;
+        } else if (c[0].equals("E")) {
+          left = "";
         } else if (c[0].equals("O")) {
           e.nativeSetOption(c[1], c[2].equals("1"));
         } else if (c[0].equals("I")) {
