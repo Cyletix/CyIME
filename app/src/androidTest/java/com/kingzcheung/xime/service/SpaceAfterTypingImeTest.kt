@@ -240,13 +240,23 @@ class SpaceAfterTypingImeTest {
     private fun firstAfterPause(schema: String, letters: String): String {
         letters.map { letter -> if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
             .forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(90) }
+        // 栏上换过几版（这一版是哪串键的、首选是什么）。模拟器慢时，最后一个键的那一版要过一会儿才上来，先看到的是少一个键的。
+        val versions = ArrayList<Pair<String, String>>()
+        val until = SystemClock.uptimeMillis() + 2500
+        while (SystemClock.uptimeMillis() < until) {
+            val now = service.candidateState.value
+            val version = now.inputText to now.candidates.firstOrNull().orEmpty()
+            if (versions.lastOrNull() != version) versions.add(version)
+            SystemClock.sleep(3)
+        }
         drain()
-        atOnce = service.candidateState.value.candidates.firstOrNull().orEmpty()
-        SystemClock.sleep(2500); drain()
+        val typed = versions.lastOrNull()?.first
+        atOnce = versions.firstOrNull { it.first == typed }?.second.orEmpty()
+        Log.i(TAG, "$schema versions $versions")
         return service.candidateState.value.candidates.firstOrNull().orEmpty()
     }
 
-    /** [firstAfterPause] 里最后一个键刚打完、还没停顿整理时的首选。 */
+    /** [firstAfterPause] 里最后一个键刚打完、还没停顿整理时那一版的首选。 */
     private var atOnce = ""
 
     /**
