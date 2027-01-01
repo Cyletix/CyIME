@@ -175,6 +175,19 @@ class LivePreviewSelectionImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun deletesSeveralCharactersAtOnce() {
+        prepare()
+        for (preview in listOf(false, true)) for (mark in listOf("别忘", "最后一行", "行普通")) for (count in listOf(2, 5, 12, 25)) {
+            show(preview, DOC)
+            val at = DOC.indexOf(mark)
+            place(at)
+            onMain { service.currentInputConnection!!.deleteSurroundingText(count, 0) }
+            SystemClock.sleep(500); settle()
+            val got = page.getString("doc")!!
+            Log.i(TAG, "RESULT 预览=$preview 「$mark」前一次删 $count 个：少了 ${DOC.length - got.length} 个，光标 $at → ${spot()} ${got == DOC.removeRange(at - count, at)} 「${got.replace("\n", "⏎")}」")
+        }
+    }
+
     private fun press(key: String) { onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }; settle() }
 
     private fun prepare() {
