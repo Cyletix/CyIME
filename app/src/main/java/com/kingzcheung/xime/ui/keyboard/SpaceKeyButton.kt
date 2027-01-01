@@ -286,7 +286,13 @@ fun SpaceKeyButton(
                                 CursorLineMetrics.request()
                                 onCursorMode?.invoke(true)
                             }
-                            SpaceHoldAction.REPEAT -> while (true) { currentClick(); delay(70L) }
+                            SpaceHoldAction.REPEAT -> {
+                                val repeat = com.kingzcheung.xime.keyboard.RepeatInput()
+                                while (true) {
+                                    repeat.dispatch { currentClick() }
+                                    delay(70L)
+                                }
+                            }
                             SpaceHoldAction.VOICE_TOGGLE -> {
                                 // 工具栏麦克风已经在听时，长按只把它结束，松手不再动。
                                 startedVoice = !voiceOn

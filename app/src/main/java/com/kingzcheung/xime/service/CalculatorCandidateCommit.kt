@@ -8,7 +8,13 @@ import android.view.inputmethod.InputConnection
 internal fun InputConnection.commitCalculatorCandidate(expression: String, replacement: String): Boolean =
     commitVerifiedCandidate(expression, replacement, keepPrefix = replacement.startsWith(expression + "="))
 
-internal fun InputConnection.commitVerifiedCandidate(expression: String, replacement: String, keepPrefix: Boolean = false): Boolean {
+internal fun InputConnection.commitVerifiedCandidate(
+    expression: String,
+    replacement: String,
+    keepPrefix: Boolean = false,
+    /** Optional word-boundary check on the same snapshot, with one extra character on each side. */
+    checkRange: ((text: CharSequence, start: Int, end: Int, offset: Int) -> Boolean)? = null,
+): Boolean {
     if (expression.isEmpty() || replacement.isEmpty()) return false
     val host = (this as? TrackedInputConnection)?.base ?: this
     val flags = InputConnection.GET_TEXT_WITH_STYLES
@@ -16,7 +22,8 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
         beginBatchEdit()
         var batchOpen = true
         try {
-            val window = host.readSurroundingWindow(expression.length, 0, flags)?.takeIf { it.startOffset >= 0 }
+            val extra = if (checkRange == null) 0 else 1
+            val window = host.readSurroundingWindow(expression.length + extra, extra, flags)?.takeIf { it.startOffset >= 0 }
                 ?: host.getExtractedText(ExtractedTextRequest().apply { this.flags = flags }, 0)
                 ?: return false
             val text = window.text ?: return false
@@ -24,6 +31,7 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
             val start = end - expression.length
             if (window.startOffset < 0 || window.selectionStart != end || end !in expression.length..text.length ||
                 text.subSequence(start, end).toString() != expression) return false
+            if (checkRange != null && !checkRange(text, start, end, window.startOffset)) return false
             if (text is Spanned && text.getSpans(0, text.length, Any::class.java)
                     .any { text.getSpanFlags(it) and Spanned.SPAN_COMPOSING != 0 }) return false
 

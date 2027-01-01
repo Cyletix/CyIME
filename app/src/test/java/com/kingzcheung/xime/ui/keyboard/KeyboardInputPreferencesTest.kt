@@ -179,6 +179,18 @@ class KeyboardInputPreferencesTest {
         assertTrue(KeyboardInputPreferences.SPACE_CURSOR_OVERLAY_KEY in KeyboardInputPreferences.watchedKeys)
     }
 
+    @Test fun doubleSpacePeriodIsOptInAndIndependent() {
+        val before = KeyboardInputPreferences.read(context)
+        assertFalse(before.doubleSpacePeriod)
+        for (enabled in listOf(true, false)) {
+            before.copy(doubleSpacePeriod = enabled).save(context)
+            val after = KeyboardInputPreferences.read(context)
+            assertEquals(enabled, after.doubleSpacePeriod)
+            assertEquals(before, after.copy(doubleSpacePeriod = false))
+        }
+        assertTrue(com.kingzcheung.xime.ui.settings.searchSettings("双击空格").any { it.title == "双击空格输入句号" })
+    }
+
     @Test fun `space layout name fades by default and can be turned back to always shown`() {
         // 他 12-13：群友嫌空格上「中文26键」多余，默认换布局时写一下再淡掉；关掉回到一直显示。
         assertTrue(KeyboardInputPreferences().spaceNameFade)

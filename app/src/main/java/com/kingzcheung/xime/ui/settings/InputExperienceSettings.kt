@@ -300,6 +300,15 @@ internal fun InputExperienceSettings(
                             onCheckedChange = { settings = settings.copy(voiceSwipeCancel = it); settings.save(context) })
                     }
                 }
+                Row(Modifier.settingsSearchAnchor("双击空格输入句号").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("双击空格输入句号", style = MaterialTheme.typography.titleSmall)
+                        Text("英文输入句点和空格，中文全角输入句号。选词不算第一次空格。", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = settings.doubleSpacePeriod, colors = settingsSwitchColors(),
+                        modifier = Modifier.testTag("double-space-period"),
+                        onCheckedChange = { settings = settings.copy(doubleSpacePeriod = it); settings.save(context) })
+                }
                 Row(Modifier.settingsSearchAnchor("光标调整遮罩").fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("光标调整遮罩", style = MaterialTheme.typography.titleSmall)
