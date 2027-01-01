@@ -78,8 +78,9 @@ class EvidenceFusionTest {
     /** 判定模型一律选前一个（或一律选后一个）时，用户词照样留着。 */
     @Test fun userWords_areNotReplacedByTheOtherResult() {
         fun always(first: Boolean) = FusionModel(List(16 + 2 * model.models.size) { "$it" }, model.models, 0.5, if (first) 10.0 else -10.0, emptyList())
-        fun fused(first: String, second: String, takeFirst: Boolean, vararg words: String) =
-            EvidenceFusion.fuse(always(takeFirst), first, second, "paraformer", "sensevoice", 2.0, words.toList()) { null }.text
+        fun fused(first: String, second: String, takeFirst: Boolean, vararg words: String, manual: String = "", gap: Double = 0.0) =
+            EvidenceFusion.fuse(always(takeFirst), first, second, "paraformer", "sensevoice", 2.0, words.toList(), listOf(manual)) {
+                if (it == second) gap else 0.0 }.text
         // 后一个结果认出了名字，前一个写的是同音字；别处照旧听判定模型的。
         assertEquals("我再等张有材", fused("我再等张有材", "我在等张有才", true))
         assertEquals("我再等张有才", fused("我再等张有材", "我在等张有才", true, "张有才"))
@@ -87,6 +88,11 @@ class EvidenceFusionTest {
         assertEquals("我在等张有才", fused("我再等张有才", "我在等张有材", false, "张有才"))
         // 前一个漏了名字中间的字。
         assertEquals("等张有才。", fused("等张才", "等张有才。", true, "张有才"))
+        // 两边各写出一个：手工加的先算。
+        assertEquals("等张有才", fused("等张有财", "等张有才", true, "张有财", manual = "张有才"))
+        // 声音上差得太多（别的模型照词表硬凑的）：听判定模型的。
+        assertEquals("等张有材", fused("等张有材", "等张有才", true, "张有才", gap = -20.0))
+        assertEquals("等张有才", fused("等张有材", "等张有才", true, "张有才", gap = -5.0))
         // 两个都没写出用户词，或者名单里的词和这一处不相干：听判定模型的。
         assertEquals("李想的店", fused("李想的店", "理想的店", true, "张有才"))
         assertEquals("张有才再说", fused("张有才再说", "张有才在说", true, "张有才"))

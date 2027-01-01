@@ -21,6 +21,8 @@ internal class CtcHotwordSearch(words: List<Pair<IntArray, Float>>) {
         var score = 0f
         var acc = 0f
         var end = false
+        /** 走到这里为止已经整个匹配上的词的分，后面断掉也不退（「张有才家里」断在「家」，「张有才」的分留着）。 */
+        var kept = 0f
     }
 
     private val root = Node(0)
@@ -36,6 +38,12 @@ internal class CtcHotwordSearch(words: List<Pair<IntArray, Float>>) {
             n.end = true
         }
         isEmpty = root.next.isEmpty()
+        val todo = ArrayDeque(listOf(root))
+        while (todo.isNotEmpty()) {
+            val n = todo.removeFirst()
+            if (n.end) n.kept = n.acc
+            for (c in n.next.values) { c.kept = n.kept; todo.addLast(c) }
+        }
         val queue = ArrayDeque<Node>()
         for (c in root.next.values) { c.fail = root; queue.addLast(c) }
         while (queue.isNotEmpty()) {
@@ -57,12 +65,12 @@ internal class CtcHotwordSearch(words: List<Pair<IntArray, Float>>) {
             var f = node.fail
             while (f != null && token !in f.next) f = f.fail
             new = f?.next?.get(token) ?: root
-            delta = new.acc - (if (node.end) 0f else node.acc)
+            delta = new.acc - (node.acc - node.kept)
         }
         return if (new.end && new.next.isEmpty()) delta to root else delta to new
     }
 
-    private fun finish(node: Node) = if (node === root || node.end) 0f else -node.acc
+    private fun finish(node: Node) = node.kept - node.acc
 
     /** 一帧：前 [ids].size 个候选 token 及其 ln P，另给空白的 ln P。 */
     class Frame(val ids: IntArray, val logp: FloatArray, val blank: Float)
@@ -83,20 +91,33 @@ internal class CtcHotwordSearch(words: List<Pair<IntArray, Float>>) {
      * 2026-12-07 Windows 在他本人 224 段上定、218 段上核（与 Windows CtcHotwordSearch.SearchGated 相同）：
      * 相对不加词改对 / 改错 +2/−0、+4/−1，不把关是 +3/−4、+8/−4。
      *
-     * [firm]：用户手工加的词和每个 token 的加分。加词结果里多出来的每个这种词，另外准许声音上差到它的加分那么多。
+     * [firm]：用户手工加的词和每个 token 的加分。加词结果里多出来的每个这种词，另外准许声音上差到它的加分那么多，
+     * 但每改一个字最多 [changed]：长短语和念的话只差一个字（明天上午、明天下午）时，不能拿整条短语的分去改这一个字。
      */
-    fun searchGated(frames: List<Frame>, plain: CtcHotwordSearch, gate: Float, blankId: Int = 0, firm: List<Pair<IntArray, Float>> = emptyList()): IntArray {
+    fun searchGated(frames: List<Frame>, plain: CtcHotwordSearch, gate: Float, blankId: Int = 0, firm: List<Pair<IntArray, Float>> = emptyList(),
+        changed: Float = VoiceWords.SV_MANUAL_CHANGED): IntArray {
         val favoured = scored(frames, blankId)
         if (isEmpty) return favoured.ids
         val heard = plain.scored(frames, blankId)
         if (heard.ids.contentEquals(favoured.ids)) return favoured.ids
-        var allowed = gate
-        for ((ids, lam) in firm) allowed += max(0, count(favoured.ids, ids) - count(heard.ids, ids)) * ids.size * lam
+        var bonus = 0f
+        for ((ids, lam) in firm) bonus += max(0, count(favoured.ids, ids) - count(heard.ids, ids)) * ids.size * lam
+        val allowed = gate + if (bonus > 0f) minOf(bonus, changed * distance(heard.ids, favoured.ids)) else 0f
         return if (heard.acoustic - favoured.acoustic > allowed) heard.ids else favoured.ids
     }
 
     private fun count(text: IntArray, word: IntArray): Int =
         if (word.isEmpty()) 0 else (0..text.size - word.size).count { at -> word.indices.all { text[at + it] == word[it] } }
+
+    private fun distance(a: IntArray, b: IntArray): Int {
+        var row = IntArray(b.size + 1) { it }
+        for (i in 1..a.size) {
+            val next = IntArray(b.size + 1); next[0] = i
+            for (j in 1..b.size) next[j] = minOf(row[j] + 1, next[j - 1] + 1, row[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            row = next
+        }
+        return row[b.size]
+    }
 
     fun scored(frames: List<Frame>, blankId: Int = 0, beam: Int = 8, prune: Float = -12f, blankSkip: Double = 0.999): Scored {
         val lb = ln(blankSkip)

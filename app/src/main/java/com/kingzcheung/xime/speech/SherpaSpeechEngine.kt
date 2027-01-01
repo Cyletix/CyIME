@@ -383,7 +383,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         if (r.cantonese) { cantonese.heard(true); return cleanSenseVoiceText(first, r.lang, keepMarks = true) }
         val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds,
-            words.map { it.text }) { text ->
+            words.filterNot { it.manual }.map { it.text }, words.filter { it.manual }.map { it.text }) { text ->
             sv.encodeText(text)?.let(scorer::logLikelihood) }
         android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} frames=${r.frames.size}")
         return cleanSenseVoiceText(decision.text, keepMarks = true)
@@ -509,7 +509,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val startedAt = System.nanoTime()
         val scorer = CtcScorer(frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, model, SpeechPlanner.ACOUSTIC_SCORER,
-            samples / 16000.0, words.map { it.text }) { text -> sv.encodeText(text)?.let(scorer::logLikelihood) }
+            samples / 16000.0, words.filterNot { it.manual }.map { it.text }, words.filter { it.manual }.map { it.text }) { text -> sv.encodeText(text)?.let(scorer::logLikelihood) }
         android.util.Log.i("CyIME-AsrFusion", "regions=${decision.regions} keptFirst=${decision.keptFirst} " +
             "frames=${frames.size} ms=${(System.nanoTime() - startedAt) / 1_000_000}")
         return decision.text

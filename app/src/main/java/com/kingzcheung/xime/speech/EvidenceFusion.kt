@@ -91,29 +91,34 @@ internal object EvidenceFusion {
 
     /**
      * [first]、[second]：两个结果的原文（模型输出，未清理）；[firstModel]、[secondModel]：模型名（policy 里的 id）；
-     * [words]：用户词（[VoiceWords]）。分歧的这一处只有一个结果写出了用户词，就用那个结果，不问判定模型：它不知道谁是用户的词，
+     * [manual]、[words]：用户手工加的词、别的用户词（[VoiceWords]）。分歧的这一处只有一个结果写出了用户词（先比手工加的），
+     * 声音上又差得不比 [WORD_FLOOR] 多，就用那个结果，不问判定模型：它不知道谁是用户的词，
      * 解码时按声音认出来的名字，多半又被它换回同音字（2027-01-01，4,981 段公开录音里的人名地名：认对 79%，不改掉是 85%，#1435）。
      * [durSec]：这段录音秒数；[logLikelihood]：文字在这段录音上的 SenseVoice CTC 对数概率，算不了返回 null。
      */
     fun fuse(model: FusionModel, first: String, second: String, firstModel: String, secondModel: String, durSec: Double,
-        words: Collection<String> = emptyList(), logLikelihood: (String) -> Double?): Decision {
+        words: Collection<String> = emptyList(), manual: Collection<String> = emptyList(), logLikelihood: (String) -> Double?): Decision {
         if (first.isBlank() || second.isBlank()) return Decision(second, 0, 0)
         val f = units(first); val s = units(second)
         val regions = diffRegions(f.keys, s.keys)
         if (regions.isEmpty()) return Decision(second, 0, 0)
-        val inFirst = wordSpans(f.keys, words); val inSecond = wordSpans(s.keys, words)
+        val own = listOf(manual, words).map { wordSpans(f.keys, it) to wordSpans(s.keys, it) }
         val base = logLikelihood(second)?.takeIf { it.isFinite() }
         val keep = ArrayList<Region>()
         for (r in regions) {
-            val mine = touches(inFirst, r.f0, r.f1)
-            if (mine != touches(inSecond, r.s0, r.s1)) { if (mine) keep.add(r); continue }
             val dA = if (base == null) null else logLikelihood(putFirst(first, second, f, s, r))
                 ?.takeIf { it.isFinite() }?.let { Math.round((it - base) * 1000.0) / 1000.0 }
+            val mine = own.firstNotNullOfOrNull { (inFirst, inSecond) ->
+                touches(inFirst, r.f0, r.f1).takeIf { it != touches(inSecond, r.s0, r.s1) } }
+            if (mine != null && dA != null && (if (mine) -dA else dA) <= WORD_FLOOR) { if (mine) keep.add(r); continue }
             val x = features(model, first, second, f, s, r, dA, durSec, regions.size, firstModel, secondModel)
             if (model.probability(x) > model.threshold) keep.add(r)
         }
         return Decision(if (keep.isEmpty()) second else splice(first, second, f, s, keep), regions.size, keep.size)
     }
+
+    /** 写出用户词的那个结果，声音上的可能性比另一个低 e^这么多以上就不硬留：多半是别的模型照词表硬凑的。 */
+    private const val WORD_FLOOR = 10.0
 
     /** 用户词在 [keys] 里出现的位置 [起, 止)。 */
     private fun wordSpans(keys: List<String>, words: Collection<String>): List<IntRange> {
