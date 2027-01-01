@@ -19,6 +19,7 @@ import java.util.List;
  * microseconds for typing, microseconds waiting for the refinement, the engine's scoring status
  * ("sentence=ready" once the neural reranker is loaded; "not_requested" on every row means it never loaded,
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
+ * -Dpause.each=true: the pause refinement runs after every key, as for somebody who types slowly.
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
  * types the same clauses without it, -Dcontext.empty=true at the start of an empty box where there is none. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
@@ -58,6 +59,7 @@ import java.util.List;
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
   static final boolean MIXED_CASE = Boolean.getBoolean("mixed.case");
+  static final boolean PAUSE_EACH = Boolean.getBoolean("pause.each");
   static final boolean EMPTY = Boolean.getBoolean("context.empty");
   static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
@@ -356,6 +358,7 @@ public final class SentenceEvalProbe {
             for (int i = 0; i < syllables.length; from += syllables[i++].length()) if (i > 0 && i % fix == 0) fixed.put(from, syllables[i].charAt(0));
           }
           long t0 = System.nanoTime();
+          int pressed = 0;
           for (char c : keys.toCharArray()) {
             long k0 = System.nanoTime();
             // -Dnine.fix=N: every Nth syllable but the first is begun by flicking its first letter instead of tapping the key.
@@ -364,6 +367,7 @@ public final class SentenceEvalProbe {
               throw new Exception("unhandled key " + c + " in " + f[0]);
             if (nine) e.nativeT9FlushRimeInput();
             if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
+            if (PAUSE_EACH && ++pressed < keys.length()) settle(e, idle, settleMs);
           }
           String retract = System.getProperty("retract", "");
           if (!retract.isEmpty()) {

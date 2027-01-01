@@ -58,7 +58,8 @@ def main() -> int:
         (run / "cases.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
         for schema in SCHEMAS:
             shutil.copytree(work / "tpl", user, symlinks=True)
-            result = subprocess.run(["java", "-Xmx1g", "-Dremoved.learned=true", "-Dstages=true", "-Dfile.encoding=UTF-8", "-cp", str(classes),
+            result = subprocess.run(["java", "-Xmx1g", "-Dremoved.learned=true", "-Dstages=true", "-Dpause.each=true",
+                                     "-Dfile.encoding=UTF-8", "-cp", str(classes),
                                      "SentenceEvalProbe", libraries["engine"], str(user), str(run / "cases.tsv"),
                                      str(run / "out.tsv"), schema, "0/1"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             shutil.rmtree(user)

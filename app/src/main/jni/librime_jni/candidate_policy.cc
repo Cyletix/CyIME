@@ -556,12 +556,14 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 // What a pause made of the words or the sentences of some keys after some text (DeletedBehind).
 struct WeighedBefore {
   string input, before;
+  bool again = false;  // noted while what was deleted there was typed again
   struct Item {
     string text;
     double worth = 0, less = 0;  // `less`: what it loses when it was just deleted there
     an<Candidate> candidate;
   };
   vector<Item> items;
+  std::function<void(const an<Sentence>&)> describe;  // as T9Unlisted::describe
 };
 
 struct PhraseContext {
@@ -2048,6 +2050,8 @@ class PolicyTranslation : public Translation {
         return from != place;
       }
       if (!one.candidate || one.candidate->start() != start || one.candidate->end() != end_) return false;
+      const auto& describe = context.before ? context.before->describe : weighed->describe;
+      if (const auto sentence = As<Sentence>(one.candidate); sentence && describe) describe(sentence);
       head_.insert(head_.begin() + std::min(place, head_.size()), one.candidate);
       seen_.insert(one.text);
       return true;
@@ -2603,7 +2607,7 @@ class CandidatePolicy : public Filter {
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
       };
     }
-    if (at_end && !explicit_aux && !auto_aux && comp.back().start < input.size() && RestStart(comp) != kNoRest) {
+    if (at_end && !explicit_aux && !auto_aux && comp.back().start < input.size() && RestStart(comp) != kNoRest && ReadsAnyWay()) {
       context.removed = T9TextRemovedAt(TextBefore(engine_->context()));
       if (!context.removed.empty()) context.before = FindWeighed(input.substr(comp.back().start), cyime::TextRead(engine_->context()));
     }
@@ -3399,6 +3403,7 @@ class CandidatePolicy : public Filter {
     const vector<double> unlearned = values;
     choice->weighed.input = context->input().substr(start);
     choice->weighed.before = cyime::TextRead(context);
+    if (others) choice->weighed.describe = unlisted->describe;
     for (size_t i = 0; i < words.size(); ++i)
       choice->weighed.items.push_back({words[i], values[i], model_weight * (T9RemovedCost() + everyday(words[i])), taken[i]});
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
@@ -3507,15 +3512,25 @@ class CandidatePolicy : public Filter {
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
   void DropSeen() { seen_ = Seen(); weighed_before_.clear(); }
+  // No reading was chosen on the left and no letter slid out: on letters neither is part of the input.
+  bool ReadsAnyWay() const {
+    const auto* context = engine_->context();
+    return NineKeys(context->input()) || (context->get_property(cyime::exact_letter::kProperty).empty() &&
+                                          !cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()));
+  }
   // The last few pauses, the newest first. What was deleted there lost `less` already.
   void NoteWeighed(WeighedBefore note) {
-    if (note.items.size() < 2) return;
+    if (note.items.size() < 2 || !ReadsAnyWay()) return;
     const string removed = T9TextRemovedAt(TextBefore(engine_->context()));
     for (auto& item : note.items)
       if (T9BeginsWith(item.text, removed)) item.worth += item.less;
-    // What went in and was deleted was learned on the way: what it was weighed at before that stays.
-    if (!removed.empty() && FindWeighed(note.input, note.before)) return;
-    weighed_before_.remove_if([&](const auto& old) { return old->input == note.input && old->before == note.before; });
+    // What went in and was deleted was learned on the way: what it was weighed at before that stays. Nor do the pauses on the
+    // way to the last key push it out.
+    note.again = !removed.empty();
+    if (note.again && FindWeighed(note.input, note.before)) return;
+    weighed_before_.remove_if([&](const auto& old) {
+      return (note.again && old->again) || (old->input == note.input && old->before == note.before);
+    });
     weighed_before_.push_front(std::make_shared<const WeighedBefore>(std::move(note)));
     if (weighed_before_.size() > 6) weighed_before_.pop_back();
   }
@@ -3530,7 +3545,8 @@ class CandidatePolicy : public Filter {
     const auto weighed = words_weighed_ ? nullptr : T9WeighedSentences();
     if (!weighed || rest == kNoRest || rest >= context->input().size() || weighed->input != context->input().substr(rest) ||
         weighed->before != cyime::TextRead(context)) return;
-    WeighedBefore note{weighed->input, weighed->before, {}};
+    WeighedBefore note;
+    note.input = weighed->input, note.before = weighed->before, note.describe = weighed->describe;
     for (const auto& [sentence, worth] : weighed->sentences)
       note.items.push_back({sentence->text(), worth, weighed->weight * T9RemovedCost(), sentence});
     NoteWeighed(std::move(note));
