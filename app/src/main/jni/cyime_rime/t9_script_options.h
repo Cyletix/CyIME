@@ -66,6 +66,8 @@ struct T9ScriptOptions {
   // t9/shorthand_single_near: what it pays besides where its key is the one before pressed again or a neighbour of it: that
   // is how a finger hits one key too many (去趟天文馆 + n: 馆你), and such a sentence pays for a slip, more than for an initial.
   double t9_shorthand_single_near_ = 0;
+  // t9/shorthand_single_habit: what of that and of `single` someone who types so pays less, at most (T9SinglesHabit).
+  double t9_shorthand_single_habit_ = 0;
   string t9_key_neighbors_;  // the layout for it: cyime_neighbors, or translator/cyime_merged_key_neighbors
   // t9/last_key_begun: T9WeighLastKey (last_key.h), in ln units of the sentence model; below 0 (not given): not done at all.
   double t9_last_key_begun_ = -1;

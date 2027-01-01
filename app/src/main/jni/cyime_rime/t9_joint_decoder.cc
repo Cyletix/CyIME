@@ -562,7 +562,7 @@ thread_local int pieces_wanted = 0;
 thread_local bool making_pieces = false;
 thread_local bool before_last_key = false;  // T9BeforeLastKey
 // T9ShorthandSentences: words may be typed by their initials, at this cost each.
-struct Shorthand { double word, tail, rival, single, near; };
+struct Shorthand { double word, tail, rival, single, near, habit; };
 thread_local const Shorthand* shorthand = nullptr;
 constexpr size_t kShorthandKeys = 5;
 // Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried. Half
@@ -580,6 +580,13 @@ const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorth
              kShorthandSingles = ShorthandMost("CYIME_SHORT_SINGLES", 12), kSingleLines = ShorthandMost("CYIME_SHORT_SINGLE_LINES", 4);
 #else
 constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16, kShorthandSingles = 12, kSingleLines = 4;
+#endif
+
+#if defined(CYIME_T9_WORK_COUNTERS)
+double ShorthandShare(const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; }
+const double kHabitPrior = ShorthandShare("CYIME_HABIT_PRIOR", 1.0), kHabitNear = ShorthandShare("CYIME_HABIT_NEAR", 0.5);
+#else
+constexpr double kHabitPrior = 1.0, kHabitNear = 0.5;
 #endif
 
 // By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
@@ -869,7 +876,7 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
       const size_t source, pool, beam, whole, shown, more_keys;
       const double tail, margin;
       explicit Scope(T9ScriptOptions& options)
-          : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_, o.t9_shorthand_single_, o.t9_shorthand_single_near_},
+          : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_, o.t9_shorthand_single_, o.t9_shorthand_single_near_, o.t9_shorthand_single_habit_},
             source(o.t9_source_budget_), pool(o.t9_pool_budget_), beam(o.t9_dictionary_beam_),
             whole(o.t9_whole_input_phrases_), shown(o.t9_display_sentences_),
             more_keys(o.t9_more_sentences_min_keys_), tail(o.t9_tail_completion_weight_),
@@ -1922,6 +1929,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   if (shorthand) {
     const cyime::LearnedContext* meant_by = nine_keys ? nullptr : q.translator->learned_context();
     if (meant_by && meant_by->empty()) meant_by = nullptr;
+    // Who types single characters so at all: a few of them picked say most of it.
+    const double singles_typed = meant_by && shorthand->habit > 0 ? meant_by->TypedSingles() : 0.0;
+    const double habit = singles_typed / (singles_typed + kHabitPrior);
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
     const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
@@ -1932,14 +1942,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         auto& list = end.second;
         size_t full = 0, initials = 0, singles = 0;
         const size_t at = static_cast<size_t>(start.first);
-        const bool beside = shorthand->near > 0 && at > 0 && HitBeside(o.t9_key_neighbors_, q.input[at - 1], q.input[at]);
+        const size_t next = static_cast<size_t>(end.first);
+        const bool beside = shorthand->near > 0 && at < q.input.size() &&
+            ((at > 0 && HitBeside(o.t9_key_neighbors_, q.input[at - 1], q.input[at])) ||
+             (next < q.input.size() && q.input[next] == q.input[at]));
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
           const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
           if (how == 1) return ++full > kFullWords;
           // One character by its initial inside the sentence (我q上班, 保研名额j两个): the commonest of them.
           if (how == 2 && entry->code.size() == 1 && static_cast<size_t>(end.first) < total) {
             if (shorthand->single < 0 || singles >= kShorthandSingles) return true;
-            const double cost = shorthand->single + (full ? shorthand->rival : 0.0) + (beside ? shorthand->near : 0.0);
+            const double alone = shorthand->single + (full ? shorthand->rival : 0.0) + (beside ? shorthand->near : 0.0);
+            const double cost = std::max(0.5, alone - habit * (shorthand->habit + (beside ? shorthand->near * kHabitNear : 0.0)));
             shorthand_cost[entry.get()] = {cost, cost, 2}; ++singles; return false;
           }
           const double meant = how == 2 && entry->code.size() > 1

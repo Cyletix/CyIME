@@ -13,6 +13,7 @@ import java.nio.file.Files;
  * on a phone. Keys are what the layout sends: letters, nine-key digits, 14-key merged capitals. Everything goes
  * through the app's own JNI path (nine keys: T9 processor, flush, nativeT9SelectCandidate, nativeT9Memorize; other
  * layouts: select by global index, commit; every reading after the pause step). SCRIPT lines, tab separated:
+ *   M and T lines may end with the touch points of the keys (touch_sim/gen_merged.py), for -Dneighbors=<the layout's map>.
  *   M label keys text   type the keys, read the candidates, commit nothing  -> place of `text` (0: not listed)
  *                       (nine keys: 7545@q; types 7545 and chooses the reading q; of its first keys on the left rail)
  *   T keys text         type the keys and commit `text`: whole when listed, else the longest pieces left to right
@@ -44,6 +45,7 @@ public final class LearnScriptProbe {
   static String schema;
   static String left;  // the text before the cursor; null: unknown
   static boolean incognito;
+  static String touch;  // the points of the line, one entry a key; null: none
 
   static String qwertyNeighbors() {
     String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
@@ -63,6 +65,7 @@ public final class LearnScriptProbe {
   }
 
   static void clear(RimeEngine e) {
+    if (touch != null) e.nativeSetTouchCosts("");
     if (t9) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); }
     e.nativeSetInput("");
   }
@@ -73,8 +76,11 @@ public final class LearnScriptProbe {
     before = left;
     String reading = keys.contains("@") ? keys.substring(keys.indexOf('@') + 1) : "";
     if (!reading.isEmpty()) keys = keys.substring(0, keys.indexOf('@'));
+    String[] points = touch == null ? null : touch.split(";", -1);
+    int typed = 0;
     for (char c : keys.toCharArray()) {
       long t = System.nanoTime();
+      if (points != null) e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(points, Math.min(points.length, ++typed))));
       if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + keys);
       if (t9) e.nativeT9FlushRimeInput();
       e.nativeInspectCandidates(5);
@@ -199,9 +205,11 @@ public final class LearnScriptProbe {
       if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
       e.nativeSetOption("ascii_mode", false);
       if (schema.equals("rime_ice")) e.nativeSetNeighborMap(qwertyNeighbors());
+      if (System.getProperty("neighbors") != null) e.nativeSetNeighborMap(System.getProperty("neighbors"));
       for (String line : Files.readAllLines(new File(args[3]).toPath(), StandardCharsets.UTF_8)) {
         if (line.isEmpty() || line.startsWith("#")) { if (line.startsWith("#")) out.println(line); continue; }
         String[] c = line.split("\t");
+        touch = c[0].equals("T") && c.length > 3 ? c[3] : c[0].equals("M") && c.length > 4 ? c[4] : null;
         if (c[0].equals("C")) {
           left = c.length > 1 ? c[1] : null;
         } else if (c[0].equals("O")) {
