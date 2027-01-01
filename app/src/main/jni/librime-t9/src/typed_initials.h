@@ -24,12 +24,13 @@ struct InitialsRun { size_t first, count, from, to; };  // characters, and the k
 
 // `how(i, from, to)`: the keys from `from` to `to` spell syllable i 1 in full, 2 as its initial, 0 neither. Empty also when the keys do
 // not spell the word so (a slip, a syllable only begun). In full where they can be either.
+// `least` 1: single characters too, 也 of 我也不想 typed woybuxiang, 去 of 我q上班.
 template <class How>
-std::vector<InitialsRun> InitialsRuns(size_t keys, size_t syllables, const How& how) {
+std::vector<InitialsRun> InitialsRuns(size_t keys, size_t syllables, const How& how, size_t least = 2) {
   constexpr size_t kLongest = 6;  // keys of a syllable (zhuang)
   std::vector<InitialsRun> runs;
   const size_t n = syllables;
-  if (n < 2 || n > 16 || keys < n || keys > n * kLongest) return runs;
+  if (n < least || n > 16 || keys < n || keys > n * kLongest) return runs;
   // How many keys syllable i takes from `at` on, for the rest of the keys to spell the rest; 0: they do not. From the end; the most
   // syllables in full first, then zh before z.
   struct Best { size_t length = 0, initials = 0; bool full = false; };
@@ -49,7 +50,7 @@ std::vector<InitialsRun> InitialsRuns(size_t keys, size_t syllables, const How& 
   if (!best[0][0].length) return runs;
   InitialsRun run{0, 0, 0, 0};
   const auto close = [&] {
-    if (run.count >= 2 && run.count <= 4) runs.push_back(run);
+    if (run.count >= least && run.count <= 4) runs.push_back(run);
     run.count = 0;
   };
   size_t at = 0;
