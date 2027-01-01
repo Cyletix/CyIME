@@ -280,4 +280,36 @@ class WholeSessionRereadTest {
         assertEquals(runs[1].second.first, runs[0].second.first.drop(1)) // the soft stretch's own stream, thrown away
         assertEquals("不用了", runs[0].third.first())
     }
+
+    private open class SoftThenLoud(val texts: List<String>) : Engine() {
+        protected var loudNow = false; private var at = 0
+        override val useEnergyPause = false
+        override fun detector(): SpeechDetector = object : SpeechDetector {
+            override fun speech(frame: FloatArray) = frame.any { kotlin.math.abs(it) > .1f }.also { loudNow = loudNow || it }
+            override fun reset() { }
+        }
+        override fun accept(samples: FloatArray) = if (!loudNow) "不用了" else texts[minOf(at++ / 20, texts.size - 1)]
+        override fun finishStream() = if (loudNow) texts.last() else "不用了"
+        override fun refinePunctuated(samples: FloatArray) = "不用了谢谢。"
+    }
+
+    @Test fun `what was shown stays until the ordinary stretch has more, with and without pacing`() {
+        for (pace in listOf(false, true)) {
+            val output = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val s = LocalSpeechSession(SoftThenLoud(listOf("", "不", "不用了谢谢")), { output.add(it) }, {}, wholeSentence = true, pace = pace)
+            s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, 6000))
+            assertEquals("不用了谢谢。", s.finish())
+            assertTrue("$pace $output", output.size > 1 && output.zipWithNext().all { (before, after) -> after.startsWith(before) })
+        }
+    }
+
+    @Test fun `an error while showing soft speech costs nothing but what would have been shown`() {
+        val errors = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val engine = object : SoftThenLoud(listOf("不用了")) {
+            override fun accept(samples: FloatArray) = if (loudNow) super.accept(samples) else error("decoder")
+        }
+        val s = LocalSpeechSession(engine, {}, { errors.add(it) }, wholeSentence = true)
+        s.acceptPcm(pcm(32000, floor)); s.acceptPcm(pcm(8000, phrase)); s.acceptPcm(pcm(32000, floor))
+        assertEquals("不用了谢谢。", s.finish()); assertTrue(errors.isEmpty())
+    }
 }
