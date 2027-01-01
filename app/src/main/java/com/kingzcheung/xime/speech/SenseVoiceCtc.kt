@@ -35,11 +35,14 @@ internal class SenseVoiceCtc(
     private var negMean: FloatArray = FloatArray(0)
     private var invStd: FloatArray = FloatArray(0)
     private var languageId: Int = defaultLanguageId(language)
+    private var cantoneseId: Int = defaultLanguageId("yue")
     private var withItn: Int = DEFAULT_WITH_ITN
     private var qnn: SenseVoiceQnn.Session? = context?.let { SenseVoiceQnn.tryOpen(it, modelDir) }
     val usingNpu: Boolean get() = qnn != null
     val tokens: List<String>
     private val tokenIds = HashMap<String, Int>()
+    /** 语种标记的 token：普通话、粤语、别的语言和「没人说话」；词表里没有时为 -1。 */
+    private val tags: LanguageTags
 
     init {
         val tokensFile = resolveTokensFile(modelDir)
@@ -48,6 +51,8 @@ internal class SenseVoiceCtc(
             if (sp > 0 && line.substring(sp + 1).all(Char::isDigit)) line.substring(0, sp) else line
         }
         tokens.forEachIndexed { i, t -> tokenIds.putIfAbsent(t, i) }
+        tags = LanguageTags(tokenIds["<|zh|>"] ?: -1, tokenIds["<|yue|>"] ?: -1,
+            listOf("<|en|>", "<|ja|>", "<|ko|>", "<|nospeech|>").mapNotNull { tokenIds[it] }.toIntArray())
         if (qnn == null) {
             ensureCpuSessionLoaded()
         }
@@ -71,31 +76,49 @@ internal class SenseVoiceCtc(
         languageId = meta["lang_${language.lowercase()}"]?.toIntOrNull()
             ?: meta[ if (language.lowercase() == "auto") "lang_auto" else "lang_zh" ]?.toIntOrNull()
             ?: defaultLanguageId(language)
+        cantoneseId = meta["lang_yue"]?.toIntOrNull() ?: defaultLanguageId("yue")
         withItn = meta["with_itn"]?.toIntOrNull() ?: DEFAULT_WITH_ITN
         env = ortEnv
         session = created
         return created
     }
 
-    /** [lang]、[event]：第 1、3 个标记帧的 token（如 `<|zh|>`、`<|Speech|>`），同 sherpa-onnx 的 lang / event。 */
-    class Result(val frames: List<CtcHotwordSearch.Frame>, val lang: String, val event: String = "")
+    /**
+     * [lang]、[event]：第 1、3 个标记帧的 token（如 `<|zh|>`、`<|Speech|>`），同 sherpa-onnx 的 lang / event。
+     * [cantonese]：按中文听的时候听出来说的是粤语。别的中文模型（X-ASR、流式）只会普通话，这时它们写的是照音凑的字，不拿来融合。
+     */
+    class Result(val frames: List<CtcHotwordSearch.Frame>, val lang: String, val event: String = "", val cantonese: Boolean = false) {
+        /** 每帧最像的那个字平均有多像：同一段录音两种听法比哪个更顺。 */
+        internal val confidence: Double get() = if (frames.isEmpty()) Double.NEGATIVE_INFINITY else frames.sumOf { it.logp[0].toDouble() } / frames.size
+    }
 
-    /** 带 ITN（同 sherpa-onnx useInverseTextNormalization = true）。 */
+    /** 带 ITN（同 sherpa-onnx useInverseTextNormalization = true）。按中文听、听出是粤语时再按粤语听一遍，留更顺的那遍。 */
     fun run(samples: FloatArray): Result {
         val fb = fbank(samples)
         if (fb.isEmpty()) return Result(emptyList(), "", "")
+        val startedAt = System.nanoTime()
+        val heard = run(fb, languageId)
+        if (!language.equals("zh", ignoreCase = true) || !heard.cantonese) return heard
+        // 听得慢（手机慢、句子长）就不再听第二遍：按中文听写出来的粤语本来就不差多少，超时了反而一个字都没有。
+        if ((System.nanoTime() - startedAt) / 1_000_000 > AGAIN_MS) return heard
+        val again = run(fb, cantoneseId)
+        val better = if (again.confidence >= heard.confidence) again else heard
+        return Result(better.frames, heard.lang, better.event, cantonese = true)
+    }
+
+    private fun run(fb: Array<DoubleArray>, languageId: Int): Result {
         qnn?.let { activeQnn ->
-            runOnQnn(activeQnn, fb)?.let { return it }
+            runOnQnn(activeQnn, fb, languageId)?.let { return it }
             synchronized(this) {
                 runCatching { qnn?.close() }
                 qnn = null
             }
             if (!File(modelDir, "model.int8.onnx").isFile) return Result(emptyList(), "", "")
         }
-        return runOnCpu(fb)
+        return runOnCpu(fb, languageId)
     }
 
-    private fun runOnQnn(activeQnn: SenseVoiceQnn.Session, fb: Array<DoubleArray>): Result? {
+    private fun runOnQnn(activeQnn: SenseVoiceQnn.Session, fb: Array<DoubleArray>, languageId: Int): Result? {
         val maxFbankPerSlice = max(6, (activeQnn.expectedFrames - 2) * 6)
         val slices = splitFbankRanges(fb, maxFbankPerSlice)
         val merged = ArrayList<CtcHotwordSearch.Frame>((fb.size + 5) / 6)
@@ -114,10 +137,11 @@ internal class SenseVoiceCtc(
             if (firstEvent.isEmpty() && out.eventId in tokens.indices) firstEvent = tokens[out.eventId]
             merged.addAll(out.frames)
         }
-        return Result(merged, firstLang, firstEvent)
+        // NPU 那份只给出最像的语种，没有各语种的分：只认它直接说是粤语的（公开粤语录音上约四成，CPU 那份九成以上）。
+        return Result(merged, firstLang, firstEvent, cantonese = firstLang == "<|yue|>")
     }
 
-    private fun runOnCpu(fb: Array<DoubleArray>): Result {
+    private fun runOnCpu(fb: Array<DoubleArray>, languageId: Int): Result {
         val activeSession = ensureCpuSessionLoaded()
         val ortEnv = checkNotNull(env)
         val feats = lfr(fb)
@@ -134,16 +158,16 @@ internal class SenseVoiceCtc(
                 val frames = shape[1].toInt(); val vocab = shape[2].toInt()
                 val buf = logits.floatBuffer
                 val row = FloatArray(vocab)
-                var tag = ""; var event = ""
+                var tag = ""; var event = ""; var cantonese = false
                 val result = ArrayList<CtcHotwordSearch.Frame>(max(0, frames - 4))
                 for (t in 0 until frames) {
                     buf.position(t * vocab); buf.get(row)
-                    if (t == 0) tag = tokens[argmax(row)]
+                    if (t == 0) { tag = tokens[argmax(row)]; cantonese = tags.cantonese(row) }
                     if (t == 2) event = tokens[argmax(row)]
                     if (t < 4) continue
                     result.add(topK(row))
                 }
-                return Result(result, tag, event)
+                return Result(result, tag, event, cantonese)
             }
         } finally { x.close(); len.close(); lang.close(); norm.close() }
     }
@@ -241,8 +265,27 @@ internal class SenseVoiceCtc(
         return out
     }
 
+    /** 语种那一帧里各标记的位置。 */
+    internal class LanguageTags(private val mandarin: Int, private val cantonese: Int, private val others: IntArray) {
+        /**
+         * 说的是不是粤语。提示写着按中文听时，粤语录音这一帧最像的多半仍是普通话，但粤语的分比普通话录音高得多（ln P 差，见 [CANTONESE_GAP]）。
+         * 觉得是外语、或者没人说话的不算。
+         */
+        fun cantonese(row: FloatArray): Boolean {
+            if (mandarin !in row.indices || cantonese !in row.indices) return false
+            val chinese = max(row[mandarin], row[cantonese])
+            return others.none { it in row.indices && row[it] > chinese } && row[cantonese] - row[mandarin] > -CANTONESE_GAP
+        }
+    }
+
     companion object {
         const val TOP_K = 20
+        /**
+         * 粤语的分最多比普通话低多少仍算粤语。2027-01-01 公开录音（tools/speech_lab/public_speech/tongues.py）：粤语 6238 段认出九成多，
+         * 普通话 8998 段里认错的不到千分之五，认错也只是改用 SenseVoice 自己的字，字错率不变。
+         */
+        const val CANTONESE_GAP = 9f
+        private const val AGAIN_MS = 2000
         const val BLANK = 0
         private const val DEFAULT_WITH_ITN = 14
         private const val MELS = 80
