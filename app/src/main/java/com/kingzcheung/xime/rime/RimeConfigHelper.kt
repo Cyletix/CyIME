@@ -136,8 +136,7 @@ object RimeConfigHelper {
         val activeBuild = RimePaths.activeBuild(context)
         val enabled = runCatching { SchemaManager.getEnabledSchemas(context) }.getOrDefault(emptyList())
         val compiled = compiledSchemaList(context, activeBuild)?.toSet()
-        val activeBuildHealthy = activeBuild.isDirectory &&
-            activeBuild.listFiles().orEmpty().none { it.isFile && isBrokenBuildArtifact(it) }
+        val activeBuildHealthy = activeBuild.isDirectory && brokenBuildArtifacts(activeBuild).isEmpty()
         val cellState = runCatching { com.kingzcheung.xime.settings.CellDictionaryManager.store(context).read() }.getOrNull()
         val cellPending = cellState != null &&
             (cellState.selected != cellState.applied || cellState.selectedEnglish != cellState.appliedEnglish)
@@ -332,6 +331,10 @@ object RimeConfigHelper {
         val success = synchronized(deploymentLock) {
             // 「重新部署(修复)」也重编方案列表：librime 只按秒级修改时间判断要不要重编，列表旧了它会一直认为不用编。
             dropCompiledSchemaList(context, "redeploy")
+            // 编好的方案也一样：只写进去一半的它也当成最新的，点了「修复」还是坏的。方案重编很快，词库没变的不会跟着重编。
+            // 手机快满时不删：重编写不进去，原来好好的也没了。
+            if (context.filesDir.usableSpace > REDEPLOY_FREE)
+                RimePaths.candidateBuild(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }.forEach { it.delete() }
             // 编译前算：编的当中又改了文件，下次启动才认得出（同 ensureDeployment）。
             val checkedAt = System.currentTimeMillis()
             val hash = computeDeploymentHash(context)
@@ -737,6 +740,7 @@ object RimeConfigHelper {
                             parts: Map<String, String>? = null, checkedAt: Long) {
         if (hash.isNotEmpty()) {
             // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
+            recordCompiledSizes(RimePaths.candidateBuild(context))
             flushBuildArtifacts(RimePaths.candidateBuild(context),
                 SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L) - 1000L)
             SettingsPreferences.setDeploymentHash(context, hash)
@@ -878,6 +882,28 @@ object RimeConfigHelper {
 
     private const val UNWRITTEN_TAIL = 64
 
+    /** 写进 [COMPILED_SIZES] 的：每行一个编好的 yaml 和它的长度。 */
+    internal fun recordCompiledSizes(buildDir: File) {
+        val sizes = buildDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }
+        runCatching { File(buildDir, COMPILED_SIZES).writeText(sizes.joinToString("") { "${it.name}\t${it.length()}\n" }) }
+    }
+
+    /**
+     * 比部署完那时短了的 yaml（手机快满、断电时只写进去一半）。编好的方案各段按字母排，从中间断开多半照样读得通，librime 只看
+     * 文件开头记的时间，以为还是最新的：「重新部署」也不重编，26 键一直说「方案里没有 translator」，键盘自己换成双拼
+     * （升级检查 2027-01-01：打 nihao 出「你哈哦」）。没有记录、记录自己也断了的不算。
+     */
+    private fun shortenedSchemas(buildDir: File): List<File> {
+        val record = File(buildDir, COMPILED_SIZES).takeIf { it.isFile } ?: return emptyList()
+        return runCatching { record.readLines() }.getOrDefault(emptyList()).mapNotNull { line ->
+            val size = line.substringAfter('\t', "").toLongOrNull() ?: return@mapNotNull null
+            File(buildDir, line.substringBefore('\t')).takeIf { it.isFile && it.length() < size }
+        }
+    }
+
+    private const val COMPILED_SIZES = "compiled-sizes.txt"
+    private const val REDEPLOY_FREE = 50L shl 20
+
     /**
      * 编好的词库马上写进闪存。librime 用内存映射写，不催的话系统过半分钟才落盘，这时断电、强制重启就留下上面那种文件。
      * 放在后台线程：六七十兆要写零点几秒，不让键盘等它；写不成也不影响这次打字。
@@ -890,8 +916,11 @@ object RimeConfigHelper {
         }
     }
 
+    private fun brokenBuildArtifacts(buildDir: File): List<File> =
+        (buildDir.listFiles().orEmpty().filter { it.isFile && isBrokenBuildArtifact(it) } + shortenedSchemas(buildDir)).distinct()
+
     internal fun removeBrokenBuildArtifacts(buildDir: File): List<String> {
-        val damaged = buildDir.listFiles().orEmpty().filter { it.isFile && isBrokenBuildArtifact(it) }
+        val damaged = brokenBuildArtifacts(buildDir)
         for (file in damaged) check(file.delete()) { "无法清理损坏的编译文件 ${file.name}" }
         return damaged.map { it.name }
     }

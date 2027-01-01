@@ -42,6 +42,27 @@ class BuildArtifactIntegrityTest {
     }
 
     @Test
+    fun `编好的方案比部署完时短了就重编，没记过的、变长的、记录断了的不动`() {
+        val dir = newDir()
+        try {
+            val cut = write(dir, "rime_ice.schema.yaml", ByteArray(500) { 'a'.code.toByte() })
+            val list = write(dir, "default.yaml", ByteArray(90) { 'a'.code.toByte() })
+            assertEquals(emptyList<String>(), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
+            RimeConfigHelper.recordCompiledSizes(dir)
+            assertEquals(emptyList<String>(), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
+            write(dir, "wubi86.schema.yaml", ByteArray(10))
+            cut.writeBytes(ByteArray(250) { 'a'.code.toByte() })
+            list.writeBytes(ByteArray(100) { 'a'.code.toByte() })
+            assertEquals(listOf("rime_ice.schema.yaml"), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
+            assertEquals(emptyList<String>(), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
+            cut.writeBytes(ByteArray(250) { 'a'.code.toByte() })
+            write(dir, "compiled-sizes.txt", "default.yaml\t90\nrime_ice.schema.yaml\t2".toByteArray())
+            assertEquals(emptyList<String>(), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
+            assertTrue(list.isFile && cut.isFile)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
     fun `合法 prism 头不是损坏`() {
         val dir = newDir()
         val file = write(dir, "t9_pinyin.prism.bin", prismMagic + "4.0".toByteArray() + ByteArray(100) + byteArrayOf(7) + ByteArray(14))
