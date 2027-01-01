@@ -165,13 +165,15 @@ def evaluate_run(request, work, run, engine, shard, out):
                 assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
     env["JAVA_TOOL_OPTIONS"] = " ".join(f"-D{k}={v}" for k, v in run.get("java", {}).items())
     if request.get("learn"):  # 边打边学（learning_stream/stream.py）：每个布局一份，按顺序打，不分片
+        if run.get("pool"):  # 可挑的整句连分数也记下来；三种布局按的键不同，混在一个文件里分得开
+            env["CYIME_SENTENCE_DUMP"] = str(out / f"learnpool-{shard}-{tag}.txt")
         subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "run", str(work), str(out / tag)]
                               + (["--half", request.get("half", "tune")] if "sets" not in request else
                                  [x for k, v in request["sets"][int(shard)].items() for x in ("--" + k, str(v))])
-                              + ["--n", str(request["learn"]), "--layouts", request["schemas"], "--learn-only"]
+                              + ["--n", str(request["learn"]), "--layouts", request["schemas"], "--fresh-only" if run.get("fresh") else "--learn-only"]
                               + (["--mixed"] if run.get("mixed") else []), env=env)
-        for path in (out / tag).glob("learn-*.tsv"):
-            path.rename(out / f"learn-{shard}-{tag}-{path.name[6:]}")
+        for path in [*(out / tag).glob("learn-*.tsv"), *(out / tag).glob("base-*.tsv")]:
+            path.rename(out / f"learn-{shard}-{tag}-{path.name.split('-', 1)[1]}")
         return
     if request.get("touch"):
         touch_run(request, work, cases / "eval", request["touch"][int(shard)], shard, tag, out, env)
@@ -239,6 +241,14 @@ def score(request, out):
                 print(f"== {pair[0]} → {pair[1]}  {schema}  {json.dumps(request['sets'][shard]) if 'sets' in request else ''}", flush=True)
                 subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "compare", "-v"]
                                       + [str(out / f"learn-{shard}-{tag}-{schema}.tsv") for tag in pair])
+        if request.get("dump"):
+            import base64
+            blob = subprocess.run(["tar", "-I", "zstd -19", "-cf", "-", "-C", str(out), "."], check=True, capture_output=True).stdout
+            text = base64.b64encode(blob).decode()
+            print(f"DUMP-BEGIN {len(blob)}", flush=True)
+            for i in range(0, len(text), 16000):
+                print("DUMP " + text[i:i + 16000])
+            print("DUMP-END", flush=True)
         return
     files = {r["tag"]: sorted(str(p) for p in out.glob("out-*.tsv") if re.fullmatch(rf"out-{re.escape(r['tag'])}-\d+-\d+\.tsv", p.name)) for r in runs}
     tool, keys = [sys.executable, "-I", str(HERE / "score.py")], str(out / "keys.tsv")
