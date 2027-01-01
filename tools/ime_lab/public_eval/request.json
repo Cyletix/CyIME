@@ -1,11 +1,11 @@
 {
  "half": "final",
- "cases": "spoken-cases.tsv",
- "every": 6,
- "shards": 5,
+ "cases": "cases.tsv",
+ "every": 5,
+ "shards": 3,
  "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
  "list": 25,
- "dump": false,
+ "dump": true,
  "runs": [
   {
    "tag": "old",
