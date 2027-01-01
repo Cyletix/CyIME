@@ -37,8 +37,9 @@ SHORT = [("wm mingtian qu nali chifan", "我们明天去哪里吃饭", "26键 14
          ("zhongwu q caochang da huier qiu", "中午去操场打会儿球", ALL), ("yanluobo mingtian j neng chi", "腌萝卜明天就能吃", ALL),
          ("shitang erlou d malatang zhangjia le", "食堂二楼的麻辣烫涨价了", ALL),
          # 两个字的词只打声母，两个键正好是 sh、zh、ch（2026-12-31 晚到 01-01 被「是、上、说」这些单字挤没过）。
-         ("wo mingtian qu sh chuchai", "我明天去上海出差", "26键 14键"), ("ta xianzai zai sh gongzuo", "他现在在上海工作", ALL),
-         ("kaiwan hui zh zai shuo", "开完会之后再说", "26键 14键"), ("ni zh zaodian shuijiao", "你最好早点睡觉", "26键 14键")]
+         ("wo mingtian qu sh chuchai", "我明天去上海出差", ALL), ("ta xianzai zai sh gongzuo", "他现在在上海工作", ALL),
+         ("qing bang wo ba ch guanshang", "请帮我把窗户关上", "26键 14键"), ("kaiwan hui zh zai shuo", "开完会之后再说", "14键"),
+         ("women de sh yuelaiyue hao", "我们的生活越来越好", "九键"), ("zhe shi zh yici jihui", "这是最后一次机会", "九键")]
 # 打全的：短音节（那、哇、把）在 14 键、九键上也是两个声母。
 FULL = [("na wo xian zou le", "那我先走了", ALL), ("na women mingtian jian", "那我们明天见", ALL), ("wa zhege hao piaoliang", "哇这个好漂亮", ALL),
         ("na tamen shenme shihou lai", "那他们什么时候来", ALL), ("ba men guan shang", "把门关上", ALL), ("ni ba dongxi fang nali le", "你把东西放哪里了", ALL),

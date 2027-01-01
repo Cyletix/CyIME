@@ -36,7 +36,7 @@ class OwnTextEditsTest {
         whenever(clipboard.boardQuery).thenReturn(MutableStateFlow(""))
         val state = mutableStateOf(InputUIState())
         mapOf("uiState" to state, "clipboardManager" to clipboard, "candidateState" to mutableStateOf(CandidateState()),
-            "privacy" to InputPrivacy {}).forEach { (name, value) ->
+            "privacy" to InputPrivacy {}, "keyRouter" to mock<ImeKeyRouter>()).forEach { (name, value) ->
             XimeInputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true; set(service, value) }
         }
         whenever(service.clipboardManager).thenReturn(clipboard)

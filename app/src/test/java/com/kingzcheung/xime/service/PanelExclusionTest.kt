@@ -30,6 +30,7 @@ class PanelExclusionTest {
             "uiState" to uiState, "clipboardManager" to clipboard,
             "candidateState" to mutableStateOf(CandidateState()),
             "inputCommands" to mock<InputCommandQueue>(), "privacy" to InputPrivacy {},
+            "keyRouter" to mock<ImeKeyRouter>(),
         ).forEach { (name, value) ->
             XimeInputMethodService::class.java.getDeclaredField(name).apply {
                 isAccessible = true
