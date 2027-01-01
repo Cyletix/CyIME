@@ -1,51 +1,11 @@
 {
  "half": "final",
  "cases": "spoken-cases.tsv",
- "shards": 8,
- "list": 12,
+ "every": 6,
+ "shards": 5,
  "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
- "touch": [
-  {
-   "schema": "pinyin_14jian",
-   "mode": "slip",
-   "every": 30
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "drop",
-   "every": 30
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "extra",
-   "every": 30
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "wrong",
-   "every": 30
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "slip",
-   "every": 30
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "drop",
-   "every": 30
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "extra",
-   "every": 30
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "wrong",
-   "every": 30
-  }
- ],
+ "list": 25,
+ "dump": false,
  "runs": [
   {
    "tag": "old",
@@ -67,6 +27,17 @@
    },
    "env": {
     "CYIME_READ_NEXT": "4"
+   }
+  },
+  {
+   "tag": "r6",
+   "ref": "f19794fce6a200b4ea53e2a4790aa2b4fb66b078",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_READ_NEXT": "6"
    }
   }
  ]
