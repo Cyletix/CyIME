@@ -42,6 +42,11 @@ public final class LivePreviewActivity extends Activity {
             + getIntent().getBooleanExtra("preview", true) + ")</script>", "text/html", "utf-8", null);
     }
 
+    @Override protected void onDestroy() {
+        page.destroy();
+        super.onDestroy();
+    }
+
     private String script() {
         try (InputStream in = getAssets().open("live_preview/page.js")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();

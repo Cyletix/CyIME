@@ -109,44 +109,19 @@ class LivePreviewSelectionImeTest {
         (if (selecting) "select_" else "") + if (key.startsWith("line")) key else "arrow_$key"
 
     @Test fun selectsTheSameTextAsShiftAndArrowKeys() {
-        val context = instrumentation.targetContext
-        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
-        val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
-        shell("ime enable $imeId"); shell("ime set $imeId")
+        prepare()
         val failures = mutableListOf<String>()
         for (preview in listOf(false, true)) {
-            page = Bundle()
-            val number = if (preview) 1 else 0
-            val inbox = Messenger(Handler(Looper.getMainLooper()) { message ->
-                if (message.data.getInt("number") == number) { page = message.data; reports++ }
-                true
-            })
-            instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, LivePreviewActivity::class.java.name)
-                .putExtra("to", inbox).putExtra("number", number).putExtra("preview", preview).putExtra("doc", DOC)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            waitFor("网页打开", 60_000) { page.containsKey("doc") }
-            SystemClock.sleep(1500)
-            open()
+            show(preview, DOC)
             for (case in cases()) {
-                place(case.at)
-                for ((_, key) in case.steps) key(key, case.selecting)
-                val wanted = spot()
-                place(case.at)
-                if (case.selecting) tool("select_begin")
-                for ((name, _) in case.steps) tool(action(name, case.selecting))
-                val got = spot()
-                if (case.selecting) tool("select_reset")
-                compare(failures, "预览=$preview ${case.name}", wanted, got)
-                if (case.steps.all { it.first == "left" } || case.steps.all { it.first == "right" }) {
-                    // 空格滑动：一格接一格，不等网页画完。
-                    place(case.at)
-                    val step = if (case.steps.first().first == "left") -1 else 1
-                    if (case.selecting) tool("select_begin")
+                same("预览=$preview ${case.name}", case, failures) {
+                    for ((name, _) in case.steps) tool(action(name, case.selecting))
+                }
+                // 空格滑动：一格接一格，不等网页画完。
+                val step = if (case.steps.all { it.first == "left" }) -1 else if (case.steps.all { it.first == "right" }) 1 else 0
+                if (step != 0) same("预览=$preview 滑动 ${case.name}", case, failures) {
                     onMain { repeat(case.steps.size) { service.schemaController.moveEditorCursor(step, case.selecting) } }
                     settle(); SystemClock.sleep(300); settle()
-                    val slid = spot()
-                    if (case.selecting) tool("select_reset")
-                    compare(failures, "预览=$preview 滑动 ${case.name}", wanted, slid)
                 }
             }
             if (page.getString("doc") != DOC) failures += "预览=$preview 原文变了：${page.getString("doc")}"
@@ -154,13 +129,77 @@ class LivePreviewSelectionImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    private fun compare(failures: MutableList<String>, name: String, wanted: Pair<Int, Int>, got: Pair<Int, Int>) {
+    /**
+     * 编辑器自己在标记露出来、藏起来的那一下偶尔会丢掉选区，外接键盘按也一样（十五遍里约一遍），
+     * 所以一种选法试三遍，有一遍和外接键盘选的一样就算对；键盘算错位置的遍遍都错。
+     */
+    private fun same(name: String, case: Case, failures: MutableList<String>, act: () -> Unit) {
         fun text(spot: Pair<Int, Int>) = DOC.substring(minOf(spot.first, spot.second), maxOf(spot.first, spot.second)).replace("\n", "⏎")
-        // 编辑器按「小、大」收选区，记不记得哪头在动不影响选中的字。
-        val same = setOf(wanted.first, wanted.second) == setOf(got.first, got.second)
-        val line = "$name：应是 $wanted「${text(wanted)}」，得到 $got「${text(got)}」"
-        Log.i(TAG, "RESULT ${if (same) "ok" else "WRONG"} $line")
-        if (!same) failures += line
+        var line = ""
+        repeat(3) { round ->
+            place(case.at)
+            for ((_, key) in case.steps) key(key, case.selecting)
+            val wanted = spot()
+            place(case.at)
+            if (case.selecting) tool("select_begin")
+            act()
+            val got = spot()
+            if (case.selecting) tool("select_reset")
+            // 编辑器按「小、大」收选区，记不记得哪头在动不影响选中的字。
+            val same = setOf(wanted.first, wanted.second) == setOf(got.first, got.second)
+            line = "$name 第 ${round + 1} 遍：应是 $wanted「${text(wanted)}」，得到 $got「${text(got)}」"
+            Log.i(TAG, "RESULT ${if (same) "ok" else "WRONG"} $line")
+            if (same) return
+        }
+        failures += line
+    }
+
+    /** 上滑清空真的清干净，下滑撤回原样回来：标记、没滚到的段落都在，光标在原处。 */
+    @Test fun clearsAndRestoresTheWholeNote() {
+        prepare()
+        val long = (1..400).joinToString("\n") { if (it % 5 == 0) "## 第${it}节" else "第${it}行，**重点$it**在这里，==标记==也有，后面是普通文字。" }
+        val failures = mutableListOf<String>()
+        for (preview in listOf(false, true)) for ((name, doc) in listOf("短" to DOC, "长" to long)) {
+            show(preview, doc)
+            val caret = if (doc === DOC) DOC.indexOf("打电话") else doc.indexOf("第201行") + 3
+            place(caret)
+            press("clear_all"); SystemClock.sleep(400); settle()
+            val cleared = page.getString("doc")!!
+            press("undo_clear"); SystemClock.sleep(400); settle()
+            val restored = page.getString("doc")!!
+            val line = "预览=$preview $name 清空后剩 ${cleared.length} 个字，撤回 ${restored.length} / ${doc.length} 个字，光标 ${spot()} / $caret"
+            val ok = cleared.isEmpty() && restored == doc && spot() == caret to caret
+            Log.i(TAG, "RESULT ${if (ok) "ok" else "WRONG"} $line")
+            if (!ok) failures += line
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun press(key: String) { onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }; settle() }
+
+    private fun prepare() {
+        val context = instrumentation.targetContext
+        kotlinx.coroutines.runBlocking { assertTrue(RimeConfigHelper.prepareEngine(context)); assertTrue(RimeConfigHelper.ensureDeployment(context)) }
+        val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
+        shell("ime enable $imeId"); shell("ime set $imeId")
+    }
+
+    private var opened = 0
+
+    private fun show(preview: Boolean, doc: String) {
+        page = Bundle()
+        val number = ++opened
+        val inbox = Messenger(Handler(Looper.getMainLooper()) { message ->
+            // 关掉的网页还会报一阵子，不是眼前这一个的不算。
+            if (message.data.getInt("number") == opened) { page = message.data; reports++ }
+            true
+        })
+        instrumentation.context.startActivity(Intent().setClassName(instrumentation.context.packageName, LivePreviewActivity::class.java.name)
+            .putExtra("to", inbox).putExtra("number", number).putExtra("preview", preview).putExtra("doc", doc)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        waitFor("网页打开", 60_000) { page.containsKey("doc") }
+        SystemClock.sleep(1500)
+        open()
     }
 
     private fun tap(x: Float, y: Float) {
@@ -186,9 +225,14 @@ class LivePreviewSelectionImeTest {
                 found?.currentInputEditorInfo?.packageName == instrumentation.context.packageName && found?.currentInputEditorInfo?.inputType != 0
         }
         val density = instrumentation.targetContext.resources.displayMetrics.density
-        // 上一个网页的键盘可能还没收，先点一下新的。
-        tap(page.getInt("x") + 100 * density, page.getInt("y") + 30 * density)
-        waitFor("键盘弹出", 60_000) { ready() }
+        // 上一个网页的键盘可能还没收，先点一下新的；没弹出来就再点。
+        val limit = SystemClock.uptimeMillis() + 60_000
+        do {
+            tap(page.getInt("x") + 100 * density, page.getInt("y") + 30 * density)
+            val next = SystemClock.uptimeMillis() + 5_000
+            while (!ready() && SystemClock.uptimeMillis() < next) SystemClock.sleep(50)
+            assertTrue("等不到：键盘弹出", SystemClock.uptimeMillis() < limit)
+        } while (!ready())
         SystemClock.sleep(1000)
         settle()
         Log.i(TAG, "RESULT field type=0x${Integer.toHexString(service.currentInputEditorInfo?.inputType ?: -1)}")
