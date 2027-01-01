@@ -29,7 +29,12 @@ public final class LivePreviewActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         to = getIntent().getParcelableExtra("to");
-        page = new WebView(this);
+        page = new WebView(this) {
+            @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info) {
+                android.view.inputmethod.InputConnection base = super.onCreateInputConnection(info);
+                return base == null ? null : new Logged(base);
+            }
+        };
         page.getSettings().setJavaScriptEnabled(true);
         page.addJavascriptInterface(this, "host");
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -66,5 +71,23 @@ public final class LivePreviewActivity extends Activity {
         Message message = Message.obtain();
         message.setData(data);
         try { to.send(message); } catch (RemoteException ignored) { }
+    }
+
+    /** 键盘对网页做的每一件事记一行，查问题用；文字是编的。 */
+    private static final class Logged extends android.view.inputmethod.InputConnectionWrapper {
+        Logged(android.view.inputmethod.InputConnection base) { super(base, false); }
+        private static void log(String what) { android.util.Log.i("LivePreviewSelectionImeTest", "IC " + what.replace("\n", "⏎")); }
+        @Override public boolean commitText(CharSequence text, int at) { log("commitText(" + text + "," + at + ")"); return super.commitText(text, at); }
+        @Override public boolean setComposingText(CharSequence text, int at) { log("setComposingText(" + text + "," + at + ")"); return super.setComposingText(text, at); }
+        @Override public boolean setComposingRegion(int start, int end) { log("setComposingRegion(" + start + "," + end + ")"); return super.setComposingRegion(start, end); }
+        @Override public boolean finishComposingText() { log("finishComposingText()"); return super.finishComposingText(); }
+        @Override public boolean deleteSurroundingText(int before, int after) { log("deleteSurroundingText(" + before + "," + after + ")"); return super.deleteSurroundingText(before, after); }
+        @Override public boolean deleteSurroundingTextInCodePoints(int before, int after) { log("deleteInCodePoints(" + before + "," + after + ")"); return super.deleteSurroundingTextInCodePoints(before, after); }
+        @Override public boolean setSelection(int start, int end) { log("setSelection(" + start + "," + end + ")"); return super.setSelection(start, end); }
+        @Override public boolean performContextMenuAction(int id) { log("performContextMenuAction(" + id + ")"); return super.performContextMenuAction(id); }
+        @Override public boolean sendKeyEvent(android.view.KeyEvent event) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) log("key " + android.view.KeyEvent.keyCodeToString(event.getKeyCode()) + " meta=" + event.getMetaState());
+            return super.sendKeyEvent(event);
+        }
     }
 }

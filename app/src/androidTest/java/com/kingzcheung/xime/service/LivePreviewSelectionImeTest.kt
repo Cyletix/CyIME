@@ -172,7 +172,9 @@ class LivePreviewSelectionImeTest {
         for (preview in listOf(false, true)) for ((name, doc) in listOf("短" to DOC, "长" to long)) {
             show(preview, doc)
             Log.i(TAG, "RESULT schema ${service.rimeEngine.getCurrentSchema()} ascii=${service.uiState.value.isAsciiMode}")
+            fun step(what: String) { Log.i(TAG, "STEP 预览=$preview $name $what") }
             fun report(what: String, wanted: String) {
+                step("^ $what")
                 SystemClock.sleep(400); settle()
                 val got = page.getString("doc")!!
                 Log.i(TAG, "RESULT ${if (got == wanted) "ok" else "WRONG"} 预览=$preview $name $what 长 ${wanted.length} → ${got.length} 光标 ${spot()} " +
@@ -190,7 +192,7 @@ class LivePreviewSelectionImeTest {
             place(bold); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
             report("加粗后面打你好", doc.substring(0, bold) + "你好" + doc.substring(bold)); reset()
             place(bold - 3); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
-            report("加粗里面打你好", doc.substring(0, bold - 3) + "你好" + doc.substring(bold - 3)); reset()
+            Log.i(TAG, "STEP caret ${spot()}"); report("加粗里面打你好", doc.substring(0, bold - 3) + "你好" + doc.substring(bold - 3)); reset()
             val end = doc.length
             place(end); press("（"); report("末尾打括号", "$doc（）"); "nihao".forEach { press(it.toString()) }; SystemClock.sleep(800); press("space")
             report("括号里打你好", "$doc（你好）"); reset()
@@ -229,9 +231,14 @@ class LivePreviewSelectionImeTest {
                 found?.currentInputEditorInfo?.packageName == instrumentation.context.packageName && found?.currentInputEditorInfo?.inputType != 0
         }
         val density = instrumentation.targetContext.resources.displayMetrics.density
-        // 上一个网页的键盘可能还没收，先点一下新的。
-        tap(page.getInt("x") + 100 * density, page.getInt("y") + 30 * density)
-        waitFor("键盘弹出", 60_000) { ready() }
+        // 上一个网页的键盘可能还没收，先点一下新的；没弹出来就再点。
+        val limit = SystemClock.uptimeMillis() + 60_000
+        do {
+            tap(page.getInt("x") + 100 * density, page.getInt("y") + 30 * density)
+            val next = SystemClock.uptimeMillis() + 5_000
+            while (!ready() && SystemClock.uptimeMillis() < next) SystemClock.sleep(50)
+            assertTrue("等不到：键盘弹出", SystemClock.uptimeMillis() < limit)
+        } while (!ready())
         SystemClock.sleep(1000)
         settle()
         Log.i(TAG, "RESULT field type=0x${Integer.toHexString(service.currentInputEditorInfo?.inputType ?: -1)}")
