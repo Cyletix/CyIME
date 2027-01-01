@@ -403,6 +403,7 @@ jobs:
       - name: Run Unit Tests
         env:
           ONLY: ${{ github.event.inputs.tests }}
+          CYIME_RENDER_OUT: ${{ github.workspace }}/app/build/test-results/testDebugUnitTest/render
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.id=central-mirror -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           # 下载依赖碰上 Maven 限流（429）或它自己出错（5xx）时，一项测试都没跑就整个失败（12-26 一天四次）：等一会儿再来，
