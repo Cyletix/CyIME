@@ -1289,6 +1289,7 @@ fun KeyboardLayout(
                                         KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
                                     val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
+                    LocalKeyboardInputPreferences.current.preferTopHint(key, isAsciiMode, swipeUpCommitValue, swipeUpAction) ||
                     LocalLetterGlide.current ||
                     KeysConfigHelper.longPressLetters(isAsciiMode).isNotEmpty()) } ?: "key"
                                     val longPressLabels = if (longPressDisplay == "bubble") {
@@ -2170,6 +2171,7 @@ fun KeyboardRowWithConfig(
             val longPressConfig = KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
             val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
+                    LocalKeyboardInputPreferences.current.preferTopHint(key, isAsciiMode, swipeUpCommitValue, swipeUpAction) ||
                     LocalLetterGlide.current ||
                     KeysConfigHelper.longPressLetters(isAsciiMode).isNotEmpty()) } ?: "key"
             val longPressLabels = if (longPressDisplay == "bubble") {
@@ -2607,6 +2609,7 @@ fun CompactKeyboardRowWithConfig(
             val longPressConfig = KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
             val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
+                    LocalKeyboardInputPreferences.current.preferTopHint(key, isAsciiMode, swipeUpCommitValue, swipeUpAction) ||
                     LocalLetterGlide.current ||
                     KeysConfigHelper.longPressLetters(isAsciiMode).isNotEmpty()) } ?: "key"
             val longPressLabels = if (longPressDisplay == "bubble") {

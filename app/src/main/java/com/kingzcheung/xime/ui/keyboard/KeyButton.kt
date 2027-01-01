@@ -668,7 +668,12 @@ fun SwipeableKeyButton(
         // 不论是 26 键单字母键还是 14/合并键，一律用两格长按气泡同时提供上角标和下角标，绝不让画在键面上的下角标变成死角标。
         val twoCornerLongPressMenu = nonCornerSlide && (cornerRoutes.inMenu || hasBoundCorners) && !t9GlideOwnsDrag && flick == null &&
             (menuUpper != null || menuLower != null)
-        val adapted = if (!cornerSymbols && !hasBoundCorners) actions
+        val topFirst = if (letterGroup != null && !hasBoundCorners && !longPressMenuFirst && !accentLongPressPriority &&
+            inputPreferences.preferTopHint(letterGroup, inputActions.englishLetters, symbolInputText, null))
+            actions.withTopHintFirst(letterGroup, symbolInputText, symbolInputDownText, inputPreferences.symbolLongPressMs)
+        else null
+        val adapted = if (topFirst != null) topFirst
+        else if (!cornerSymbols && !hasBoundCorners) actions
         else if (longPressMenuFirst && !longPressItems.isNullOrEmpty()) actions
         // 九键滑行接管 2～9 键时，T9DigitKey 已提供「大写 数字 小写」长按气泡并默认选中数字、松手触发，不被立即上屏覆盖。
         // 下角标排在后面，往右挪过去松手出（以前九键滑行把下角标藏掉，12-13）。

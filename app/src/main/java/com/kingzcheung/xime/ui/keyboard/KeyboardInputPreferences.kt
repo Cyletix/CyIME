@@ -365,6 +365,7 @@ data class KeyboardInputPreferences(
     val glidePreview: Boolean = false,
     /** 长按弹出字母气泡（26/14 键大小写和带音调字母、九键本键字母）；默认关，免得打断上下拖动输入角标。 */
     val letterLongPressMenu: Boolean = false,
+    val symbolFirstOnHold: Boolean = false,
     /**
      * 上下滑（和「长按输入」的长按）输入角标符号；默认开，和以前一样（用户 11-14：要能真的关掉）。
      * 和「上方/下方角标提示」各管各的：提示只管键上画不画。关掉时直接上屏的角标都不出，
@@ -531,6 +532,7 @@ data class KeyboardInputPreferences(
         /** [otherPagesCorners]（12-18 起，换算前的值在 [CORNER_SYMBOL_INPUT_KEY]）。 */
         const val OTHER_PAGES_CORNERS_KEY = "other_pages_corners"
         /** [longOnlyBubble]。 */
+        const val SYMBOL_FIRST_ON_HOLD_KEY = "symbol_first_on_hold"
         const val LONG_ONLY_BUBBLE_KEY = "corner_long_only_bubble"
         /** 键盘上手写，见 [keyboardHandwriting]。新键，读不到就是关。 */
         const val KEYBOARD_HANDWRITING_KEY = "keyboard_handwriting"
@@ -635,6 +637,7 @@ data class KeyboardInputPreferences(
                 "space_hold_action", "cursor_gesture_mode", "cursor_hold_seconds", SPACE_CURSOR_OVERLAY_KEY, "neighbor_correction", T9_TYPING_CORRECTION_KEY, com.kingzcheung.xime.settings.SpellingPatches.DOUBLE_PINYIN_CORRECTION_KEY, MIXED_INPUT_KEY, RARE_CHARACTERS_KEY, TRADITIONAL_OUTPUT_KEY, CANDIDATE_EMOJI_KEY, DATETIME_CANDIDATES_KEY, "symbol_input_mode", "symbol_long_press_seconds", "symbol_long_press_seconds_v2", LONG_PRESS_SCALES_ALL_KEY, "cursor_step_dp", "cursor_swipe_lines", "cursor_step_haptic", "cursor_step_sound", "key_text_scale", CORNER_HINT_OPACITY_KEY, CORNER_HINT_SCALE_KEY, HIDE_FUNCTION_KEY_HINTS_KEY, SPACE_NAME_FADE_KEY, BLIND_TYPING_KEY, UPPERCASE_KEY_LABELS_KEY, CHINESE_UPPERCASE_KEY_LABELS_KEY, "fixed_symbols",
                 JAPANESE_KANJI_KEY, KOREAN_HANJA_KEY, CANTONESE_CHARACTERS_KEY,
                 "fourteen_letter_swipe", "fourteen_letter_swipe_dp", SYMBOL_SWIPE_DP_KEY, "reverse_symbol_swipe", CLEAR_ALL_WHILE_COMPOSING_KEY, CLEAR_BEFORE_CURSOR_ONLY_KEY, SWIPE_DISTANCE_DELETE_KEY, com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.KEY, REVERSE_DELETE_SWIPE_KEY, CLEAR_SWIPE_PERCENT_KEY, JAPANESE_LONG_VOWEL_KEY, "syllable_split_key", "shift_syllable_split", SHIFT_TAP_LOCKS_KEY, "kana_direction_hints", "flick_direction_disc", "flick_direction_disc_v2",
+                SYMBOL_FIRST_ON_HOLD_KEY,
                 "glide_typing", "glide_typing_v2", "letter_long_press_menu", "t9_flick_letters", "t9_glide_typing", "language_key_hold_seconds", "language_key_hold_seconds_v2", LANGUAGE_KEY_IME_PICKER_KEY, "symbol_key_hold_seconds", "t9_candidate_drag_percent", T9_MERGE_ZERO_ENTER_KEY, STROKE_MERGE_ZERO_ENTER_KEY, T9_SPACE_UP_ZERO_KEY,
                 SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, "qwerty_stagger_mode", "qwerty_stagger_custom", QWERTY_SEMICOLON_KEY, com.kingzcheung.xime.settings.EnglishLongPress.PREF_KEY, "qwerty_comma_key", "qwerty_period_key", "qwerty_period_key_v2", "bottom_punctuation_swipe_up_v3", SWAP_MODE_KEYS_KEY, com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS,
                 DOUBLE_PINYIN_KEY_HINTS_KEY, DOUBLE_PINYIN_KEY_HINTS_WITH_CORNERS_KEY, DOUBLE_PINYIN_SEMICOLON_ON_SHIFT_KEY,
@@ -903,6 +906,7 @@ data class KeyboardInputPreferences(
                 externalGlideEncodings = com.kingzcheung.xime.glide.ExternalGlideEncodings.parse(
                     prefs.getString(com.kingzcheung.xime.glide.ExternalGlideEncodings.KEY, null)),
                 glidePreview = prefs.getBoolean(GLIDE_PREVIEW_KEY, false),
+                symbolFirstOnHold = prefs.getBoolean(SYMBOL_FIRST_ON_HOLD_KEY, false),
                 letterLongPressMenu = prefs.getBoolean("letter_long_press_menu", false),
                 // 1.16.9 五选一曾把关闭任一滑动开关写成 corner_symbol_input=false，再打开滑行/拂动/手写也没恢复；
                 // 遗留了非关闭的五选一标记时自动恢复角标输入。
@@ -999,6 +1003,7 @@ data class KeyboardInputPreferences(
             .putBoolean("kana_direction_hints", kanaDirectionHints)
             .putBoolean("flick_direction_disc_v2", flickDirectionDisc)
             .putBoolean("flick_direction_disc", flickDirectionDisc)
+            .putBoolean(SYMBOL_FIRST_ON_HOLD_KEY, symbolFirstOnHold)
             .putBoolean("letter_long_press_menu", letterLongPressMenu)
             .putBoolean(CORNER_SYMBOL_INPUT_KEY, true)
             .putBoolean(OTHER_PAGES_CORNERS_KEY, otherPagesCorners)

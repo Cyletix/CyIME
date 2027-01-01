@@ -2006,6 +2006,17 @@ object KeysConfigHelper {
     fun longPressLetters(isAsciiMode: Boolean): String =
         if (isAsciiMode) "" else LetterLanguage.of(InputLanguage.forSchema(_activeSchemaId))?.extraLetters.orEmpty()
 
+    internal fun supportsTopHintHold(key: String, ascii: Boolean): Boolean {
+        val c = key.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' } ?: return false
+        val language = if (ascii) InputLanguage.ENGLISH else InputLanguage.forSchema(_activeSchemaId)
+        val custom = when (language) {
+            InputLanguage.ENGLISH -> symbolCustomEn
+            InputLanguage.CHINESE -> symbolCustomZh
+            else -> return false
+        }
+        return custom[c.toString()]?.longPress == null
+    }
+
     /**
      * 字母语言键盘上的键（俄语 й、韩语 ㅂ、西班牙语 ñ、法语 AZERTY 的 a）：角标跟着位置走，取 26 键同一行同一格那个字母的角标；
      * 那一格超出 26 键的不带角标（ñ、х），a–z 超出时保留自己的（AZERTY 第二排末尾的 m）。QWERTY 排法的字母就在自己那一格，和以前一样。
