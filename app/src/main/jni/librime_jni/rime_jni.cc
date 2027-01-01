@@ -2069,6 +2069,7 @@ public:
         // (Not for a key that came: that pause is taken again from the start.)
         if (rime::T9RefinementGaveWay()) rime::T9DropFurtherLook();
         else if (rime::T9FurtherLookLeft()) look_left_for_ = session->context()->input();
+        cyime::NoteWeighedSentences(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
         return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
     }

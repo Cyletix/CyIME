@@ -44,6 +44,8 @@ void T9SetTextRemoved(const std::string& raw, const std::string& left_context);
 std::string T9TextRemoved();
 // The same for what is typed right after `left_context`: empty where that is another place (part of the input was picked).
 std::string T9TextRemovedAt(const std::string& left_context);
+// What the sentence model takes off it, ln.
+double T9RemovedCost();
 // Whether `text` is, or begins with, what was removed there.
 inline bool T9BeginsWith(const std::string& text, const std::string& removed) {
   return !removed.empty() && text.size() >= removed.size() && !text.compare(0, removed.size(), removed);

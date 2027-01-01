@@ -15,6 +15,7 @@
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <list>
 #include <map>
 #include <set>
 #include <sstream>
@@ -552,6 +553,17 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 }
 
 // Consumed synchronously while the menu is built. No editor text is kept across compositions.
+// What a pause made of the words or the sentences of some keys after some text (DeletedBehind).
+struct WeighedBefore {
+  string input, before;
+  struct Item {
+    string text;
+    double worth = 0, less = 0;  // `less`: what it loses when it was just deleted there
+    an<Candidate> candidate;
+  };
+  vector<Item> items;
+};
+
 struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
@@ -580,6 +592,8 @@ struct PhraseContext {
   string chosen;
   size_t chosen_start = 0;
   string chosen_from;  // not empty: listed for the chosen one to be made from, which takes its place
+  string removed;  // just deleted here and typed again (T9TextRemovedAt): see DeletedBehind
+  std::shared_ptr<const WeighedBefore> before;
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
   // Letters: the candidate that led when the typing stopped (RefineOmission, RefineWordChoice): see KeepSeen.
   an<Candidate> seen;
@@ -836,6 +850,7 @@ class PolicyTranslation : public Translation {
         }
       }
     }
+    DeletedBehind(context);
     KeepFixedOrder();
     // Fuzzy pinyin (模糊音) only adds readings: the first word is always one the typed letters spell (2026-11-05:
     // with n/l on, ne gave 了 before 呢 and neng 冷 before 能, the frequent fuzzy word winning by weight). The best
@@ -1995,6 +2010,51 @@ class PolicyTranslation : public Translation {
   // Pairs the user ranks for himself, whatever was learned (2026-10-31): the plain 那个 comes
   // before the question 哪个 on the same span, even after picking 哪个 more often. Only the
   // first word moves, to just before the second; nothing else changes place.
+  // What was just deleted here leads again when the same keys are typed (it was learned as it went in), until the pause has
+  // weighed it with what it loses for that (WeighRemoved): on the screen it led, and a moment later gave way (#1437). The
+  // pause weighed the same keys after the same text when it went in the first time, so which of them leads now is known
+  // from the first look on (WeighedBefore), and the pause keeps to it: nothing moves. What is not first stands second,
+  // and so does the next best where the models still prefer what was deleted: learned as one word it kept every other
+  // sentence of these keys from being listed.
+  void DeletedBehind(const PhraseContext& context) {
+    if (context.removed.empty() || head_.empty() || head_.front()->end() != end_ ||
+        !As<Phrase>(Candidate::GetGenuineCandidate(head_.front()))) return;
+    const auto weighed = context.before || !context.weighed ? nullptr : context.weighed();
+    const string shown = Candidate::GetGenuineCandidate(head_.front())->text();
+    if (!context.before && (!weighed || !T9BeginsWith(shown, context.removed))) return;
+    struct Best { string text; double worth = -std::numeric_limits<double>::infinity(); an<Candidate> candidate; } gone, other;
+    const auto look = [&](const string& text, double worth, const an<Candidate>& candidate) {
+      if (!std::isfinite(worth) || hidden.count(text)) return;
+      auto& best = T9BeginsWith(text, context.removed) ? gone : other;
+      if (worth > best.worth) best = {text, worth, candidate};
+    };
+    if (context.before)
+      for (const auto& item : context.before->items)
+        look(item.text, item.worth - (T9BeginsWith(item.text, context.removed) ? item.less : 0.0), item.candidate);
+    else
+      for (const auto& item : weighed->sentences) look(item.first->text(), item.second, item.first);
+    if (gone.text.empty() || other.text.empty()) return;
+    const bool behind = context.before && other.worth >= gone.worth;
+    const size_t start = head_.front()->start();
+    const auto put = [&](const Best& one, size_t place) {
+      const auto at = std::find_if(head_.begin(), head_.end(), [&](const auto& c) {
+        return c->start() == start && c->end() == end_ && Candidate::GetGenuineCandidate(c)->text() == one.text;
+      });
+      if (at != head_.end()) {
+        const size_t from = at - head_.begin();
+        const auto moved = *at;
+        head_.erase(at);
+        head_.insert(head_.begin() + std::min(place, head_.size()), moved);
+        return from != place;
+      }
+      if (!one.candidate || one.candidate->start() != start || one.candidate->end() != end_) return false;
+      head_.insert(head_.begin() + std::min(place, head_.size()), one.candidate);
+      seen_.insert(one.text);
+      return true;
+    };
+    put(behind ? gone : other, 0);
+    put(behind ? other : gone, 0);
+  }
   void KeepFixedOrder() {
     static const std::pair<const char*, const char*> kPairs[] = {{"那个", "哪个"}};
     for (const auto& pair : kPairs) {
@@ -2543,6 +2603,10 @@ class CandidatePolicy : public Filter {
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
       };
     }
+    if (at_end && !explicit_aux && !auto_aux && comp.back().start < input.size() && RestStart(comp) != kNoRest) {
+      context.removed = T9TextRemovedAt(TextBefore(engine_->context()));
+      if (!context.removed.empty()) context.before = FindWeighed(input.substr(comp.back().start), cyime::TextRead(engine_->context()));
+    }
     context.pieces_listed = &pieces_listed_;
     context.beginnings_listed = &beginnings_listed_;
     if (context.pieces)
@@ -2933,7 +2997,8 @@ class CandidatePolicy : public Filter {
   // look-up of slips right after makes the sentences again and may leave a listed one out (友情真 came back for 有清真).
   // `choice->open`: there was nothing to choose by, PronounToFollow may. `choice->made_from`: the word is not in the menu nor
   // among the sentences unlisted; it is this one with another 他/她/它. `choice->extra`: this one is not in the menu.
-  struct Choice { bool line = false, open = false, extra = false; string made_from; };
+  // `choice->weighed`: what each came to, for DeletedBehind.
+  struct Choice { bool line = false, open = false, extra = false; string made_from; WeighedBefore weighed; };
   string ChooseWord(Menu* menu, bool pieces, Choice* choice) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
@@ -3006,6 +3071,7 @@ class CandidatePolicy : public Filter {
         : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
     vector<double> values, picks, typed;
+    CandidateList taken;  // the candidate of each, as it is in the menu or would be
     vector<char> lines;
     vector<char> made;     // of several words
     std::map<string, double> listed;  // what the dictionary gives those that are one word of it (unread_words.h)
@@ -3142,6 +3208,7 @@ class CandidatePolicy : public Filter {
         common = anywhere - (non_particle_pair ? 2.5 : 0.0);
       }
       words.push_back(p->text());
+      taken.push_back(p);
       if (one_word(p)) listed.emplace(p->text(), T9DictionaryWeight(sentence ? sentence->components().front() : p->entry()));
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
@@ -3201,7 +3268,7 @@ class CandidatePolicy : public Filter {
       const double by_place = values[i] + read(text, by_place_too) - read(words[i], by_place_too);
       const double by_word = alone[i] + read(text, false) - read(words[i], false);
       of.push_back(words[i]);
-      words.push_back(text); values.push_back(by_place); alone.push_back(by_word);
+      words.push_back(text); taken.push_back(nullptr); values.push_back(by_place); alone.push_back(by_word);
       picks.push_back(0.0); typed.push_back(0.0); lines.push_back(lines[i]); made.push_back(true); hand.push_back(hand[i]);
     }
     vector<double> scores, turns;
@@ -3223,7 +3290,7 @@ class CandidatePolicy : public Filter {
         for (size_t i = 0; i < kept.size(); ++i) (*list)[i] = (*list)[kept[i]];
         list->resize(kept.size());
       };
-      keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&hand); keep(&scores); keep(&turns);
+      keep(&taken); keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&hand); keep(&scores); keep(&turns);
       for (size_t i = 0; i < kept.size(); ++i) words[i] = words[kept[i]];
       words.resize(kept.size());
       of.swap(kept_of);
@@ -3258,13 +3325,14 @@ class CandidatePolicy : public Filter {
     if (std::isfinite(scores[0]) && !deleted(words[0]) && T9KnowsCharacters(word_model_, words[0]))
       for (size_t i = 1; i < words.size(); ++i)
         if (scores[i] > scores[0] && !(picks[i] > 0) && !hand[i] && !T9KnowsCharacters(word_model_, words[i])) scores[i] = scores[0];
+    const auto everyday = [&](const string& word) {
+      return cyime::EverydayInSentence(word, {word}, [&](const char* text, size_t bytes) { return model.Gain(model.Id(text, bytes)); });
+    };
     const double model_weight = after_mark ? kAfterMarkWeight : word_weight_;
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       // 餐馆 just deleted here is not what is wanted, however often people say it (everyday_words.h).
-      if (deleted(words[i])) scores[i] -= cyime::EverydayInSentence(words[i], {words[i]}, [&](const char* text, size_t bytes) {
-        return model.Gain(model.Id(text, bytes));
-      });
+      if (deleted(words[i])) scores[i] -= everyday(words[i]);
       values[i] += model_weight * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);
@@ -3329,6 +3397,10 @@ class CandidatePolicy : public Filter {
       winner = std::max_element(values.begin(), values.end()) - values.begin();
     }
     const vector<double> unlearned = values;
+    choice->weighed.input = context->input().substr(start);
+    choice->weighed.before = cyime::TextRead(context);
+    for (size_t i = 0; i < words.size(); ++i)
+      choice->weighed.items.push_back({words[i], values[i], model_weight * (T9RemovedCost() + everyday(words[i])), taken[i]});
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
     // (learned_context.h), counted as everywhere. The two models read the same text, so together they are surer than
     // they should be: at full strength a word put right once led the next time at 53 of 80 places (nine keys), at half
@@ -3434,7 +3506,40 @@ class CandidatePolicy : public Filter {
     seen_ = Seen{input, TextAround(context), first};
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
-  void DropSeen() { seen_ = Seen(); }
+  void DropSeen() { seen_ = Seen(); weighed_before_.clear(); }
+  // The last few pauses, the newest first. What was deleted there lost `less` already.
+  void NoteWeighed(WeighedBefore note) {
+    if (note.items.size() < 2) return;
+    const string removed = T9TextRemovedAt(TextBefore(engine_->context()));
+    for (auto& item : note.items)
+      if (T9BeginsWith(item.text, removed)) item.worth += item.less;
+    // What went in and was deleted was learned on the way: what it was weighed at before that stays.
+    if (!removed.empty() && FindWeighed(note.input, note.before)) return;
+    weighed_before_.remove_if([&](const auto& old) { return old->input == note.input && old->before == note.before; });
+    weighed_before_.push_front(std::make_shared<const WeighedBefore>(std::move(note)));
+    if (weighed_before_.size() > 6) weighed_before_.pop_back();
+  }
+  void NoteWeighedWords(WeighedBefore note) {
+    words_weighed_ = note.items.size() > 1;
+    NoteWeighed(std::move(note));
+  }
+  // The sentences of the pause just made, when they are of these keys here and no words were weighed: those decided then.
+  void NoteWeighedSentences() {
+    const auto* context = engine_->context();
+    const size_t rest = RestStart(context->composition());
+    const auto weighed = words_weighed_ ? nullptr : T9WeighedSentences();
+    if (!weighed || rest == kNoRest || rest >= context->input().size() || weighed->input != context->input().substr(rest) ||
+        weighed->before != cyime::TextRead(context)) return;
+    WeighedBefore note{weighed->input, weighed->before, {}};
+    for (const auto& [sentence, worth] : weighed->sentences)
+      note.items.push_back({sentence->text(), worth, weighed->weight * T9RemovedCost(), sentence});
+    NoteWeighed(std::move(note));
+  }
+  std::shared_ptr<const WeighedBefore> FindWeighed(const string& input, const string& before) const {
+    for (const auto& note : weighed_before_)
+      if (note->input == input && note->before == before) return note;
+    return nullptr;
+  }
   // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h), which costs what a
   // key does: where the first candidate is a piece of two or three characters right after a Chinese character, or of three
   // where a sentence begins.
@@ -3489,6 +3594,8 @@ class CandidatePolicy : public Filter {
   Chosen chosen_;
   struct Seen { string input, left; an<Candidate> first; };
   Seen seen_;
+  std::list<std::shared_ptr<const WeighedBefore>> weighed_before_;
+  bool words_weighed_ = false;  // by the last RefineWordChoice
   string word_model_;
   double word_weight_ = 0, word_margin_ = 1.5, code_prior_ = 0, line_weight_ = 2.05;
   Translator* Omission() {
@@ -3876,7 +3983,7 @@ bool RefinePronoun(rime::Context* context) {
   const auto first = WholeWithPronoun(context, shown);
   if (!first) return false;
   const string text = registered->second->PronounToFollow(first, TextBefore(context), true);
-  if (text.empty()) return false;
+  if (text.empty() || T9BeginsWith(text, T9TextRemovedAt(TextBefore(context)))) return false;  // nor the one just deleted here
   const string pronoun = PronounIn(text, true);
   an<Candidate> made = WithPronoun(first, pronoun);
   if (!made) return false;
@@ -4025,10 +4132,12 @@ bool RefineWordChoice(rime::Context* context) {
   CandidatePolicy::Choice choice;
   string word = registered->second->ChooseWord(original.menu.get(), pieces && registered->second->ChoosesPieces(original.menu.get()),
                                                &choice);
+  registered->second->NoteWeighedWords(std::move(choice.weighed));
   if (word.empty() && choice.open) {
     const auto first = WholeWithPronoun(context, original.menu->GetCandidateAt(0));
     // Whole sentences: RefinePronoun, when they are weighed.
     if (first) word = registered->second->PronounToFollow(first, TextBefore(context), false);
+    if (T9BeginsWith(word, T9TextRemovedAt(TextBefore(context)))) word.clear();
   }
   if (word.empty()) {
     if (pieces && !context->composition().empty()) {
@@ -4052,6 +4161,11 @@ bool RefineWordChoice(rime::Context* context) {
   registered->second->SetChosen({});
   put_back();
   return false;
+}
+
+void NoteWeighedSentences(rime::Context* context) {
+  const auto registered = spelling_policies.find(context);
+  if (registered != spelling_policies.end()) registered->second->NoteWeighedSentences();
 }
 
 void DropWeighedSentences() { T9ForgetWeighed(); }

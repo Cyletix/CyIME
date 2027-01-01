@@ -26,6 +26,9 @@ void DropWordChoice(rime::Context* context);
 // After a commit: the sentences the last pause weighed go. Typed again, the same keys were given the order of a misread word
 // against the one read right from before the user picked it (nine keys weigh a sentence learned whole no more; 2026-12-28).
 void DropWeighedSentences();
+// The sentences the pause has just weighed are kept with the keys and the text before them, in case what goes in is deleted and typed
+// again (PolicyTranslation::DeletedBehind).
+void NoteWeighedSentences(rime::Context* context);
 // Called under the engine lock, before any schema/session is created.
 // user_dir: what the user hid or pinned. shared_dir: the deployed set in use (RimePaths.active).
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir);
