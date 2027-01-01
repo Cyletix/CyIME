@@ -38,8 +38,8 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
     /** 直接问网页：[TrackedInputConnection] 记着的是刚才读到的，等网页处理时看不出变没变。 */
     private fun InputConnection.shown(limit: Int): Shown? {
         val page = (this as? TrackedInputConnection)?.base ?: this
-        return Shown(page.getTextBeforeCursor(limit, 0)?.toString() ?: return null, page.getSelectedText(0)?.toString().orEmpty(),
-            page.getTextAfterCursor(limit, 0)?.toString() ?: return null)
+        return Shown(page.getTextBeforeCursor(limit, 0)?.plainSpaces() ?: return null, page.getSelectedText(0)?.plainSpaces().orEmpty(),
+            page.getTextAfterCursor(limit, 0)?.plainSpaces() ?: return null)
     }
 
     /**
@@ -49,7 +49,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
     suspend fun clear(ic: InputConnection, document: ClearedDocument, limit: Int, beforeOnly: Boolean,
         stillCurrent: () -> Boolean = { true }): ClearedDocument? {
         if ((if (beforeOnly) document.beforeCursorOnly() else document).text.isEmpty()) return null
-        val original = Shown(document.before, document.selected, document.after)
+        val original = Shown(document.before.plainSpaces(), document.selected.plainSpaces(), document.after.plainSpaces())
         // 一次按键选、一次退格删，同一条路过去，网页按先后处理；用菜单的全选再发退格，两边各走各的，先后说不准。
         // 先删光标前、再删光标后，不用 Ctrl+A：撤销会把删的时候选着的一起选回来，全选着时再打一个字整篇就没了。
         var now: Shown = original

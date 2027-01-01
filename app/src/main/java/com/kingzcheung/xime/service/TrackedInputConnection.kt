@@ -46,7 +46,7 @@ internal class TrackedInputConnection(
         // 多要一点，后面要得更长（联想 25 字、九键 16 字）时也能直接回答；给调用方的仍是它要的长度。
         val requested = maxOf(n, EditorTextMemory.CAPACITY)
         val began = System.nanoTime()
-        val read = super.getTextBeforeCursor(requested, flags)
+        val read = plain(super.getTextBeforeCursor(requested, flags))
         noteSlow(began)
         memory.learn(read, requested)
         keepsNoText.read(read)
@@ -75,7 +75,7 @@ internal class TrackedInputConnection(
     internal fun textBeforeToReplace(n: Int): CharSequence? {
         if (!memory.awaitsHost) return getTextBeforeCursor(n, 0)
         val remembered = memory.textBefore(n)
-        val read = super.getTextBeforeCursor(n, 0)
+        val read = plain(super.getTextBeforeCursor(n, 0))
         if (remembered == null || remembered == read?.toString()) return read
         // 有的宿主（抖音直播间评论框）上屏后马上问，回的是空串或上屏前的旧文字：光标已经走到位的信记着的。
         val expected = memory.expectedCaret
@@ -83,6 +83,9 @@ internal class TrackedInputConnection(
         memory.edited()
         return read
     }
+
+    /** 网页里存成不换行空格的，当空格给调用方，见 [plainSpaces]。 */
+    private fun plain(read: CharSequence?): CharSequence? = if (read != null && read.indexOf(NO_BREAK_SPACE) >= 0 && webText()) read.plainSpaces() else read
 
     /** 键盘改过几次框里的字（上屏、组字、删除、按键、粘贴）。上滑清空记下它，之后变了就不再让网页自己撤销，见 [WebDocumentClear]。 */
     internal var textEdits = 0
@@ -257,6 +260,14 @@ internal class TrackedInputConnection(
         }
     }
 }
+
+internal const val NO_BREAK_SPACE = '\u00a0'
+
+/**
+ * 网页里直接能写字的一段（contenteditable：邮件正文、公众号、不少笔记和聊天页）把末尾的、连着的空格存成不换行空格，
+ * 后面接上字又换回普通空格。读回来的和打进去的不是同一个字，照着比就认不出「刚打的词 + 空格」。一个换一个，长度不变。
+ */
+internal fun CharSequence.plainSpaces(): String = toString().replace(NO_BREAK_SPACE, ' ')
 
 /** 见 [TrackedInputConnection.textBeforeToReplace]；没包过的连接照常问。 */
 internal fun InputConnection.textBeforeToReplace(n: Int): String? = runCatching {

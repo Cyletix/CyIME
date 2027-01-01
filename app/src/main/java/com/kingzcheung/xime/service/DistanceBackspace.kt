@@ -62,12 +62,15 @@ internal class DistanceBackspace private constructor(
         if (forward) return false
         val now = read(ic, false) ?: return false
         val removed = original.caret - now.caret
-        if (removed <= 0 || removed > original.before.length || now.after != original.after) return false
-        val kept = original.before.subSequence(0, original.before.length - removed).toString()
-        if (!now.before.toString().endsWith(kept)) return false
+        if (removed <= 0 || removed > original.before.length || !same(now.after, original.after)) return false
+        val kept = original.before.subSequence(0, original.before.length - removed)
+        if (!now.before.plainSpaces().endsWith(kept.plainSpaces())) return false
         cut = original.before.length - removed
         return true
     }
+
+    /** 删到空格旁边时，网页会把它换成不换行空格（[plainSpaces]），不算别人改过。 */
+    private fun same(a: CharSequence, b: CharSequence) = a.plainSpaces() == b.plainSpaces()
 
     /** False permanently retires this gesture if the editor moved, changed or refused an edit. */
     fun move(count: Int): Boolean {
@@ -75,17 +78,18 @@ internal class DistanceBackspace private constructor(
         if (next == cut) return true
         val now = read(ic, forward) ?: return false
         if (forward) {
-            val remaining = original.after.substring(cut)
-            if (now.caret != original.caret || now.before.toString() != original.before.toString() ||
-                !(if (original.afterTruncated) now.after.startsWith(remaining) else now.after == remaining)) return false
+            val remaining = original.after.substring(cut).plainSpaces()
+            val after = now.after.plainSpaces()
+            if (now.caret != original.caret || !same(now.before, original.before) ||
+                !(if (original.afterTruncated) after.startsWith(remaining) else after == remaining)) return false
             // newCursorPosition 0 = caret before the restored text, so it never moves.
             val ok = if (next > cut) ic.deleteSurroundingText(0, next - cut)
                 else ic.commitText(original.styledAfter.subSequence(next, cut), 0)
             if (ok) cut = next
             return ok
         }
-        if (now.caret != original.caret - removedUnits || now.after != original.after ||
-            !now.before.toString().endsWith(remainingContext)) return false
+        if (now.caret != original.caret - removedUnits || !same(now.after, original.after) ||
+            !now.before.plainSpaces().endsWith(remainingContext.plainSpaces())) return false
         val ok = if (next < cut) ic.deleteSurroundingText(cut - next, 0)
             else ic.commitText(original.before.subSequence(cut, next), 1)
         if (ok) cut = next
