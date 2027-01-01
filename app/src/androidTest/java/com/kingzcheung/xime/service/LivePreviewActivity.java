@@ -21,7 +21,8 @@ public final class LivePreviewActivity extends Activity {
     private Messenger to;
     private final Messenger commands = new Messenger(new Handler(Looper.getMainLooper()) {
         @Override public void handleMessage(Message message) {
-            page.evaluateJavascript("place(" + message.arg1 + ")", null);
+            String text = message.getData().getString("doc");
+            page.evaluateJavascript((text == null ? "" : "load(" + JSONObject.quote(text) + ");") + "place(" + message.arg1 + ")", null);
         }
     });
 
@@ -38,13 +39,31 @@ public final class LivePreviewActivity extends Activity {
         setContentView(frame);
         page.loadDataWithBaseURL("https://example.invalid/",
             "<!doctype html><meta name=viewport content='width=device-width'><style>.b{font-weight:bold}</style><body style='margin:0;font-size:18px'>"
-            + "<script>" + script() + "</script><script>start(" + JSONObject.quote(getIntent().getStringExtra("doc")) + ","
-            + getIntent().getBooleanExtra("preview", true) + ")</script>", "text/html", "utf-8", null);
+            + (getIntent().hasExtra("plain") ? plain(getIntent().getStringExtra("plain"))
+            : "<script>" + script() + "</script><script>start(" + JSONObject.quote(getIntent().getStringExtra("doc")) + ","
+            + getIntent().getBooleanExtra("preview", true) + ");window.load=function(d){view.dispatch({changes:{from:0,to:view.state.doc.length,insert:d}})}</script>"), "text/html", "utf-8", null);
     }
 
     @Override protected void onDestroy() {
         page.destroy();
         super.onDestroy();
+    }
+
+    /** 不带编辑器的网页：textarea，或直接能写字的一段（contenteditable，邮箱、公众号、笔记应用里常见）。 */
+    private String plain(String kind) {
+        boolean area = kind.equals("textarea");
+        return (area ? "<textarea id=e style='width:96%;height:200px;font-size:18px'></textarea>"
+            : "<div id=e contenteditable style='min-height:200px;outline:none'></div>")
+            + "<script>var e=document.getElementById('e'),area=" + area + ";"
+            + "function count(n,o){var r=document.createRange();r.setStart(e,0);r.setEnd(n,o);return r.toString().length}"
+            + "function load(d){if(area)e.value=d;else e.textContent=d}"
+            + "function place(at){e.focus();if(area){e.setSelectionRange(at,at);return}"
+            + "var w=document.createTreeWalker(e,4),n,left=at;while(n=w.nextNode()){if(left<=n.length){getSelection().collapse(n,left);return}left-=n.length}"
+            + "getSelection().collapse(e,0)}"
+            + "load(" + JSONObject.quote(getIntent().getStringExtra("doc")) + ");"
+            + "setInterval(function(){var s=getSelection(),text=area?e.value:e.innerText,a=area?e.selectionStart:0,h=area?e.selectionEnd:0;"
+            + "if(!area&&s.anchorNode&&e.contains(s.anchorNode)){a=count(s.anchorNode,s.anchorOffset);h=count(s.focusNode,s.focusOffset)}"
+            + "host.state(text,a,h,text)},60)</script>";
     }
 
     private String script() {
