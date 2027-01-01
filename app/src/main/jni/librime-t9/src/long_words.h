@@ -31,9 +31,10 @@ constexpr double kTermToWords = -5, kShortTermToWords = -7;
 // And to the sentence model's, which knows even less of them.
 constexpr double kTermToReader = -1.65;
 
-// Characters of a word that may be a term, 0 for anything else. `weight`: the dictionary's, ln(count / 1e8).
+// Characters of a word that may be a term, 0 for anything else: three to eight, neither model is asked about longer ones. `weight`:
+// the dictionary's, ln(count / 1e8), and the spelling's credibility.
 inline size_t TermCharacters(std::string_view text, double weight) {
-  if (!(weight >= kTermLeast) || text.size() < 9) return 0;
+  if (!(weight >= kTermLeast) || text.size() < 9 || text.size() > 24) return 0;
   size_t characters = 0;
   for (const unsigned char c : text) {
     if ((c & 0xC0) == 0x80) continue;

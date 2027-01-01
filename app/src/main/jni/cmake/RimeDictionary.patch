@@ -6112,8 +6112,8 @@ index c7753d9..c4426dc 100644
 +  double sentence_weight = 0.0;
 +  // What the dictionary alone says of it, the spelling's credibility included; -inf where the dictionary has no such word.
 +  // (sentence_weight - evidence_bonus does not tell a count of ten from none: learned_evidence.h, kUnknownWordWeight.)
-+  // Set only where `evidence` is (CyIME, 2027-01-02: cyime_rime/unread_words.h, T9TermWeight).
-+  double dictionary_weight = -std::numeric_limits<double>::infinity();
++  // +inf: not asked, `weight` is the dictionary's (CyIME, 2027-01-02: cyime_rime/unread_words.h, T9TermWeight).
++  double dictionary_weight = std::numeric_limits<double>::infinity();
 +  // The user dictionary's own weight of the word (librime's formula: commit share plus a recency term), kept for the
 +  // nine-key order of whole-input words, which reads the recent picks from it (t9/ngram_user_input_weight; nine keys
 +  // do not set t9/learned_evidence_prior yet, see learned_evidence.h).

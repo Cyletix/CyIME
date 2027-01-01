@@ -36,10 +36,12 @@ inline double T9DictionaryWeight(const DictEntry& word) {
 }
 
 // The weight by which a dictionary word counts as a term (long_words.h): a term typed once is none the less a term, and a phrase only
-// the user has (能帮我找一家) is none. -inf where there is no telling.
+// the user has (能帮我找一家) is none, nor one written over from such (能帮她找一家). -inf where there is no telling. The spelling's credibility is in
+// it: typed by initials or read through a fuzzy sound, a word has to be commoner to count.
 inline double T9TermWeight(const DictEntry& word) {
-  if (word.evidence > 0) return word.dictionary_weight;
-  return word.commit_count > 0 ? -std::numeric_limits<double>::infinity() : word.weight;
+  constexpr double kNone = -std::numeric_limits<double>::infinity();
+  if (word.evidence > 0) return std::isinf(word.dictionary_weight) ? kNone : word.dictionary_weight;
+  return word.commit_count > 0 ? kNone : std::min(word.weight, word.dictionary_weight);
 }
 
 // Whether `ngram`'s own words spell `text` about as often as the dictionary says it is written (`weight`): what people say (讨厌英语, 不能穿,

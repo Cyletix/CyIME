@@ -266,6 +266,7 @@ an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun)
     word->commit_count = 0;
     word->learned = word->choices = word->choice_worth = word->evidence = word->evidence_bonus = 0.0;
     word->sentence_weight = word->user_weight = 0.0;
+    word->dictionary_weight = -HUGE_VAL;  // no word of the dictionary
   };
   struct Line : Sentence {
     Line(const Sentence& other, size_t at, const string& pronoun, const std::function<void(DictEntry*, size_t)>& write)
@@ -315,6 +316,7 @@ an<Sentence> RewrittenAcross(const an<Sentence>& sentence, const vector<string>&
         word.near_homophone = false;
         word.learned = word.choices = word.choice_worth = word.evidence = word.evidence_bonus = 0.0;
         word.sentence_weight = word.user_weight = 0.0;
+        word.dictionary_weight = -HUGE_VAL;
         words.push_back(std::move(word));
         lengths.push_back(keys);
       };
