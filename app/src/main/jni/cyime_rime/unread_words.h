@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <string>
 #include <unordered_set>
@@ -18,6 +19,7 @@
 
 #include <asks_with_ma.h>
 #include <everyday_words.h>
+#include <long_words.h>
 #include <modern_words.h>
 #include <rime/dict/vocabulary.h>
 #include <person_names.h>
@@ -31,6 +33,22 @@ namespace rime {
 // What the dictionary alone gives a word, ln P without what the user's picks added. A word only the user has comes out as an unknown one.
 inline double T9DictionaryWeight(const DictEntry& word) {
   return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
+}
+
+// The weight by which a dictionary word counts as a term (long_words.h): a term typed once is none the less a term, and a phrase only
+// the user has (能帮我找一家) is none. -inf where there is no telling.
+inline double T9TermWeight(const DictEntry& word) {
+  if (word.evidence > 0) return word.dictionary_weight;
+  return word.commit_count > 0 ? -std::numeric_limits<double>::infinity() : word.weight;
+}
+
+// Whether `ngram`'s own words spell `text` about as often as the dictionary says it is written (`weight`): what people say (讨厌英语, 不能穿,
+// 今天就), which the models can read, and not a term (硝苯地平).
+inline bool T9SpeltByKnownWords(const T9NgramModel& ngram, const std::string& text, double weight) {
+  static const double gap = cyime::TermSetting("CYIME_TERM_GAP", 11);
+  std::vector<int32_t> parts;
+  ngram.Decompose(text, &parts);
+  return !(ngram.Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr) < weight - gap);
 }
 
 // Whether the sentence model knows every Han character of `word`. One it does not is <unk> to it, and it reads several <unk> on end as
@@ -62,7 +80,7 @@ void T9TakeUnknownCharacters(const std::string& model, const std::vector<std::st
   for (size_t j = 0; j < texts.size(); ++j) {
     if (!std::isfinite((*scores)[j]) ||
         std::any_of(texts[j].begin(), texts[j].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
-    each_word(j, [&](const std::string& word, double, bool learned = false) {
+    each_word(j, [&](const std::string& word, double, bool learned = false, double = 0) {
       if (learned) return;  // 婳婳, a name the user has picked: as likely as his picks make it
       for (size_t at = 0; at < word.size();) {
         const auto lead = static_cast<unsigned char>(word[at]);
@@ -97,7 +115,7 @@ void T9HelpEverydayWords(const T9NgramModel& ngram, const std::vector<std::strin
 }
 
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
-// use(word, its T9DictionaryWeight, whether the user has picked it) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
+// use(word, its T9DictionaryWeight, whether the user has picked it, its T9TermWeight) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
@@ -116,7 +134,7 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   if (!ngram) return;
   T9HelpEverydayWords(*ngram, texts, each_word, scores);
   std::map<std::string, double> counted;
-  const auto note = [&](const std::string& word, double weight, bool = false) {
+  const auto note = [&](const std::string& word, double weight, bool = false, double term = -std::numeric_limits<double>::infinity()) {
     // Two to eight Han characters.
     if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
     // 二〇二三年 (2026-12-29): no word new to it but another way to write 二零二三年, which is how people write it.
@@ -126,6 +144,11 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
     double counts = std::isfinite(modern) ? modern + T9ModernToModel() : modern;
     if (id != T9NgramModel::kUnseen) counts = std::max(counts, ngram->LogProb(T9NgramModel::kUnseen, id) - ngram->Gain(id));
     else if (weight >= T9UncountedWeight()) counts = std::max(counts, weight + T9UncountedToModel());  // (not for NaN)
+    static const bool all = cyime::TermSetting("CYIME_TERM_ALL", 0) > 0;
+    if (id == T9NgramModel::kUnseen && (all || !(weight >= T9UncountedWeight()))) {
+      const double reader = cyime::TermToReader(word, term);
+      if (std::isfinite(reader) && !T9SpeltByKnownWords(*ngram, word, term)) counts = std::max(counts, reader);
+    }
     if (std::isfinite(counts) && (id == T9NgramModel::kUnseen || counts < T9UnreadCount() || std::isfinite(modern))) counted.emplace(word, counts);
   };
   // 张欣怡 typed by itself: more people are called so than write of 张歆艺 alone, whom the word model counts and the sentence
@@ -180,7 +203,7 @@ template <class SentenceOf>
 void T9HelpUnreadSentences(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                            const std::vector<std::string>& texts, SentenceOf sentence, std::vector<double>* scores) {
   T9HelpUnreadWords(model, left_context, ngram, texts, [&](size_t j, const auto& use) {
-    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word), word.evidence > 0);
+    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word), word.evidence > 0, T9TermWeight(word));
   }, scores);
 }
 

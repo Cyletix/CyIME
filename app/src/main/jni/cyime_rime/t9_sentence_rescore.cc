@@ -920,12 +920,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           if (first == at.end() || last == at.end() || *first != from || *last != byte) continue;
           const size_t char_start = static_cast<size_t>(first - at.begin());
           const size_t char_end = static_cast<size_t>(last - at.begin());
+          bool by_weight = true;
+          double term = -HUGE_VAL;
           if (!has_latin) {
             if (char_end - char_start < 2 || word_id(word.text) != ::T9NgramModel::kUnseen) continue;
             // A rare one only when it is an address: its parts are a guess (九江市濂溪区, -35 where the entry says -18).
-            if (word.commit_count <= 0 && word.weight < -13.5 && !ListedName(sentence, index)) continue;
+            by_weight = word.commit_count > 0 || !(word.weight < -13.5) || ListedName(sentence, index);
+            // Or a term of three characters and more (long_words.h), however often it was picked.
+            term = cyime::TermToWords(word.text, T9TermWeight(word));
+            if (std::isfinite(term) && T9SpeltByKnownWords(*ngram, word.text, T9TermWeight(word))) term = -HUGE_VAL;
+            if (!by_weight && !std::isfinite(term)) continue;
           }
-          wholes.push_back({char_start, char_end, word.weight + kDictionaryToModel, ::T9NgramModel::kUnseen,
+          wholes.push_back({char_start, char_end, std::max(by_weight ? word.weight + kDictionaryToModel : -HUGE_VAL, term), ::T9NgramModel::kUnseen,
                             !has_latin && ListedName(sentence, index)});
         }
       }

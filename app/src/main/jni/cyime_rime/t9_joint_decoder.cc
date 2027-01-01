@@ -2245,7 +2245,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (const T9Line* line = lines[j].get(); line; line = line->previous.get())
         if (line->entry) from_left.push_back(line->entry.get());
       for (auto word = from_left.rbegin(); word != from_left.rend(); ++word)
-        use((*word)->text, T9DictionaryWeight(**word), (*word)->evidence > 0);
+        use((*word)->text, T9DictionaryWeight(**word), (*word)->evidence > 0, T9TermWeight(**word));
     }, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
