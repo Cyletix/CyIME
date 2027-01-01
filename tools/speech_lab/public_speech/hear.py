@@ -25,6 +25,12 @@ def archive(name):
     return name + "/"
 
 
+def pick(folder, part=0, parts=1):
+    """这台机器听的那一份；ONLY=组名开头，只听那几组（录音备好了只想补听一部分时）。"""
+    rows = csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE)
+    return [r for r in rows if r[0].startswith(os.environ.get("ONLY", ""))][int(part)::int(parts)]
+
+
 def load(model):
     if model == "xasr":  # 说完一整句再听
         d = archive("sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03")
@@ -78,7 +84,7 @@ def listen(model, folder, rows):
 
 
 def main(model, folder, out, part=0, parts=1):
-    rows = list(csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]
+    rows = pick(folder, part, parts)
     load(model)  # 先下好模型，四个进程再各开一份
     began = time.time()
     n = int(os.environ.get("HEAR_PROCESSES", 2 if model == "qwen3" else 4))  # 千问一份一个多 GB

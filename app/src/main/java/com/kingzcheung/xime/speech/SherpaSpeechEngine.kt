@@ -195,7 +195,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     }
     override fun refinePunctuated(samples: FloatArray): String {
         if (japanese) return refine(samples)
-        selection.finalizerDir?.let { return cleanSenseVoiceText(xasrText(it, samples), keepMarks = true) }
+        selection.finalizerDir?.let { return (if (cantonese.speaking && ctcSenseVoice && online != null) senseText(samples) else null)
+            ?: cleanSenseVoiceText(xasrText(it, samples), keepMarks = true) }
         if (ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
         val recognizer = refiner()
         val s = recognizer.createStream()
@@ -270,11 +271,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         createSenseVoice(checkNotNull(selection.secondDir)).also { offline = it }
     }
     override val refinementLoaded: Boolean get() = japanese || online == null ||
-        (if (selection.finalizerDir != null) finalizer != null else selection.secondDir == null || offline != null || senseVoiceCtc != null)
+        (if (selection.finalizerDir != null) finalizer != null || cantonese.speaking && senseVoiceCtc != null else selection.secondDir == null || offline != null || senseVoiceCtc != null)
     override fun prepareRefinement() {
         if (refinementLoaded) return
         val loadingAt = System.nanoTime()
         val xasr = selection.finalizerDir
+        if (xasr != null && cantonese.speaking && ctcSenseVoice && runCatching { senseAlone() }.isSuccess) return
         if (xasr != null) finalizer = createXasr(xasr) else if (ctcSenseVoice) ctc() else refiner()
         android.util.Log.i("CyIME-AsrTiming", "second pass ${if (xasr != null) "X-ASR" else "SenseVoice"} loaded in background in " +
             "${(System.nanoTime() - loadingAt) / 1_000_000} ms")
@@ -341,13 +343,17 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
      */
     override fun refineAgainst(samples: FloatArray, first: String, punctuated: Boolean): String? {
         if (japanese || !ctcSenseVoice || online == null) return null
-        if (punctuated) selection.finalizerDir?.let { return fuseFinalizer(it, samples) }
+        if (punctuated) selection.finalizerDir?.let { dir ->
+            return (if (cantonese.speaking) senseText(samples) else null) ?: fuseFinalizer(dir, samples) ?: xasrAlone(dir, first, samples)
+        }
         val sv = ctc()
         val r = sv.run(samples)
         val words = VoiceWords.forFiles(filesDir)
         val ids = if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)
         val second = sv.text(ids)
-        return cleanSenseVoiceText(fuseWith(first, second, r.frames, sv, samples.size), r.lang, keepMarks = punctuated)
+        // 说的是粤语：流式首遍只会普通话，写的是照音凑的字，一处也不留（#1413）。
+        val text = if (r.cantonese) second else fuseWith(first, second, r.frames, sv, samples.size)
+        return cleanSenseVoiceText(text, r.lang, keepMarks = punctuated)
     }
 
     /**
@@ -371,11 +377,76 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val first = sv.text(if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames))
         // SenseVoice 觉得没人说话、或者把中文听成了日文韩文时不拿它的字，X-ASR 的照旧（混进一个假名，整段定稿都会作废）。
         if (cleanSenseVoiceText(first, r.lang).isEmpty() || hasForeignScript(first)) return cleanSenseVoiceText(second, keepMarks = true)
+        // 说的是粤语：X-ASR 只会普通话，写的是照音凑的字，只用 SenseVoice 的（#1413）。
+        if (r.cantonese) { cantonese.heard(true); return cleanSenseVoiceText(first, r.lang, keepMarks = true) }
         val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds) { text ->
             sv.encodeText(text)?.let(scorer::logLikelihood) }
         android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} frames=${r.frames.size}")
         return cleanSenseVoiceText(decision.text, keepMarks = true)
+    }
+
+    /**
+     * 整句定稿只有 X-ASR 在听（装不下或听不过来两个）。它和流式首遍写的差一半以上时多半是粤语：请 SenseVoice 听一遍，
+     * 真是粤语就用它的，这阵子也都交给它。粤语录音上 X-ASR 单独的字错率是 78～101%，SenseVoice 7～9%。
+     */
+    private fun xasrAlone(dir: File, first: String, samples: FloatArray): String {
+        val text = xasrText(dir, samples)
+        // 太长的不拿来试：这一段还等着按时交稿，装模型加再听一遍会超时。停顿切出来的多半是短句，认出一次以后就记得了。
+        if (samples.size <= PROBE_SAMPLES && cantonese.suspects(first, text)) {
+            val r = try { senseAlone().run(samples) } catch (error: Exception) {
+                android.util.Log.w("CyIME-AsrFusion", "SenseVoice not available for Cantonese: ${error.message}"); null
+            }
+            if (r?.cantonese == true) {
+                cantonese.heard(true)
+                senseWords(r).takeIf { it.isNotEmpty() && !hasForeignScript(it) }?.let { return it }
+            } else { cantonese.mistaken(); makeRoom() }
+        }
+        return cleanSenseVoiceText(text, keepMarks = true)
+    }
+
+    /**
+     * 说着粤语时的整句定稿：只用 SenseVoice。没听到字（咳嗽、静音）返回空串，不算说回普通话，也不叫 X-ASR 来听；
+     * 装不上、写成外文时返回 null，照旧走 X-ASR。
+     */
+    private fun senseText(samples: FloatArray): String? {
+        val text = try {
+            val r = senseAlone().run(samples)
+            senseWords(r).also { if (it.isNotEmpty()) cantonese.heard(r.cantonese) }
+        } catch (error: Exception) {
+            android.util.Log.w("CyIME-AsrFusion", "SenseVoice not available for Cantonese: ${error.message}"); null
+        }
+        val usable = text != null && !hasForeignScript(text)
+        if (!usable || !cantonese.speaking) makeRoom()
+        return text.takeIf { usable }
+    }
+
+    private fun senseWords(r: SenseVoiceCtc.Result): String {
+        val sv = checkNotNull(senseVoiceCtc)
+        val words = VoiceWords.forFiles(filesDir)
+        return cleanSenseVoiceText(sv.text(if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)), r.lang, keepMarks = true)
+    }
+
+    /** 定稿线程上拿 SenseVoice；两个装不下时先放掉 X-ASR，要用时它会自己再装。 */
+    private fun senseAlone(): SenseVoiceCtc {
+        // 后台正好在装同一份时等它，不再装第二份。
+        var waited = 0
+        while (senseVoiceCtc == null && waited < 4000 && synchronized(besideLock) { besideLoading == besideRound }) { Thread.sleep(50); waited += 50 }
+        senseVoiceCtc?.let { return it }
+        if (!roomForBeside()) { finalizer?.release(); finalizer = null }
+        // 和 [loadBeside] 一样不走 NPU：那份只给得出最像的语种，粤语多半认不出来。
+        val made = SenseVoiceCtc(checkNotNull(selection.secondDir))
+        return synchronized(besideLock) {
+            // 后台那份（[loadBeside]）抢先装好了就用它的。
+            senseVoiceCtc?.also { made.close() } ?: made.also { senseVoiceCtc = it }
+        }
+    }
+
+    /** 不说粤语了：装不下两个的手机（或者这会儿内存紧、X-ASR 已经让位的）放掉 SenseVoice，让 X-ASR 回来。 */
+    private fun makeRoom() {
+        val total = appContext.getSystemService(android.app.ActivityManager::class.java)
+            ?.let { manager -> android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem } ?: 0L
+        if (!AsrMemoryPressure.sizedForBeside(total) || finalizer == null && !roomForBeside()) dropBeside()
     }
 
     /** 调度表里中文 SenseVoice > X-ASR 逐处融合实测更好。 */
@@ -455,7 +526,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             prev = id
         }
         val second = sv.text(ids.toIntArray())
-        val fused = fuseWith(preview, second, r.frames, sv, samples.size)
+        val fused = if (r.cantonese) second else fuseWith(preview, second, r.frames, sv, samples.size)
         // 逐字时间只描述 SenseVoice 自己的文字；融合换回了首遍的字时不带时间。
         return if (fused == second) RichTranscript(second, r.lang, r.event, Array(ids.size) { sv.tokens[ids[it]] }, times.toFloatArray())
             else RichTranscript(fused, r.lang, r.event)
@@ -503,6 +574,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private fun japaneseVadConfig() = VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(
         model = "speech/silero_vad.onnx", threshold = .5f, minSilenceDuration = .2f,
         minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f), provider = noSpinProvider)
+    companion object {
+        /** 说粤语的习惯跟人走，不跟引擎走：模型空闲放掉、重新装上以后还记得。只在内存里，不存盘。 */
+        private val cantonese = CantoneseHabit()
+        /** 猜是粤语时，最长拿 10 秒的录音去试。 */
+        private const val PROBE_SAMPLES = 160_000
+    }
     private fun requireFile(dir: File, name: String): String = File(dir, name).also {
         require(it.isFile && it.length() > 0) { "语音模型文件缺失：$name" }
     }.absolutePath

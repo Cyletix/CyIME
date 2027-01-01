@@ -5,8 +5,10 @@ aishell AISHELL-1 test，朗读短句（财经、家居、体育），Apache-2.0
 cv      Common Voice 19 zh-CN test，网友各自用手机、电脑录的朗读，CC0-1.0
 wild    SpeechIO 中文榜（TaurenMountain/Speechio-Formal，照原话写的那份文字）：27 类真实录音，直播、访谈、讲课、游戏解说、闲聊，CC-BY-4.0
 ascend  ASCEND test，两个人随口聊天，只留全中文的句子，CC-BY-SA-4.0
+yuefleurs Google FLEURS yue_hant_hk test，粤语朗读新闻、百科，CC-BY-4.0
+yuecv   Common Voice 19 yue、zh-HK test，网友各自录的粤语，口语句子多，CC0-1.0
 """
-import csv, hashlib, io, sys, tarfile, urllib.request
+import csv, hashlib, io, json, sys, tarfile, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -77,6 +79,22 @@ def main(out, groups, more):
                 name = m.name.split("/")[-1]
                 if m.isfile() and name in texts and pick(name, 200):
                     keep("cv", name, texts[name], g.extractfile(m).read())
+    if "yuefleurs" in groups:
+        shards = json.load(urllib.request.urlopen("https://huggingface.co/api/datasets/google/fleurs/tree/main/parquet-data/yue_hant_hk"))
+        for path in sorted(x["path"] for x in shards if "/test-" in x["path"]):
+            for i, r in enumerate(pq.read_table(fetch(f"google/fleurs/resolve/main/{path}", "a.parquet")).to_pylist()):
+                keep("yuefleurs", f"{path[-20:]}-{i}-{r['path']}", r["raw_transcription"], r["audio"]["bytes"])
+    if "yuecv" in groups:
+        for lang in ("yue", "zh-HK"):
+            texts = {}
+            with open(fetch(f"fsicoli/common_voice_19_0/resolve/main/transcript/{lang}/test.tsv", "cv.tsv"), encoding="utf-8") as g:
+                for r in csv.DictReader(g, delimiter="\t", quoting=csv.QUOTE_NONE):
+                    texts[r["path"].split("/")[-1]] = r["sentence"]
+            with tarfile.open(fetch(f"fsicoli/common_voice_19_0/resolve/main/audio/{lang}/test/{lang}_test_0.tar", "cv.tar")) as g:
+                for m in g:
+                    name = m.name.split("/")[-1]
+                    if m.isfile() and name in texts and pick(name, 500):
+                        keep("yuecv", name, texts[name], g.extractfile(m).read(), lang)
     if "wild" in groups:
         for part in range(27):
             f = fetch(f"TaurenMountain/Speechio-Formal/resolve/main/data/test-ZH{part:05d}.parquet", "a.parquet")
