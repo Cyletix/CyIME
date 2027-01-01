@@ -105,7 +105,8 @@ internal class EditorCursor(
         val movesStart = hostMovesStart ?: return false
         val start = reportedStart ?: return false
         val end = reportedEnd ?: return false
-        if (key != hostKey || start == end) return false
+        // 正往回缩的时候（全选以后按左）不算到头：回报还没来，看着仍贴着文末。
+        if (key != hostKey || movesStart != hostKeyBackwards || start == end) return false
         return if (movesStart) minOf(start, end) == 0
             else runCatching { ic.getTextAfterCursor(1, 0) }.getOrNull()?.isEmpty() == true
     }
