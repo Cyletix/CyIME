@@ -224,6 +224,52 @@ class OwnEditorPreeditImeTest {
         assertEquals("。，5", editor.text.toString())
     }
 
+    /**
+     * 翻译栏开着，在应用输入框里打到一半点回栏里：拼音写在输入框里的那段收掉（以前留在那里，点应用的发送会跟着发出去），
+     * 韩文正拼着的音节定下来（以前还在组合区里，译文一写就把它盖掉）。
+     */
+    @Test fun goingBackToTheBarLeavesNothingHalfTypedInTheApp() {
+        val prefs = SettingsPreferences.getPrefsPublic(instrumentation.targetContext)
+        val languageKey = com.kingzcheung.xime.settings.LanguagePreferences.KEY
+        val languages = prefs.getStringSet(languageKey, null)?.toSet()
+        prefs.edit().putStringSet(languageKey, languages.orEmpty() + listOf(
+            com.kingzcheung.xime.settings.InputLanguage.CHINESE.id, com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id,
+            com.kingzcheung.xime.settings.InputLanguage.KOREAN.id)).commit()
+        try {
+            withKeyboard(listOf("rime_ice", "korean")) { context ->
+                SettingsPreferences.setInputTextLocation(context, SettingsPreferences.INPUT_TEXT_INPUT_BOX)
+                for ((schema, keys) in listOf("rime_ice" to listOf("n", "i", "h", "a", "o"), "korean" to listOf("ㅎ", "ㅏ"))) {
+                    settleOn(schema)
+                    onMain {
+                        editor.setText("")
+                        service.uiState.value = service.uiState.value.copy(toolPanelVisible = true, toolPanelInputFocused = false,
+                            toolPanelDisplay = com.kingzcheung.xime.plugin.core.api.ToolResult.LIVE.name)
+                    }
+                    SystemClock.sleep(300)
+                    for (key in keys) {
+                        onMain { service.keyboardCallbacks!!.onKeyPress(key, false) }
+                        waitFor("$key 处理完", 10_000) { !service.inputCommands.hasPendingCommands }
+                        SystemClock.sleep(250)
+                    }
+                    fun app(): Pair<String, Int> { var now = "" to 0
+                        onMain { now = editor.text.toString() to android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(editor.text) }; return now }
+                    val typing = app()
+                    onMain { service.setLiveBarFocus(true) }
+                    waitFor("收完", 10_000) { !service.inputCommands.hasPendingCommands }
+                    SystemClock.sleep(600)
+                    val after = app()
+                    Log.i(TAG, "RESULT 点回栏里 $schema 打着=$typing 点回后=$after")
+                    onMain { service.uiState.value = service.uiState.value.copy(toolPanelVisible = false, toolPanelInputFocused = false,
+                        toolPanelDisplay = null) }
+                    assertTrue("$schema 打着的时候写在应用里：$typing", typing.first.isNotEmpty() && typing.second >= 0)
+                    assertEquals("$schema 点回栏里以后", (if (schema == "korean") typing.first else "") to -1, after)
+                }
+            }
+        } finally {
+            prefs.edit().apply { if (languages == null) remove(languageKey) else putStringSet(languageKey, languages) }.commit()
+        }
+    }
+
     /** 清空 [field]，照顺序按 [keys]，读出框里的字，再把没打完的清掉。 */
     private fun typeInto(field: EditText, keys: List<String>): String {
         onMain { field.setText("") }

@@ -2917,6 +2917,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (candidateState.value.isComposing) {
             keyRouter.postRimeJob { keyRouter.endQueuedComposition(); withContext(Dispatchers.Main) { updateUI() } }
         }
+        keyRouter.dropWordOfOwnField()
         uiState.value = uiState.value.copy(clipboardSearchVisible = false, emojiSearch = false, toolPanelInputFocused = false,
             enterKeyText = editorEnterKeyText())
         ToolPanelEditTextHolder.editText = null
@@ -2984,6 +2985,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val pending = candidateState.value
         if (pending.isComposing || pending.inputText.isNotEmpty() || pending.pendingEnglishText.isNotEmpty() ||
             pending.associationCandidates.isNotEmpty()) keyRouter.dropCompositionForTargetChange()
+        // 韩文正拼着的音节留在原来的框里：不定下来，译文会把它盖掉。
+        keyRouter.finishHangulComposition()
         uiState.value = uiState.value.copy(
             toolPanelInputFocused = focused,
             enterKeyText = if (focused) "完成" else editorEnterKeyText(),
@@ -3037,6 +3040,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     internal fun closeToolPanel() {
+        if (uiState.value.toolPanelInputFocused) keyRouter.dropWordOfOwnField()
         stopVoiceForClosedEditor(ToolPanelEditTextHolder.editText)
         // 翻译栏：写进输入框的译文留下（定下来），没译完的不再写
         if (uiState.value.toolPanelDisplay == ToolResult.LIVE.name) liveToolBar.close()

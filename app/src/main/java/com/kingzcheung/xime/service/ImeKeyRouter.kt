@@ -3581,16 +3581,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         else selectCandidateAsync(pick.index, snapshot = pick.state)
     }
 
+    /** 主线程：键盘自己的框里打完或关掉了，正拼着的韩文、候选栏上跟着那个词的补全收掉，不带到应用里。 */
+    internal fun dropWordOfOwnField() {
+        finishHangulComposition()
+        service.candidateState.value = service.candidateState.value.let {
+            if (it.pendingEnglishText.isEmpty()) it else it.copy(pendingEnglishText = "", associationCandidates = emptyList()) }
+    }
+
     /**
      * 键盘自己的框里打着注音按回车：和在应用里一样，这一下上屏转好的字，再按一下才翻译、搜索。
      * 没在打字（韩文的字母已经写进框里）返回 false，照这个框的回车处理。
      */
     private suspend fun enterTypedInOwnField(hardwareEvent: KeyEvent?, press: SpacePress?): Boolean {
-        withEditor {
-            finishHangulComposition()
-            service.candidateState.value = service.candidateState.value.let {
-                if (it.pendingEnglishText.isEmpty()) it else it.copy(pendingEnglishText = "", associationCandidates = emptyList()) }
-        }
+        withEditor { dropWordOfOwnField() }
         if (service.rimeEngine.readQueuedInput().isNullOrEmpty()) return false
         if (hardwareEvent != null) {
             processHardwareCandidateKey(hardwareEvent.pressedAs(KeyEvent.KEYCODE_SPACE))
@@ -4527,7 +4530,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 免得候选上屏、编码、删除一部分去旧框一部分去新框。
      */
     internal fun dropCompositionForTargetChange() {
-        postRimeJob("input_target_changed") { clearInputStateForKeys() }
+        // 排队跑的时候焦点已经换了：拼音写在应用输入框里的，照换之前算，不留在那里被发出去。
+        val inApp = !service.uiState.value.inputTarget.isInternal
+        postRimeJob("input_target_changed") { clearInputStateForKeys(typedInApp = inApp) }
     }
 
     /**
@@ -4547,7 +4552,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 显式清 preeditText（与提交路径"残留根治"一致），不依赖 updateUI 自愈；
      * 输入框模式清 composing 区；T9 方案重置左侧候选区（其他键盘无左栏，跳过）。
      */
-    private suspend fun clearInputStateForKeys(keepInlineText: Boolean = false) {
+    private suspend fun clearInputStateForKeys(keepInlineText: Boolean = false, typedInApp: Boolean = false) {
         // 打开「退格不删建议条」后：上滑清空、清空编码只清输入内容，候选栏上的建议条留着（#929）。
         val strip = if (com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service))
             clipboardStripOnly(service.candidateState.value) else CandidateState()
@@ -4578,7 +4583,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             candidateFocus = null
         )
         // 键盘自己的框里清空，不动后面应用输入框里还没定下的字（翻译栏的译文）。
-        if (!service.uiState.value.inputTarget.isInternal && TerminalEditor.inputTextLocation(service) ==
+        if ((typedInApp || !service.uiState.value.inputTarget.isInternal) && TerminalEditor.inputTextLocation(service) ==
             SettingsPreferences.INPUT_TEXT_INPUT_BOX
         ) {
             withEditor { if (keepInlineText) service.finishComposingInputBoxKeepingText() else service.endComposingInputBox() }
