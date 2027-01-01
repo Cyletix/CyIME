@@ -311,6 +311,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("怎么输入", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 输入方式 上滑 下滑 长按 怎么打符号 符号怎么输入"),
         SettingsSearchEntry("长按时长", gestures, gesturePage, "长按时间 长按时长 长按触发 触发时间 长按快慢 长按速度 长按多久 长按列表 长按气泡 九键数字 长按输入角标", section = "所有键盘共用"),
         // 12-14 英文长按弹出哪些分类（他：上下角标、数字、各种西欧字母，分类选）。
+        SettingsSearchEntry("英文长按大小写", gestures, gesturePage, "大写 小写 英文 字母 气泡 uppercase lowercase English hold case", section = "英文长按弹出"),
         SettingsSearchEntry("英文长按弹出", gestures, gesturePage, "英文 长按 弹出 气泡 字母 数字 上标 下标 上下标 角标 平方 西欧 法语 德语 西班牙语 变音 重音 带音调 é ñ ç ß ü ø œ 拼音 声调 四声 ā 拉丁 分类 英文键盘长按"),
         SettingsSearchEntry("角标滑动方向", gestures, gesturePage, "反转上下滑方向 反转 方向 同向 反向 上滑 下滑 上拉 下拉 上角标 下角标", section = "所有键盘共用"),
         SettingsSearchEntry("左右滑动删除", gestures, gesturePage, "删除键 左滑 右滑 滑动删除 按距离 向后删 Delete 光标后 连删 长按 误触 撤回 恢复", section = "删除键"),

@@ -2096,6 +2096,8 @@ object KeysConfigHelper {
         return if (after === gesture.longPress) gesture else gesture.copy(longPress = after)
     }
 
+    internal fun customEnglishHold(key: String): Boolean = symbolCustomEn[key.lowercase()]?.longPress != null
+
     private fun keyGestureBeforeEnglishLongPress(key: String, isAsciiMode: Boolean): KeyGestureConfig? =
         keyGestureOn(_activeSchemaId, key, isAsciiMode, _keyGestureConfig.value, _zhRows)
 

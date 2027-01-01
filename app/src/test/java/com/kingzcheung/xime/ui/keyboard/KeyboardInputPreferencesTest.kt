@@ -84,6 +84,18 @@ class KeyboardInputPreferencesTest {
             assertEquals(before, after.copy(reverseSymbolSwipe = before.reverseSymbolSwipe))
         }
     }
+    @Test fun englishHoldCaseDefaultsToLayoutAndRoundTripsIndependently() {
+        val before = KeyboardInputPreferences.read(context)
+        assertEquals(EnglishHoldCase.LAYOUT, before.englishHoldCase)
+        for (choice in EnglishHoldCase.entries.reversed()) {
+            before.copy(englishHoldCase = choice).save(context)
+            val after = KeyboardInputPreferences.read(context)
+            assertEquals(choice, after.englishHoldCase)
+            assertEquals(before, after.copy(englishHoldCase = EnglishHoldCase.LAYOUT))
+        }
+        assertTrue(com.kingzcheung.xime.ui.settings.searchSettings("英文长按大小写").any { it.title == "英文长按大小写" })
+    }
+
     @Test fun `fourteen swipe preferences reload without changing shared cursor or symbol settings`() {
         val previous = KeyboardInputPreferences.read(context)
         assertEquals(true, previous.fourteenLetterSwipe)

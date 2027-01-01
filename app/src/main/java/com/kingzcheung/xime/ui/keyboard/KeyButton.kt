@@ -445,7 +445,13 @@ fun SwipeableKeyButton(
         inputPreferences.cornersOnLongPress, isTypingKey, inputPreferences.symbolInputMode)
     val strokeKeepsCorners = route.strokeKeepsCorners
     val nonCornerSlide = route.nonCornerSlide
-    val symbolInputMode = route.mode
+    val caseKey = if (inputPreferences.englishHoldCase != EnglishHoldCase.LAYOUT && inputActions.englishLetters &&
+        !longPressMenuFirst && !accentLongPressPriority && longPressCenterItems.isNotEmpty()) {
+        letterGroup?.singleOrNull()?.takeIf { it.lowercaseChar() in 'a'..'z' &&
+            !com.kingzcheung.xime.settings.KeysConfigHelper.customEnglishHold(it.toString()) }
+    } else null
+    // 显式选了大小写时，继续用原气泡选字；仅改变这个键的长按，不改布局存储的手势。
+    val symbolInputMode = if (caseKey != null) SymbolInputMode.SWIPE_UP else route.mode
     val letters = fourteenKeyLetters(letterGroup, mergedLetterSwipeActive && onLetterSelection != null)
     var isPressed by remember { mutableStateOf(false) }
     val release = keyReleaseOrShared(onRelease, onPress != null)
@@ -717,7 +723,8 @@ fun SwipeableKeyButton(
                 blockUpSwipe = adapted.blockUpSwipe, blockDownSwipe = adapted.blockDownSwipe)
         else adapted
     }.let {
-        if (followSymbolSwipeDirection) it.withSymbolSwipeDirection(inputPreferences.reverseSymbolSwipe) else it
+        val menu = if (caseKey != null) it.withEnglishHoldCase(caseKey, inputPreferences.englishHoldCase) else it
+        if (followSymbolSwipeDirection) menu.withSymbolSwipeDirection(inputPreferences.reverseSymbolSwipe) else menu
     }
     val effectiveActions = if (nonCornerSlide || flick != null || swipeTarget == null || inputActions.onLetterSwipeAction == null) gestureActions
         else gestureActions.withLetterSwipes(swipeTarget.first, swipeTarget.second, inputActions.onLetterSwipeAction)

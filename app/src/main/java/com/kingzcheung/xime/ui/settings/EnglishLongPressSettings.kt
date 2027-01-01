@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChip
+import com.kingzcheung.xime.ui.keyboard.EnglishHoldCase
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +46,20 @@ internal fun EnglishLongPressSettings() {
     var settings by remember(saved) { mutableStateOf(saved) }
     SettingsSection(title = "英文长按弹出", content = {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("英文键盘长按字母弹出的一排里有什么。大小写总在，下面勾几类就多几类。中文键盘和西班牙、德、法等语言键盘不受影响。",
+            Text("英文长按大小写", modifier = Modifier.settingsSearchAnchor("英文长按大小写"),
+                style = MaterialTheme.typography.titleSmall)
+            Text("跟随布局保留原有手势。其他选项在英文单字母键上启用长按气泡，下方分类仍可单独选择。",
                 style = MaterialTheme.typography.bodySmall)
+            EnglishHoldCase.entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (choice in pair) FilterChip(
+                        selected = settings.englishHoldCase == choice,
+                        onClick = { settings = settings.copy(englishHoldCase = choice); settings.save(context) },
+                        label = { Text(choice.title) },
+                        modifier = Modifier.weight(1f).testTag("english-hold-case:${choice.name}"),
+                    )
+                }
+            }
             // 长按弹不弹列表看英文键盘的「角标输入方式」（英文滑行开着时也弹），这里写明，免得勾了以为没用。
             val english = settings.forSlideKeyboard(SlideKeyboard.OTHER_LETTERS, InputProfiles.current(InputModes.ENGLISH))
             if (!english.letterLongPressMenu && !english.glideTyping) Text(
@@ -75,7 +89,7 @@ internal fun EnglishLongPressSettings() {
         HorizontalDivider()
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (letter in listOf('a', 'q')) Text(
-                "长按 ${letter.uppercaseChar()}：" + englishLongPressPreview(letter, settings.englishLongPress).joinToString(" "),
+                "长按 ${letter.uppercaseChar()}：" + settings.englishHoldCase.filter(letter, englishLongPressPreview(letter, settings.englishLongPress)).joinToString(" "),
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("english-long-press-preview:$letter"))
             Text("勾得多，弹出的一排会收窄。xime.custom.yaml 里给某个键自己写了 long_press 的，那个键照你写的。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
