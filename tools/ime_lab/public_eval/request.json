@@ -1,25 +1,48 @@
 {
- "half": "all",
- "list": 60,
- "shards": 2,
+ "half": "final",
+ "list": 25,
+ "shards": 4,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "dump": true,
- "cases": "season-cases.tsv",
+ "cases": "dialog-cases.tsv",
+ "every": 2,
  "runs": [
   {
-   "tag": "rel",
-   "ref": "bd4631c52619bcbc3067f6397324213d0266d926",
+   "tag": "none",
+   "ref": "fe00b073b516f95271856717360a513be79a5fa6",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "java": {
+    "context.off": "true",
+    "context.empty": "true"
    }
   },
   {
-   "tag": "now",
-   "ref": "HEAD",
+   "tag": "sent",
+   "ref": "fe00b073b516f95271856717360a513be79a5fa6",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "java": {
+    "context.previous": "true",
+    "context.pick": "2",
+    "context.last": "64"
+   }
+  },
+  {
+   "tag": "other",
+   "ref": "fe00b073b516f95271856717360a513be79a5fa6",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true",
+    "context.pick": "2",
+    "context.last": "64"
    }
   }
  ]
