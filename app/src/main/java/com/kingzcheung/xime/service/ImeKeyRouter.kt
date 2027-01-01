@@ -1066,6 +1066,21 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             service.editorInputPolicy.field.scoped, afterPick && com.kingzcheung.xime.settings.IncognitoState.active)
     }
 
+    internal val doubleSpacePeriod = DoubleSpacePeriod()
+
+    private fun spaceTapTime(): Long? {
+        if (com.kingzcheung.xime.keyboard.RepeatInput.current.get() != null ||
+            !SettingsPreferences.getPrefsPublic(service).getBoolean(
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.DOUBLE_SPACE_PERIOD_KEY, false) ||
+            !DoubleSpacePeriod.eligible(service.currentInputEditorInfo?.inputType ?: 0) ||
+            service.isSecretEditor() || service.editorInputPolicy.field.scoped || service.uiState.value.inputTarget.isInternal ||
+            service.isTerminalEditor() || service.hostSwallowsText()) return null
+        val ui = service.uiState.value
+        if (!ui.isAsciiMode && ui.inputProfile.language != com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+            ui.inputProfile.language != com.kingzcheung.xime.settings.InputLanguage.ENGLISH) return null
+        return android.os.SystemClock.uptimeMillis()
+    }
+
     internal val selectedEnglishCompletion = SelectedEnglishCompletion()
 
     /**
@@ -1818,6 +1833,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 (it.candidates.isNotEmpty() || it.focusedT9AssociationIndex != null) &&
                 it.usesT9CandidateNavigation(service.uiState.value.inputProfile)
         }
+        // 用按键进入队列的时间，避免排队和候选计算影响双击的间隔。
+        val spaceTap = if (key == "space" && hardwareEvent == null && hardwarePageDirection == 0) spaceTapTime() else null
         val spacePress = if (key == "space" && hardwareEvent == null) service.sessionController.takeSpacePress() else null
         // A language key does not edit text. Keep an outstanding voice final while the
         // language observer decides whether this is the same native/English pair.
@@ -1987,6 +2004,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 service.lastClearedComposition = null
                 service.rimeEngine.discardClearUndo()
             }
+            val previousSpace = doubleSpacePeriod.take()
             if (usesDirectFieldInput && routeDirectFieldKey(key, isShifted, hardwareEvent)) return@command
             // 统一辅助码（声调 / 笔画 / 形码）：「辅」、补码时的键先给它；没开辅助码时只比几个字符串。
             if (auxCode.handle(key, hardwareEvent, exactSwipe = customSwipe != null, isShifted = isShifted) { result -> if (result != null) sendTransformedResult(result) }) return@command
@@ -2564,6 +2582,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 pendingEnglishText = "",
                                 associationCandidates = emptyList()
                             )
+                            if (spaceTap != null) doubleSpacePeriod.remember(service.editorConnection(), spaceTap, state.inputSessionId)
                             word
                         }
                         if (hardwareEvent == null) requestEnglishNextWords(committedWord)
@@ -2619,7 +2638,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         withEditor { selectAssociation(0) }
                     } else {
                         withEditor {
+                            if (spaceTap != null && previousSpace != null && candState.inputText.isEmpty() &&
+                                DoubleSpacePeriod.replace(previousSpace, service.editorConnection(), spaceTap,
+                                    state.inputSessionId, service.textCommit.isFullWidthPunctuation())) {
+                                englishNextWordList = null
+                                service.candidateState.value = service.candidateState.value.copy(associationCandidates = emptyList())
+                                return@withEditor
+                            }
                             service.commitText(service.textCommit.keyboardLiteral(" "))
+                            if (spaceTap != null) doubleSpacePeriod.remember(service.editorConnection(), spaceTap, state.inputSessionId)
                             if (manualSpacePick != null && selectedEnglishCompletion.onSpaceCommitted(manualSpacePick))
                                 requestEnglishNextWords(manualSpacePick.word, manualSpacePick)
                             else if (hardwareEvent == null) requestWordsSchemeNextWords()
@@ -3703,6 +3730,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (hold != null && !hold.acquire()) return
         val queuedAt = if (KeyLatencyProbe.enabled) android.os.SystemClock.uptimeMillis() else 0L
         postRimeJob("delete") {
+            doubleSpacePeriod.clear()
             val startedAt = if (queuedAt != 0L) android.os.SystemClock.uptimeMillis() else 0L
             try { if (!hasPendingCandidateCommit && hold?.isActive != false) processDeleteKey(hold) }
             finally {

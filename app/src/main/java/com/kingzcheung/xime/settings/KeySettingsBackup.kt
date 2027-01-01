@@ -106,6 +106,7 @@ internal object KeySettingsBackup {
             "t9_glide_typing",
             "t9_flick_letters",
             KeyboardInputPreferences.STROKE_ASSIST_SLIDE_KEY,
+            KeyboardInputPreferences.DOUBLE_SPACE_PERIOD_KEY,
             KeyboardInputPreferences.LONG_PRESS_SCALES_ALL_KEY,
             // 12-17 键上滑动能多选：key_slide_* 已是多选存法的标记，跟着备份走（没有它的旧备份按 1.16.12 单选换算）。
             com.kingzcheung.xime.ui.keyboard.KeySlides.SETS_KEY,

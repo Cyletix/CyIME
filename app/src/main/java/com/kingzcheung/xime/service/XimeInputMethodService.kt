@@ -7328,6 +7328,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             page = keyboardViewModel.page.value
         }
         calculatorEngine.clear()
+        keyRouter.doubleSpacePeriod.clear()
         keyRouter.englishAutoSpace.disarm()
         if (!lockCompositionSuspended) inputCommands.submit { rimeEngine.clearQueuedComposition(); rimeEngine.clearQueuedT9Composition() }
         t9PartialSegments.clear()

@@ -5876,5 +5876,7 @@ X-ASR 整句	X-ASR full-sentence
 复听方式	Replay mode
 整段复听	Full-pass replay
 光标调整	Cursor control
+双击空格输入句号	Double-space period
+英文输入句点和空格，中文全角输入句号。选词不算第一次空格。	Insert a period and space in English, or 。 in full-width Chinese. Picking a candidate does not count.
 光标调整遮罩	Cursor control overlay
 移动光标时压淡按键并显示光标调整图标，关闭后仅在空格键上提示	Dim keys and show the cursor control icon while moving the cursor; when off, show a hint on the Space key only
