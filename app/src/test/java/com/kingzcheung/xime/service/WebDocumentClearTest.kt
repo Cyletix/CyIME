@@ -21,6 +21,10 @@ class WebDocumentClearTest {
         val locked: Boolean = false, val selectsParagraph: Boolean = false, val mergesWith: String? = null) {
         private val history = ArrayDeque<Triple<String, Int, Int>>()
         private val undone = ArrayDeque<String>()
+        private var delete = false
+        /** 和 CodeMirror 一样，退格推迟一帧才做：这时选着哪一段就删哪一段。 */
+        init { pages += this }
+        fun frame() { if (delete && start != end && !locked) replace(""); delete = false }
         private fun shown(text: String) = text.replace("**", "")
         val connection = mock<InputConnection> {
             on { getTextBeforeCursor(any(), any()) } doAnswer { shown(source.substring(0, start)).takeLast(it.getArgument(0)) }
@@ -55,7 +59,7 @@ class WebDocumentClearTest {
                     end = if (selectsParagraph) source.indexOf('\n', end).let { if (it < 0) source.length else it } else source.length
                 code == KeyEvent.KEYCODE_DPAD_RIGHT -> start = end
                 code == KeyEvent.KEYCODE_DPAD_LEFT -> end = start
-                code == KeyEvent.KEYCODE_DEL -> if (start != end && !locked) replace("")
+                code == KeyEvent.KEYCODE_DEL -> delete = true
                 ctrl && shift && code == KeyEvent.KEYCODE_Z -> undone.removeLastOrNull()?.let { source = it; start = it.length; end = start }
                 ctrl && code == KeyEvent.KEYCODE_Z -> if (undoes) history.removeLastOrNull()?.let { (text, from, to) ->
                     undone.addLast(source); source = text; start = from; end = to
@@ -64,7 +68,8 @@ class WebDocumentClearTest {
         }
     }
 
-    private val clearer = WebDocumentClear(pause = {})
+    private val pages = mutableListOf<Page>()
+    private val clearer = WebDocumentClear(pause = { pages.forEach { it.frame() } })
     private fun withKeys(block: suspend () -> Unit) = mockConstruction(KeyEvent::class.java) { event, construction ->
         val args = construction.arguments()
         keys[event] = Triple(args[2] as Int, args[3] as Int, args[5] as Int)

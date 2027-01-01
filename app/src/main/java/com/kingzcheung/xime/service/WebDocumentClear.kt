@@ -14,11 +14,25 @@ import kotlinx.coroutines.delay
  * 实时预览藏起来的 `**`、`#` 和没滚到的段落都不在里面，照读到的放回去会丢东西。网页自己的撤销放回的是原文。
  */
 internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { delay(it) }) {
+    private companion object {
+        const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        /** 网页处理一般几十毫秒；等满 0.6 秒还没变就当它不认这几个键。 */
+        const val CHECK_MS = 40L
+        const val CHECKS = 15
+        /** 撤回以后核对光标两边这么多个字。 */
+        const val NEAR = 8
+        const val FAR = 40
+        /** 比这长的文章读不全，少了几个字看不准，不重做。 */
+        const val SHORT = 600
+
+        fun blank(part: String) = part.isEmpty() || part == "\n"
+    }
+
     private data class Shown(val before: String, val selected: String, val after: String) {
         val text get() = before + selected + after
         /** 空的网页编辑器有时读出一个换行。还选着字不算空：选中全文时光标两边也是空的。 */
         fun empty(beforeOnly: Boolean) = selected.isEmpty() && blank(before) && (beforeOnly || blank(after))
-        private fun blank(part: String) = part.isEmpty() || part == "\n"
     }
 
     /** 直接问网页：[TrackedInputConnection] 记着的是刚才读到的，等网页处理时看不出变没变。 */
@@ -36,26 +50,29 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         stillCurrent: () -> Boolean = { true }): ClearedDocument? {
         if ((if (beforeOnly) document.beforeCursorOnly() else document).text.isEmpty()) return null
         val original = Shown(document.before, document.selected, document.after)
-        // 几个键同一条路过去，网页按先后处理；用菜单的全选再发退格，两边各走各的，先后说不准。
+        // 一次按键选、一次退格删，同一条路过去，网页按先后处理；用菜单的全选再发退格，两边各走各的，先后说不准。
         // 先删光标前、再删光标后，不用 Ctrl+A：撤销会把删的时候选着的一起选回来，全选着时再打一个字整篇就没了。
+        var now: Shown = original
+        /** 删光标一边，等到那边空了（或等满）为止。有的编辑器（CodeMirror）把退格推迟一帧才做，不等就发下一个键会删错地方。 */
+        suspend fun erase(home: Boolean, done: (Shown) -> Boolean): Boolean {
+            ic.press(if (home) KeyEvent.KEYCODE_MOVE_HOME else KeyEvent.KEYCODE_MOVE_END, CTRL or SHIFT)
+            ic.press(KeyEvent.KEYCODE_DEL)
+            for (check in 1..CHECKS) {
+                pause(CHECK_MS)
+                if (!stillCurrent()) return false
+                now = ic.shown(limit) ?: continue
+                if (now.selected.isEmpty() && done(now)) break
+            }
+            return now.selected.isEmpty() && now.text != original.text
+        }
         // 有选中的字时先收到后面那头，和前面的一起删。
         ic.collapse(document.selected, toEnd = true)
-        if (document.before.isNotEmpty() || document.selected.isNotEmpty()) {
-            ic.press(KeyEvent.KEYCODE_MOVE_HOME, CTRL or SHIFT)
-            ic.press(KeyEvent.KEYCODE_DEL)
-        }
-        if (!beforeOnly && document.after.isNotEmpty()) {
-            ic.press(KeyEvent.KEYCODE_MOVE_END, CTRL or SHIFT)
-            ic.press(KeyEvent.KEYCODE_DEL)
-        }
-        var now: Shown? = null
-        for (check in 1..CHECKS) {
-            pause(CHECK_MS)
-            if (!stillCurrent()) return null
-            now = ic.shown(limit) ?: continue
-            if (now.empty(beforeOnly)) break
-        }
-        if (now == null || now.text == original.text) return null
+        val front = document.before.isNotEmpty() || document.selected.isNotEmpty()
+        if (front && !erase(home = true) { blank(it.before) }) return null
+        if (!beforeOnly && document.after.isNotEmpty() && !erase(home = false) { blank(it.after) } && !front) return null
+        if (!stillCurrent()) return null
+        // 后面那段选上了却没删掉：别让它选着，下一个字会把它整个换掉。
+        ic.collapse(now.selected, toEnd = false)
         (ic as? TrackedInputConnection)?.let { it.removed.erased((document.before.length - now.before.length - 1).coerceAtLeast(0)) }
         return document.copy(partial = !now.empty(beforeOnly), remainingBefore = now.before, remainingAfter = now.after, byEditor = true,
             editsAtClear = (ic as? TrackedInputConnection)?.textEdits ?: 0)
@@ -139,18 +156,5 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         val now = SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) sendKeyEvent(KeyEvent(now, now, action, key, 0, meta,
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
-    }
-
-    private companion object {
-        const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-        const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-        /** 网页处理一般几十毫秒；等满 0.6 秒还没变就当它不认这几个键。 */
-        const val CHECK_MS = 40L
-        const val CHECKS = 15
-        /** 撤回以后核对光标两边这么多个字。 */
-        const val NEAR = 8
-        const val FAR = 40
-        /** 比这长的文章读不全，少了几个字看不准，不重做。 */
-        const val SHORT = 600
     }
 }
