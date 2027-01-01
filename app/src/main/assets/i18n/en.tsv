@@ -2407,6 +2407,9 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 关闭后空格向左加宽。	When off, space extends to the left.
 空格右侧句号键	Period key right of space
 开启后空格让出一个键宽。	When on, space gives up one key width.
+合并数字与符号键	Combine numbers and symbols
+用 ?123 打开带数字行的符号面板，空格加宽。两个面板的返回键都在左下角。	Tap ?123 for digits above symbols and a wider spacebar. Return to letters at the bottom left of either panel.
+关闭「合并数字与符号键」后可对调	Turn off Combine numbers and symbols to swap the keys
 123 和 !@# 对调	Swap 123 and !@#
 底排 123 在左、!@# 在右，符号页和数字页跟着对调	123 on the left and !@# on the right; the symbol and number pages follow
 底排标点固定上滑	Bottom-row punctuation always swipes up

@@ -1443,6 +1443,9 @@ fun KeyboardLayout(
                     val bottom = letterKeyboardBottomRow(keyRows, fourteenKey || zhuyin)
                     // 空格左侧逗号、右侧句号；只开逗号时沿用原配置的逗号键。
                     val bottomPrefs = LocalKeyboardInputPreferences.current
+                    val modeSlots = com.kingzcheung.xime.keyboard.panelModeSlots(
+                        com.kingzcheung.xime.keyboard.KeyboardInputPage.TEXT, bottomPrefs.swapModeKeys, bottomPrefs.mergeModeKeys)
+                    val modesWeight = bottom.mode * modeSlots.size
                     val commaOnLeft = bottomPrefs.qwertyCommaKey
                     // 注音对齐排列：空格右边放 ㄦ 和删除键，不放句号键（句号在逗号键上滑和长按里）。
                     val periodOnRight = bottomPrefs.qwertyPeriodKey && !zhuyinAligned
@@ -1452,7 +1455,7 @@ fun KeyboardLayout(
                         japanese = LocalKeyboardPunctuation.current?.japanese == true)
                     val punctuationCount = (if (commaOnLeft) 1 else 0) + (if (periodOnRight) 1 else 0)
                     val zhuyinBottomKeyWeight = bottom.punctuation * com.kingzcheung.xime.service.ZhuyinKeys.ALIGNED_BOTTOM_KEY_WEIGHT
-                    val bottomSpaceWeight = bottom.space + bottom.punctuation * (1 - punctuationCount) -
+                    val bottomSpaceWeight = bottom.space + (2 - modeSlots.size) * bottom.mode + bottom.punctuation * (1 - punctuationCount) -
                         if (zhuyinAligned) zhuyinBottomKeyWeight * 2 else 0f
                     // 键面写什么就上屏什么：只有与当前宽度一致的全角标点走普通按键；
                     // 半角模式下滑的全角标点、中文状态的半角标点都原样上屏，避免被宽度设置转回去。
@@ -1519,15 +1522,16 @@ fun KeyboardLayout(
                         if (isVoiceMode && !isVoiceSticky) {
                             DummyKeyButton(
                                 backgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
-                                modifier = Modifier.weight(bottom.mode * 2)
+                                modifier = Modifier.weight(modesWeight)
                             )
                             if (commaOnLeft) DummyKeyButton(
                                 backgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
                                 modifier = Modifier.weight(bottom.punctuation)
                             )
                         } else {
-                            for (slot in com.kingzcheung.xime.keyboard.modeSlotOrder(numberRowPrefs.swapModeKeys)) {
+                            for (slot in modeSlots) {
                                 KeyboardModeKey(
+                                    combined = bottomPrefs.mergeModeKeys,
                                     slot = slot, onKeyPress = onKeyPress,
                                     backgroundColor = specialKeyBackgroundColor,
                                     textColor = specialKeyTextColor,
@@ -1678,7 +1682,7 @@ fun KeyboardLayout(
 
                         // 分体时空格在中线处分成左右两块，两块都是完整的空格键。
                         val spaceParts = if (splitKeyboard) SplitKeyboardGeometry.spaceSplit(bottom, bottomSpaceWeight,
-                            bottom.mode * 2f + if (commaOnLeft) bottom.punctuation else 0f).toList()
+                            modesWeight + if (commaOnLeft) bottom.punctuation else 0f).toList()
                             else listOf(bottomSpaceWeight)
                         spaceParts.forEachIndexed { part, spaceWeight ->
                             if (part > 0) SplitGapSpacer(3, splitGapDp)

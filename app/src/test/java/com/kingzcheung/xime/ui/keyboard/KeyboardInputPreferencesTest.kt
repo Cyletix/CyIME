@@ -158,6 +158,18 @@ class KeyboardInputPreferencesTest {
         assertTrue(KeyboardInputPreferences.CORNER_HINT_OPACITY_KEY in KeyboardInputPreferences.watchedKeys)
     }
 
+    @Test fun mergeModeKeysIsOptInAndIndependent() {
+        val before = KeyboardInputPreferences.read(context)
+        assertFalse(before.mergeModeKeys)
+        for (enabled in listOf(true, false)) {
+            before.copy(mergeModeKeys = enabled).save(context)
+            val after = KeyboardInputPreferences.read(context)
+            assertEquals(enabled, after.mergeModeKeys)
+            assertEquals(before, after.copy(mergeModeKeys = false))
+        }
+        assertTrue(com.kingzcheung.xime.ui.settings.searchSettings("合并数字").any { it.title == "合并数字与符号键" })
+    }
+
     @Test fun `corner hint scale defaults to 100 percent, persists and is bounded`() {
         assertEquals(1f, KeyboardInputPreferences().cornerHintScale, 0f)
         assertEquals(1f, KeyboardInputPreferences.read(context).cornerHintScale, 0f)
