@@ -6050,6 +6050,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // 有的宿主每改一次字就重启一次输入：同一个框接着算。重启时系统给的是新连接，记着的从旧的那个搬过来。
             connection.removedBefore?.let { before -> if (sameField) removed.continueFrom(before) }
             connection.removedBefore = null
+            // 键盘一直开着、同一个框重启输入：多半是点了发送，应用把框清空了。刚发的那条接着当前文。收起来过的可能换了聊天对象，不接。
+            if (sameField && imeWindowShown && !editorSecret) PreviousMessage.restarted(connection.baseBefore, connection.base)
+            connection.baseBefore = null
             if (restarting && !editorSecret && !TerminalEditor.active)
                 removed.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
             else removed.started(enabled = !editorSecret && !TerminalEditor.active)
@@ -6399,11 +6402,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 onCommitted = { text ->
                     PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
                 },
-                onErased = PreviousMessage::clear,
+                onErased = { count -> PreviousMessage.erased(count, connection = base) },
                 onReplacing = { count -> PreviousMessage.replacing(count, connection = base) },
                 webText = { isWebTextField(currentInputEditorInfo?.inputType ?: 0) },
             ).also {
                 it.removedBefore = trackedConnection?.removed
+                it.baseBefore = trackedConnection?.base
                 trackedConnection = it
             }
         }

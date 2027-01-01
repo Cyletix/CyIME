@@ -73,15 +73,19 @@ class TrackedInputConnectionTest {
     @Test fun `what the keyboard commits is kept for an emptied box, and deleting forgets it`() {
         val host = Host("")
         val committed = StringBuilder()
-        var erased = 0
-        val ic = TrackedInputConnection(host.ic, onCommitted = { committed.append(it) }, onErased = { erased++ })
+        val erased = mutableListOf<Int>()
+        val ic = TrackedInputConnection(host.ic, onCommitted = { committed.append(it) }, onErased = { erased += it })
         ic.commitText("好的", 1)
         assertEquals("好的", committed.toString())
         ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER))
-        assertEquals("回车是发出去，不算删", 0, erased)
+        assertEquals("回车是发出去，不算删", emptyList<Int>(), erased)
         ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL))
-        ic.deleteSurroundingText(1, 0)
-        assertEquals(2, erased)
+        ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DEL))
+        ic.deleteSurroundingText(3, 0)
+        ic.deleteSurroundingText(1, 1)
+        ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_FORWARD_DEL))
+        ic.performContextMenuAction(android.R.id.cut)
+        assertEquals("退格一下一个字，说不清删了什么的是 0", listOf(1, 3, 0, 0, 0), erased)
     }
 
     @Test fun `steady typing stops asking the editor after the first word`() {

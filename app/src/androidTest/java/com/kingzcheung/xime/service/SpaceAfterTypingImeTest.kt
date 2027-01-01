@@ -359,6 +359,55 @@ class SpaceAfterTypingImeTest {
     }
 
     /**
+     * 发完一条接着打（2027-01-02）：聊天软件点了发送用 setText("") 清空，系统跟着重启输入、给一个新的输入连接，键盘要还记得刚发的那条；
+     * 在空框里删掉重打，交给引擎的前文要和第一次一字不差。键盘收起来过的（多半换了聊天对象）不接着用。
+     */
+    @Test fun theMessageJustSentIsKnownInTheEmptiedBox() {
+        learns = true
+        withKeyboard { context ->
+            val models = java.io.File(context.filesDir, "rime/t9_rerank.onnx").exists()
+            val failures = ArrayList<String>()
+            fun check(fine: Boolean, what: String) { Log.i(TAG, "sent fine=$fine $what"); if (!fine) failures.add(what) }
+            fun told(): String { var text = ""; rule.runOnUiThread { text = service.sentenceContextBefore().orEmpty() }; return text }
+            fun before() = com.kingzcheung.xime.rime.CursorText.before(told())
+            fun press(key: String) { rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke(key); service.keyboardCallbacks!!.onKeyPress(key, false) }
+                drain(); SystemClock.sleep(400); drain() }
+            fun clear(how: String) { rule.runOnUiThread { if (how == "setText") editor.setText("") else editor.text.clear() }; SystemClock.sleep(700); drain() }
+            val end = PreviousMessage.END.toString()
+            switchTo("rime_ice")
+            firstAfterPause("rime_ice", "pingfen")  // 等整句模型读好，见 aWordDeletedAndTypedAgainIsNotOfferedFirst
+            service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+            for (how in listOf("setText", "clear")) {
+                rule.runOnUiThread { PreviousMessage.clear() }
+                clear("setText")
+                firstAfterPause("rime_ice", "wanshangchifan"); press("space")
+                val message = editor.text.toString()
+                check(message.length == 4, "$how 先打的一条「$message」")
+                clear(how)
+                check(before() == message + end, "$how 清空以后，交给引擎的前文是「${before().replace(end, "|")}」，刚发的是「$message」")
+                val wrong = firstAfterPause("rime_ice", "shijian"); press("space")
+                check(editor.text.toString() == wrong, "$how 上屏「${editor.text}」，首选是「$wrong」")
+                var presses = 0
+                while (editor.text.isNotEmpty() && presses++ < 3 * wrong.length) press("delete")
+                check(before() == message + end, "$how 删空以后，交给引擎的前文是「${before().replace(end, "|")}」")
+                check(com.kingzcheung.xime.rime.CursorText.removed(told()) == wrong, "$how 刚删掉「$wrong」")
+                val again = firstAfterPause("rime_ice", "shijian")
+                check(!models || atOnce == again, "$how 删掉「$wrong」重打，打完那一下首选「$atOnce」，停一下以后「$again」")
+                service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+            }
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            rule.runOnUiThread { imm.hideSoftInputFromWindow(editor.windowToken, 0) }
+            SystemClock.sleep(1_500)
+            clear("setText")
+            rule.runOnUiThread { editor.requestFocus(); imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+            rule.waitUntil(20_000) { service.isInputViewShown }
+            drain()
+            check(before().isEmpty(), "收起键盘、换了内容再打开，前文应是空的，是「${before().replace(end, "|")}」")
+            assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        }
+    }
+
+    /**
      * 最后选的那个词，收起键盘就写进库：字母键盘以前要等下一个键才写，发完一条收起键盘、进程被系统收掉，这次选的就没学到。
      * 不真的收进程，看库里（nativeExportUserDict 只读写进去了的）有没有这一次。
      */
