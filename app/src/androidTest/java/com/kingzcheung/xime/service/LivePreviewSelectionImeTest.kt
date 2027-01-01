@@ -149,6 +149,14 @@ class LivePreviewSelectionImeTest {
                     compare(failures, "预览=$preview 滑动 ${case.name}", wanted, slid)
                 }
             }
+            for (case in cases().filter { it.name == "往上选两行" || it.name == "往左选过加粗" }) {
+                val native = mutableListOf<Pair<Int, Int>>(); val tools = mutableListOf<Pair<Int, Int>>()
+                repeat(15) {
+                    place(case.at); for ((_, key) in case.steps) key(key, true); native += spot()
+                    place(case.at); tool("select_begin"); for ((name, _) in case.steps) tool(action(name, true)); tools += spot(); tool("select_reset")
+                }
+                Log.i(TAG, "RESULT again 预览=$preview ${case.name} 外接键盘 ${native.groupingBy { it }.eachCount()} 面板 ${tools.groupingBy { it }.eachCount()}")
+            }
             if (page.getString("doc") != DOC) failures += "预览=$preview 原文变了：${page.getString("doc")}"
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
