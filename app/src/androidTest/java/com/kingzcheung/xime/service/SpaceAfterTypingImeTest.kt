@@ -313,10 +313,11 @@ class SpaceAfterTypingImeTest {
                 Triple("t9_pinyin", digits, "7464336"))) {
                 switchTo(schema)
                 // 刚弹出键盘、整句模型还在读的那一下，第一次打的词没有整理过，重打时就没有记下的分数（DEVELOPMENT.md 写明）：先等它读好。
-                rule.runOnUiThread { editor.setText(""); editor.setSelection(0) }
-                drain()
-                firstAfterPause(schema, middle)
-                service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+                // 只在第一种键盘（字母）上等一次：九键打一半用 clearQueuedComposition 清掉，键盘那边还当编码没清，接着打的词读不到前文。
+                if (schema == "rime_ice") {
+                    firstAfterPause(schema, middle)
+                    service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+                }
                 Log.i(TAG, "retype $schema before: ${service.rimeEngine.t9ScoringStatus()}")
                 rule.runOnUiThread { editor.setText(before); editor.setSelection(before.length) }
                 drain(); SystemClock.sleep(300)
