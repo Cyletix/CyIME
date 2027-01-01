@@ -1,53 +1,18 @@
 {
  "half": "final",
- "shards": 9,
- "list": 13,
+ "shards": 2,
+ "list": 0,
  "schemas": "rime_ice,pinyin_14jian,double_pinyin_flypy",
  "touch": [
   {
    "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy",
    "mode": "extra",
    "every": 8
   },
   {
    "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "extra",
+   "mode": "drop",
    "every": 8
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "extra",
-   "every": 8
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "swap",
-   "every": 12
   }
  ],
  "runs": [
@@ -65,5 +30,6 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
- ]
+ ],
+ "dump": true
 }
