@@ -37,6 +37,20 @@ class CtcHotwordSearchTest {
         assertArrayEquals(intArrayOf(3, 4), CtcHotwordSearch(listOf(intArrayOf(3, 4) to 1f)).searchGated(close, plain, VoiceWords.SV_ACOUSTIC_GATE))
     }
 
+    @Test fun handAddedWord_winsUnlessTheSoundIsClearlyDifferent() {
+        val plain = CtcHotwordSearch(emptyList())
+        val lambda = VoiceWords.SV_MANUAL_LAMBDA
+        val word = listOf(intArrayOf(3, 4) to lambda)
+        // 学到的词过不了门槛的那一句（差 1.6），手工加的词赢。
+        assertArrayEquals(intArrayOf(3, 4), CtcHotwordSearch(word).searchGated(yanfei, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = word))
+        // 声音上差得远（两个字共差 6，比加的 4 分多）：还是听到的那个。
+        val clear = listOf(frame(1 to -0.1f, 3 to -3.1f, 0 to -5f), frame(0 to -0.1f), frame(2 to -0.1f, 4 to -3.1f, 0 to -5f), frame(0 to -0.1f))
+        assertArrayEquals(intArrayOf(1, 2), CtcHotwordSearch(word).searchGated(clear, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = word))
+        // 改出来的不是手工加的词：门槛照旧。
+        assertArrayEquals(intArrayOf(1, 2), CtcHotwordSearch(listOf(intArrayOf(3, 4) to 3f))
+            .searchGated(yanfei, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = listOf(intArrayOf(5, 5) to lambda)))
+    }
+
     @Test fun brokenPartialMatch_givesBonusBack() {
         // 「烟」比「燕」差 0.2，下一字明显是「花」：半路的 +2 要退回，留「燕花」。
         val frames = listOf(frame(1 to -0.6f, 3 to -0.8f, 0 to -4f), frame(5 to -0.1f, 4 to -6f, 0 to -4f), frame(0 to -0.05f, 5 to -4f))

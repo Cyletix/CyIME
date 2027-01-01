@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 /**
  * 二次校正 = 两个识别结果逐处做证据融合（speech-arch-1214）。不整句替换，也没有「补字 / 多字 / 英文信第二遍」
- * 「用户词不改回」这类写死的规则：两个结果按字对齐，每一处分歧算一组证据，交给学出来的判定模型
+ * 这类写死的规则（唯一的例外是用户自己的词，见 [fuse] 的 words）：两个结果按字对齐，每一处分歧算一组证据，交给学出来的判定模型
  * （assets/speech/fusion-model.json，两端共用）决定这一处用前一个结果还是后一个。
  *
  * 证据：分歧类型和长短、有没有英文字母/数字/语气词、声音证据（这一处换回前一个结果后整段在 SenseVoice CTC 上的
@@ -91,17 +91,22 @@ internal object EvidenceFusion {
 
     /**
      * [first]、[second]：两个结果的原文（模型输出，未清理）；[firstModel]、[secondModel]：模型名（policy 里的 id）；
+     * [words]：用户词（[VoiceWords]）。分歧的这一处只有一个结果写出了用户词，就用那个结果，不问判定模型：它不知道谁是用户的词，
+     * 解码时按声音认出来的名字，多半又被它换回同音字（2027-01-01，4,981 段公开录音里的人名地名：认对 79%，不改掉是 85%，#1435）。
      * [durSec]：这段录音秒数；[logLikelihood]：文字在这段录音上的 SenseVoice CTC 对数概率，算不了返回 null。
      */
     fun fuse(model: FusionModel, first: String, second: String, firstModel: String, secondModel: String, durSec: Double,
-        logLikelihood: (String) -> Double?): Decision {
+        words: Collection<String> = emptyList(), logLikelihood: (String) -> Double?): Decision {
         if (first.isBlank() || second.isBlank()) return Decision(second, 0, 0)
         val f = units(first); val s = units(second)
         val regions = diffRegions(f.keys, s.keys)
         if (regions.isEmpty()) return Decision(second, 0, 0)
+        val inFirst = wordSpans(f.keys, words); val inSecond = wordSpans(s.keys, words)
         val base = logLikelihood(second)?.takeIf { it.isFinite() }
         val keep = ArrayList<Region>()
         for (r in regions) {
+            val mine = touches(inFirst, r.f0, r.f1)
+            if (mine != touches(inSecond, r.s0, r.s1)) { if (mine) keep.add(r); continue }
             val dA = if (base == null) null else logLikelihood(putFirst(first, second, f, s, r))
                 ?.takeIf { it.isFinite() }?.let { Math.round((it - base) * 1000.0) / 1000.0 }
             val x = features(model, first, second, f, s, r, dA, durSec, regions.size, firstModel, secondModel)
@@ -109,6 +114,22 @@ internal object EvidenceFusion {
         }
         return Decision(if (keep.isEmpty()) second else splice(first, second, f, s, keep), regions.size, keep.size)
     }
+
+    /** 用户词在 [keys] 里出现的位置 [起, 止)。 */
+    private fun wordSpans(keys: List<String>, words: Collection<String>): List<IntRange> {
+        if (words.isEmpty()) return emptyList()
+        val text = buildString { keys.forEach { append(if (it.length == 1) it[0] else '\u0000') } }
+        val out = ArrayList<IntRange>()
+        for (w in words) {
+            var at = if (w.isEmpty()) -1 else text.indexOf(w)
+            while (at >= 0) { out.add(at until at + w.length); at = text.indexOf(w, at + 1) }
+        }
+        return out
+    }
+
+    /** [from, to) 碰到某个用户词；空的一处（这个结果漏了字）落在词中间才算。 */
+    private fun touches(spans: List<IntRange>, from: Int, to: Int) =
+        spans.any { if (from < to) it.first < to && from <= it.last else it.first < from && from <= it.last }
 }
 
 /** 判定模型：梯度提升树（sklearn HistGradientBoosting 导出），输出「这一处换回前一个结果更对」的概率。 */

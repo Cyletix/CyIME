@@ -82,13 +82,21 @@ internal class CtcHotwordSearch(words: List<Pair<IntArray, Float>>) {
      * 词表只在听不清的地方改结果：不加词的 [plain] 听到的另一种写法，可能性比加词结果高出 e^[gate] 以上，就用不加词的。
      * 2026-12-07 Windows 在他本人 224 段上定、218 段上核（与 Windows CtcHotwordSearch.SearchGated 相同）：
      * 相对不加词改对 / 改错 +2/−0、+4/−1，不把关是 +3/−4、+8/−4。
+     *
+     * [firm]：用户手工加的词和每个 token 的加分。加词结果里多出来的每个这种词，另外准许声音上差到它的加分那么多。
      */
-    fun searchGated(frames: List<Frame>, plain: CtcHotwordSearch, gate: Float, blankId: Int = 0): IntArray {
+    fun searchGated(frames: List<Frame>, plain: CtcHotwordSearch, gate: Float, blankId: Int = 0, firm: List<Pair<IntArray, Float>> = emptyList()): IntArray {
         val favoured = scored(frames, blankId)
         if (isEmpty) return favoured.ids
         val heard = plain.scored(frames, blankId)
-        return if (!heard.ids.contentEquals(favoured.ids) && heard.acoustic - favoured.acoustic > gate) heard.ids else favoured.ids
+        if (heard.ids.contentEquals(favoured.ids)) return favoured.ids
+        var allowed = gate
+        for ((ids, lam) in firm) allowed += max(0, count(favoured.ids, ids) - count(heard.ids, ids)) * ids.size * lam
+        return if (heard.acoustic - favoured.acoustic > allowed) heard.ids else favoured.ids
     }
+
+    private fun count(text: IntArray, word: IntArray): Int =
+        if (word.isEmpty()) 0 else (0..text.size - word.size).count { at -> word.indices.all { text[at + it] == word[it] } }
 
     fun scored(frames: List<Frame>, blankId: Int = 0, beam: Int = 8, prune: Float = -12f, blankSkip: Double = 0.999): Scored {
         val lb = ln(blankSkip)

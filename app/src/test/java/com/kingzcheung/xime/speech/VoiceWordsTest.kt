@@ -74,6 +74,8 @@ class VoiceWordsTest {
             listOf("张有才" to true, "李和平" to true, "那英" to true, "刻晴" to true),
             got.map { it.text to it.user },
         )
+        // 手工加的另外记着：识别时加分更高。
+        assertEquals(listOf("张有才", "李和平", "那英"), got.filter { it.manual }.map { it.text })
     }
 
     @Test fun mergeLinesPreservesLearnedWhenEngineExportUnavailable() {

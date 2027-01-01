@@ -38,6 +38,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private val besidePace = BesidePace()
     private var ctcWords: List<VoiceWords.Word>? = null
     private var ctcSearch: CtcHotwordSearch? = null
+    /** [ctcWords] 里手工加的词（[CtcHotwordSearch.searchGated] 的 firm）。 */
+    private var ctcFirm: List<Pair<IntArray, Float>> = emptyList()
     private var online: OnlineRecognizer? = null
     private var offline: OfflineRecognizer? = null
     /** Japanese captions: SenseVoice in Japanese, used only for its punctuation (see projectPunctuation). */
@@ -337,7 +339,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
 
     /**
      * 二次校正逐处融合（[EvidenceFusion]，speech-arch-1214）：第二遍照常解码（有用户词时用户词在解码里加分，这是真的
-     * 解码热词，跟着声音一起打分），再和首遍 [first] 每一处分歧交给判定模型。用户词所在位置不再无条件保护。
+     * 解码热词，跟着声音一起打分），再和首遍 [first] 每一处分歧交给判定模型；认出来的用户词不再改掉。
      * 调度表里这一对（首遍>SenseVoice）实测融合不更好时直接用第二遍。只在中文、有流式首遍、SenseVoice 由 onnxruntime
      * 跑时可用；整句定稿交给 X-ASR 时（[punctuated] 且已下载）走 [fuseFinalizer]。返回 null 时调用方照旧 [refine] / [refinePunctuated]。
      */
@@ -352,7 +354,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val ids = if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)
         val second = sv.text(ids)
         // 说的是粤语：流式首遍只会普通话，写的是照音凑的字，一处也不留（#1413）。
-        val text = if (r.cantonese) second else fuseWith(first, second, r.frames, sv, samples.size)
+        val text = if (r.cantonese) second else fuseWith(first, second, r.frames, sv, samples.size, words)
         return cleanSenseVoiceText(text, r.lang, keepMarks = punctuated)
     }
 
@@ -380,7 +382,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         // 说的是粤语：X-ASR 只会普通话，写的是照音凑的字，只用 SenseVoice 的（#1413）。
         if (r.cantonese) { cantonese.heard(true); return cleanSenseVoiceText(first, r.lang, keepMarks = true) }
         val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
-        val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds) { text ->
+        val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", seconds,
+            words.map { it.text }) { text ->
             sv.encodeText(text)?.let(scorer::logLikelihood) }
         android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} frames=${r.frames.size}")
         return cleanSenseVoiceText(decision.text, keepMarks = true)
@@ -497,7 +500,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     }
 
     /** 首遍 [first] 与 SenseVoice 结果 [second] 逐处融合；调度表说这一对不融合（或这种语言没测过）时原样返回 [second]。 */
-    private fun fuseWith(first: String, second: String, frames: List<CtcHotwordSearch.Frame>, sv: SenseVoiceCtc, samples: Int): String {
+    private fun fuseWith(first: String, second: String, frames: List<CtcHotwordSearch.Frame>, sv: SenseVoiceCtc, samples: Int,
+        words: List<VoiceWords.Word> = emptyList()): String {
         val model = firstModel ?: return second
         // 只在调度表里这种语言、这一对实测融合更好时才融合（现在只有中文有实测）；否则直接用第二遍。
         val language = SpeechPlanner.spoken(selection.recognitionLanguage)
@@ -505,7 +509,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val startedAt = System.nanoTime()
         val scorer = CtcScorer(frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, model, SpeechPlanner.ACOUSTIC_SCORER,
-            samples / 16000.0) { text -> sv.encodeText(text)?.let(scorer::logLikelihood) }
+            samples / 16000.0, words.map { it.text }) { text -> sv.encodeText(text)?.let(scorer::logLikelihood) }
         android.util.Log.i("CyIME-AsrFusion", "regions=${decision.regions} keptFirst=${decision.keptFirst} " +
             "frames=${frames.size} ms=${(System.nanoTime() - startedAt) / 1_000_000}")
         return decision.text
@@ -536,10 +540,15 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
 
     /** 给用户词加分解一遍；只在听不清的地方让词表改结果（[CtcHotwordSearch.searchGated]，[VoiceWords.SV_ACOUSTIC_GATE]）。 */
     private fun withUserWords(sv: SenseVoiceCtc, words: List<VoiceWords.Word>, frames: List<CtcHotwordSearch.Frame>): IntArray {
-        val search = ctcSearch?.takeIf { ctcWords === words } ?: CtcHotwordSearch(words.mapNotNull { w ->
-            sv.encode(w.text)?.let { it to if (w.user) VoiceWords.SV_USER_LAMBDA else VoiceWords.SV_CELL_LAMBDA }
-        }).also { ctcSearch = it; ctcWords = words }
-        return search.searchGated(frames, plainSearch, VoiceWords.SV_ACOUSTIC_GATE, SenseVoiceCtc.BLANK)
+        val search = ctcSearch?.takeIf { ctcWords === words } ?: run {
+            fun encoded(list: List<VoiceWords.Word>, lambda: (VoiceWords.Word) -> Float) =
+                list.mapNotNull { w -> sv.encode(w.text)?.let { it to lambda(w) } }
+            ctcFirm = encoded(words.filter { it.manual }) { VoiceWords.SV_MANUAL_LAMBDA }
+            CtcHotwordSearch(ctcFirm + encoded(words.filterNot { it.manual }) {
+                if (it.user) VoiceWords.SV_USER_LAMBDA else VoiceWords.SV_CELL_LAMBDA
+            }).also { ctcSearch = it; ctcWords = words }
+        }
+        return search.searchGated(frames, plainSearch, VoiceWords.SV_ACOUSTIC_GATE, SenseVoiceCtc.BLANK, ctcFirm)
     }
 
     private fun greedy(frames: List<CtcHotwordSearch.Frame>): IntArray {
