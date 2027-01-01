@@ -59,6 +59,20 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
   }
 }
 
+// After a pause on the letter layouts: how far behind the first sentence, by both models together (the word model's ln P plus
+// the sentence model's by t9/sentence_weight), the next best may be and still be listed right behind it (2027-01-02;
+// t9_sentence_rescore.cc, list_read_next). Nine keys list two sentences by rules of their own.
+constexpr double kT9ReadNextReach = 4.0;
+inline double T9ReadNextReach() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons only: CYIME_READ_NEXT=<reach>, -1 lists none (before 2027-01-02).
+  static const double reach = [] { const char* v = std::getenv("CYIME_READ_NEXT"); return v ? std::atof(v) : kT9ReadNextReach; }();
+  return reach;
+#else
+  return kT9ReadNextReach;
+#endif
+}
+
 // What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
 // whole sentences (nine keys: t9_joint_decoder.cc; the letter layouts: t9_sentence_rescore.cc). `gains`, `win`: as
 // T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` (that model is not asked) and

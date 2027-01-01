@@ -770,6 +770,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   double fuzzy_score = -std::numeric_limits<double>::infinity();
   // The best corrected sentence when none leads (see the slip rule below); it follows the typed choice.
   an<Sentence> kept_fix;
+  // The menu's sentences where no near choice leads.
+  const auto end_of_menu = [&] {
+    sentences->clear();
+    sentences->push_back(chosen);
+    if (fuzzy_choice && fuzzy_choice->text() != chosen->text())
+      sentences->push_back(fuzzy_choice);
+    if (rime_best && rime_best != chosen && corrected(rime_best)) sentences->push_back(rime_best);
+    if (kept_fix && kept_fix != rime_best && kept_fix->text() != chosen->text()) sentences->push_back(kept_fix);
+  };
   if (runners_up) {
     runners_up->clear();
     for (const auto& sentence : *sentences)
@@ -1304,6 +1313,27 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
+    double read_worth = 0.0;  // of `read_winner`, in the numbers of `read_next`
+    // Once the menu's sentences stand: where there are two at most, the best of those read that is not among them goes in
+    // as well when both models together put it within kT9ReadNextReach of the first (2027-01-02). Before, the next best was
+    // listed only where the sentence model had changed the first (below); where it kept it, or what led before it was the
+    // typed choice, the menu went from the first sentence to words, and the wanted one had to be picked word by word.
+    const auto list_read_next = [&] {
+      if (!read_winner || sentences->empty() || sentences->size() > 2 || sentences->front()->text() != read_winner->text()) return;
+      const auto worth = [&](const string& text) {
+        for (const auto& item : read_next) if (item.second->text() == text) return item.first;
+        return -std::numeric_limits<double>::infinity();
+      };
+      for (const auto& item : read_next) {
+        if (read_worth - item.first > T9ReadNextReach()) return;
+        const string& text = item.second->text();
+        if (std::any_of(sentences->begin(), sentences->end(), [&](const an<Sentence>& s) { return s->text() == text; })) continue;
+        size_t at = 1;
+        while (at < sentences->size() && worth((*sentences)[at]->text()) >= item.first) ++at;
+        sentences->insert(sentences->begin() + at, item.second);
+        return;
+      }
+    };
     auto kv_reads = [&](const an<Sentence>& s, bool one_word) {
       if (!s) return false;
       const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
@@ -1550,6 +1580,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                 read_next.emplace_back(cands[j].eng_score - cands[0].eng_score + kv_opts->weight * (neural[j] - neural[0]),
                                        cands[j].sent);
             std::stable_sort(read_next.begin(), read_next.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            read_worth = cands[win].eng_score - cands[0].eng_score + kv_opts->weight * (neural[win] - neural[0]);
             if (win > 0) {
               // Promote KV winner into near_choice slot so existing incumbent remains runner-up behind it!
               near_choice = cands[win].sent;
@@ -2147,15 +2178,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (kept_fix && kept_fix->text() != chosen->text() && kept_fix->text() != near_choice->text() &&
           kept_fix->text() != next->text())
         sentences->push_back(kept_fix);
+      list_read_next();
       return;
     }
+    end_of_menu();
+    list_read_next();
+    return;
   }
-  sentences->clear();
-  sentences->push_back(chosen);
-  if (fuzzy_choice && fuzzy_choice->text() != chosen->text())
-    sentences->push_back(fuzzy_choice);
-  if (rime_best && rime_best != chosen && corrected(rime_best)) sentences->push_back(rime_best);
-  if (kept_fix && kept_fix != rime_best && kept_fix->text() != chosen->text()) sentences->push_back(kept_fix);
+  end_of_menu();
 }
 
 namespace {
