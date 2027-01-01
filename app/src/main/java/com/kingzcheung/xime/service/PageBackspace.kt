@@ -53,8 +53,12 @@ internal class PageBackspace(
         if (!loose && now.caret != wanted.caret) return false
         val after = text(wanted.after)
         val shown = text(now.after)
-        return text(now.before).endsWith(text(wanted.before)) && (if (!wanted.afterTruncated) shown == after
-            else shown.startsWith(after) || loose && after.startsWith(shown) && after.length - shown.length <= SLACK)
+        val before = text(wanted.before)
+        val left = text(now.before)
+        // 放回字以后，长文章一次读不到 [wanted] 那么多：读到的那段对得上就行。
+        return (left.endsWith(before) || now.caret > now.before.length && left.length >= ANCHOR && before.endsWith(left)) &&
+            (if (!wanted.afterTruncated) shown == after else shown.startsWith(after) ||
+                after.startsWith(shown) && (now.afterTruncated && shown.length >= DistanceBackspace.AFTER / 2 || loose && after.length - shown.length <= SLACK))
     }
 
     /** 别人没改过就接着做；标记露出来、藏起来了就按现在的样子算。 */

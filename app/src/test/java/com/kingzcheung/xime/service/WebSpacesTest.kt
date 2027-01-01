@@ -199,6 +199,19 @@ class WebSpacesTest {
         }
     }
 
+    @Test fun `in a long text both ways slide back and come back`() {
+        val long = "天气不错 我们出去走走吧。".repeat(120)
+        for (forward in listOf(false, true)) {
+            val page = Page(long).apply { caret = long.length / 2 }
+            val drag = DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }), forward, pause = {})!!
+            for (count in listOf(5, 20, 12, 3, 30, 8)) assertTrue("第 $count 个", drag.to(count))
+            assertEquals(long.length - 8, page.text.length)
+            assertTrue(drag.back())
+            assertEquals(long, page.text.toString())
+            assertEquals(long.length / 2, page.caret)
+        }
+    }
+
     @Test fun `a page that keeps its text when told to delete forward gets nothing added`() {
         val page = Page("记事   ", swallowsDelete = true).apply { caret = 2 }
         val drag = DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }), forward = true, pause = {})!!
