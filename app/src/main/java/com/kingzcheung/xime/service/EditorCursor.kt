@@ -55,6 +55,7 @@ internal class EditorCursor(
     /** 网页自己按 Shift + 方向键扩选时，在动的是不是左边那头；没在这样选是 null。见 [hostExtends]。 */
     private var hostMovesStart: Boolean? = null
     private var hostKeyBackwards = false
+    private var hostKey = 0
 
     fun observeSelection(ic: InputConnection, start: Int, end: Int) {
         bind(ic)
@@ -96,7 +97,22 @@ internal class EditorCursor(
         return moving >= fixed
     }
 
+    /**
+     * 上一下也是这个键，在动的那头已经被它推到文首、文末：不再发，免得到头了还一格一格地振。
+     * 带着 Shift 的键到头了也不会把焦点移走，所以分不清的时候（还没选字、刚换方向、从右往左的文字）照发。
+     */
+    private fun hostAtEdge(ic: InputConnection, key: Int): Boolean {
+        val movesStart = hostMovesStart ?: return false
+        val start = reportedStart ?: return false
+        val end = reportedEnd ?: return false
+        // 正往回缩的时候（全选以后按左）不算到头：回报还没来，看着仍贴着文末。
+        if (key != hostKey || movesStart != hostKeyBackwards || start == end) return false
+        return if (movesStart) minOf(start, end) == 0
+            else runCatching { ic.getTextAfterCursor(1, 0) }.getOrNull()?.isEmpty() == true
+    }
+
     private fun extendByHost(ic: InputConnection, key: Int, meta: Int = 0): Boolean {
+        hostKey = key
         hostKeyBackwards = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_MOVE_HOME
         if (hostMovesStart == null) hostMovesStart = if (anchor != null && anchor != active) false else hostKeyBackwards
         dropDragText()
@@ -112,6 +128,9 @@ internal class EditorCursor(
             oldStart == oldEnd -> if (start == oldStart) false else if (end == oldStart) true else hostKeyBackwards
             start == oldStart && end != oldEnd -> false
             end == oldEnd && start != oldStart -> true
+            // 一步跨到锚点另一侧（往右选了几个字再按上、行首）：原来不动的那头成了另一端。
+            hostMovesStart == false && end == oldStart -> true
+            hostMovesStart == true && start == oldEnd -> false
             else -> hostMovesStart
         }
     }
@@ -277,6 +296,8 @@ internal class EditorCursor(
     /** 每一个成功的字符步长独立通知，边界和失败不产生额外触觉。 */
     fun moveWithFeedback(ic: InputConnection, steps: Int, selecting: Boolean = false, onStep: () -> Unit) {
         bind(ic)
+        // 攒下的几格一起发，只问一次到没到头。
+        if (selecting && steps != 0 && hostExtends()) { extendSideways(ic, steps, onStep); return }
         // 停顿过久、换了输入框、打过字以后算新的一次拖动，重新看方向。
         if (dragText == null || clock() - dragTextAt > DRAG_TEXT_TTL_MS) dragReversed = null
         dragging = true
@@ -333,14 +354,15 @@ internal class EditorCursor(
         try { return moveByKeys(ic, visualSteps, selecting, lastReversed) } finally { dragging = wasDragging }
     }
 
-    /** 带着 Shift 的方向键到头了也不会把焦点移走；在动的那头外面已经没有字时不发，免得到头了还一格一格地振。 */
-    private fun extendSideways(ic: InputConnection, steps: Int): Boolean {
-        val backwards = steps < 0
-        val movesStart = hostMovesStart ?: if (anchor == active) backwards else false
-        if (movesStart == backwards && runCatching {
-                if (backwards) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0) }.getOrNull()?.isEmpty() == true) return false
+    private fun extendSideways(ic: InputConnection, steps: Int, onStep: () -> Unit = {}): Boolean {
+        val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        if (hostAtEdge(ic, key)) return false
         var sent = false
-        repeat(abs(steps)) { sent = extendByHost(ic, if (backwards) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) || sent }
+        repeat(abs(steps)) {
+            if (!extendByHost(ic, key)) return sent
+            sent = true
+            onStep()
+        }
         return sent
     }
 
@@ -398,7 +420,8 @@ internal class EditorCursor(
         }
         bind(ic)
         if (!selecting) resetSelection()
-        else if (byWord && !toBoundary && hostExtends()) return extendByHost(ic, keyCode, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+        else if (byWord && !toBoundary && hostExtends())
+            return !hostAtEdge(ic, keyCode) && extendByHost(ic, keyCode, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
         val extracted = snapshot(ic) ?: return false
         if (selecting) syncSelection(extracted)
         val position = if (selecting) active!! - extracted.startOffset else extracted.selectionEnd
@@ -547,7 +570,7 @@ internal class EditorCursor(
     private fun sendHostMove(ic: InputConnection, key: Int, selecting: Boolean, guardEdge: Boolean): Boolean {
         bind(ic)
         if (!selecting) resetSelection()
-        else if (hostExtends()) return extendByHost(ic, key)
+        else if (hostExtends()) return !hostAtEdge(ic, key) && extendByHost(ic, key)
         val backwards = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_MOVE_HOME
         val extracted = snapshot(ic)
         if (extracted != null) {
@@ -636,7 +659,7 @@ internal class EditorCursor(
     }
 }
 
-/** 网页里能换行的输入框：网页的 textarea 和可编辑区都这样报。浏览器的地址栏、单行的搜索框不算。 */
+/** 网页里的多行框：Chromium 内核的 textarea 和可编辑区都这样报（有的单行框也这样报，一样能用）。浏览器的地址栏不算，火狐不这样报。 */
 internal fun webMultiLine(inputType: Int): Boolean =
     inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
         inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT &&
