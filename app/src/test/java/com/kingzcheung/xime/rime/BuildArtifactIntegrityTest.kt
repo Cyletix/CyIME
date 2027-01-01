@@ -59,6 +59,11 @@ class BuildArtifactIntegrityTest {
             write(dir, "compiled-sizes.txt", "default.yaml\t90\nrime_ice.schema.yaml\t2".toByteArray())
             assertEquals(emptyList<String>(), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
             assertTrue(list.isFile && cut.isFile)
+            // 没编好的不记长度，编好的照记。
+            RimeConfigHelper.recordCompiledSizes(dir, setOf("rime_ice"))
+            cut.writeBytes(ByteArray(100) { 'a'.code.toByte() })
+            list.writeBytes(ByteArray(50) { 'a'.code.toByte() })
+            assertEquals(listOf("default.yaml"), RimeConfigHelper.removeBrokenBuildArtifacts(dir))
         } finally { dir.deleteRecursively() }
     }
 

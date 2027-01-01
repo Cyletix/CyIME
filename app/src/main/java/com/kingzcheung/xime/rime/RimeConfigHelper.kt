@@ -331,13 +331,16 @@ object RimeConfigHelper {
         val success = synchronized(deploymentLock) {
             // 「重新部署(修复)」也重编方案列表：librime 只按秒级修改时间判断要不要重编，列表旧了它会一直认为不用编。
             dropCompiledSchemaList(context, "redeploy")
-            // 编好的方案也一样：只写进去一半的它也当成最新的，点了「修复」还是坏的。方案重编很快，词库没变的不会跟着重编。
-            // 手机快满时不删：重编写不进去，原来好好的也没了。
-            if (context.filesDir.usableSpace > REDEPLOY_FREE)
-                RimePaths.candidateBuild(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }.forEach { it.delete() }
             // 编译前算：编的当中又改了文件，下次启动才认得出（同 ensureDeployment）。
             val checkedAt = System.currentTimeMillis()
             val hash = computeDeploymentHash(context)
+            // 编好的方案也要重编：只写进去一半的 librime 也当成最新的，点了「修复」还是坏的。方案重编很快，词库没变的不会跟着重编。
+            // 手机快满时不删：重编写不进去，原来好好的也没了。删之前先忘掉上次的结果、当场写盘：编到一半进程被杀，下次启动接着编。
+            if (context.filesDir.usableSpace > REDEPLOY_FREE) {
+                SettingsPreferences.setDeploymentHash(context, "")
+                SettingsPreferences.getPrefsPublic(context).edit().remove(DEPLOYMENT_PARTS).commit()
+                RimePaths.candidateBuild(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }.forEach { it.delete() }
+            }
             val usable = engine.deploy() && deploymentUsable(context)
             if (usable) storeDeploymentHash(context, hash, checkedAt = checkedAt)
             SettingsPreferences.setDeploymentDone(context, usable)
@@ -597,6 +600,7 @@ object RimeConfigHelper {
             if (damaged.isEmpty() && currentHash.isNotEmpty() && currentHash == storedHash && deploymentUsable(context)) {
                 // 升级前部署的还没有分方案摘要：补存一次，下次启停方案就能走快路。
                 if (storedDeploymentParts(context) == null) storeDeploymentParts(context)
+                if (!File(buildDir, COMPILED_SIZES).isFile) recordCompiledSizes(buildDir, schemaProblems(context).keys)
                 storeFastPathStamps(context, hashStartedWall)
                 SettingsPreferences.setDeploymentDone(context, true)
                 return true
@@ -740,7 +744,7 @@ object RimeConfigHelper {
                             parts: Map<String, String>? = null, checkedAt: Long) {
         if (hash.isNotEmpty()) {
             // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
-            recordCompiledSizes(RimePaths.candidateBuild(context))
+            recordCompiledSizes(RimePaths.candidateBuild(context), schemaProblems(context).keys)
             flushBuildArtifacts(RimePaths.candidateBuild(context),
                 SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L) - 1000L)
             SettingsPreferences.setDeploymentHash(context, hash)
@@ -882,9 +886,11 @@ object RimeConfigHelper {
 
     private const val UNWRITTEN_TAIL = 64
 
-    /** 写进 [COMPILED_SIZES] 的：每行一个编好的 yaml 和它的长度。 */
-    internal fun recordCompiledSizes(buildDir: File) {
-        val sizes = buildDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".yaml") }.sortedBy { it.name }
+    /** 写进 [COMPILED_SIZES] 的：每行一个编好的 yaml 和它的长度。没编好的（[broken]，手机满了只写进去一半）不记：那个长度不算数。 */
+    internal fun recordCompiledSizes(buildDir: File, broken: Set<String> = emptySet()) {
+        val sizes = buildDir.listFiles().orEmpty().filter {
+            it.isFile && it.name.endsWith(".yaml") && it.name.removeSuffix(".schema.yaml") !in broken
+        }.sortedBy { it.name }
         runCatching { File(buildDir, COMPILED_SIZES).writeText(sizes.joinToString("") { "${it.name}\t${it.length()}\n" }) }
     }
 
