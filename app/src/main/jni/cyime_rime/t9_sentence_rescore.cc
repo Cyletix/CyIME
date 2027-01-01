@@ -1313,21 +1313,36 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
-    double read_worth = 0.0;  // of `read_winner`, in the numbers of `read_next`
-    // Once the menu's sentences stand: where there are two at most, the best of those read that is not among them goes in
-    // as well when both models together put it within kT9ReadNextReach of the first (2027-01-02). Before, the next best was
-    // listed only where the sentence model had changed the first (below); where it kept it, or what led before it was the
-    // typed choice, the menu went from the first sentence to words, and the wanted one had to be picked word by word.
+    // For the menu's second sentence: the same with what holds a misread one back taken off, and the winner's own.
+    vector<std::pair<double, an<Sentence>>> read_weighed;
+    double read_worth = 0.0;
+    // Once the menu's sentences stand, where there are two at most: the best of those read that is not among them goes in
+    // when both models together put it within T9ReadNextReach of the first (2027-01-02, tried, not merged: how many
+    // sentences the bar lists is the author's to choose). Before, the next best was listed only where the sentence model had
+    // changed the first (below); elsewhere the menu went from the first sentence to words.
     const auto list_read_next = [&] {
-      if (!read_winner || sentences->empty() || sentences->size() > 2 || sentences->front()->text() != read_winner->text()) return;
+      if (!read_winner || joint.winner || sentences->empty() || sentences->front()->text() != read_winner->text()) return;
+      const auto listed = [&](const string& text) {
+        return std::any_of(sentences->begin(), sentences->end(), [&](const an<Sentence>& s) { return s->text() == text; });
+      };
+      const bool one_more = keep_untaught.untaught && !listed(keep_untaught.untaught->text());  // KeepUntaught puts it in yet
+      if (sentences->size() + (one_more ? 1 : 0) > 2) return;
       const auto worth = [&](const string& text) {
-        for (const auto& item : read_next) if (item.second->text() == text) return item.first;
+        for (const auto& item : read_weighed) if (item.second->text() == text) return item.first;
         return -std::numeric_limits<double>::infinity();
       };
-      for (const auto& item : read_next) {
-        if (read_worth - item.first > T9ReadNextReach()) return;
+      // 他, 她 and 它 apart is one sentence: which of them stands second has a rule of its own (candidate_policy.cc).
+      const auto plain = [](string text) {
+        for (const char* other : {"她", "它"})
+          for (size_t at = 0; (at = text.find(other, at)) != string::npos; at += 3) text.replace(at, 3, "他");
+        return text;
+      };
+      const string first = plain(sentences->front()->text());
+      const string removed = T9TextRemovedAt(kv_opts->use_context ? left_context : string());  // just deleted: not offered again
+      for (const auto& item : read_weighed) {
+        if (read_worth - item.first > T9ReadNextReach(kv_opts->weight)) return;
         const string& text = item.second->text();
-        if (std::any_of(sentences->begin(), sentences->end(), [&](const an<Sentence>& s) { return s->text() == text; })) continue;
+        if (listed(text) || T9BeginsWith(text, removed) || plain(text) == first) continue;
         size_t at = 1;
         while (at < sentences->size() && worth((*sentences)[at]->text()) >= item.first) ++at;
         sentences->insert(sentences->begin() + at, item.second);
@@ -1580,7 +1595,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                 read_next.emplace_back(cands[j].eng_score - cands[0].eng_score + kv_opts->weight * (neural[j] - neural[0]),
                                        cands[j].sent);
             std::stable_sort(read_next.begin(), read_next.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-            read_worth = cands[win].eng_score - cands[0].eng_score + kv_opts->weight * (neural[win] - neural[0]);
+            const auto weighed_worth = [&](size_t j) {
+              return cands[j].eng_score - cands[0].eng_score + kv_opts->weight * (neural[j] - neural[0]) - held_back(j);
+            };
+            read_worth = weighed_worth(win);
+            for (size_t j = 0; j < cands.size(); ++j)
+              if (j != win && std::isfinite(neural[j]) && (!j || T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)))
+                read_weighed.emplace_back(weighed_worth(j), cands[j].sent);
+            std::stable_sort(read_weighed.begin(), read_weighed.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
             if (win > 0) {
               // Promote KV winner into near_choice slot so existing incumbent remains runner-up behind it!
               near_choice = cands[win].sent;

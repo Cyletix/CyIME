@@ -60,17 +60,19 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
 }
 
 // After a pause on the letter layouts: how far behind the first sentence, by both models together (the word model's ln P plus
-// the sentence model's by t9/sentence_weight), the next best may be and still be listed right behind it (2027-01-02;
-// t9_sentence_rescore.cc, list_read_next). Nine keys list two sentences by rules of their own.
-constexpr double kT9ReadNextReach = 4.0;
-inline double T9ReadNextReach() {
+// `weight`, t9/sentence_weight, times the sentence model's), the next best may be and still be listed right behind it
+// (2027-01-02; t9_sentence_rescore.cc, list_read_next). Nine keys list two sentences by rules of their own.
+// Host engine, 67 MB word model + r7-pro, new install, dialogues never used to tune (CrossWOZ `final`, every 5th of them;
+// Sentence Eval 53159926440). Of the sentences whose first was wrong the wanted one stood second: 14 keys 232 -> 319 of
+// 843 at 4, full pinyin 203 -> 312 at 4 -> 339 at 6 of 723, flypy 193 -> 315 -> 342 of 719; of those whose first was right
+// 5%, 1%, 4% got a sentence more at 4 (9%, 2%, 7% at 6). The first sentence never changes.
+inline double T9ReadNextReach(double weight) {
 #if defined(CYIME_T9_WORK_COUNTERS)
-  // Host comparisons only: CYIME_READ_NEXT=<reach>, -1 lists none (before 2027-01-02).
-  static const double reach = [] { const char* v = std::getenv("CYIME_READ_NEXT"); return v ? std::atof(v) : kT9ReadNextReach; }();
-  return reach;
-#else
-  return kT9ReadNextReach;
+  // Host comparisons only: CYIME_READ_NEXT=<reach>, -99 lists none (before 2027-01-02).
+  static const char* v = std::getenv("CYIME_READ_NEXT");
+  if (v) return std::atof(v);
 #endif
+  return std::max(4.0, 1.5 * weight);
 }
 
 // What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
