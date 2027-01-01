@@ -2883,7 +2883,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       width = usual;
       detour = typed_detour;
     };
-    static const double behind_wider = knob("CYIME_BEHIND_WIDER", 20), between_wider = knob("CYIME_BETWEEN_WIDER", 26),
+    // The wider pass is there for what the word model puts far back (the rare word of 别往爱情上扯, 给点劲给点劲 on 14 keys), and
+    // is held to the least: with 20 and 26 it lost four of 3427 sentences there.
+    static const double behind_wider = knob("CYIME_BEHIND_WIDER", 30), between_wider = knob("CYIME_BETWEEN_WIDER", 38),
                         behind_slip = knob("CYIME_BEHIND_SLIP", 15), between_slip = knob("CYIME_BETWEEN_SLIP", 22),
                         behind_edit = knob("CYIME_BEHIND_EDIT", 10), between_edit = knob("CYIME_BETWEEN_EDIT", 16);
     // The numbers were found where the sentence model has a weight of 2.05 (nine keys, 14 keys). What a line is behind grows
