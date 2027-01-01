@@ -927,8 +927,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             // A rare one only when it is an address: its parts are a guess (九江市濂溪区, -35 where the entry says -18).
             by_weight = word.commit_count > 0 || !(word.weight < -13.5) || ListedName(sentence, index);
             // Or a term of three characters and more (long_words.h), however often it was picked.
-            term = cyime::TermToWords(word.text, T9TermWeight(word));
-            if (std::isfinite(term) && T9SpeltByKnownWords(*ngram, word.text, T9TermWeight(word))) term = -HUGE_VAL;
+            term = T9TermToWords(*ngram, word);
             if (!by_weight && !std::isfinite(term)) continue;
           }
           wholes.push_back({char_start, char_end, std::max(by_weight ? word.weight + kDictionaryToModel : -HUGE_VAL, term), ::T9NgramModel::kUnseen,

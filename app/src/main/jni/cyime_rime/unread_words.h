@@ -45,10 +45,16 @@ inline double T9TermWeight(const DictEntry& word) {
 // Whether `ngram`'s own words spell `text` about as often as the dictionary says it is written (`weight`): what people say (讨厌英语, 不能穿,
 // 今天就), which the models can read, and not a term (硝苯地平).
 inline bool T9SpeltByKnownWords(const T9NgramModel& ngram, const std::string& text, double weight) {
-  static const double gap = cyime::TermSetting("CYIME_TERM_GAP", 11);
   std::vector<int32_t> parts;
   ngram.Decompose(text, &parts);
-  return !(ngram.Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr) < weight - gap);
+  return !(ngram.Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr) < weight - cyime::kTermGap);
+}
+
+// What `word` is worth to the word model as a term it has not got, -inf for any other word.
+inline double T9TermToWords(const T9NgramModel& ngram, const DictEntry& word) {
+  const double weight = T9TermWeight(word), worth = cyime::TermToWords(word.text, weight);
+  return std::isfinite(worth) && ngram.Id(word.text) == T9NgramModel::kUnseen && !T9SpeltByKnownWords(ngram, word.text, weight)
+             ? worth : -std::numeric_limits<double>::infinity();
 }
 
 // Whether the sentence model knows every Han character of `word`. One it does not is <unk> to it, and it reads several <unk> on end as
@@ -144,11 +150,8 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
     double counts = std::isfinite(modern) ? modern + T9ModernToModel() : modern;
     if (id != T9NgramModel::kUnseen) counts = std::max(counts, ngram->LogProb(T9NgramModel::kUnseen, id) - ngram->Gain(id));
     else if (weight >= T9UncountedWeight()) counts = std::max(counts, weight + T9UncountedToModel());  // (not for NaN)
-    static const bool all = cyime::TermSetting("CYIME_TERM_ALL", 0) > 0;
-    if (id == T9NgramModel::kUnseen && (all || !(weight >= T9UncountedWeight()))) {
-      const double reader = cyime::TermToReader(word, term);
-      if (std::isfinite(reader) && !T9SpeltByKnownWords(*ngram, word, term)) counts = std::max(counts, reader);
-    }
+    else if (const double reader = cyime::TermToReader(word, term); std::isfinite(reader) && !T9SpeltByKnownWords(*ngram, word, term))
+      counts = std::max(counts, reader);
     if (std::isfinite(counts) && (id == T9NgramModel::kUnseen || counts < T9UnreadCount() || std::isfinite(modern))) counted.emplace(word, counts);
   };
   // 张欣怡 typed by itself: more people are called so than write of 张歆艺 alone, whom the word model counts and the sentence

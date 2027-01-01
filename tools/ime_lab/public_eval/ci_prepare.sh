@@ -59,6 +59,8 @@ python3 "$java/public_eval/build_life_set.py" "$work/eval"
 python3 "$java/public_eval/build_number_talk_set.py" "$work/eval"
 python3 "$java/public_eval/build_counter_set.py" "$work/eval"
 python3 "$java/public_eval/build_person_set.py" "$work/eval"
+# 句子里夹着专门词：药名、病名、材料、地名（build_term_set.py）。
+python3 "$java/public_eval/build_term_set.py" "$work/chinese/build/generated/chinese-assets/rime_ice/cn_dicts/base.dict.yaml" "$work/eval"
 python3 "$java/names/build_titles.py" "$work/eval/title-cases.tsv"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")

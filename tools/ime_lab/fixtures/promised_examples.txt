@@ -119,3 +119,6 @@ ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=�
 单打的跟着她 | 26 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的 ; tamen=他们
 单打的跟着她 九 | 九 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的
 第一个键按偏、打过 32 个键 | 14 | 前 ; uouwentinijiurangtamenquzhaofangdong=有问题你就让他们去找房东 ; uinweizhegeshiqingyaoshibataqianchejinqu=因为这个事情要是把他牵扯进去@2
+专门词 26 | 26 | 前 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平 ; baobaodeleyouerjizhen=宝宝得了幼儿急疹@3 ; nitaoyanyingyujiushiba=你讨厌英语就是吧
+专门词 14 | 14 | 前 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平
+专门词 用过一次 | 26 | 选 xiaobendiping=硝苯地平 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平

@@ -17,6 +17,7 @@
 - `wechat-cases.tsv`（2026-12-29，`build_wechat_set.py`）：照现在的人发微信的说法自己写的 1128 句（约人、上班、快递、看病、带娃、租房、吵架安慰、网络说法）。`"cases": "wechat-cases.tsv"`，`"half": "all"`。`tune` 半逐句看过错在哪，`final` 半只记数。34 MB 重排、开发分支 `25985c594`：九键 84.8%、14 键 88.6%、26 键 93.6%；加第二个模型 85.8 / 88.7 / 94.4%
 
 - `life-cases.tsv`（2026-12-29，`build_life_set.py`）：过日子说的话 12 个话题各 120 句（学校、带娃、装修、搬家家居、健身减肥、养生身体、做饭、宠物、出游、游戏追剧、农村老家、开车骑车），写的人没看过词表和规则。`"cases": "life-cases.tsv"`。`tune` 半逐句看过错在哪，`final` 半只记数
+- `term-cases.tsv`、`termlist-cases.tsv`（2027-01-02，`build_term_set.py`）：句子里夹着三个字以上的专门词。前一份手写 165 句（药、病、化学材料、地方、办事技术、吃用动植物），后一份从词典照词尾抽 300 个词、各套一句常说的话，多半是词组模型没见过的。`"cases": "termlist-cases.tsv"`。`tune` 半定过数，`final` 半只记数
 
 - `number-talk-cases.tsv`（2026-12-29，`build_number_talk_set.py`）：平常说话里用拼音打的数（价钱零头、工资、身高体重、打折、楼层、日期、比分）和听着像数其实不是的，自己写的。`"cases": "number-talk-cases.tsv"`，`"half": "all"`。`tune` 半照着定过规则，`final` 半只记数
 

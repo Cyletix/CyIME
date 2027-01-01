@@ -3,6 +3,7 @@
 #include "after_capital.h"
 #include "exact_letter_mask.h"
 #include "recent_pronoun.h"
+#include "../cyime_rime/unread_words.h"
 
 #include <algorithm>
 #include <array>
@@ -414,6 +415,14 @@ bool PricedWhole(const T9NgramModel* model, const DictEntry& word) {
   return true;
 }
 
+// What a word priced once is worth, NaN for one that is not. A term (long_words.h) that the rule above leaves out: what it is worth in
+// the pinyin sentence beside this one.
+double WholePrice(const T9NgramModel* model, const DictEntry& word) {
+  if (PricedWhole(model, word)) return word.weight + kDictionaryToModel;
+  const double term = model ? T9TermToWords(*model, word) : -HUGE_VAL;
+  return std::isfinite(term) ? term : std::numeric_limits<double>::quiet_NaN();
+}
+
 std::vector<WholeSpan> ExtractWholeSpans(const T9NgramModel* model, const an<Candidate>& cand) {
   std::vector<WholeSpan> out;
   if (!cand) return out;
@@ -427,15 +436,14 @@ std::vector<WholeSpan> ExtractWholeSpans(const T9NgramModel* model, const an<Can
         out.clear();
         break;
       }
-      if (PricedWhole(model, w)) {
-        out.push_back({byte, len, w.weight + kDictionaryToModel});
-      }
+      if (const double price = WholePrice(model, w); !std::isnan(price)) out.push_back({byte, len, price});
       byte += len;
     }
   } else if (auto phrase = As<Phrase>(genuine)) {
     const std::string& full = cand->text();
-    if (phrase->entry().text == full ? PricedWhole(model, phrase->entry())
-                                     : HanCount(full) >= 2 && phrase->weight() >= -13.5) {
+    if (phrase->entry().text == full) {
+      if (const double price = WholePrice(model, phrase->entry()); !std::isnan(price)) out.push_back({0, full.size(), price});
+    } else if (HanCount(full) >= 2 && phrase->weight() >= -13.5) {
       out.push_back({0, full.size(), phrase->weight() + kDictionaryToModel});
     }
   }
