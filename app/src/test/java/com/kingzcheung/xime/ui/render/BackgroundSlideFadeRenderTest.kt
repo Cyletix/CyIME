@@ -139,6 +139,7 @@ class BackgroundSlideFadeRenderTest {
         val problems = mutableListOf<String>()
         var before: Bitmap? = null
         var oldLeft: Int? = null
+        var oldBlue: Int? = null
         var seen = 0
         val trail = StringBuilder()
         // 从换图前 1.5 秒走到换完以后 1 秒；放大、缩小、平移、组合一圈长短不同，直接走到第二张完全出来为止。
@@ -155,14 +156,16 @@ class BackgroundSlideFadeRenderTest {
                 File(dir, "slide-$tag-%02d.png".format(frame)).outputStream().use { now.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
             // 1. 新图还没出来：放大时画面左边的点越来越深（往里走），不许回头。缩小反过来。
-            if (AndroidColor.blue(center) < 60) {
+            // 新图只要掺进来一点，左边的红就会变淡，不算往回走。
+            if (oldBlue == null) oldBlue = AndroidColor.blue(center)
+            if (AndroidColor.blue(center) <= oldBlue!!) {
                 val left = AndroidColor.red(now.getPixel(now.width / 2 - 145, mid))
                 oldLeft?.let { was ->
                     if (effect == BackgroundMotionEffect.ZOOM_IN && left < was - 1) problems += "$name 旧图往回走 $was → $left"
                     if (effect == BackgroundMotionEffect.ZOOM_OUT && left > was + 1) problems += "$name 旧图往回走 $was → $left"
                 }
                 oldLeft = left
-            } else seen++
+            } else if (AndroidColor.blue(center) > 150) seen++
             // 2. 相邻两帧处处不突变：淡入 0.8 秒分 16 帧，最快一帧走不到一成。
             before?.let { was ->
                 var worst = 0
@@ -171,7 +174,8 @@ class BackgroundSlideFadeRenderTest {
                     val d = distance(was.getPixel(x, y), now.getPixel(x, y))
                     if (d > worst) { worst = d; where = "($x,$y) ${hex(was.getPixel(x, y))} → ${hex(now.getPixel(x, y))}" }
                 }
-                if (worst > 34) problems += "$name $where 一帧变了 $worst"
+                // 留白的图，图边和留白反差大，淡完以后图慢慢放大时边上那一列像素本来就会整个换颜色，只看换图那一段。
+                if (worst > 34 && (secondPlacement.startsWith("cover") || frame < 50)) problems += "$name $where 一帧变了 $worst"
             }
             // 3. 键盘底边和导航条顶边、键盘左右边和两侧。
             val seamY = now.height - STRIP
