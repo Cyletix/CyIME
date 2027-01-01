@@ -333,10 +333,11 @@ internal class EditorCursor(
         try { return moveByKeys(ic, visualSteps, selecting, lastReversed) } finally { dragging = wasDragging }
     }
 
-    /** 带着 Shift 的方向键到头了也不会把焦点移走，只有还没选字、那一侧又没有字时不发，免得空振一下。 */
+    /** 带着 Shift 的方向键到头了也不会把焦点移走；在动的那头外面已经没有字时不发，免得到头了还一格一格地振。 */
     private fun extendSideways(ic: InputConnection, steps: Int): Boolean {
         val backwards = steps < 0
-        if (hostMovesStart == null && anchor == active && runCatching {
+        val movesStart = hostMovesStart ?: if (anchor == active) backwards else false
+        if (movesStart == backwards && runCatching {
                 if (backwards) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0) }.getOrNull()?.isEmpty() == true) return false
         var sent = false
         repeat(abs(steps)) { sent = extendByHost(ic, if (backwards) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) || sent }
