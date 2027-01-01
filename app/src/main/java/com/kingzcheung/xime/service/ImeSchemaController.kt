@@ -726,7 +726,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             "send" -> editCursor { service.keyRouter.performIdleEnter(it, ctrl = true) }
             // Shift+回车：换行，不管应用把回车设成什么（见 EnterKeyAction.shiftEnter）。
             "newline" -> editCursor { service.keyRouter.performIdleEnter(it, shift = true) }
-            "select_all" -> editCursor { selectAllGuard.selectAll(it) }
+            "select_all" -> editCursor { editorCursor.allSelected(); selectAllGuard.selectAll(it) }
             "copy" -> editCursor { copySelection(it) }
             "cut" -> editCursor { cutSelection(it) }
             "paste", "paste_plain" -> editCursor { pasteClipboard(it, plain = action == "paste_plain") }

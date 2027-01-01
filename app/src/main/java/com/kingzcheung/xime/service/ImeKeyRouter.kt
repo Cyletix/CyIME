@@ -2419,8 +2419,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 val document = ic.readDocumentForClear(limit) ?: return@let
                                 val web = !service.uiState.value.inputTarget.isInternal &&
                                     webMultiLine(service.currentInputEditorInfo?.inputType ?: 0)
+                                // 同一个网页里换输入框，连接可能还是同一个，要连会话一起比。
+                                val session = service.uiState.value.inputSessionId
                                 service.lastClearedDocument = ic.clearWholeField(document, limit, web, beforeOnly,
-                                    stillCurrent = { service.editorConnection() === ic })
+                                    stillCurrent = { service.editorConnection() === ic && service.uiState.value.inputSessionId == session })
                             }
                             if (service.lastClearedDocument == null) service.lastClearedText = composedText
                         }
@@ -2492,7 +2494,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         if (document != null) withEditor {
                             // 整框清空的撤回：原位放回、光标回原处；清空后输入框被改过就不放（审计 F06）。
                             val ic = service.editorConnection() ?: return@withEditor
-                            if (ic.restoreClearedField(document, XimeInputMethodService.SAFE_TEXT_LIMIT)) service.lastClearedDocument = null
+                            val session = service.uiState.value.inputSessionId
+                            if (ic.restoreClearedField(document, XimeInputMethodService.SAFE_TEXT_LIMIT, stillCurrent = {
+                                    service.editorConnection() === ic && service.uiState.value.inputSessionId == session }))
+                                service.lastClearedDocument = null
                         } else if (text.isNotEmpty()) {
                             service.lastClearedText = ""
                             withEditor {

@@ -15,6 +15,10 @@ internal data class ClearedDocument(
     val remainingAfter: String = "",
     /** 是网页自己删的，撤回也交给它自己撤销，见 [WebDocumentClear]。 */
     val byEditor: Boolean = false,
+    /** 清完时 [TrackedInputConnection.textEdits] 是多少。 */
+    val editsAtClear: Int = 0,
+    /** 网页只清了一部分：撤回只能靠它自己撤销，把整篇插回去会和剩下的重复。 */
+    val partial: Boolean = false,
 ) {
     val text: String get() = before + selected + after
 
@@ -70,6 +74,7 @@ internal suspend fun InputConnection.clearDocument(
     undoLimit: Int = CLEAR_UNDO_LIMIT,
     stillCurrent: () -> Boolean = { true },
     beforeOnly: Boolean = false,
+    maxRounds: Int = MAX_CLEAR_ROUNDS,
 ): ClearedDocument? {
     @Suppress("NAME_SHADOWING") val document = if (beforeOnly) document.beforeCursorOnly() else document
     if (document.text.isEmpty()) return null
@@ -87,7 +92,7 @@ internal suspend fun InputConnection.clearDocument(
     var cleared = document.text.length
     var keepUndo = cleared <= undoLimit
     var rounds = 1
-    while (rounds < MAX_CLEAR_ROUNDS) {
+    while (rounds < maxRounds) {
         yield()
         if (!stillCurrent()) break
         val nextBefore = getTextBeforeCursor(limit, 0)?.toString().orEmpty()
@@ -119,17 +124,19 @@ internal suspend fun InputConnection.clearDocument(
 internal suspend fun InputConnection.clearWholeField(document: ClearedDocument, limit: Int, web: Boolean, beforeOnly: Boolean,
     clearer: WebDocumentClear = WebDocumentClear(), stillCurrent: () -> Boolean = { true }): ClearedDocument? {
     if (!web) return clearDocument(document, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly)
-    clearer.clear(this, document, limit, beforeOnly)?.let { return it.takeIf { kept -> kept.text.length <= CLEAR_UNDO_LIMIT } }
+    clearer.clear(this, document, limit, beforeOnly, stillCurrent)?.let { kept ->
+        return (if (beforeOnly) kept.beforeCursorOnly() else kept).takeIf { it.text.length <= CLEAR_UNDO_LIMIT }
+    }
     if (!stillCurrent()) return null
-    val now = readDocumentForClear(limit) ?: return null
-    return clearDocument(now, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly)
-        ?.takeIf { it.remainingBefore.isEmpty() && (beforeOnly || it.remainingAfter.isEmpty()) }
+    // 只删一轮：网页没照数删掉时，接着一轮轮删只会再啃掉几十个字。
+    return clearDocument(document, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly, maxRounds = 1)
+        ?.takeIf { stillCurrent() && it.remainingBefore.isEmpty() && (beforeOnly || it.remainingAfter.isEmpty()) }
 }
 
 /** 下滑撤回上滑清空：谁删的由谁放回。网页没有撤销时，把清掉时读到的字放回去。 */
 internal suspend fun InputConnection.restoreClearedField(document: ClearedDocument, limit: Int,
-    clearer: WebDocumentClear = WebDocumentClear()): Boolean =
-    (document.byEditor && clearer.restore(this, document, limit)) || restoreDocument(document, limit)
+    clearer: WebDocumentClear = WebDocumentClear(), stillCurrent: () -> Boolean = { true }): Boolean =
+    (document.byEditor && clearer.restore(this, document, limit, stillCurrent)) || (!document.partial && stillCurrent() && restoreDocument(document, limit))
 
 /** 原位放回清掉的文字，光标/选区回到清空前的位置；输入框已被改过时不动。 */
 internal fun InputConnection.restoreDocument(document: ClearedDocument, limit: Int): Boolean {

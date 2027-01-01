@@ -80,7 +80,10 @@ internal class EditorCursor(
         snapshot(ic)?.let { syncSelection(it) }
     }
 
-    fun resetSelection() { anchor = null; active = null; pendingAnchor = null; hostMovesStart = null }
+    fun resetSelection() { anchor = null; active = null; pendingAnchor = null; hostMovesStart = null; hostKey = 0 }
+
+    /** 网页里点了全选：刚才在动哪一头不算数了，接着按左从右边缩。普通输入框照旧。 */
+    fun allSelected() { if (webEditor()) resetSelection() }
 
     /**
      * 网页里的多行框选字时直接发 Shift + 方向键，由网页自己扩选。
@@ -114,7 +117,8 @@ internal class EditorCursor(
     private fun extendByHost(ic: InputConnection, key: Int, meta: Int = 0): Boolean {
         hostKey = key
         hostKeyBackwards = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_MOVE_HOME
-        if (hostMovesStart == null) hostMovesStart = if (anchor != null && anchor != active) false else hostKeyBackwards
+        if (hostMovesStart == null) hostMovesStart =
+            if ((anchor != null && anchor != active) || reportedStart != reportedEnd) false else hostKeyBackwards
         dropDragText()
         return sendKeyPair(ic, key, selecting = true, additionalMeta = meta)
     }

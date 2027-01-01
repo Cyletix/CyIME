@@ -17,8 +17,10 @@ class WebDocumentClearTest {
      * 认 Ctrl+A、Ctrl+Shift+Home、退格、Ctrl+Z（[knowsKeys]）。
      */
     private inner class Page(var source: String, var start: Int, var end: Int = start,
-        val knowsKeys: Boolean = true, val deletes: Boolean = true, val undoes: Boolean = true) {
+        val knowsKeys: Boolean = true, val deletes: Boolean = true, val undoes: Boolean = true,
+        val locked: Boolean = false, val selectsParagraph: Boolean = false, val mergesWith: String? = null) {
         private var history: Triple<String, Int, Int>? = null
+        private var undone: String? = null
         private fun shown(text: String) = text.replace("**", "")
         val connection = mock<InputConnection> {
             on { getTextBeforeCursor(any(), any()) } doAnswer { shown(source.substring(0, start)).takeLast(it.getArgument(0)) }
@@ -37,7 +39,7 @@ class WebDocumentClearTest {
         }
 
         private fun replace(text: String) {
-            history = Triple(source, start, end)
+            history = mergesWith?.let { Triple(it, it.length, it.length) } ?: Triple(source, start, end)
             source = source.replaceRange(start, end, text); start += text.length; end = start
         }
 
@@ -46,11 +48,16 @@ class WebDocumentClearTest {
             if (!knowsKeys || action != KeyEvent.ACTION_DOWN) return
             val ctrl = meta and KeyEvent.META_CTRL_ON != 0; val shift = meta and KeyEvent.META_SHIFT_ON != 0
             when {
-                ctrl && code == KeyEvent.KEYCODE_A -> { start = 0; end = source.length }
+                ctrl && code == KeyEvent.KEYCODE_A -> {
+                    val from = start
+                    start = if (selectsParagraph) source.lastIndexOf('\n', from - 1) + 1 else 0
+                    end = if (selectsParagraph) source.indexOf('\n', from).let { if (it < 0) source.length else it } else source.length
+                }
                 ctrl && shift && code == KeyEvent.KEYCODE_MOVE_HOME -> start = 0
                 code == KeyEvent.KEYCODE_DPAD_RIGHT -> start = end
-                code == KeyEvent.KEYCODE_DEL -> if (start != end) replace("")
-                ctrl && code == KeyEvent.KEYCODE_Z -> if (undoes) history?.let { (text, from, to) -> source = text; start = from; end = to; history = null }
+                code == KeyEvent.KEYCODE_DEL -> if (start != end && !locked) replace("")
+                ctrl && shift && code == KeyEvent.KEYCODE_Z -> undone?.let { source = it; start = it.length; end = start }
+                ctrl && code == KeyEvent.KEYCODE_Z -> if (undoes) history?.let { (text, from, to) -> undone = source; source = text; start = from; end = to; history = null }
             }
         }
     }
@@ -108,6 +115,45 @@ class WebDocumentClearTest {
             val page = Page(note, note.indexOf("还书"), knowsKeys = false, deletes = deletes)
             assertNull(clear(page))
         }
+    }
+
+    // 只读的网页、拦了退格的网页：全文还选着，光标两边也是空的，不能当成清掉了。
+    @Test fun `text that is only selected does not count as cleared`() = withKeys {
+        assertNull(clear(Page(note, 3, locked = true, deletes = false)))
+    }
+
+    @Test fun `a page that clears one paragraph is left alone and undone by itself only`() = withKeys {
+        val page = Page("第一行\n第二行\n第三行", 5, selectsParagraph = true)
+        val cleared = clear(page)!!
+        assertEquals("第一行\n\n第三行", page.source)
+        verify(page.connection, never()).deleteSurroundingText(any(), any())
+        assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
+        assertEquals("第一行\n第二行\n第三行", page.source)
+    }
+
+    // 有的编辑器把刚打的几个字和清空并成一步撤：撤过头了要退回来，放回读到的整句。
+    @Test fun `an undo that takes back more than the clear is redone and the text is put back`() = withKeys {
+        val page = Page("明天下午三点见", 7, mergesWith = "明天")
+        val cleared = clear(page)!!
+        assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
+        assertEquals("明天下午三点见", page.source)
+    }
+
+    @Test fun `after further edits the text is put back instead of undoing them`() = withKeys {
+        val page = Page("第一行", 3)
+        val cleared = clear(page)!!.copy(editsAtClear = 5)
+        clearInvocations(page.connection)
+        assertTrue(page.connection.restoreClearedField(cleared, LIMIT, clearer))
+        verify(page.connection, never()).sendKeyEvent(any())
+        assertEquals("第一行", page.source)
+    }
+
+    @Test fun `nothing more happens once another field has the focus`() = withKeys {
+        val page = Page(note, 3, knowsKeys = false)
+        val document = page.connection.readDocumentForClear(LIMIT)!!
+        assertNull(page.connection.clearWholeField(document, LIMIT, web = true, beforeOnly = false, clearer = clearer, stillCurrent = { false }))
+        verify(page.connection, never()).deleteSurroundingText(any(), any())
+        assertEquals(note, page.source)
     }
 
     @Test fun `an ordinary field is cleared as before`() = withKeys {

@@ -1040,6 +1040,19 @@ class EditorCursorTest {
         assertEquals(0, ticks)
     }
 
+    @Test fun `selecting everything in a web editor forgets which side was moving`() {
+        val ic = editor(2, text = "one two")
+        doReturn(true).whenever(ic).sendKeyEvent(any())
+        val cursor = EditorCursor(webEditor = { true })
+        cursor.observeSelection(ic, 2, 2)
+        cursor.beginSelection(ic)
+        keyEvents { cursor.move(ic, -1, selecting = true) }
+        cursor.observeSelection(ic, 1, 2)
+        cursor.allSelected()
+        cursor.observeSelection(ic, 0, 7)
+        assertEquals(shifted(KeyEvent.KEYCODE_DPAD_LEFT), keyEvents { cursor.move(ic, -1, selecting = true) })
+    }
+
     @Test fun `only multi line web fields count as web editors`() {
         val web = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
         assertEquals(true, webMultiLine(web or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
