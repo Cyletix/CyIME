@@ -23,16 +23,13 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         /** 撤回以后核对光标两边这么多个字。 */
         const val NEAR = 8
         const val FAR = 40
-        /** 撤回左右滑删字：最多撤这么多步，核对这么多个字。 */
-        const val MOST_UNDOS = 40
-        const val FAR_BACK = 200
         /** 比这长的文章读不全，少了几个字看不准，不重做。 */
         const val SHORT = 600
 
         fun blank(part: String) = part.isEmpty() || part == "\n"
     }
 
-    private data class Shown(val before: String, val selected: String, val after: String) {
+    internal data class Shown(val before: String, val selected: String, val after: String) {
         val text get() = before + selected + after
         /** 空的网页编辑器有时读出一个换行。还选着字不算空：选中全文时光标两边也是空的。 */
         fun empty(beforeOnly: Boolean) = selected.isEmpty() && blank(before) && (beforeOnly || blank(after))
@@ -134,36 +131,10 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         return true
     }
 
-    /**
-     * 让网页撤销左右滑、按住删除删掉的那一段（[DistanceBackspace.undo]）：[whole] 是删以前光标那一边的字，撤到它们都回来为止。
-     * 连删几下网页可能记成几步，也可能并成一步。[open]：那一边没读到头。一个字都没撤回来才返回 false。
-     */
-    suspend fun undoDeletion(ic: InputConnection, whole: String, forward: Boolean, open: Boolean, stillCurrent: () -> Boolean): Boolean {
-        val goal = solid(whole).let { if (forward) it.take(FAR_BACK) else it.takeLast(FAR_BACK) }
-        fun side(shown: Shown) = solid(if (forward) shown.selected + shown.after else shown.before + shown.selected)
-        var now = ic.shown(SHORT) ?: return false
-        val start = solid(now.text).length
-        if (now.selected.isNotEmpty()) return false
-        for (step in 1..MOST_UNDOS) {
-            val last = now
-            ic.pressKey(KeyEvent.KEYCODE_Z, CTRL)
-            for (check in 1..CHECKS) {
-                pause(CHECK_MS)
-                if (!stillCurrent()) return true
-                now = ic.shown(SHORT) ?: continue
-                if (now.text != last.text) break
-            }
-            if (now.text == last.text) return step > 1
-            val side = side(now)
-            val back = if (open) { if (forward) side.startsWith(goal) else side.endsWith(goal) } else side.length >= solid(whole).length
-            // 字反而少了：撤到这次删除以前打的字了，重做回来。
-            val tooFar = !back && solid(now.text).length < solid(last.text).length
-            if (tooFar) ic.pressKey(KeyEvent.KEYCODE_Z, CTRL or SHIFT)
-            if (back) ic.collapse(now.selected, toEnd = !forward)
-            if (back || tooFar) return back || solid(last.text).length > start
-        }
-        return true
-    }
+    fun shown(ic: InputConnection, limit: Int): Shown? = ic.shown(limit)
+
+    /** 收起网页选着的 [selected]。 */
+    fun collapse(ic: InputConnection, selected: String, toEnd: Boolean) = ic.collapse(selected, toEnd)
 
     suspend fun collapseSelection(ic: InputConnection) {
         val selected = ic.getSelectedText(0)?.toString().orEmpty()

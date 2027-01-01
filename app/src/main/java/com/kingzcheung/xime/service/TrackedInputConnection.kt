@@ -84,6 +84,9 @@ internal class TrackedInputConnection(
         return read
     }
 
+    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
+        super.getTextAfterCursor(n, flags).let { if (flags == 0) plain(it) else it }
+
     /** 网页里存成不换行空格的，当空格给调用方，见 [plainSpaces]。 */
     private fun plain(read: CharSequence?): CharSequence? = if (read != null && read.indexOf(NO_BREAK_SPACE) >= 0 && webText()) read.plainSpaces() else read
 

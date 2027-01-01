@@ -93,7 +93,13 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
                 withContext(Dispatchers.Main) {
                     val cs = service.candidateState.value
                     if (!current() || cs.isComposing || cs.inputText.isNotEmpty() || cs.preeditText.isNotEmpty() ||
-                        service.editorConnection() !== ic || !text.move(count)) { invalid = true; return@withContext }
+                        service.editorConnection() !== ic) { invalid = true; return@withContext }
+                    if (!text.moveTo(count) { current() && service.editorConnection() === ic }) {
+                        invalid = true
+                        // 网页只照做了一部分：删掉的那些照样能撤回。
+                        if (text.hasRemoved) service.lastSwipeDelete = this@ImeDistanceBackspace
+                        return@withContext
+                    }
                     // 松手后用撤回手势（同上滑清空后的下滑撤回）放回这次滑掉的字；滑回原处就没有可撤回的。
                     if (text.hasRemoved) service.lastSwipeDelete = this@ImeDistanceBackspace
                     else if (service.lastSwipeDelete === this@ImeDistanceBackspace) service.lastSwipeDelete = null

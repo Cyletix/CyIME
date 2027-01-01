@@ -42,7 +42,7 @@ internal class ImeHeldBackspace(private val service: XimeInputMethodService, pri
         service.keyRouter.postRimeJob("held-backspace-finish") {
             withContext(Dispatchers.Main) {
                 val text = document ?: return@withContext
-                if (!current() || !idle() || !text.adoptRemoved()) { document = null; return@withContext }
+                if (!current() || !idle() || !text.adopt(::current)) { document = null; return@withContext }
                 // 比之前的左右滑删字、上滑清空都新：撤回先放回这次连删的。
                 service.lastSwipeDelete = this@ImeHeldBackspace
             }
