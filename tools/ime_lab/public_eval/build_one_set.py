@@ -43,7 +43,8 @@ def main():
             pool = rest if kind == "other" else common
             k = pick(text, len(pool), "at") if pool else 0
             places = [] if kind == "full" else [pool[k]] + ([pool[(k + 1) % len(pool)]] if kind == "two" else [])
-            typed = [s[0] if i in places else s for i, s in enumerate(syllables)]
+            if not any(syllables[i][1:2] == "h" for i in places): continue
+            typed = [(s[:2] if s[1:2] == "h" else s[0]) if i in places else s for i, s in enumerate(syllables)]
             row = [r[0], half, kind, text, "'".join(typed), ""]
             out.append(row)
             if kind == "one":
