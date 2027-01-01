@@ -165,10 +165,13 @@ class BackgroundSlideFadeRenderTest {
             } else seen++
             // 2. 相邻两帧处处不突变：淡入 0.8 秒分 16 帧，最快一帧走不到一成。
             before?.let { was ->
+                var worst = 0
+                var where = ""
                 for (y in now.height - STRIP - CARD + 4 until now.height - 2 step 9) for (x in 3 until now.width - 3 step 11) {
                     val d = distance(was.getPixel(x, y), now.getPixel(x, y))
-                    if (d > 34) { problems += "$name ($x,$y) 一帧变了 $d"; break }
+                    if (d > worst) { worst = d; where = "($x,$y) ${hex(was.getPixel(x, y))} → ${hex(now.getPixel(x, y))}" }
                 }
+                if (worst > 34) problems += "$name $where 一帧变了 $worst"
             }
             // 3. 键盘底边和导航条顶边、键盘左右边和两侧。
             val seamY = now.height - STRIP
@@ -182,6 +185,9 @@ class BackgroundSlideFadeRenderTest {
             }
             before = now
             rule.runOnIdle { motion.advance(step) }
+            // 后台解码、按显示帧走的淡入也给同样多的时间。
+            rule.mainClock.advanceTimeBy(step)
+            Thread.sleep(10)
         }
         assertTrue("$tag 第二张没出来：现在轮到 ${motion.slideSource}，中间依次是$trail", seen > 10)
         assertTrue("${problems.size} 处：\n" + problems.take(25).joinToString("\n"), problems.isEmpty())

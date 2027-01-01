@@ -237,11 +237,11 @@ class KeyboardBackgroundMotionTest {
     @Test fun surfacesAreToldWhenThePictureArrives() {
         val layers = SlideLayers<String>()
         val read = mutableSetOf<Any>()
-        val snapshot = androidx.compose.runtime.snapshots.Snapshot.takeSnapshot { read += it }
+        val snapshot = androidx.compose.runtime.snapshots.Snapshot.takeSnapshot { read.add(it) }
         try { snapshot.enter { assertEquals(null, layers.current) } } finally { snapshot.dispose() }
         assertEquals("还没有图时画过，也得记着这里读过", 1, read.size)
         val changed = mutableSetOf<Any>()
-        val handle = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { set, _ -> changed += set }
+        val handle = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { set, _ -> changed.addAll(set) }
         try {
             layers.show("a", "A")
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
