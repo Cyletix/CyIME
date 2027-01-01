@@ -895,6 +895,14 @@ std::string T9TextRemovedAt(const std::string& left_context) {
   std::lock_guard<std::mutex> lock(text_after_mutex);
   return !text_removed.empty() && PlaceRead(left_context) == removed_place ? text_removed : std::string();
 }
+double T9RemovedCost() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double v = Setting("CYIME_REMOVED_AGAIN", 2.5);
+  return v;
+#else
+  return 2.5;
+#endif
+}
 T9PieceOnly::T9PieceOnly() { ++pieces_only; }
 T9PieceOnly::~T9PieceOnly() { --pieces_only; }
 std::string T9TextAfter() {

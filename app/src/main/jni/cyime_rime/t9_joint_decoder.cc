@@ -819,6 +819,7 @@ void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pai
   auto weighed = std::make_shared<T9Weighed>();
   weighed->input = q.input;
   weighed->before = before;
+  weighed->weight = reach / kT9ReadRightReach;
   weighed->read_right = ReadRight(q, sentences, misread, reach, paid);
   weighed->sentences = std::move(sentences);
   weighed->describe = Describe(q);

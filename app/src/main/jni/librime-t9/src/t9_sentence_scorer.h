@@ -44,6 +44,10 @@ void T9SetTextRemoved(const std::string& raw, const std::string& left_context);
 std::string T9TextRemoved();
 // The same for what is typed right after `left_context`: empty where that is another place (part of the input was picked).
 std::string T9TextRemovedAt(const std::string& left_context);
+// The same where a pause has weighed those keys there before (candidate_policy.cc, DeletedBehind), ln: nothing of what was learned
+// speaks for it then, so less is enough. Pieces of 2-6 characters typed after their text, deleted and typed again, 14 keys: of
+// 363 that were wrong 75, 87, 97, 109, 122 come right at 1.5, 2, 2.5, 3, 4, of 330 that were right 21, 33, 50, 66, 108 give way.
+double T9RemovedCost();
 // Whether `text` is, or begins with, what was removed there.
 inline bool T9BeginsWith(const std::string& text, const std::string& removed) {
   return !removed.empty() && text.size() >= removed.size() && !text.compare(0, removed.size(), removed);

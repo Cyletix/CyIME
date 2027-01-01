@@ -240,9 +240,24 @@ class SpaceAfterTypingImeTest {
     private fun firstAfterPause(schema: String, letters: String): String {
         letters.map { letter -> if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
             .forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(90) }
-        drain(); SystemClock.sleep(2500); drain()
+        // 栏上换过几版（这一版是哪串键的、首选是什么）。模拟器慢时，最后一个键的那一版要过一会儿才上来，先看到的是少一个键的。
+        val versions = ArrayList<Pair<String, String>>()
+        val until = SystemClock.uptimeMillis() + 2500
+        while (SystemClock.uptimeMillis() < until) {
+            val now = service.candidateState.value
+            val version = now.inputText to now.candidates.firstOrNull().orEmpty()
+            if (versions.lastOrNull() != version) versions.add(version)
+            SystemClock.sleep(3)
+        }
+        drain()
+        val typed = versions.lastOrNull()?.first
+        atOnce = versions.firstOrNull { it.first == typed }?.second.orEmpty()
+        Log.i(TAG, "$schema versions $versions")
         return service.candidateState.value.candidates.firstOrNull().orEmpty()
     }
+
+    /** [firstAfterPause] 里最后一个键刚打完、还没停顿整理时那一版的首选。 */
+    private var atOnce = ""
 
     /**
      * 键盘弹出来以前才装上的整句模型，引擎要用上（2026-12-27）：先让引擎在没有模型时开一次会话（它记下「没有」），
@@ -297,8 +312,18 @@ class SpaceAfterTypingImeTest {
             for ((schema, word, middle) in listOf(Triple("rime_ice", letters, "pingfen"), Triple("pinyin_14jian", letters, "pingfen"),
                 Triple("t9_pinyin", digits, "7464336"))) {
                 switchTo(schema)
+                // 刚弹出键盘、整句模型还在读的那一下，第一次打的词没有整理过，重打时就没有记下的分数（DEVELOPMENT.md 写明）：先等它读好。
+                // 只在第一种键盘（字母）上等一次：九键打一半用 clearQueuedComposition 清掉，键盘那边还当编码没清，接着打的词读不到前文。
+                if (schema == "rime_ice") {
+                    firstAfterPause(schema, middle)
+                    service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+                }
+                Log.i(TAG, "retype $schema before: ${service.rimeEngine.t9ScoringStatus()}")
                 rule.runOnUiThread { editor.setText(before); editor.setSelection(before.length) }
                 drain(); SystemClock.sleep(300)
+                // 编辑框刚换了字，键盘要看得见光标前是「这个」再打：不然引擎不知道前文，和重打时对不上，也就没有记下的分数。
+                repeat(8) { if (com.kingzcheung.xime.rime.CursorText.before(context()) != before) SystemClock.sleep(1_500) }
+                check(com.kingzcheung.xime.rime.CursorText.before(context()) == before, "$schema 打之前光标前是「${context()}」")
                 val wrong = firstAfterPause(schema, word)
                 rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("space"); service.keyboardCallbacks!!.onKeyPress("space", false) }
                 drain(); SystemClock.sleep(300); drain()
@@ -318,6 +343,8 @@ class SpaceAfterTypingImeTest {
                 check(!models || "sentence=ready" in scoring && "ngram=0KB" !in scoring, "$schema 整句模型在，引擎里的状态是 $scoring，文件 " +
                     java.io.File(context.filesDir, "rime").listFiles { f -> f.name.startsWith("t9_") && !f.name.endsWith(".yaml") }.orEmpty().joinToString { "${it.name}=${it.length()}" })
                 check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models，$scoring）")
+                // 打完那一下就是它，不是刚删掉的先排第一、停一下才挪走（#1437）。
+                check(!models || atOnce == again, "$schema 删掉「$wrong」重打，打完那一下首选「$atOnce」，停一下以后「$again」")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
 
                 rule.runOnUiThread { editor.setText("这家店的是多少"); editor.setSelection(4) }

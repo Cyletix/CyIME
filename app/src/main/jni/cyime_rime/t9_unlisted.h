@@ -35,6 +35,7 @@ std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 struct T9Weighed {
   string input, before;  // as in T9Unlisted
   vector<std::pair<an<Sentence>, double>> sentences;
+  double weight = 0;  // what the sentence model counts for in that
   // By the text of each that has a word read as people misread it (data/cyime_misread.tsv: 暂停 zhan ting), the best one with
   // the same pinyin and the same characters everywhere else that has the word read right: 它有三层展厅 for 它有三层暂停. Which of the two was meant the
   // models cannot tell (暂时回去 is as far ahead of 战士回去), and a margin wide enough for the ones typed right costs
