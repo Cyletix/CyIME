@@ -105,9 +105,21 @@ internal class SpeechLift {
  */
 internal class SoftSpeechGate {
     private val recent = ArrayDeque<Float>()
+    private val pending = FloatArray(512)
+    private var size = 0
+
+    /** 攒够 32 ms 一帧才看；[samples] 里有一帧够响就是 true。 */
+    fun loud(samples: FloatArray): Boolean {
+        var heard = false
+        for (sample in samples) {
+            pending[size++] = sample
+            if (size == pending.size) { size = 0; if (accept(pending) >= SPEECH_LIFT_DB) heard = true }
+        }
+        return heard
+    }
 
     /** 最近约 0.3 s 比底噪高出多少 dB；听得还太短时为 0。 */
-    fun accept(frame: FloatArray): Float {
+    internal fun accept(frame: FloatArray): Float {
         if (frame.all { it == 0f }) return 0f
         var energy = 0.0
         for (v in frame) energy += v.toDouble() * v
@@ -118,11 +130,6 @@ internal class SoftSpeechGate {
         var window = 0.0
         for (i in recent.size - 9 until recent.size) window += recent[i]
         return (10 * kotlin.math.log10(window / 9 / floor)).toFloat()
-    }
-
-    companion object {
-        /** 靠响度打开的一段，低于这么多就算安静。 */
-        const val QUIET_DB = 12f
     }
 }
 
@@ -177,12 +184,7 @@ internal class SpeechSegmenter(
     private val carryPauseTail: Boolean = false,
     /** 说话中一段 ≥256 ms 的安静结束时：安静中点（从开始输入算起的样本数）和长度（毫秒）。整段重识别拿它当切块的后备切点。 */
     private val onQuietRun: ((Int, Int) -> Unit)? = null,
-    /** VAD 还一段都没打开时，够响也开一段（[SoftSpeechGate]）；这样开的段 [voiced] 为 false。 */
-    private var softSpeech: SoftSpeechGate? = null,
 ) {
-    /** 现在这一段里 VAD 打开过。 */
-    var voiced = false
-        private set
     private val energy = SpeechEnergyGate()
     private val preRoll = ArrayDeque<FloatArray>()
     private val audio = ArrayList<FloatArray>()
@@ -215,10 +217,7 @@ internal class SpeechSegmenter(
         } else false
         // Exact digital silence cannot start a region during VAD's trailing hangover.
         // Otherwise a VAD-only recognizer accepts quiet speech without an RMS veto.
-        val unheard = !active || pcm.all { it == 0f } || useEnergyPause && energyQuiet
-        if (!unheard) { voiced = true; softSpeech = null }
-        val lift = softSpeech?.accept(pcm)
-        val quiet = unheard && (lift == null || lift < if (speaking) SoftSpeechGate.QUIET_DB else SPEECH_LIFT_DB)
+        val quiet = !active || pcm.all { it == 0f } || useEnergyPause && energyQuiet
         val frameStart = processed
         processed += pcm.size
         if (!speaking) {
@@ -266,7 +265,7 @@ internal class SpeechSegmenter(
         kept.forEach { it.copyInto(all, offset); offset += it.size }
         val tail = audio.subList(audio.size - carried, audio.size).toList()
         onEnd(id, all, reason)
-        audio.clear(); preRoll.clear(); samples = 0; quietFrames = 0; speaking = false; voiced = false
+        audio.clear(); preRoll.clear(); samples = 0; quietFrames = 0; speaking = false
         preRoll.addAll(tail)
         // A real pause can clear loudness history before a softer speaker. A forced cut
         // must keep VAD warm so continuous speech is not treated as a new recording.
