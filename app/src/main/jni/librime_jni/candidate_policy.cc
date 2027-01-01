@@ -3607,8 +3607,8 @@ class CandidatePolicy : public Filter {
   // the first choice still changed a moment after the last key (时间, deleted in an empty box: 时间, then 实践). Weighed
   // here as it will be then. Changes nothing that is listed now.
   void Rehearse(Menu* menu, WeighedBefore* note) const {
-    // (Nor while a space waits for the first candidate.)
-    if (note->items.size() > 1 || !note->removed.empty() || T9RefinementAwaited()) return;
+    // (Not while a space waits for the first candidate. After a deletion too: what goes in now may be deleted as well.)
+    if (note->items.size() > 1 || T9RefinementAwaited()) return;
     // A key queued from here on stops the second model's reading, as in RefineWordChoice.
     struct Choosing {
       Choosing() { T9SetChoosingWords(true); }
