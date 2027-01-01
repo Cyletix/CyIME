@@ -239,6 +239,14 @@ def score(request, out):
                 print(f"== {pair[0]} → {pair[1]}  {schema}  {json.dumps(request['sets'][shard]) if 'sets' in request else ''}", flush=True)
                 subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "compare", "-v"]
                                       + [str(out / f"learn-{shard}-{tag}-{schema}.tsv") for tag in pair])
+        if request.get("dump"):
+            import base64
+            blob = subprocess.run(["tar", "-I", "zstd -19", "-cf", "-", "-C", str(out), "."], check=True, capture_output=True).stdout
+            text = base64.b64encode(blob).decode()
+            print(f"DUMP-BEGIN {len(blob)}", flush=True)
+            for i in range(0, len(text), 16000):
+                print("DUMP " + text[i:i + 16000])
+            print("DUMP-END", flush=True)
         return
     files = {r["tag"]: sorted(str(p) for p in out.glob("out-*.tsv") if re.fullmatch(rf"out-{re.escape(r['tag'])}-\d+-\d+\.tsv", p.name)) for r in runs}
     tool, keys = [sys.executable, "-I", str(HERE / "score.py")], str(out / "keys.tsv")
