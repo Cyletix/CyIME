@@ -240,9 +240,14 @@ class SpaceAfterTypingImeTest {
     private fun firstAfterPause(schema: String, letters: String): String {
         letters.map { letter -> if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
             .forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(90) }
-        drain(); SystemClock.sleep(2500); drain()
+        drain()
+        atOnce = service.candidateState.value.candidates.firstOrNull().orEmpty()
+        SystemClock.sleep(2500); drain()
         return service.candidateState.value.candidates.firstOrNull().orEmpty()
     }
+
+    /** [firstAfterPause] 里最后一个键刚打完、还没停顿整理时的首选。 */
+    private var atOnce = ""
 
     /**
      * 键盘弹出来以前才装上的整句模型，引擎要用上（2026-12-27）：先让引擎在没有模型时开一次会话（它记下「没有」），
@@ -318,6 +323,8 @@ class SpaceAfterTypingImeTest {
                 check(!models || "sentence=ready" in scoring && "ngram=0KB" !in scoring, "$schema 整句模型在，引擎里的状态是 $scoring，文件 " +
                     java.io.File(context.filesDir, "rime").listFiles { f -> f.name.startsWith("t9_") && !f.name.endsWith(".yaml") }.orEmpty().joinToString { "${it.name}=${it.length()}" })
                 check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models，$scoring）")
+                // 打完那一下就是它，不是刚删掉的先排第一、停一下才挪走（#1437）。
+                check(!models || atOnce == again, "$schema 删掉「$wrong」重打，打完那一下首选「$atOnce」，停一下以后「$again」")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
 
                 rule.runOnUiThread { editor.setText("这家店的是多少"); editor.setSelection(4) }
