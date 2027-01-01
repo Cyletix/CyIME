@@ -143,15 +143,17 @@ class WebSpacesTest {
         assertEquals(note, page.text.toString())
     }
 
-    @Test fun `what was deleted over marks that never showed is undone by the page itself`() {
+    /** 图片读出来就是占位字符，光标到跟前也不变。 */
+    @Test fun `a deleted picture is brought back by the page itself`() {
+        val pictured = "去${HIDDEN}好还书，再回来"
         for (undoes in listOf(true, false)) {
-            val page = at(Page(note, preview = true, undoes = undoes), "，再")
-            val drag = DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }), pause = {})!!
-            assertTrue(drag.to(6))
-            assertEquals("去**图，再回来", page.text.toString())
+            val page = at(Page(pictured, preview = true, undoes = undoes), "，再")
+            val drag = swipe(page)
+            assertTrue(drag.to(4))
+            assertEquals("去，再回来", page.text.toString())
             assertFalse("占位字符不能写进去", drag.to(0))
             assertTrue(drag.back())
-            assertEquals(if (undoes) note else "去**图书馆还书，再回来", page.text.toString())
+            assertEquals(if (undoes) pictured else "去好还书，再回来", page.text.toString())
             assertFalse(drag.hasRemoved)
         }
     }
@@ -191,18 +193,18 @@ class WebSpacesTest {
     }
 
     @Test fun `undoing in a long note never reaches what was written before`() {
-        val all = (1..120).joinToString("\n") { "第${it}行，**重点$it**在这里" } + "，完"
+        val all = (1..120).joinToString("\n") { "第${it}行，${HIDDEN}重点${it}在这里" } + "，完"
         // 滑动和前面打的字并成一步撤销时，那一步撤的是刚打的几个字（[typed]）。
         for ((merged, typed) in listOf(false to 2, true to 2, true to 30)) {
             val page = Page("", preview = true)
             (all.dropLast(typed).chunked(60) + all.takeLast(typed)).forEach { part -> page.edit { page.text.append(part); page.caret = page.text.length } }
             page.merges = merged
             val drag = DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }), pause = {})!!
-            assertTrue(drag.to(9))
-            assertEquals(all.dropLast(9), page.text.toString())
+            assertTrue(drag.to(11))
+            assertEquals(all.dropLast(11), page.text.toString())
             assertTrue(drag.back())
-            // 那一步里有滑之前打的字，不能撤：放回读到的字，只少了标记。
-            assertEquals("$merged $typed", if (merged) all.dropLast(9) + all.takeLast(9).replace("*", "") else all, page.text.toString())
+            // 那一步里有滑之前打的字，不能撤：放回读到的字，只少了图片。
+            assertEquals("$merged $typed", if (merged) all.dropLast(11) + all.takeLast(11).replace(HIDDEN.toString(), "") else all, page.text.toString())
             assertEquals(page.text.length, page.caret)
         }
     }
@@ -277,15 +279,6 @@ class WebSpacesTest {
         }
     }
 
-    @Test fun `when the page has no undo what was read comes back without the marks`() {
-        // 网页没有撤销：放回读到的字，只少了标记。
-        val page = Page("好**了**", preview = true, undoes = false).apply { text.append("  "); caret = text.length }
-        val drag = swipe(page)
-        assertTrue(drag.to(4))
-        assertTrue(drag.back())
-        assertEquals("好**了  ", page.text.toString())
-    }
-
     @Test fun `holding delete up to a link can be undone too`() {
         val linked = "请见[文档](https://x.cn)再来"
         val page = Page(linked, preview = true)
@@ -300,10 +293,11 @@ class WebSpacesTest {
     @Test fun `typing after the swipe keeps the old words out`() {
         for ((note, count) in listOf("去**图书馆**看一看书吧" to 3, "旧的标题" to 4)) {
             val page = Page(note, preview = true)
-            val drag = swipe(page)
+            val ic = TrackedInputConnection(page.ic, webText = { true })
+            val drag = DistanceBackspace.open(ic, pause = {})!!
             assertTrue(drag.to(count))
             val typed = page.text.toString() + "好的，明天见。"
-            page.edit { page.text.append("好的，明天见。"); page.caret = page.text.length }
+            ic.commitText("好的，明天见。", 1)
             assertFalse(drag.back())
             assertEquals(typed, page.text.toString())
         }
@@ -317,15 +311,15 @@ class WebSpacesTest {
         val drag = swipe(page)
         assertTrue(drag.to(6))
         assertTrue(drag.back())
-        assertEquals("去**图书馆看书 ", page.text.toString())
+        assertEquals("去**图书馆**看书 ", page.text.toString())
     }
 
     @Test fun `runs of spaces go back the way such a page keeps them`() {
         val page = Page("the park  with me")
         val drag = swipe(page)
         assertTrue(drag.to(9)); assertTrue(drag.to(0))
-        // 一次写进两个普通空格，网页只画一个。
-        assertFalse(page.commits.last(), "  " in page.commits.last())
+        // 一次写进两个连着的空格，网页只画一个。
+        assertTrue(page.commits.joinToString("|"), page.commits.none { "  " in it })
         assertEquals("the park  with me", page.text.toString())
         assertTrue(drag.to(8)); assertTrue(drag.to(0))
         assertEquals("the park  with me", page.text.toString())

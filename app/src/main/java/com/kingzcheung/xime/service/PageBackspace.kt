@@ -16,7 +16,8 @@ import android.view.inputmethod.InputConnection
  */
 internal class PageBackspace(
     private val ic: InputConnection, private val original: DistanceBackspace.Window, private val forward: Boolean,
-    private val read: () -> DistanceBackspace.Window?, private val pause: suspend (Long) -> Unit,
+    private val read: () -> DistanceBackspace.Window?,
+    /** 键盘改过几次网页（[TrackedInputConnection.textEdits]）。 */ private val edits: () -> Int, private val pause: suspend (Long) -> Unit,
 ) {
     private companion object {
         const val CHECK_MS = 30L
@@ -25,6 +26,7 @@ internal class PageBackspace(
         const val UNDO_CHECKS = 35
         /** 网页动了、却不是留下的哪一份：再看这么多次，可能还没做完。 */
         const val SETTLE = 8
+        const val REVEAL = 6
         /** 藏着的标记露出来以后，窗口里少装得下的几个字。 */
         const val SLACK = 8
         /** 至少要对上这么多个字（[solid]）。 */
@@ -45,6 +47,8 @@ internal class PageBackspace(
     private val pieces get() = states.last().pieces
     /** 最后一步网页动了，动成什么样对不上：不再往下删，撤回只认网页自己撤销。 */
     private var unsure = false
+    /** 自己最后一次改完时 [edits] 是多少：多了就是滑完又打过字，撤回会插在新打的后面。 */
+    private var own = edits()
 
     val hasRemoved get() = pieces.isNotEmpty()
     val removedUnits get() = if (forward) 0 else pieces.sumOf { it.length }
@@ -53,7 +57,7 @@ internal class PageBackspace(
 
     private fun hidden(vararg windows: DistanceBackspace.Window) = windows.any { HIDDEN in it.before || HIDDEN in it.after }
     private fun sameRaw(a: DistanceBackspace.Window, b: DistanceBackspace.Window) =
-        a.caret == b.caret && a.before.plainSpaces() == b.before.plainSpaces() && a.after.plainSpaces() == b.after.plainSpaces()
+        a.caret == b.caret && a.before.toString() == b.before.toString() && a.after == b.after
 
     private fun sameBefore(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, text: (CharSequence) -> String): Boolean {
         val left = text(now.before)
@@ -75,7 +79,7 @@ internal class PageBackspace(
      */
     private fun fits(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, deleted: String = "", inserted: String = ""): Boolean {
         val loose = hidden(now, wanted, original)
-        if (!loose) return now.caret == wanted.caret && sameBefore(now, wanted) { it.plainSpaces() } && sameAfter(now, wanted, false) { it.plainSpaces() }
+        if (!loose) return now.caret == wanted.caret && sameBefore(now, wanted) { it.toString() } && sameAfter(now, wanted, false) { it.toString() }
         val before = sameBefore(now, wanted, ::solid)
         val after = sameAfter(now, wanted, true, ::solid)
         if (before && after) return true
@@ -98,11 +102,11 @@ internal class PageBackspace(
         return false
     }
 
-    /** 别人没改过就接着做；标记露出来、藏起来了就按现在的样子算。光标动过的不算：滑完又打了字，撤回会插在新打的后面。 */
+    /** 别人没改过就接着做；标记露出来、藏起来了就按现在的样子算。 */
     private fun untouched(): Boolean {
-        if (unsure) return false
+        if (unsure || edits() != own) return false
         val now = read() ?: return false
-        if (!sameRaw(now, known) && !(now.caret == known.caret && fits(now, known))) return false
+        if (!sameRaw(now, known) && !fits(now, known)) return false
         known = now
         return true
     }
@@ -110,12 +114,22 @@ internal class PageBackspace(
     /** 改一下，等网页变成 [wanted] 的样子，记下这时删着 [after]。没等到返回 false；网页动了、对不上的也记一笔，留给 [pageUndo]。 */
     private suspend fun edit(wanted: DistanceBackspace.Window, after: List<String>, deleted: String, inserted: String,
         stillCurrent: () -> Boolean, act: () -> Boolean): Boolean {
-        if (!act()) return false
+        val accepted = act()
+        own = edits()
+        if (!accepted) return false
         var now: DistanceBackspace.Window? = null
         for (check in 0..CHECKS) {
             now = read()
             if (now != null && !sameRaw(now, known) && fits(now, wanted, deleted, inserted)) {
-                known = now
+                // 挨着藏起来的标记了：等它露出来，接着删的、放回去的就是真的标记。图片不会露，等一会儿就算了。
+                for (wait in 0..REVEAL) {
+                    val near = if (forward) now!!.after.firstOrNull() else now!!.before.lastOrNull()
+                    if (near != HIDDEN || wait == REVEAL) break
+                    pause(CHECK_MS)
+                    if (!stillCurrent()) return false
+                    now = read()?.takeIf { fits(it, wanted, deleted, inserted) } ?: now
+                }
+                known = now!!
                 states += State(now, after)
                 return true
             }
@@ -150,7 +164,8 @@ internal class PageBackspace(
         if (!untouched()) return false
         if (count < pieces.size) return putBack(joined(pieces.drop(count)), pieces.take(count), stillCurrent)
         while (pieces.size < count) {
-            val next = nearest(known, if (forward) 1 else count - pieces.size)
+            // 一次不跨过藏着的标记：CodeMirror 跨着删会把光标放到标记另一头。先删到它跟前。
+            val next = nearest(known, if (forward) 1 else count - pieces.size).let { all -> all.take(all.indexOfFirst { HIDDEN in it }.let { if (it < 0) all.size else maxOf(it, 1) }) }
             if (next.isEmpty()) return true
             val length = next.sumOf { it.length }
             val done = if (forward) edit(known.copy(after = known.after.drop(length)), pieces + next, joined(next), "", stillCurrent) {
@@ -167,17 +182,13 @@ internal class PageBackspace(
         if (text.isEmpty() || HIDDEN in text) return false
         val wanted = if (forward) known.copy(after = text + known.after)
             else known.copy(caret = known.caret + text.length, before = known.before.toString() + text)
-        return edit(wanted, after, "", text, stillCurrent) { ic.commitText(typedSpaces(text), if (forward) 0 else 1) }
+        return edit(wanted, after, "", text, stillCurrent) { write(text) }
     }
 
-    /**
-     * 直接能写字的一段里，连着的空格一次写进去会并成一个：照网页自己存的样子，隔一个换成不换行空格。
-     * 原来读到的没有不换行空格，就不是这种网页，照原样写。
-     */
-    private fun typedSpaces(text: String): String {
-        if (listOf(text, original.before, original.after, known.before, known.after).none { NO_BREAK_SPACE in it }) return text
-        val joins = (if (forward) false else known.before.endsWith(' ')) && text.plainSpaces().startsWith(' ')
-        return (if (joins) " " else "").plus(text.plainSpaces()).replace("  ", " $NO_BREAK_SPACE").drop(if (joins) 1 else 0)
+    /** 直接能写字的一段里，连着的空格一次写进去只画出一个；像打字那样分开写，网页自己会存对。 */
+    private fun write(text: String): Boolean {
+        val parts = text.split(Regex("(?<= )(?= )"))
+        return (if (forward) parts.asReversed() else parts).all { ic.commitText(it, if (forward) 0 else 1) }
     }
 
     /** 按住删除连删完（照按键删的，不经过这里）：等网页删完，认出少了哪一段。 */
@@ -208,12 +219,13 @@ internal class PageBackspace(
         removed += before.dropLast(removed.sumOf { it.length }).takeLast(cut - removed.sumOf { it.length })
         states += State(now, removed.toList())
         known = now
+        own = edits()
         return true
     }
 
     /** 松手后把这次删掉的全放回去。滑完以后框里改过的不动。 */
     suspend fun undo(stillCurrent: () -> Boolean): Boolean {
-        if (!hasRemoved) return false
+        if (!hasRemoved || edits() != own) return false
         if (unsure) return pageUndo(stillCurrent)
         if (!untouched()) return false
         val text = joined(pieces)

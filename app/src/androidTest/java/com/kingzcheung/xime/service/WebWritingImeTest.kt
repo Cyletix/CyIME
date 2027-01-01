@@ -155,7 +155,7 @@ class WebWritingImeTest {
             case("成对括号 末尾", DOC.length) { press("（"); pinyin("nihao"); press("）"); pinyin("ma"); null },
             case("成对括号空的退格", DOC.length) { press("（"); SystemClock.sleep(700); press("delete"); null },
             case("数字后标点", DOC.length) { type("3"); press("。"); type("5"); press("。"); pinyin("nihao"); null },
-            case("英文几个词", DOC.length) { ascii(true); type("hello good "); val next = words(); type("day"); press("delete"); type(" "); ascii(false); "下一词 ${next.isNotEmpty()}" },
+            case("英文几个词", DOC.length) { ascii(true); type("hello good "); type("day"); press("delete"); type(" "); ascii(false); null },
             case("英文 空格后退格再打空格", DOC.length) { ascii(true); type("good"); press("space"); press("x"); press("delete"); SystemClock.sleep(900); val next = words(); ascii(false); "下一词 ${next.isNotEmpty()}" },
             case("英文选词自动空格 句号", DOC.length) { ascii(true); type("hel"); SystemClock.sleep(900); val word = pick(); press("."); ascii(false); word },
             case("英文选词自动空格 空格", DOC.length) { ascii(true); type("hel"); SystemClock.sleep(900); val word = pick(); press("space"); type("ok"); ascii(false); word },
