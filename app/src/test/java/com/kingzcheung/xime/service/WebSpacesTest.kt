@@ -274,8 +274,8 @@ class WebSpacesTest {
         }
     }
 
-    @Test fun `nothing is called undone when nothing came back`() {
-        // 删的只有占位的（比如图片），网页又没有撤销：没得放，照实说没撤回。
+    @Test fun `when the page has no undo what was read comes back without the marks`() {
+        // 网页没有撤销：放回读到的字，只少了标记。
         val page = Page("好**了**", preview = true, undoes = false).apply { text.append("  "); caret = text.length }
         val drag = swipe(page)
         assertTrue(drag.to(4))
