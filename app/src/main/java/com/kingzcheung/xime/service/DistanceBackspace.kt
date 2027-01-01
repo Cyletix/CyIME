@@ -24,7 +24,7 @@ internal class DistanceBackspace private constructor(
         val styledAfter: CharSequence, val afterTruncated: Boolean)
     /** 网页里的框走另一条路，见 [PageBackspace]；别的框为 null。 */
     private val page = if ((ic as? TrackedInputConnection)?.webText?.invoke() != true) null else {
-        fun plain(window: Window) = window.copy(before = window.before.plainSpaces(), after = window.after.plainSpaces(), styledAfter = "")
+        fun plain(window: Window) = window.copy(before = window.before.toString(), styledAfter = "")
         PageBackspace(ic, plain(original), forward, { read(ic, forward)?.let(::plain) }, pause)
     }
     private val stops = buildList {

@@ -82,11 +82,20 @@ class WebWritingImeTest {
         settle()
     }
 
-    private fun swipe(vararg counts: Int) {
+    private fun swipe(vararg counts: Int, traced: Boolean = false) {
         lateinit var drag: ImeDistanceBackspace
         onMain { drag = ImeDistanceBackspace(service, service.uiState.value.inputSessionId) }
-        for (count in counts) { onMain { drag.move(count) }; settle() }
+        for (count in counts) { onMain { drag.move(count) }; settle(); if (traced) trace("滑 $count 个") }
         onMain { drag.finish() }; settle()
+    }
+
+    private fun trace(what: String) {
+        SystemClock.sleep(400); settle()
+        onMain {
+            val ic = service.currentInputConnection
+            Log.i(TAG, "RESULT 过程 $what：「${page.getString("doc")}」${page.getInt("anchor")}..${page.getInt("head")} 读到「" +
+                "${ic?.getTextBeforeCursor(40, 0)}|${ic?.getSelectedText(0) ?: ""}|${ic?.getTextAfterCursor(40, 0)}」")
+        }
     }
 
     private fun held(times: Int) {
@@ -138,7 +147,7 @@ class WebWritingImeTest {
             case("按住删除再撤回", at("，下午")) { held(3); press("undo_clear"); null },
             case("按住删过加粗再撤回", at("，下午")) { held(9); press("undo_clear"); null },
             case("滑到链接跟前再撤回", LINK.length, LINK) { swipe(1, 2); press("undo_clear"); null },
-            case("滑过链接再撤回", LINK.length, LINK) { swipe(3, 5); press("undo_clear"); null },
+            case("滑过链接再撤回", LINK.length, LINK) { trace("滑以前"); swipe(3, 5, traced = true); press("undo_clear"); null },
             case("慢慢滑过加粗滑回一点再撤回", at("，下午")) { swipe(1, 3, 6, 5); press("undo_clear"); null },
             case("长文末尾滑过加粗再撤回", LONG.length, LONG) { swipe(7, 9); press("undo_clear"); null },
             case("刚打完就滑过加粗再撤回", LONG.length, LONG) { press("，"); swipe(9); press("undo_clear"); null },

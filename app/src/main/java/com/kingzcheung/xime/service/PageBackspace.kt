@@ -53,7 +53,7 @@ internal class PageBackspace(
 
     private fun hidden(vararg windows: DistanceBackspace.Window) = windows.any { HIDDEN in it.before || HIDDEN in it.after }
     private fun sameRaw(a: DistanceBackspace.Window, b: DistanceBackspace.Window) =
-        a.caret == b.caret && a.before.toString() == b.before.toString() && a.after == b.after
+        a.caret == b.caret && a.before.plainSpaces() == b.before.plainSpaces() && a.after.plainSpaces() == b.after.plainSpaces()
 
     private fun sameBefore(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, text: (CharSequence) -> String): Boolean {
         val left = text(now.before)
@@ -75,7 +75,7 @@ internal class PageBackspace(
      */
     private fun fits(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, deleted: String = "", inserted: String = ""): Boolean {
         val loose = hidden(now, wanted, original)
-        if (!loose) return now.caret == wanted.caret && sameBefore(now, wanted) { it.toString() } && sameAfter(now, wanted, false) { it.toString() }
+        if (!loose) return now.caret == wanted.caret && sameBefore(now, wanted) { it.plainSpaces() } && sameAfter(now, wanted, false) { it.plainSpaces() }
         val before = sameBefore(now, wanted, ::solid)
         val after = sameAfter(now, wanted, true, ::solid)
         if (before && after) return true
@@ -167,7 +167,17 @@ internal class PageBackspace(
         if (text.isEmpty() || HIDDEN in text) return false
         val wanted = if (forward) known.copy(after = text + known.after)
             else known.copy(caret = known.caret + text.length, before = known.before.toString() + text)
-        return edit(wanted, after, "", text, stillCurrent) { ic.commitText(text, if (forward) 0 else 1) }
+        return edit(wanted, after, "", text, stillCurrent) { ic.commitText(typedSpaces(text), if (forward) 0 else 1) }
+    }
+
+    /**
+     * 直接能写字的一段里，连着的空格一次写进去会并成一个：照网页自己存的样子，隔一个换成不换行空格。
+     * 原来读到的没有不换行空格，就不是这种网页，照原样写。
+     */
+    private fun typedSpaces(text: String): String {
+        if (listOf(text, original.before, original.after, known.before, known.after).none { NO_BREAK_SPACE in it }) return text
+        val joins = (if (forward) false else known.before.endsWith(' ')) && text.plainSpaces().startsWith(' ')
+        return (if (joins) " " else "").plus(text.plainSpaces()).replace("  ", " $NO_BREAK_SPACE").drop(if (joins) 1 else 0)
     }
 
     /** 按住删除连删完（照按键删的，不经过这里）：等网页删完，认出少了哪一段。 */

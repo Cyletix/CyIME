@@ -32,6 +32,8 @@ class WebSpacesTest {
         val text = StringBuilder(initial)
         var caret = initial.length
         private val past = ArrayDeque<Pair<String, Int>>()
+        /** 收到的每一次上屏。 */
+        val commits = mutableListOf<String>()
         private val undone = ArrayDeque<Pair<String, Int>>()
         /** 下一次改动和上一次并成一步撤销（CodeMirror 半秒内的连着算一步）。 */
         var merges = false
@@ -65,7 +67,8 @@ class WebSpacesTest {
             }
             on { commitText(any(), any()) } doAnswer {
                 val inserted = it.getArgument<CharSequence>(0).toString()
-                edit { text.insert(caret, inserted); if (it.getArgument<Int>(1) == 1) caret += inserted.length }
+                commits += inserted
+                edit { text.insert(caret, inserted.plainSpaces()); if (it.getArgument<Int>(1) == 1) caret += inserted.length }
                 true
             }
             on { deleteSurroundingText(any(), any()) } doAnswer {
@@ -315,5 +318,17 @@ class WebSpacesTest {
         assertTrue(drag.to(6))
         assertTrue(drag.back())
         assertEquals("去**图书馆看书 ", page.text.toString())
+    }
+
+    @Test fun `runs of spaces go back the way such a page keeps them, and plain into other pages`() {
+        val page = Page("the park  with me")
+        val drag = swipe(page)
+        assertTrue(drag.to(9)); assertTrue(drag.to(0))
+        // 一次写进两个普通空格，网页只画一个。
+        assertEquals("  with me".replace("  ", " \u00a0").length, page.commits.last().length)
+        assertFalse(page.commits.last(), "  " in page.commits.last())
+        assertEquals("the park  with me", page.text.toString())
+        assertTrue(drag.to(8)); assertTrue(drag.to(0))
+        assertEquals("\u00a0with me", page.commits.last())
     }
 }
