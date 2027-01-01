@@ -1799,16 +1799,29 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto omitted = previous->omitted_end.find(start);
     return omitted != previous->omitted_end.end() && static_cast<size_t>(end) <= omitted->second ? 2 : 0;
   };
+  // Words by their initials: at most so many of those looked at are single characters. By sh some dozens (是 上 说) cost one
+  // initial where 上海, 时候 cost two, and took all the places: neither was read any more (2027-01-01).
+  size_t singles_end = 0, singles_seen = 0;
+  auto single_too_many = [&](size_t start, size_t end, const DictEntry& entry) {
+    if (!shorthand || entry.code.size() != 1 || end >= total ||
+        entry.quality_len + 1e-9 >= static_cast<double>(end - start)) return false;
+    if (singles_end != end) { singles_end = end; singles_seen = 0; }
+    return ++singles_seen > kShorthandSingles;
+  };
   if (!looked) {
     T9LookupScope scope(&system_reach);
     // The dictionary does not build the chunks of those words either (skip_end): with a previous frame every
     // end at or before the stable boundary is carried or was dropped, never built here.
     auto buckets = dict->LookupAll(syllables, starts, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_,
                                    nine_keys, previous ? stable : 0);
-    for (auto& start : buckets)
+    for (auto& start : buckets) {
+      singles_end = 0;
       T9Collect(system[start.first], start.second, o.t9_source_budget_,
                 [&](int end) { return carried(static_cast<int>(start.first), end) == 0; },
-                [&](int end, const DictEntry& entry) { return q.TonesAllow(start.first, static_cast<size_t>(end), entry); });
+                [&](int end, const DictEntry& entry) {
+                  return q.TonesAllow(start.first, static_cast<size_t>(end), entry) &&
+                         !single_too_many(start.first, static_cast<size_t>(end), entry); });
+    }
   }
   // One revision check and one cursor of the user dictionary for all the starts of this key.
   UserDictionary::Batch user_batch(user_dict);
@@ -1817,10 +1830,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     user_reach[start] = start;
     if (user_dict) {
       T9LookupScope scope(&user_reach); T9OriginScope origin(start);
+      singles_end = 0;
       // The first start keeps every end: learned_whole below reads the user's words of all of them.
       T9Collect(user, user_dict->Lookup(syllables, start, 0), o.t9_source_budget_,
                 [&](int end) { return start == 0 || carried(static_cast<int>(start), end) == 0; },
-                [&](int end, const DictEntry& entry) { return q.TonesAllow(start, static_cast<size_t>(end), entry); });
+                [&](int end, const DictEntry& entry) {
+                  return q.TonesAllow(start, static_cast<size_t>(end), entry) &&
+                         !single_too_many(start, static_cast<size_t>(end), entry); });
     }
     // Keep what the user committed from the first key on: the merge below may keep the system entry of a
     // learned word, and the ordering of whole-input words reads the user's own evidence from here.
