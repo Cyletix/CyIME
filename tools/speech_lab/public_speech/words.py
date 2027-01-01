@@ -33,13 +33,24 @@ def who():
 
 
 def listen(name, folder, rows):
-    own, score = name.startswith("own"), int(name[-2:]) / 10
-    people, mine, r, said = lists(), who(), load(), []
-    hot = {u: "\n".join(" ".join(w) + f" :{score}" for w in ws) for u, ws in people.items()}
-    for group, file, text, _ in rows:
+    """typedown / typedother：名字 2 分，另加一千个学到的词 2 分；phrase4 / phrase6：只带一条差一个字的短语。"""
+    mine, r, said = who(), load(), []
+    line = lambda w: " ".join(w) + " :2.0"
+    if name.startswith("phrase"):
+        at = int(name[-1]) - 2
+        phrases = {x[0]: x[at] for x in (l.rstrip("\n").split("\t") for l in open(HERE / "phrases.tsv", encoding="utf-8"))}
+        hot = lambda file: line(phrases[file])
+        rows = [x if phrases.get(x[1], "-") != "-" else None for x in rows]
+    else:
+        people = {int(a): "\n".join(line(w) for w in dict.fromkeys(b.split() + c.split())) for a, b, c in
+                  (l.rstrip("\n").split("\t") for l in open(HERE / "typed.tsv", encoding="utf-8"))}
+        hot = lambda file: people[(mine[file] + (name == "typedother")) % len(people)]
+    for row in rows:
+        if row is None:
+            said.append(""); continue
+        group, file, text, _ = row
         x, _ = sf.read(Path(folder) / file, dtype="float32")
-        u = mine[file] if own else (mine[file] + 1) % len(people)
-        s = r.create_stream(hotwords=hot[u])
+        s = r.create_stream(hotwords=hot(file))
         s.accept_waveform(16000, x if len(x) >= 1440 else np.pad(x, (0, 1440 - len(x))))
         r.decode_stream(s)
         said.append(f"{group}\t{file}\t{text}\t{' '.join(s.result.text.split())}\n")

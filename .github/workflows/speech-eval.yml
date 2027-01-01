@@ -11,39 +11,16 @@ on:
     paths: ['tools/speech_lab/public_speech/request.json']
 
 jobs:
-  frames:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with: { name: 'heard-${{ matrix.part }}', path: heard, run-id: 52310739521, github-token: '${{ github.token }}' }
-      - run: |
-          python3 tools/speech_lab/public_speech/keep_frames.py heard/frames.${{ matrix.part }}.tsv frames.${{ matrix.part }}.bin
-          xz -9e -c frames.${{ matrix.part }}.bin | base64 -w 4000 | sed "s/^/DUMP frames.${{ matrix.part }}.bin /"
-  clips:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - run: pip install -q numpy pyarrow soundfile soxr
-      - run: python3 tools/speech_lab/public_speech/clips.py clips wild,ascend,fleurs,aishell,cv 3
-      - run: cut -f1 tools/speech_lab/public_speech/who.tsv > keep && cd clips && ls *.wav | grep -v -x -F -f ../keep | xargs rm && ls *.wav | wc -l && du -sh .
-      - uses: actions/upload-artifact@v7
-        with: { name: clips, path: clips, retention-days: 7, compression-level: 1 }
   hear:
-    needs: clips
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      matrix: { part: [0, 1, 2, 3, 4, 5], what: [own20 other20, own35 other35] }
+      matrix: { part: [0, 1, 2, 3, 4, 5], what: [typedown typedother, phrase4 phrase6] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: clips, path: clips }
+        with: { name: clips, path: clips, run-id: 53130824073, github-token: '${{ github.token }}' }
       - run: pip install -q numpy soundfile sherpa-onnx==1.13.8 sentencepiece
       - run: |
           for m in ${{ matrix.what }}; do
