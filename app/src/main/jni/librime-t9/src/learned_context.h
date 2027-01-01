@@ -181,6 +181,15 @@ class LearnedContext {
       if (entry.first == word) here = entry.second;
     return here / (place->total() + kTypedPrior);
   }
+  // How many single characters the user typed by their initials inside sentences (我q上班), what the choices left of
+  // them. 0: never did.
+  double TypedSingles() const {
+    double most = 0;
+    if (!places_.empty())
+      for (const char* key = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"; *key; ++key)
+        if (const Place* place = Find(std::string(1, kInitialsKey) + *key)) most += place->total();
+    return most;
+  }
 
   // `amount` of `word` after `before` from a record that does not say when (context_brought.h). Its rows come most
   // typed first, and counted by Add, where every use takes from what is there, the most typed word of a place came
