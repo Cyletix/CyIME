@@ -16,6 +16,12 @@
 #include <functional>
 #include <limits>
 #include <list>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define RDBG(...) __android_log_print(ANDROID_LOG_INFO, "SpaceAfterTyping", __VA_ARGS__)
+#else
+#define RDBG(...) (void)0
+#endif
 #include <map>
 #include <set>
 #include <sstream>
@@ -2023,6 +2029,7 @@ class PolicyTranslation : public Translation {
   // Only the very text that was deleted, and by what led then: where the user had picked another one, the one that led leads.
   void DeletedBehind(const PhraseContext& context) {
     const string& removed = context.removed;
+    if (!removed.empty() && !head_.empty()) RDBG("DBG behind removed=%s first=%s before=%d lead=%s n=%d refining=%d", removed.c_str(), head_.front()->text().c_str(), (int)(context.before != nullptr), context.before ? context.before->lead.c_str() : "", context.before ? (int)context.before->items.size() : 0, (int)T9RefiningSentences());
     if (removed.empty() || head_.empty() || head_.front()->end() != end_) return;
     const auto text_of = [](const an<Candidate>& c) { return Candidate::GetGenuineCandidate(c)->text(); };
     // Nothing to go by where it led alone, far ahead: this pause weighs it.
@@ -3530,7 +3537,7 @@ class CandidatePolicy : public Filter {
     seen_ = Seen{input, TextAround(context), first};
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
-  void DropSeen() { seen_ = Seen(); weighed_before_.clear(); }
+  void DropSeen() { RDBG("DBG drop"); seen_ = Seen(); weighed_before_.clear(); }
   // No reading was chosen on the left and no letter slid out: on letters neither is part of the input.
   bool ReadsAnyWay() const {
     const auto* context = engine_->context();
@@ -3547,6 +3554,7 @@ class CandidatePolicy : public Filter {
   }
   void KeepNote(WeighedBefore note) {
     note.removed = T9TextRemovedAt(TextBefore(engine_->context()));
+    RDBG("DBG keep in=%s before=[%s] n=%d removed=%s", note.input.c_str(), note.before.c_str(), (int)note.items.size(), note.removed.c_str());
     // What went in and was deleted was learned on the way: what it was weighed at before that stays. Nor do the pauses on the
     // way to the last key push it out.
     if (const auto old = note.removed.empty() ? nullptr : FindWeighed(note.input, note.before)) {
@@ -3583,6 +3591,7 @@ class CandidatePolicy : public Filter {
     if (!note.lead.empty() && note.removed != T9TextRemovedAt(TextBefore(context))) return;
     const auto genuine = Candidate::GetGenuineCandidate(first);
     note.lead = genuine->text();
+    RDBG("DBG lead in=%s before=[%s] lead=%s", note.input.c_str(), note.before.c_str(), note.lead.c_str());
     if (std::none_of(note.items.begin(), note.items.end(), [&](const auto& item) { return item.text == note.lead; }) &&
         As<Phrase>(genuine) && first->type() != "cyime_omission" && first->type() != "cyime_spelling_edit")
       note.items.push_back({note.lead, -std::numeric_limits<double>::infinity(), 0.0, genuine});

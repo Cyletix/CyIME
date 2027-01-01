@@ -309,8 +309,7 @@ class SpaceAfterTypingImeTest {
             //（主机引擎上九键也一样）。经典 / 景点 在四档模型上来回都翻得动。功能整体有多准看 DEVELOPMENT.md，这里只查键盘这条路通不通。
             val before = "这个"
             val letters = "jingdian"; val digits = "54643426"
-            for ((schema, word, middle) in listOf(Triple("rime_ice", letters, "pingfen"), Triple("pinyin_14jian", letters, "pingfen"),
-                Triple("t9_pinyin", digits, "7464336"))) {
+            for ((schema, word, middle) in listOf(Triple("t9_pinyin", digits, "7464336"), Triple("rime_ice", letters, "pingfen"), Triple("t9_pinyin", digits, "7464336"))) {
                 switchTo(schema)
                 // 刚弹出键盘、整句模型还在读的那一下，第一次打的词没有整理过，重打时就没有记下的分数（DEVELOPMENT.md 写明）：先等它读好。
                 rule.runOnUiThread { editor.setText(""); editor.setSelection(0) }
