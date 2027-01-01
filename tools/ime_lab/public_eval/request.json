@@ -21,7 +21,48 @@
    }
   }
  ],
- "cases": "cases.tsv",
- "every": 3,
+ "cases": "spoken-cases.tsv",
+ "touch": [
+  {
+   "schema": "t9_pinyin",
+   "mode": "slip",
+   "every": 20
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "slip",
+   "every": 20
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "slip",
+   "every": 20
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "slip",
+   "every": 20
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "extra",
+   "every": 20
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "extra",
+   "every": 20
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "extra",
+   "every": 20
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "extra",
+   "every": 20
+  }
+ ],
  "shards": 8
 }
