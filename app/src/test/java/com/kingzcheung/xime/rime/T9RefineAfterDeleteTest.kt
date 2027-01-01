@@ -74,6 +74,17 @@ class T9RefineAfterDeleteTest {
         verify(engine).refineOmission(eq(revision), any())
     }
 
+    /** 首选正是刚删掉又重打的那个：马上整理，不等打字节奏；退格时照旧等（#1437）。 */
+    @Test fun theWordJustDeletedIsRefinedAtOnceWhenItLeadsAgain() {
+        "94664486732".forEach { controller.onDigitPressed(it.toString()); idle(50) }
+        verify(engine, never()).refineOmission(any(), any())
+        whenever(engine.typedAgain(anyOrNull())).thenAnswer { true }
+        controller.onDigitPressed("4"); idle(35)
+        verify(engine).refineOmission(eq(revision), any())
+        delete()
+        verify(engine, never()).refineOmission(eq(revision), any())
+    }
+
     @Test fun deletingTheLastKeyLeavesNothingToRefine() {
         controller.onDigitPressed("9"); idle(1_000)
         delete()

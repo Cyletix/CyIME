@@ -656,11 +656,10 @@ private fun T9KeyboardContent(
                 val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value,
                     LocalDensity.current.fontScale, rememberCandidateTextSize().toFloat(),
                     keyContentScale(maxWidth.value, maxHeight.value / 4f))
-                val sample = rememberTextMeasurer().measure("shuang",
-                    TextStyle(fontSize = metrics.fontSizeSp.sp, fontFamily = AppFonts.candidateFontFamily),
-                    maxLines = 1, softWrap = false)
-                val availableTextWidth = with(LocalDensity.current) { (maxWidth - 8.dp).toPx() }.coerceAtLeast(1f)
-                val candidateFontSize = metrics.fontSizeSp * minOf(1f, availableTextWidth / sample.size.width.coerceAtLeast(1))
+                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。以前标点还按最长的读音 shuang 放不放得下缩过一次，
+                // 默认也只有设计的八成多大（GitHub 1438「明显偏小」）。
+                val symbolFontSize = railSymbolSp(metrics.fontSizeSp, LocalKeyboardInputPreferences.current.keyTextScale,
+                    metrics.rowHeightDp, LocalDensity.current.fontScale)
                 // 超出四格时右缘显示滚动条；空闲的符号列末尾放「编辑」，点开这一栏的符号设置。
                 val railState = androidx.compose.foundation.lazy.rememberLazyListState()
                 // 符号列滑下去后开始打字，拼音列要从第一个起；读音换了（选完一段到下一段、又按了键）也回到第一个
@@ -695,11 +694,13 @@ private fun T9KeyboardContent(
                             textColor = keyTextColor,
                             backgroundColor = keyBackgroundColor,
                             accentColor = accentColor,
-                            // 读音和候选字一样大，每个各自缩到放得下；符号列表小一号。
-                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else candidateFontSize).sp,
+                            // 读音和候选字一样大；符号列表小一号。
+                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else symbolFontSize).sp,
                             isSelected = isSelected,
                             approximate = option?.near == true,
-                            fitWidth = option != null,
+                            // 读音和自己填的长一点的符号（.com）都各自缩到放得下。
+                            fitWidth = true,
+                            centerInk = option == null,
                             fitTo = if (showCandidates) displayItems else emptyList(),
                             modifier = Modifier.fillMaxWidth().height(metrics.rowHeightDp.dp)
                                 .testTag("t9-pinyin-option:$index")
@@ -708,7 +709,7 @@ private fun T9KeyboardContent(
                     }
                     if (!showCandidates) item(key = "edit") {
                         SideRailEditItem(SideSymbolTarget.T9, keyTextColor, keyBackgroundColor,
-                            iconSize = (candidateFontSize * 1.1f).dp, onPress = { onKeyPressDown?.invoke("edit") },
+                            iconSize = (symbolFontSize * 1.1f).dp, onPress = { onKeyPressDown?.invoke("edit") },
                             modifier = Modifier.fillMaxWidth().height(metrics.rowHeightDp.dp).testTag("t9-side-symbols-edit"))
                     }
                 }
@@ -1310,10 +1311,12 @@ internal fun T9CandidateItem(
     preserveWidth: Boolean = false,
     /** 相近读音（模糊音、纠错）：下划线、颜色浅一些，不再在前面加 ≈（用户 11-13）。 */
     approximate: Boolean = false,
-    /** 字太宽时缩到放得下（读音一律缩，保证完整显示）；符号列表不缩，照旧。 */
+    /** 字太宽时缩到放得下，保证完整显示。 */
     fitWidth: Boolean = false,
     /** 同一栏的全部读音，整栏按最宽的一个用同一个字号（见 [FittedRailText]）。 */
     fitTo: List<String> = emptyList(),
+    /** 符号列：单个全角标点的笔画挪到正中（见 [centerRailInk]）。 */
+    centerInk: Boolean = false,
 ) {
     var keyDown by remember { mutableStateOf(false) }
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
@@ -1356,7 +1359,9 @@ internal fun T9CandidateItem(
             }
         } else {
             FittedRailText(shown, if (approximate) approximateRailColor(textColor) else textColor, fontSize,
-                FontWeight.Normal, approximate, if (fitWidth) available else null, modifierWithMeaning, fitTo = fitTo)
+                FontWeight.Normal, approximate, if (fitWidth) available else null,
+                if (centerInk) modifierWithMeaning.centerRailInk(shown, fontSize, AppFonts.candidateFontFamily)
+                else modifierWithMeaning, fitTo = fitTo)
         }
     }
 }

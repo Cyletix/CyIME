@@ -99,6 +99,41 @@ internal class SpeechLift {
 }
 
 /**
+ * 说话途中的同一个判断（[SPEECH_LIFT_DB]），只往回看 10 秒：VAD 一直没打开、却明显比底噪响，多半是轻声短句
+ * （2027-01-02，#1439：一个字都不出，停下来整段重识别才有）。全是 0 的帧不算底噪，底噪不按低于 −80 dB 算，
+ * 否则刚开麦的静音、降噪压到底的安静会让一点杂音就够格。
+ */
+internal class SoftSpeechGate {
+    private val recent = ArrayDeque<Float>()
+    private val pending = FloatArray(512)
+    private var size = 0
+
+    /** 攒够 32 ms 一帧才看；[samples] 里有一帧够响就是 true。 */
+    fun loud(samples: FloatArray): Boolean {
+        var heard = false
+        for (sample in samples) {
+            pending[size++] = sample
+            if (size == pending.size) { size = 0; if (accept(pending) >= SPEECH_LIFT_DB) heard = true }
+        }
+        return heard
+    }
+
+    /** 最近约 0.3 s 比底噪高出多少 dB；听得还太短时为 0。 */
+    internal fun accept(frame: FloatArray): Float {
+        if (frame.all { it == 0f }) return 0f
+        var energy = 0.0
+        for (v in frame) energy += v.toDouble() * v
+        recent.addLast((energy / frame.size).toFloat())
+        if (recent.size > 312) recent.removeFirst()
+        if (recent.size < 12) return 0f
+        val floor = maxOf(recent.sorted()[((recent.size - 1) * .1).toInt()], 1e-8f)
+        var window = 0.0
+        for (i in recent.size - 9 until recent.size) window += recent[i]
+        return (10 * kotlin.math.log10(window / 9 / floor)).toFloat()
+    }
+}
+
+/**
  * Splits [total] samples into blocks of at most [maxSamples] for the end-of-input re-read: each
  * cut is the last real pause (a region end, from [pauses]) at least 8 s into the block; without
  * one, the longest short pause heard while speaking ([softPauses]: middle sample, length in ms),

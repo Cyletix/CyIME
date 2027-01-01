@@ -2229,6 +2229,15 @@ class RimeEngine {
         processed
     }
 
+    /** 光标前刚删掉的字，输入框里的写法。 */
+    @Volatile private var justRemoved: String? = null
+
+    /**
+     * 现在的首选 [first] 正是刚删掉的那个：人把它重打了一遍，停一下多半要给别的词让位。整句上屏后只删了最后一个词的，
+     * 引擎没单独见过这串键，要等停下来才知道换谁；这时别等打字节奏，马上整理，免得看清了又换（#1437，2027-01-02）。
+     */
+    internal fun typedAgain(first: String?): Boolean = !first.isNullOrEmpty() && first == justRemoved
+
     /** Text committed before the current T9 composition plus its partial choices, and what follows the cursor ([CursorText]); null = unknown. */
     private var t9LeftContext: String? = null
 
@@ -2240,7 +2249,8 @@ class RimeEngine {
         t9LeftContext = text
         nativeSetT9LeftContext(text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) })
         nativeSetTextAfter(text?.let(CursorText::after)?.let(::readText))
-        nativeSetTextRemoved(text?.let(CursorText::removed)?.let(::readText))
+        justRemoved = text?.let(CursorText::removed)
+        nativeSetTextRemoved(justRemoved?.let(::readText))
     }
 
     internal data class T9KeyResult(

@@ -16,6 +16,8 @@ import java.util.TreeMap;
  * -Dpause=true：再加上「光标前有字」和「停一下」。随机给前文（汉字、数字、标点、上一条消息、表情、被切成一半的表情），
  * 随机停下来整理候选（键盘停手后做的那几步），看住：编码不变，候选不重复，打字时看见的首选还翻得到。
  * -Dhide=true：随机收起键盘、熄屏（nativeSaveLearning），打到一半也收，编码和候选不许变。
+ * -Dretype=true：连 -Dpause 一起用。选完上屏以后一多半当场删掉、原样重打（#1437 那条路），看住：刚删掉的那个还翻得到；
+ * 删以前停下来整理过的，重打完那一下的首选和再停一下一样（只提示）。
  * 参数：引擎库目录、部署用的用户目录（专用的拷贝，会写进学习记录）、种子、每种键盘的步数、方案……
  */
 public final class RandomTypingProbe {
@@ -29,7 +31,12 @@ public final class RandomTypingProbe {
   static final String[] BEFORE = {"我们去", "这家店的", "好的，", "周边有什么酒店呢？", "3", "下午 3:", "25", "2.5", "一共10", "星期2",
       "\n", "。", "她说", "123456789012", "abc", "v2", "😀", "好😀", "\uDE00好", "好\uD83D", "妈妈来了\u001d", "周边有景点吗？\u001d",
       "😀\u001d", "\u001d", "１２", "①", "\u200d", " ", "你好 ", "龘", "𠮷", "𠮷3", "\u001d3", "好的，\u001d，"};
-  static final boolean PAUSE = Boolean.getBoolean("pause"), HIDE = Boolean.getBoolean("hide");
+  static final boolean PAUSE = Boolean.getBoolean("pause"), HIDE = Boolean.getBoolean("hide"), RETYPE = Boolean.getBoolean("retype");
+  /** 这一段从头打的键（退过格、选过一段的不算），光标前的字，停下来整理过没有。 */
+  static final StringBuilder typed = new StringBuilder();
+  static String left, gone;
+  static boolean rested, chosen;
+  static int retypes, moved;
   static int pauses, changed;
   static RimeEngine e;
   static String schema;
@@ -68,6 +75,7 @@ public final class RandomTypingProbe {
       for (String sample : samples.get(kind.getKey())) System.out.println("    " + sample);
       if (!kind.getKey().contains("（提示）")) bad += kind.getValue();
     }
+    if (RETYPE) System.out.println("删掉重打 " + retypes + " 次，停一下首选又换了 " + moved + " 次");
     if (PAUSE) System.out.println("停顿 " + pauses + " 次，换了首选 " + changed + " 次");
     System.out.println("VIOLATIONS " + bad);
     if (bad != 0) System.exit(1);
@@ -87,7 +95,16 @@ public final class RandomTypingProbe {
     if (schema.startsWith("t9") && pick >= 82 && pick < 93) { if (pick < 87) press('\'', 0); else clear(); return; }
     if (pick < 62) press(letter(), 0);
     else if (pick < 70) press('\b', 0xff08);
-    else if (pick < 82) choose();
+    else if (pick < 82) {
+      boolean again = RETYPE && typed.length() > 1 && !chosen && r.nextInt(5) > 0;
+      String keys = typed.toString();
+      boolean weighed = rested;
+      gone = null;
+      choose();
+      look();
+      if (again && gone != null && e.nativeGetInput().isEmpty()) retype(keys, gone, weighed);
+      if (e.nativeGetInput().isEmpty()) begin();
+    }
     else if (pick < 87) press(' ', 0);
     else if (pick < 91) press(",.;/-'".charAt(r.nextInt(6)), 0);
     else if (pick < 93) press((char) ('A' + r.nextInt(26)), 0);
@@ -108,6 +125,42 @@ public final class RandomTypingProbe {
     look();
   }
 
+  static void begin() { typed.setLength(0); rested = chosen = false; }
+
+  /** 刚上屏的 [text] 删掉，[keys] 原样重打；中间随机停一下，再停一下看首选动不动。有时接着又删又打。 */
+  static void retype(String keys, String text, boolean weighed) {
+    for (int round = r.nextInt(3); round >= 0; round--) {
+      retypes++;
+      log("删" + text + "重打" + keys);
+      e.nativeSetT9LeftContext((left == null ? "" : left) + text);
+      e.nativeSetT9LeftContext(left);
+      e.nativeSetTextAfter(null);
+      e.nativeSetTextRemoved(text);
+      begin();
+      for (int i = 0; i < keys.length(); i++) {
+        press(keys.charAt(i), 0);
+        look();
+        if (i + 1 < keys.length() && r.nextInt(6) == 0) { pause(); look(); }
+      }
+      if (!typed.toString().equals(keys)) return;   // 中途自己上屏了（五笔四码）
+      String[][] rows = e.nativeInspectCandidates(300);
+      boolean there = false;
+      for (String[] row : rows) there |= row[0].equals(text);
+      if (!there) report("删掉重打，刚删掉的翻不到了", keys + " " + text + " 现首选 " + (rows.length == 0 ? "" : rows[0][0]));
+      String first = rows.length == 0 ? "" : rows[0][0];
+      pause();
+      look();
+      rows = e.nativeInspectCandidates(1);
+      if (weighed && rows.length > 0 && !rows[0][0].equals(first)) { moved++; report("重打完停一下首选又换了（提示）", keys + " 删 " + text + "：" + first + " → " + rows[0][0]); }
+      weighed = true;
+      if (round == 0 || rows.length == 0) return;
+      gone = null;
+      choose();
+      if (gone == null || !e.nativeGetInput().isEmpty()) return;
+      text = gone;
+    }
+  }
+
   static String head() {
     StringBuilder all = new StringBuilder();
     for (String[] row : e.nativeInspectCandidates(20)) all.append(row[0]).append(' ');
@@ -121,6 +174,7 @@ public final class RandomTypingProbe {
     if (text != null && r.nextInt(4) == 0) text = BEFORE[r.nextInt(BEFORE.length)] + text;
     log("前文[" + text + "]");
     e.nativeSetT9LeftContext(text);
+    left = text;
     // 回头改中间的词：光标后面有字，刚删掉几个字。
     String after = r.nextInt(3) == 0 ? AROUND[r.nextInt(AROUND.length)] : null, removed = r.nextInt(3) == 0 ? AROUND[r.nextInt(AROUND.length)] : null;
     log("后文[" + after + "] 删掉[" + removed + "]");
@@ -137,6 +191,7 @@ public final class RandomTypingProbe {
     String first = rows.length == 0 ? null : rows[0][0], kind = rows.length == 0 ? "" : rows[0][2];
     log("停");
     pauses++;
+    rested = true;
     long until = System.currentTimeMillis() + 5000;
     int state = e.nativeT9RefinementState();
     try {
@@ -166,6 +221,9 @@ public final class RandomTypingProbe {
   static void press(char c, int special) {
     String before = e.nativeGetInput(), left = digits();
     log(special == 0 ? String.valueOf(c) : "退格");
+    if (before.isEmpty() && left.isEmpty()) begin();
+    if (special != 0 || !Character.isLetterOrDigit(c)) chosen = true; else typed.append(c);
+    rested = false;
     boolean taken = e.nativeProcessKey(special == 0 ? c : special, 0);
     flush();
     String committed = text(e.nativeCommit()), after = e.nativeGetInput();
@@ -186,6 +244,7 @@ public final class RandomTypingProbe {
       if (rows[i][1].isEmpty() && Integer.parseInt(rows[i][6]) < e.nativeGetInput().length()) { index = i; break; }
     String text = rows[index][0], before = e.nativeGetInput(), left = digits();
     log("选" + index + text);
+    gone = text;
     boolean whole = false;
     if (schema.startsWith("t9")) {
       // 同 App：没有注释的候选（表情、符号）对应到编码末尾时整段上屏，只对应前一段时照选词处理（T9InputController）。
@@ -199,6 +258,7 @@ public final class RandomTypingProbe {
       String now = whole ? "" : digits();
       if (whole && Integer.parseInt(rows[index][6]) < before.replaceAll("[' ]+$", "").length()) report("没选的编码丢了", before + " 选 " + text);
       if (whole && !left.isEmpty()) { e.nativeT9ClearComposition(1); flush(); e.nativeSetInput(""); }
+      if (!whole) { gone = null; chosen = true; }
       if (left.isEmpty()) return;
       if (whole != now.isEmpty()) report(whole ? "说选完了却还剩数字" : "没选完却没有剩下的数字", left + " 选 " + text + " 剩 " + now);
       else if (now.length() >= left.length()) report("选了词数字没减少", left + " 选 " + text + " 剩 " + now);
@@ -206,6 +266,7 @@ public final class RandomTypingProbe {
       if (!now.isEmpty()) e.nativeSetInput(text(e.nativeT9GetRemainingDigits()));   // 同 T9InputController.refreshRemainingInput
       return;
     }
+    if (!after.isEmpty()) { gone = null; chosen = true; }
     if (after.isEmpty() && !committed.contains(text)) report("选的词没上屏", before + " 选 " + text + " 得 " + committed);
     if (!after.isEmpty() && !committed.isEmpty() && !committed.contains(text)) report("上屏的不是选的", before + " 选 " + text + " 得 " + committed);
   }
@@ -244,6 +305,7 @@ public final class RandomTypingProbe {
 
   static void clear() {
     log("清空");
+    begin();
     if (schema.startsWith("t9")) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); }
     e.nativeSetInput("");
     e.nativeCommit();
