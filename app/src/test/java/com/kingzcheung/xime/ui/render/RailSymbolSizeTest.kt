@@ -121,6 +121,7 @@ class RailSymbolSizeTest {
         }
         val out = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { File(it).apply { mkdirs() } }
         val said = StringBuilder()
+        val normal = mutableListOf<Int>()
         for (strokes in listOf(false, true)) {
             val tag = if (strokes) "stroke-side-symbol" else "t9-pinyin-option"
             val heights = mutableListOf<Int>()
@@ -139,8 +140,11 @@ class RailSymbolSizeTest {
                 heights += cells[2].height
             }
             println(said)
+            normal += heights[0]
             assertTrue("$tag 的问号没跟着变大：$said", heights[1] >= heights[0] * 1.2f)
         }
+        // 九键的标点 15 号字，笔画的 13 号：以前九键的被读音那次缩小带着，反而更小。
+        assertTrue("九键的标点比笔画键盘的还小：$said", normal[0] > normal[1])
         Regex("偏([0-9.]+)").findAll(said).forEach { assertTrue("没居中：$said", it.groupValues[1].toFloat() <= 2f) }
     }
 }
