@@ -2,6 +2,7 @@ package com.kingzcheung.xime.service
 
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.InputConnection
+import android.text.InputType
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -946,5 +947,79 @@ class EditorCursorTest {
             cursor.movePhysical(ic, key, lines = fourPerLine)
         }
         verify(ic, never()).sendKeyEvent(any())
+    }
+
+    private val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+    private fun shifted(vararg keys: Int) = keys.flatMap { key ->
+        listOf(listOf(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, shift), listOf(KeyEvent.ACTION_DOWN, key, shift),
+            listOf(KeyEvent.ACTION_UP, key, shift), listOf(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0))
+    }
+
+    // #1434：Obsidian 实时预览里光标一走，网页里的字就多几个、少几个，键盘记着的锚点对不上。网页里的多行框由网页自己扩选。
+    @Test fun `a web editor extends its own selection in every direction`() {
+        val ic = editor(5, text = "one\ntwo\nthree")
+        doReturn(true).whenever(ic).sendKeyEvent(any())
+        val cursor = EditorCursor(webEditor = { true })
+        cursor.observeSelection(ic, 5, 5)
+        cursor.beginSelection(ic)
+        assertEquals(shifted(KeyEvent.KEYCODE_DPAD_LEFT), keyEvents { cursor.move(ic, -1, selecting = true) })
+        // 网页多画了两个字：两头都变了，选的还是左边那头。
+        cursor.observeSelection(ic, 6, 7)
+        assertEquals(shifted(KeyEvent.KEYCODE_DPAD_UP), keyEvents { cursor.moveLine(ic, -1, selecting = true, multiLine = true) })
+        cursor.observeSelection(ic, 2, 7)
+        assertEquals(shifted(KeyEvent.KEYCODE_MOVE_HOME), keyEvents { cursor.moveToLineBoundary(ic, toEnd = false, selecting = true) })
+        assertEquals(shifted(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT),
+            keyEvents { cursor.moveWithFeedback(ic, -2, selecting = true) {} })
+        verify(ic, never()).setSelection(any(), any())
+        // 取消选择停在动的那一头。
+        ic.getExtractedText(mock(), 0)!!.apply { selectionStart = 2; selectionEnd = 7 }
+        cursor.endSelection(ic)
+        verify(ic).setSelection(2, 2)
+    }
+
+    @Test fun `ending a web selection that grew to the right stays at the right`() {
+        val ic = editor(2, text = "one two three")
+        doReturn(true).whenever(ic).sendKeyEvent(any())
+        val cursor = EditorCursor(webEditor = { true })
+        cursor.observeSelection(ic, 2, 2)
+        cursor.beginSelection(ic)
+        keyEvents { cursor.move(ic, 1, selecting = true) }
+        cursor.observeSelection(ic, 2, 3)
+        ic.getExtractedText(mock(), 0)!!.apply { selectionStart = 2; selectionEnd = 3 }
+        cursor.endSelection(ic)
+        verify(ic).setSelection(3, 3)
+    }
+
+    // 段首是键盘用 setSelection 选的，网页收到的选区没有方向：接着往左照旧由键盘按位置扩，不能动到右边那头。
+    @Test fun `a web selection made backwards by position keeps being extended by position`() {
+        val ic = editor(6, text = "one\ntwo", normalized = true, ignoresReverse = true)
+        doReturn(true).whenever(ic).sendKeyEvent(any())
+        val cursor = EditorCursor(webEditor = { true })
+        cursor.beginSelection(ic)
+        cursor.moveToParagraphBoundary(ic, toEnd = false, selecting = true)
+        verify(ic).setSelection(4, 6)
+        assertEquals(emptyList<List<Int>>(), keyEvents { cursor.move(ic, -1, selecting = true) })
+        verify(ic).setSelection(3, 6)
+        // 重新开始选就又交给网页。
+        cursor.resetSelection()
+        assertEquals(shifted(KeyEvent.KEYCODE_DPAD_RIGHT), keyEvents { cursor.move(ic, 1, selecting = true) })
+    }
+
+    @Test fun `a web editor at the start of the text does not extend backwards`() {
+        val ic = editor(0, text = "one")
+        doReturn(true).whenever(ic).sendKeyEvent(any())
+        val cursor = EditorCursor(webEditor = { true })
+        cursor.beginSelection(ic)
+        assertEquals(false, cursor.move(ic, -1, selecting = true))
+        verify(ic, never()).sendKeyEvent(any())
+    }
+
+    @Test fun `only multi line web fields count as web editors`() {
+        val web = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        assertEquals(true, webMultiLine(web or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
+        assertEquals(false, webMultiLine(web))
+        assertEquals(false, webMultiLine(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
+        assertEquals(false, webMultiLine(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
+        assertEquals(false, webMultiLine(0))
     }
 }

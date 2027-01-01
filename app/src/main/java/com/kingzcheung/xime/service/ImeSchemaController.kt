@@ -345,7 +345,9 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
         }
     }
     
-    private val editorCursor = EditorCursor()
+    private val editorCursor = EditorCursor(webEditor = {
+        !service.uiState.value.inputTarget.isInternal && webMultiLine(service.currentInputEditorInfo?.inputType ?: 0)
+    })
     private val selectAllGuard = SelectAllGuard(log = { message ->
         val info = service.currentInputEditorInfo
         // 密码框不记长度。
