@@ -73,24 +73,28 @@ internal class PageBackspace(
      * 网页是不是 [wanted] 的样子。没有藏起来的标记时一个字不差、光标也在原处；有的时候标记和空格不比，
      * 删的那一边还可能露出链接的网址来（[deleted] 里的字还挨着光标的不是，那是没删完）。
      */
-    private fun fits(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, deleted: String = ""): Boolean {
+    private fun fits(now: DistanceBackspace.Window, wanted: DistanceBackspace.Window, deleted: String = "", inserted: String = ""): Boolean {
         val loose = hidden(now, wanted, original)
         if (!loose) return now.caret == wanted.caret && sameBefore(now, wanted) { it.toString() } && sameAfter(now, wanted, false) { it.toString() }
         val before = sameBefore(now, wanted, ::solid)
         val after = sameAfter(now, wanted, true, ::solid)
         if (before && after) return true
         val far = if (forward) before else after
-        return far && revealed(if (forward) now.after else now.before.toString(), if (forward) wanted.after else wanted.before.toString(), deleted)
+        val shown = outward(if (forward) now.after else now.before.toString())
+        val rest = outward(if (forward) wanted.after else wanted.before.toString())
+        // 删到链接跟前，网址露出来；放回字以后离开了，又藏起来。
+        return far && shown.isNotEmpty() && rest.isNotEmpty() && (!shown[0].isLetterOrDigit() && shown[0] !in deleted && within(rest, shown) ||
+            inserted.isNotEmpty() && shown.startsWith(outward(inserted)) && within(shown, rest))
     }
 
-    /** [now] 比 [wanted] 多出来的是露出来的网址：原来的字从光标往外一个不少、先后不变。 */
-    private fun revealed(now: String, wanted: String, deleted: String): Boolean {
-        fun outward(text: String) = solid(text).let { if (forward) it else it.reversed() }.take(ENOUGH + ADDRESS)
-        val shown = outward(now)
-        val rest = outward(wanted).take(ENOUGH)
-        if (shown.isEmpty() || rest.isEmpty() || shown[0].isLetterOrDigit() || shown[0] in deleted) return false
+    /** 删的那一边，从光标往外数。 */
+    private fun outward(text: String) = solid(text).let { if (forward) it else it.reversed() }.take(ENOUGH + ADDRESS)
+
+    /** [less] 的头 [ENOUGH] 个字在 [more] 里一个不少、先后不变，多出来的不超过一个网址。 */
+    private fun within(less: String, more: String): Boolean {
+        val rest = less.take(ENOUGH)
         var at = 0
-        for ((index, char) in shown.withIndex()) if (at < rest.length && char == rest[at]) { at++; if (at == rest.length) return index + 1 - at <= ADDRESS }
+        for ((index, char) in more.withIndex()) if (char == rest[at] && ++at == rest.length) return index + 1 - at <= ADDRESS
         return false
     }
 
@@ -104,12 +108,13 @@ internal class PageBackspace(
     }
 
     /** 改一下，等网页变成 [wanted] 的样子，记下这时删着 [after]。没等到返回 false；网页动了、对不上的也记一笔，留给 [pageUndo]。 */
-    private suspend fun edit(wanted: DistanceBackspace.Window, after: List<String>, deleted: String, stillCurrent: () -> Boolean, act: () -> Boolean): Boolean {
+    private suspend fun edit(wanted: DistanceBackspace.Window, after: List<String>, deleted: String, inserted: String,
+        stillCurrent: () -> Boolean, act: () -> Boolean): Boolean {
         if (!act()) return false
         var now: DistanceBackspace.Window? = null
         for (check in 0..CHECKS) {
             now = read()
-            if (now != null && !sameRaw(now, known) && fits(now, wanted, deleted)) {
+            if (now != null && !sameRaw(now, known) && fits(now, wanted, deleted, inserted)) {
                 known = now
                 states += State(now, after)
                 return true
@@ -148,9 +153,9 @@ internal class PageBackspace(
             val next = nearest(known, if (forward) 1 else count - pieces.size)
             if (next.isEmpty()) return true
             val length = next.sumOf { it.length }
-            val done = if (forward) edit(known.copy(after = known.after.drop(length)), pieces + next, joined(next), stillCurrent) {
+            val done = if (forward) edit(known.copy(after = known.after.drop(length)), pieces + next, joined(next), "", stillCurrent) {
                 ic.pressKey(KeyEvent.KEYCODE_FORWARD_DEL); true
-            } else edit(known.copy(caret = known.caret - length, before = known.before.dropLast(length)), pieces + next, joined(next), stillCurrent) {
+            } else edit(known.copy(caret = known.caret - length, before = known.before.dropLast(length)), pieces + next, joined(next), "", stillCurrent) {
                 ic.deleteSurroundingText(length, 0)
             }
             if (!done) return false
@@ -162,7 +167,7 @@ internal class PageBackspace(
         if (text.isEmpty() || HIDDEN in text) return false
         val wanted = if (forward) known.copy(after = text + known.after)
             else known.copy(caret = known.caret + text.length, before = known.before.toString() + text)
-        return edit(wanted, after, "", stillCurrent) { ic.commitText(text, if (forward) 0 else 1) }
+        return edit(wanted, after, "", text, stillCurrent) { ic.commitText(text, if (forward) 0 else 1) }
     }
 
     /** 按住删除连删完（照按键删的，不经过这里）：等网页删完，认出少了哪一段。 */
@@ -244,10 +249,11 @@ internal class PageBackspace(
                 break
             }
             at = found
+            while (states.size > at + 1) states.removeAt(states.size - 1)
+            unsure = false
             if (at == 0) return true
         }
-        if (unsure && at == states.lastIndex) return false
-        unsure = false
+        if (unsure) return false
         known = read()?.takeIf { fits(it, states[at].window) } ?: return false
         return putBack(joined(states[at].pieces).replace(HIDDEN.toString(), ""), emptyList(), stillCurrent)
     }
