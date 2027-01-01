@@ -61,7 +61,7 @@ class LivePreviewSelectionImeTest {
     /** 外接键盘那样按住 Shift 按方向键，编辑器自己选。 */
     private fun key(code: Int, shift: Boolean) {
         onMain {
-            val ic = service.currentInputConnection
+            val ic = service.currentInputConnection!!
             val meta = if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
             if (shift) ic.sendKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0, meta))
             ic.sendKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, 0, meta))
