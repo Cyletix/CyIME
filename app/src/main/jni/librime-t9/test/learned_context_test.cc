@@ -629,6 +629,35 @@ TEST(TypedInitials, ThePartsOfAWordTypedSo) {
   EXPECT_EQ(InitialsOf("", {}), "");
 }
 
+TEST(TypedInitials, SingleCharactersTellTheHabit) {
+  const auto singles = [](const std::string& keys, const std::vector<std::string>& syllables) {
+    std::string shown;
+    const auto how = [&](size_t i, size_t from, size_t to) {
+      const std::string typed = keys.substr(from, to - from);
+      return typed == syllables[i] ? 1 : typed.size() == 1 && typed[0] == syllables[i][0] ? 2 : 0;
+    };
+    for (const auto& run : cyime::InitialsRuns(keys.size(), syllables.size(), how, 1))
+      shown += (shown.empty() ? "" : " ") + std::to_string(run.first) + "+" + std::to_string(run.count) + ":" + keys.substr(run.from, run.to - run.from);
+    return shown;
+  };
+  EXPECT_EQ(singles("q", {"qu"}), "0+1:q");
+  EXPECT_EQ(singles("qu", {"qu"}), "");
+  EXPECT_EQ(singles("woybuxiang", {"wo", "ye", "bu", "xiang"}), "1+1:y");
+  EXPECT_EQ(singles("zhegexq", {"zhe", "ge", "xu", "qiu"}), "2+2:xq");
+  EXPECT_EQ(InitialsOf("woybuxiang", {"wo", "ye", "bu", "xiang"}), "");  // a word's initials are two characters or more
+  LearnedContext learned;
+  EXPECT_EQ(learned.TypedSingles(), 0);
+  learned.AddTyped("sf", "沙发", 1, 1);
+  EXPECT_EQ(learned.TypedSingles(), 0);
+  learned.AddTyped("q", "去", 1, 2);
+  const double once = learned.TypedSingles();
+  EXPECT_GT(once, 0);
+  learned.AddTyped("T", "也", 1, 3);  // 14 keys
+  EXPECT_GT(learned.TypedSingles(), once);
+  learned.RemoveTyped("T", "也", 1);
+  EXPECT_EQ(learned.TypedSingles(), once);
+}
+
 TEST(TypedInitials, RememberedGivenBackAndForgotten) {
   LearnedContext learned;
   EXPECT_EQ(learned.TypedShare("sf", "沙发"), 0);

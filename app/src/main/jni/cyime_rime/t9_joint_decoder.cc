@@ -1958,7 +1958,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (meant_by && meant_by->empty()) meant_by = nullptr;
     // Who types single characters so at all: a few of them picked say most of it.
     const double singles_typed = meant_by && shorthand->habit > 0 ? meant_by->TypedSingles() : 0.0;
-    const double habit = singles_typed / (singles_typed + kHabitPrior);
+    double habit = singles_typed / (singles_typed + kHabitPrior);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double as_if = ShorthandShare("CYIME_HABIT", -1);  // host comparisons: as if it were this
+    if (as_if >= 0) habit = as_if;
+#endif
     // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
     const auto last = syllables.edges.find(total - 1);
     const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
