@@ -165,6 +165,8 @@ def evaluate_run(request, work, run, engine, shard, out):
                 assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
     env["JAVA_TOOL_OPTIONS"] = " ".join(f"-D{k}={v}" for k, v in run.get("java", {}).items())
     if request.get("learn"):  # 边打边学（learning_stream/stream.py）：每个布局一份，按顺序打，不分片
+        if run.get("pool"):  # 可挑的整句连分数也记下来；三种布局按的键不同，混在一个文件里分得开
+            env["CYIME_SENTENCE_DUMP"] = str(out / f"learnpool-{shard}-{tag}.txt")
         subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "run", str(work), str(out / tag)]
                               + (["--half", request.get("half", "tune")] if "sets" not in request else
                                  [x for k, v in request["sets"][int(shard)].items() for x in ("--" + k, str(v))])
