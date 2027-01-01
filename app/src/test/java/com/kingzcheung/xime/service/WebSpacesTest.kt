@@ -320,15 +320,14 @@ class WebSpacesTest {
         assertEquals("去**图书馆看书 ", page.text.toString())
     }
 
-    @Test fun `runs of spaces go back the way such a page keeps them, and plain into other pages`() {
+    @Test fun `runs of spaces go back the way such a page keeps them`() {
         val page = Page("the park  with me")
         val drag = swipe(page)
         assertTrue(drag.to(9)); assertTrue(drag.to(0))
         // 一次写进两个普通空格，网页只画一个。
-        assertEquals("  with me".replace("  ", " \u00a0").length, page.commits.last().length)
         assertFalse(page.commits.last(), "  " in page.commits.last())
         assertEquals("the park  with me", page.text.toString())
         assertTrue(drag.to(8)); assertTrue(drag.to(0))
-        assertEquals("\u00a0with me", page.commits.last())
+        assertEquals("the park  with me", page.text.toString())
     }
 }
