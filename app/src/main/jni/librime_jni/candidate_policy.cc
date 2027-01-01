@@ -3038,7 +3038,7 @@ class CandidatePolicy : public Filter {
     const string removed = supposed.empty() ? T9TextRemovedAt(typed_before) : supposed;
     const auto deleted = [&](const string& text) { return T9BeginsWith(text, removed); };
     const auto shown = menu->GetCandidateAt(0);
-    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || (shown && deleted(shown->text())));
+    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || (shown && deleted(Candidate::GetGenuineCandidate(shown)->text())));
     const bool nothing = NothingBefore(typed_before);
     const bool at_start = PiecesAtStart() && nothing && !ahead;
     if (at_start || (nothing && ahead)) left = "\x1e";
@@ -3574,6 +3574,12 @@ class CandidatePolicy : public Filter {
     const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
     if (!first || first->end() != context->input().size()) return;
     const string input = context->input().substr(rest), before = cyime::TextRead(context);
+    // Typed anew, nothing just deleted: what was turned down here in an earlier message is not turned down now (KeepNote
+    // puts a new note in its place where the words were weighed; an empty box has none weighed).
+    if (T9TextRemovedAt(TextBefore(context)).empty())
+      weighed_before_.remove_if([&](const auto& old) {
+        return old->input == input && old->before == before && (!old->rejected.empty() || !old->removed.empty());
+      });
     if (weighed_before_.empty() || weighed_before_.front()->input != input || weighed_before_.front()->before != before) {
       if (const auto old = FindWeighed(input, before)) {
         if (const string removed = T9TextRemovedAt(TextBefore(context)); !removed.empty()) old->rejected.insert(removed);
@@ -3601,7 +3607,8 @@ class CandidatePolicy : public Filter {
   // the first choice still changed a moment after the last key (时间, deleted in an empty box: 时间, then 实践). Weighed
   // here as it will be then. Changes nothing that is listed now.
   void Rehearse(Menu* menu, WeighedBefore* note) const {
-    if (note->items.size() > 1 || !note->removed.empty()) return;
+    // (Nor while a space waits for the first candidate.)
+    if (note->items.size() > 1 || !note->removed.empty() || T9RefinementAwaited()) return;
     // A key queued from here on stops the second model's reading, as in RefineWordChoice.
     struct Choosing {
       Choosing() { T9SetChoosingWords(true); }
