@@ -661,8 +661,9 @@ private fun T9KeyboardContent(
                     maxLines = 1, softWrap = false)
                 val availableTextWidth = with(LocalDensity.current) { (maxWidth - 8.dp).toPx() }.coerceAtLeast(1f)
                 val candidateFontSize = metrics.fontSizeSp * minOf(1f, availableTextWidth / sample.size.width.coerceAtLeast(1))
-                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。
-                val symbolFontSize = railSymbolSp(candidateFontSize, LocalKeyboardInputPreferences.current.keyTextScale,
+                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。上面那次按 shuang 的宽度缩小只管读音：
+                // 以前连标点一起缩，默认也只有设计的八成多大（GitHub 1438「明显偏小」）。
+                val symbolFontSize = railSymbolSp(metrics.fontSizeSp, LocalKeyboardInputPreferences.current.keyTextScale,
                     metrics.rowHeightDp, LocalDensity.current.fontScale)
                 // 超出四格时右缘显示滚动条；空闲的符号列末尾放「编辑」，点开这一栏的符号设置。
                 val railState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -698,12 +699,12 @@ private fun T9KeyboardContent(
                             textColor = keyTextColor,
                             backgroundColor = keyBackgroundColor,
                             accentColor = accentColor,
-                            // 读音和候选字一样大，每个各自缩到放得下；符号列表小一号。
+                            // 读音和候选字一样大；符号列表小一号。
                             fontSize = (if (option != null) metrics.pinyinFontSizeSp else symbolFontSize).sp,
                             isSelected = isSelected,
                             approximate = option?.near == true,
-                            // 标点放大以后，自己填的长一点的（.com）也各自缩到放得下；没放大时照旧不缩。
-                            fitWidth = option != null || symbolFontSize > candidateFontSize,
+                            // 读音和自己填的长一点的符号（.com）都各自缩到放得下。
+                            fitWidth = true,
                             centerInk = option == null,
                             fitTo = if (showCandidates) displayItems else emptyList(),
                             modifier = Modifier.fillMaxWidth().height(metrics.rowHeightDp.dp)
@@ -1315,7 +1316,7 @@ internal fun T9CandidateItem(
     preserveWidth: Boolean = false,
     /** 相近读音（模糊音、纠错）：下划线、颜色浅一些，不再在前面加 ≈（用户 11-13）。 */
     approximate: Boolean = false,
-    /** 字太宽时缩到放得下（读音一律缩，保证完整显示）；符号列表不缩，照旧。 */
+    /** 字太宽时缩到放得下，保证完整显示。 */
     fitWidth: Boolean = false,
     /** 同一栏的全部读音，整栏按最宽的一个用同一个字号（见 [FittedRailText]）。 */
     fitTo: List<String> = emptyList(),
