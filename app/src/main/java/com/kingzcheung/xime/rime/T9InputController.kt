@@ -61,6 +61,8 @@ class T9InputController(
         private const val SHORT_DIGITS = 12
         /** 长的编码停这么久先问一次后台算好了没有；没好的话隔多久再问见 [com.kingzcheung.xime.service.OmissionPause.askAgainMs]。 */
         private const val REFINE_FIRST_MS = 100L
+        /** 首选是刚删掉又重打的那个（[RimeEngine.typedAgain]）：马上整理。 */
+        private const val TYPED_AGAIN_MS = 30L
         /** 一直没算好（模型读不出来）就不再问。 */
         private const val REFINE_GIVE_UP_MS = 4_000L
 
@@ -423,6 +425,7 @@ class T9InputController(
         refinementPoll = poll
         mainHandler.postDelayed(poll, when {
             since != null -> synchronized(pause) { pause.askAgainMs(now - since) }
+            !afterDelete && rimeEngine.typedAgain(data.result.candidates.firstOrNull()?.text) -> TYPED_AGAIN_MS
             // 连着退格的，等退完再整理：退一个换一次首选，看着乱跳。
             afterDelete || data.result.inputText.length < SHORT_DIGITS -> synchronized(pause) { pause.delayMs() }
             else -> REFINE_FIRST_MS
