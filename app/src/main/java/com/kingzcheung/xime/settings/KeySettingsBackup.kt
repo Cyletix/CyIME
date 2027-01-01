@@ -92,6 +92,7 @@ internal object KeySettingsBackup {
         ).forEach { put(it, "ss") }
         (migrationKeys + setOf(
             LetterSwipeBindings.LEGACY_ZXCV_KEY,
+            KeyboardInputPreferences.MERGE_MODE_KEYS_KEY,
             "number_row",
             "swipe_up_hints_enabled",
             "swipe_down_hints_enabled",

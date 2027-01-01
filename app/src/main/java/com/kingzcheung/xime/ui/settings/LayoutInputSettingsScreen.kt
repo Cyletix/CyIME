@@ -172,8 +172,15 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                             settings = settings.copy(qwertyPeriodKey = it); settings.save(context)
                         })
                     HorizontalDivider()
+                    SettingsToggleItem(Icons.TwoTone.SpaceBar, "合并数字与符号键",
+                        "用 ?123 打开带数字行的符号面板，空格加宽。两个面板的返回键都在左下角。",
+                        checked = settings.mergeModeKeys, onCheckedChange = {
+                            settings = settings.copy(mergeModeKeys = it); settings.save(context)
+                        })
+                    HorizontalDivider()
                     SettingsToggleItem(Icons.TwoTone.SpaceBar, "123 和 !@# 对调",
                         "底排 123 在左、!@# 在右，符号页和数字页跟着对调",
+                        lockMessage = if (settings.mergeModeKeys) "关闭「合并数字与符号键」后可对调" else null,
                         checked = settings.swapModeKeys, onCheckedChange = {
                             settings = settings.copy(swapModeKeys = it); settings.save(context)
                         })

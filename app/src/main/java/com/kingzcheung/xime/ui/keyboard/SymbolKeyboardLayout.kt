@@ -160,6 +160,20 @@ fun SymbolKeyboardLayout(
     // 最先画 = 在所有键帽底下，只从键缝里露出来。
     KeyGapLightLayer(gapLight, Modifier.matchParentSize())
     Column(modifier = Modifier.fillMaxSize()) {
+        if (LocalKeyboardInputPreferences.current.mergeModeKeys) {
+            Row(Modifier.fillMaxWidth().weight(0.9f).testTag("symbol-digits")) {
+                for (digit in "1234567890") {
+                    val label = digit.toString()
+                    KeyButton(
+                        text = label, modifier = Modifier.weight(1f),
+                        onPress = { if (onKeyPressDown != null) onKeyPressDown(label) else onHapticFeedback?.invoke() },
+                        onClick = { onSelectExact(label); if (returnAfterPick) onBack() },
+                        backgroundColor = keyBgColor, textColor = textColor,
+                        shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
+                    )
+                }
+            }
+        }
         // 内容区：符号网格 + 右边一列功能键（他 12-04 选的三星式：从上到下 删除、锁定、空格，不随符号滚动）。
         BoxWithConstraints(
             modifier = Modifier
@@ -313,7 +327,8 @@ fun SymbolKeyboardLayout(
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            for (slot in com.kingzcheung.xime.keyboard.modeSlotOrder(LocalKeyboardInputPreferences.current.swapModeKeys)) {
+            for (slot in com.kingzcheung.xime.keyboard.panelModeSlots(KeyboardInputPage.SYMBOLS,
+                    LocalKeyboardInputPreferences.current.swapModeKeys, LocalKeyboardInputPreferences.current.mergeModeKeys)) {
                 KeyboardModeKey(
                     slot = slot, page = KeyboardInputPage.SYMBOLS,
                     onKeyPress = { action -> if (action == "abc") onBack() else onNumber() },

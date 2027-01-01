@@ -288,7 +288,8 @@ private fun NumberRows(
         Row(Modifier.fillMaxWidth().weight(1f)) {
             // 分体九键只留「符」：「返回」回九键没用（九键就在旁边那半），0 补上它的宽（[LocalT9SplitHalf]）。
             val modeSlots = if (LocalT9SplitHalf.current) listOf(1)
-                else com.kingzcheung.xime.keyboard.modeSlotOrder(LocalKeyboardInputPreferences.current.swapModeKeys)
+                else com.kingzcheung.xime.keyboard.panelModeSlots(KeyboardInputPage.NUMBERS,
+                    LocalKeyboardInputPreferences.current.swapModeKeys, LocalKeyboardInputPreferences.current.mergeModeKeys)
             for (slot in modeSlots)
                 KeyboardModeKey(slot = slot, page = KeyboardInputPage.NUMBERS,
                 onKeyPress = onKeyPress, backgroundColor = specialKeyBackgroundColor,

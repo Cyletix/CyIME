@@ -32,8 +32,10 @@ internal fun KeyboardModeKey(
     /** 26 键传入：符号键按住当 Ctrl，拖到字母上发 Ctrl+字母（用户 10-24）。 */
     ctrlTargets: ShiftSlideTargets? = null,
     onCtrlShortcut: ((Char) -> Unit)? = null,
+    combined: Boolean = false,
 ) {
-    val target = modeSlotTarget(page, slot, LocalTextModeLabel.current)
+    val target = if (combined) com.kingzcheung.xime.keyboard.KeyboardModeTarget("?123", "symbol")
+        else modeSlotTarget(page, slot, LocalTextModeLabel.current)
     androidx.compose.runtime.CompositionLocalProvider(LocalKeyboardPunctuation provides null) {
     if (ctrlTargets != null && onCtrlShortcut != null && target.action == "symbol") CtrlSymbolKeyButton(
         text = target.label,

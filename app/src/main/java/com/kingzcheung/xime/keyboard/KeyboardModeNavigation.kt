@@ -21,6 +21,14 @@ fun modeSlotTarget(page: KeyboardInputPage, slot: Int, textLabel: String): Keybo
  */
 fun modeSlotOrder(swapped: Boolean): List<Int> = if (swapped) listOf(2, 1) else listOf(1, 2)
 
+/** 合并时，文字页只保留一个入口，两个面板的返回键都固定在最左边。 */
+internal fun panelModeSlots(page: KeyboardInputPage, swapped: Boolean, combined: Boolean): List<Int> =
+    if (!combined) modeSlotOrder(swapped) else when (page) {
+        KeyboardInputPage.TEXT -> listOf(1)
+        KeyboardInputPage.SYMBOLS -> listOf(1, 2)
+        KeyboardInputPage.NUMBERS -> listOf(2, 1)
+    }
+
 /** Secondary pages never become the text destination, including nested tool overlays. */
 fun KeyboardPage.textMainType(): MainType = when (this) {
     is KeyboardPage.Main -> type

@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyboardModeNavigationTest {
+    @Test fun mergedEntryKeepsTheKeypadAndBothReturnKeysReachable() {
+        for (swapped in listOf(false, true)) {
+            for (page in KeyboardInputPage.entries) {
+                assertEquals(modeSlotOrder(swapped), panelModeSlots(page, swapped, false))
+                val actions = panelModeSlots(page, swapped, true).map { modeSlotTarget(page, it, "ABC").action }
+                val expected = when (page) {
+                    KeyboardInputPage.TEXT -> listOf("symbol")
+                    KeyboardInputPage.SYMBOLS -> listOf("abc", "number")
+                    KeyboardInputPage.NUMBERS -> listOf("abc", "symbol")
+                }
+                assertEquals(expected, actions)
+            }
+        }
+    }
+
     @Test fun allSixTransitionsUseTheTwoFixedSlots() {
         for (label in listOf("中文", "ABC", "あいう")) {
             assertEquals(listOf(KeyboardModeTarget("!@#", "symbol"), KeyboardModeTarget("123", "number")),
