@@ -13,6 +13,8 @@ internal data class ClearedDocument(
     val after: String,
     val remainingBefore: String = "",
     val remainingAfter: String = "",
+    /** 是网页自己删的，撤回也交给它自己撤销，见 [WebDocumentClear]。 */
+    val byEditor: Boolean = false,
 ) {
     val text: String get() = before + selected + after
 
@@ -109,6 +111,25 @@ internal suspend fun InputConnection.clearDocument(
         remainingAfter = getTextAfterCursor(limit, 0)?.toString().orEmpty(),
     )
 }
+
+/**
+ * 空闲态上滑清空。网页里的多行框（[web]）先让网页自己清；它不认时照普通输入框删，这时只有真的清干净了才留撤回，
+ * 不然放回去会和没删掉的叠在一起。
+ */
+internal suspend fun InputConnection.clearWholeField(document: ClearedDocument, limit: Int, web: Boolean, beforeOnly: Boolean,
+    clearer: WebDocumentClear = WebDocumentClear(), stillCurrent: () -> Boolean = { true }): ClearedDocument? {
+    if (!web) return clearDocument(document, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly)
+    clearer.clear(this, document, limit, beforeOnly)?.let { return it.takeIf { kept -> kept.text.length <= CLEAR_UNDO_LIMIT } }
+    if (!stillCurrent()) return null
+    val now = readDocumentForClear(limit) ?: return null
+    return clearDocument(now, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly)
+        ?.takeIf { it.remainingBefore.isEmpty() && (beforeOnly || it.remainingAfter.isEmpty()) }
+}
+
+/** 下滑撤回上滑清空：谁删的由谁放回。网页没有撤销时，把清掉时读到的字放回去。 */
+internal suspend fun InputConnection.restoreClearedField(document: ClearedDocument, limit: Int,
+    clearer: WebDocumentClear = WebDocumentClear()): Boolean =
+    (document.byEditor && clearer.restore(this, document, limit)) || restoreDocument(document, limit)
 
 /** 原位放回清掉的文字，光标/选区回到清空前的位置；输入框已被改过时不动。 */
 internal fun InputConnection.restoreDocument(document: ClearedDocument, limit: Int): Boolean {

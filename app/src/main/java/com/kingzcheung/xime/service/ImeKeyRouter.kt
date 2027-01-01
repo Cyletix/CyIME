@@ -2417,8 +2417,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 if (!service.uiState.value.inputTarget.isInternal) service.endComposingInputBox()
                                 val limit = XimeInputMethodService.SAFE_TEXT_LIMIT
                                 val document = ic.readDocumentForClear(limit) ?: return@let
-                                service.lastClearedDocument = ic.clearDocument(document, limit,
-                                    stillCurrent = { service.editorConnection() === ic }, beforeOnly = beforeOnly)
+                                val web = !service.uiState.value.inputTarget.isInternal &&
+                                    webMultiLine(service.currentInputEditorInfo?.inputType ?: 0)
+                                service.lastClearedDocument = ic.clearWholeField(document, limit, web, beforeOnly,
+                                    stillCurrent = { service.editorConnection() === ic })
                             }
                             if (service.lastClearedDocument == null) service.lastClearedText = composedText
                         }
@@ -2465,7 +2467,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             if (!ready || !service.rimeEngine.isCandidateRevisionCurrent(composition.revision)) return@command
                             val document = service.lastClearedDocument
                             if (document != null && !withEditor {
-                                    composition.connection.restoreDocument(document, XimeInputMethodService.SAFE_TEXT_LIMIT)
+                                    composition.connection.restoreClearedField(document, XimeInputMethodService.SAFE_TEXT_LIMIT)
                                 }) return@command
                             val result = service.rimeEngine.restoreClearUndo(composition.revision) ?: return@command
                             val transformed = service.candidateTransform.transformFor(result)
@@ -2490,7 +2492,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         if (document != null) withEditor {
                             // 整框清空的撤回：原位放回、光标回原处；清空后输入框被改过就不放（审计 F06）。
                             val ic = service.editorConnection() ?: return@withEditor
-                            if (ic.restoreDocument(document, XimeInputMethodService.SAFE_TEXT_LIMIT)) service.lastClearedDocument = null
+                            if (ic.restoreClearedField(document, XimeInputMethodService.SAFE_TEXT_LIMIT)) service.lastClearedDocument = null
                         } else if (text.isNotEmpty()) {
                             service.lastClearedText = ""
                             withEditor {
