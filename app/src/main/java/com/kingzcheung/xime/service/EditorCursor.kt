@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.service
 
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.ExtractedText
@@ -7,7 +8,11 @@ import android.view.inputmethod.InputConnection
 import kotlin.math.abs
 
 /** 编辑器光标操作不经过 Rime，所有键盘布局使用相同的选择区语义。 */
-internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+internal class EditorCursor(
+    /** 现在的输入框是不是网页里的多行框（[webMultiLine]），见 [hostExtends]。 */
+    private val webEditor: () -> Boolean = { false },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
     /**
      * 键盘自己的输入框（剪贴板编辑、新增固定等）按它自己的排版给出的视觉行位置，都是绝对偏移。
      * 这些框在没有窗口焦点的键盘窗口/悬浮窗里，发方向键会被系统直接丢掉（用户 11-08：剪贴板编辑栏上下键没反应），
@@ -47,9 +52,14 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private var dragReversed: Boolean? = null
     /** 上一次 [move] 时光标所在的段是不是从右往左；读不到文字时算不是。 */
     private var lastReversed = false
+    /** 网页自己按 Shift + 方向键扩选时，在动的是不是左边那头；没在这样选是 null。见 [hostExtends]。 */
+    private var hostMovesStart: Boolean? = null
+    private var hostKeyBackwards = false
+    private var hostKey = 0
 
     fun observeSelection(ic: InputConnection, start: Int, end: Int) {
         bind(ic)
+        if (hostMovesStart != null) noteHostSelection(minOf(start, end), maxOf(start, end))
         reportedStart = start.takeIf { it >= 0 }
         reportedEnd = end.takeIf { it >= 0 }
         if (dragText != null && selectionKey(minOf(start, end), maxOf(start, end)) !in dragSelections) dropDragText()
@@ -70,7 +80,64 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         snapshot(ic)?.let { syncSelection(it) }
     }
 
-    fun resetSelection() { anchor = null; active = null; pendingAnchor = null }
+    fun resetSelection() { anchor = null; active = null; pendingAnchor = null; hostMovesStart = null; hostKey = 0 }
+
+    /** 网页里点了全选：刚才在动哪一头不算数了，接着按左从右边缩。普通输入框照旧。 */
+    fun allSelected() { if (webEditor()) resetSelection() }
+
+    /**
+     * 网页里的多行框选字时直接发 Shift + 方向键，由网页自己扩选。
+     *
+     * 实时预览 Markdown 的编辑器（Obsidian，#1434）只在光标旁边画出 `**`、`==`、`#`，光标一走网页里的字就多几个、少几个：
+     * 键盘记着的「锚点在第几个字」跟着对不上，选到别的地方去。网页自己记着锚点，不受影响，选区也不用先折叠再接回来。
+     * 已经用 setSelection 往左选过的（段首）不走这里：网页收到的选区没有方向，再发 Shift + 方向键会动右边那头。
+     */
+    private fun hostExtends(): Boolean {
+        if (!webEditor()) return false
+        if (hostMovesStart != null) return true
+        val fixed = anchor ?: return true
+        val moving = active ?: return true
+        return moving >= fixed
+    }
+
+    /**
+     * 上一下也是这个键，在动的那头已经被它推到文首、文末：不再发，免得到头了还一格一格地振。
+     * 带着 Shift 的键到头了也不会把焦点移走，所以分不清的时候（还没选字、刚换方向、从右往左的文字）照发。
+     */
+    private fun hostAtEdge(ic: InputConnection, key: Int): Boolean {
+        val movesStart = hostMovesStart ?: return false
+        val start = reportedStart ?: return false
+        val end = reportedEnd ?: return false
+        // 正往回缩的时候（全选以后按左）不算到头：回报还没来，看着仍贴着文末。
+        if (key != hostKey || movesStart != hostKeyBackwards || start == end) return false
+        return if (movesStart) minOf(start, end) == 0
+            else runCatching { ic.getTextAfterCursor(1, 0) }.getOrNull()?.isEmpty() == true
+    }
+
+    private fun extendByHost(ic: InputConnection, key: Int, meta: Int = 0): Boolean {
+        hostKey = key
+        hostKeyBackwards = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_MOVE_HOME
+        if (hostMovesStart == null) hostMovesStart =
+            if ((anchor != null && anchor != active) || reportedStart != reportedEnd) false else hostKeyBackwards
+        dropDragText()
+        return sendKeyPair(ic, key, selecting = true, additionalMeta = meta)
+    }
+
+    /** 哪头变了，哪头就在动；两头都变了（网页里的字也跟着变了）照原来的算，从没选字开始的看按的是哪个方向。 */
+    private fun noteHostSelection(start: Int, end: Int) {
+        val oldStart = minOf(reportedStart ?: return, reportedEnd ?: return)
+        val oldEnd = maxOf(reportedStart!!, reportedEnd!!)
+        hostMovesStart = when {
+            start == end -> hostKeyBackwards
+            oldStart == oldEnd -> if (start == oldStart) false else if (end == oldStart) true else hostKeyBackwards
+            start == oldStart && end != oldEnd -> false
+            end == oldEnd && start != oldStart -> true
+            // 一步跨到锚点另一侧（往右选了几个字再按上、行首）：原来不动的那头成了另一端。
+            hostMovesStart == false && end == oldStart -> true
+            hostMovesStart == true && start == oldEnd -> false
+            else -> hostMovesStart
+        }
+    }
 
     /** 取消选择保留活动端的位置，反向选择不能误折叠到较大的端点。 */
     fun endSelection(ic: InputConnection) {
@@ -193,6 +260,11 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private fun syncSelection(extracted: ExtractedText) {
         val start = extracted.startOffset + extracted.selectionStart
         val end = extracted.startOffset + extracted.selectionEnd
+        hostMovesStart?.let { movesStart ->
+            anchor = if (movesStart) maxOf(start, end) else minOf(start, end)
+            active = if (movesStart) minOf(start, end) else maxOf(start, end)
+            return
+        }
         // InputConnection 可将反向选区规范为 min/max，selectionEnd 不一定是活动端。
         active = when (anchor) {
             start -> end
@@ -208,6 +280,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         if (!runCatching { ic.setSelection(minOf(start, target), maxOf(start, target)) }.getOrDefault(false)) return false
         reportedStart = minOf(start, target)
         reportedEnd = maxOf(start, target)
+        hostMovesStart = null
         if (selecting) { anchor = start; active = target }
         recordDragSelection(minOf(start, target), maxOf(start, target))
         return true
@@ -227,6 +300,8 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     /** 每一个成功的字符步长独立通知，边界和失败不产生额外触觉。 */
     fun moveWithFeedback(ic: InputConnection, steps: Int, selecting: Boolean = false, onStep: () -> Unit) {
         bind(ic)
+        // 攒下的几格一起发，只问一次到没到头。
+        if (selecting && steps != 0 && hostExtends()) { extendSideways(ic, steps, onStep); return }
         // 停顿过久、换了输入框、打过字以后算新的一次拖动，重新看方向。
         if (dragText == null || clock() - dragTextAt > DRAG_TEXT_TTL_MS) dragReversed = null
         dragging = true
@@ -245,6 +320,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         if (visualSteps == 0) return false
         bind(ic)
         if (!selecting) resetSelection()
+        else if (hostExtends()) return extendSideways(ic, visualSteps)
         val extracted = snapshot(ic)
         val text = extracted?.text
         lastReversed = false
@@ -280,6 +356,18 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         val wasDragging = dragging
         dragging = false
         try { return moveByKeys(ic, visualSteps, selecting, lastReversed) } finally { dragging = wasDragging }
+    }
+
+    private fun extendSideways(ic: InputConnection, steps: Int, onStep: () -> Unit = {}): Boolean {
+        val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        if (hostAtEdge(ic, key)) return false
+        var sent = false
+        repeat(abs(steps)) {
+            if (!extendByHost(ic, key)) return sent
+            sent = true
+            onStep()
+        }
+        return sent
     }
 
     /** 方向键由宿主按屏幕上的左右走，发哪个键不用反；只有「这一侧还有没有字」要按文字的先后问。 */
@@ -336,6 +424,8 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         }
         bind(ic)
         if (!selecting) resetSelection()
+        else if (byWord && !toBoundary && hostExtends())
+            return !hostAtEdge(ic, keyCode) && extendByHost(ic, keyCode, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
         val extracted = snapshot(ic) ?: return false
         if (selecting) syncSelection(extracted)
         val position = if (selecting) active!! - extracted.startOffset else extracted.selectionEnd
@@ -484,6 +574,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private fun sendHostMove(ic: InputConnection, key: Int, selecting: Boolean, guardEdge: Boolean): Boolean {
         bind(ic)
         if (!selecting) resetSelection()
+        else if (hostExtends()) return !hostAtEdge(ic, key) && extendByHost(ic, key)
         val backwards = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_MOVE_HOME
         val extracted = snapshot(ic)
         if (extracted != null) {
@@ -545,8 +636,8 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     }
 
     /** 选择时先按住 Shift：EditText 只看 Shift 键本身设置的状态，不看方向键事件的 meta。 */
-    private fun sendKeyPair(ic: InputConnection, key: Int, selecting: Boolean): Boolean {
-        val meta = if (selecting) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+    private fun sendKeyPair(ic: InputConnection, key: Int, selecting: Boolean, additionalMeta: Int = 0): Boolean {
+        val meta = additionalMeta or if (selecting) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
         if (selecting) ic.sendKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0, meta))
         val downAccepted = ic.sendKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, key, 0, meta))
         val upAccepted = ic.sendKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_UP, key, 0, meta))
@@ -571,6 +662,12 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         return downAccepted || upAccepted
     }
 }
+
+/** 网页里的多行框：Chromium 内核的 textarea 和可编辑区都这样报（有的单行框也这样报，一样能用）。浏览器的地址栏不算，火狐不这样报。 */
+internal fun webMultiLine(inputType: Int): Boolean =
+    inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+        inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT &&
+        inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
 
 private fun isParagraphSeparator(char: Char): Boolean =
     char == '\n' || char == '\r' || char == '\u2028' || char == '\u2029'

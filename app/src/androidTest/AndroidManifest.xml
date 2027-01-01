@@ -4,6 +4,9 @@
         <!-- 测试用的网页输入框：在测试包自己的进程里，键盘像对着别的应用那样跨进程读写它（EnglishReplaceHostImeTest）。 -->
         <activity android:name="com.kingzcheung.xime.service.WebFieldActivity" android:exported="true"
             android:windowSoftInputMode="stateHidden|adjustResize" />
+        <!-- 实时预览 Markdown 的网页编辑器：用键盘选字时，网页里的字会跟着变（LivePreviewSelectionImeTest，#1434）。 -->
+        <activity android:name="com.kingzcheung.xime.service.LivePreviewActivity" android:exported="true"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
         <!-- 假的密码管理器和登录页（InlineAutofillImeTest）：点候选栏里的自动填充建议以后，键盘画成什么样。 -->
         <activity android:name="com.kingzcheung.xime.service.FillFieldActivity" android:exported="true"
             android:theme="@android:style/Theme.Light.NoTitleBar.Fullscreen" android:windowSoftInputMode="stateHidden|adjustResize" />
