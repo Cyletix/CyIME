@@ -56,7 +56,7 @@ public final class LivePreviewActivity extends Activity {
             : "<div id=e contenteditable style='min-height:200px;outline:none'></div>")
             + "<script>var e=document.getElementById('e'),area=" + area + ";"
             + "function count(n,o){var r=document.createRange();r.setStart(e,0);r.setEnd(n,o);return r.toString().length}"
-            + "function load(d){if(area)e.value=d;else e.textContent=d}"
+            + "function load(d){if(area)e.value=d;else e.textContent=d.replace(/  /g,' \\u00a0')}"
             + "function place(at){e.focus();if(area){e.setSelectionRange(at,at);return}"
             + "var w=document.createTreeWalker(e,4),n,left=at;while(n=w.nextNode()){if(left<=n.length){getSelection().collapse(n,left);return}left-=n.length}"
             + "getSelection().collapse(e,0)}"
