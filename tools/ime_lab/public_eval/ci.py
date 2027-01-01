@@ -170,10 +170,10 @@ def evaluate_run(request, work, run, engine, shard, out):
         subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "run", str(work), str(out / tag)]
                               + (["--half", request.get("half", "tune")] if "sets" not in request else
                                  [x for k, v in request["sets"][int(shard)].items() for x in ("--" + k, str(v))])
-                              + ["--n", str(request["learn"]), "--layouts", request["schemas"], "--learn-only"]
+                              + ["--n", str(request["learn"]), "--layouts", request["schemas"], "--fresh-only" if run.get("fresh") else "--learn-only"]
                               + (["--mixed"] if run.get("mixed") else []), env=env)
-        for path in (out / tag).glob("learn-*.tsv"):
-            path.rename(out / f"learn-{shard}-{tag}-{path.name[6:]}")
+        for path in [*(out / tag).glob("learn-*.tsv"), *(out / tag).glob("base-*.tsv")]:
+            path.rename(out / f"learn-{shard}-{tag}-{path.name.split('-', 1)[1]}")
         return
     if request.get("touch"):
         touch_run(request, work, cases / "eval", request["touch"][int(shard)], shard, tag, out, env)

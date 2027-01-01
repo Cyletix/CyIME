@@ -5,57 +5,52 @@
  "dump": true,
  "pairs": [
   [
-   "now",
-   "now"
+   "fresh",
+   "fresh"
   ]
  ],
  "sets": [
   {
    "cases": "stream-cases.tsv",
    "half": "kd-film",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:tune:400"
+   "start": 0
   },
   {
    "cases": "stream-cases.tsv",
    "half": "kd-music",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:final:400"
+   "start": 0
   },
   {
    "cases": "stream-cases.tsv",
    "half": "kd-travel",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:tune:400"
+   "start": 0
   },
   {
    "cases": "stream-cases.tsv",
    "half": "review",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:final:400"
+   "start": 0
   },
   {
    "cases": "stream-cases.tsv",
    "half": "shop",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:tune:400"
+   "start": 0
   },
   {
    "cases": "cases.tsv",
    "half": "final",
-   "start": 0,
-   "then": "stream-cases.tsv:daily:230,spoken-cases.tsv:final:400"
+   "start": 0
   }
  ],
  "runs": [
   {
-   "tag": "now",
+   "tag": "fresh",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
    },
-   "pool": true
+   "pool": true,
+   "fresh": true
   }
  ]
 }

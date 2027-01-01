@@ -67,6 +67,8 @@ def run(args):
         for kind, line in (("base", lambda r, k: f"M\t{r[0]}\t{k}\t{r[3]}\n"), ("learn", lambda r, k: f"F\t{k}\n" if args.accept else f"T\t{k}\t{r[3]}\n")):
             if kind == "base" and args.learn_only:
                 continue
+            if kind == "learn" and args.fresh_only:
+                continue
             script = out / f"{kind}-{layout}.txt"
             script.write_text(("O\tcyime_mixed_input\t1\n" if args.mixed else "") + "".join(line(r, keys(r[4])) for r in rows)
                               + "".join(f"# also {half}\n" + "".join(line(r, keys(r[4])) for r in part) for half, part in also)
@@ -136,6 +138,7 @@ def main():
     r.add_argument("--then", default="", help="学完再看这些、不上屏：文件:哪一份:几句，逗号隔开，如 stream-cases.tsv:daily:300")
     r.add_argument("--layouts", default="t9_pinyin,pinyin_14jian,rime_ice")
     r.add_argument("--mixed", action="store_true", help="开着中英混输"), r.add_argument("--learn-only", action="store_true", help="不跑对照")
+    r.add_argument("--fresh-only", action="store_true", help="只跑不学习的对照")
     c = sub.add_parser("compare")
     c.add_argument("files", nargs="+"), c.add_argument("-v", action="store_true")
     args = ap.parse_args()
