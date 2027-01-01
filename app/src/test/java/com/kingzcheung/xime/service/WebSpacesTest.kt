@@ -46,17 +46,22 @@ class WebSpacesTest {
         }
         fun shown() = buildString {
             text.forEachIndexed { i, c -> append(if (c == ' ' && (i == text.length - 1 || i > 0 && this[i - 1] == ' ')) '\u00a0' else c) }
+            // 链接的网址整段藏起来，读到的占位比原文短。
+            if (preview) for (m in Regex("\\[([^]]+)](\\([^)]+\\))").findAll(text).toList().asReversed()) if (caret > m.range.last + 1) {
+                setCharAt(m.range.first, HIDDEN)
+                replace(m.groups[1]!!.range.last + 1, m.range.last + 1, "$HIDDEN$HIDDEN")
+            }
             if (preview) for (m in Regex("\\*\\*[^*]+\\*\\*").findAll(text)) if (caret !in m.range.first..m.range.last + 1) {
                 for (at in listOf(m.range.first, m.range.first + 1, m.range.last - 1, m.range.last)) setCharAt(at, HIDDEN)
             }
         }
         val ic: InputConnection = mock {
-            on { getTextBeforeCursor(any(), any()) } doAnswer { shown().substring(0, caret).takeLast(it.getArgument<Int>(0)) }
-            on { getTextAfterCursor(any(), any()) } doAnswer { shown().substring(caret).take(it.getArgument<Int>(0)) }
+            on { getTextBeforeCursor(any(), any()) } doAnswer { shown().dropLast(text.length - caret).takeLast(it.getArgument<Int>(0)) }
+            on { getTextAfterCursor(any(), any()) } doAnswer { shown().takeLast(text.length - caret).take(it.getArgument<Int>(0)) }
             on { getSelectedText(any()) } doReturn null
             on { getSurroundingText(any(), any(), any()) } doReturn null
             on { getExtractedText(anyOrNull(), any()) } doAnswer {
-                ExtractedText().apply { this.text = shown(); startOffset = 0; selectionStart = caret; selectionEnd = caret }
+                ExtractedText().apply { this.text = shown(); startOffset = 0; selectionStart = this.text.length - (this@Page.text.length - caret); selectionEnd = selectionStart }
             }
             on { commitText(any(), any()) } doAnswer {
                 val inserted = it.getArgument<CharSequence>(0).toString()
@@ -194,7 +199,7 @@ class WebSpacesTest {
             assertEquals(all.dropLast(9), page.text.toString())
             assertTrue(drag.back())
             // 那一步里有滑之前打的字，不能撤：放回读到的字，只少了标记。
-            assertEquals("$merged $typed", if (typed == 30) all.dropLast(9) + all.takeLast(9).replace("*", "") else all, page.text.toString())
+            assertEquals("$merged $typed", if (merged) all.dropLast(9) + all.takeLast(9).replace("*", "") else all, page.text.toString())
             assertEquals(page.text.length, page.caret)
         }
     }
@@ -227,5 +232,54 @@ class WebSpacesTest {
         for (count in listOf(1, 4, 8)) assertTrue("第 $count 个", drag.to(count))
         assertTrue(drag.back())
         assertEquals("去**图书馆** ", page.text.toString())
+    }
+
+    private fun swipe(page: Page, forward: Boolean = false) =
+        DistanceBackspace.open(TrackedInputConnection(page.ic, webText = { true }), forward, pause = {})!!
+
+    @Test fun `swiping up to a link that shows its address comes back whole`() {
+        val linked = "请见[文档](https://x.cn)再来"
+        for (steps in listOf(listOf(2), listOf(1, 2), listOf(1, 2, 3), listOf(2, 1, 2))) {
+            val page = Page(linked, preview = true)
+            val drag = swipe(page)
+            for (count in steps) assertTrue("$steps 第 $count 个", drag.to(count))
+            assertEquals(linked.dropLast(steps.last()), page.text.toString())
+            assertTrue("$steps", drag.back())
+            assertEquals("$steps", linked, page.text.toString())
+        }
+        // 一步跳过整个链接：删多少按读到的算，撤回仍是原文。
+        val page = Page(linked, preview = true)
+        val drag = swipe(page)
+        drag.to(6)
+        assertTrue(drag.back())
+        assertEquals(linked, page.text.toString())
+    }
+
+    @Test fun `sliding back a little before the undo loses no marks`() {
+        val page = Page("去**图书馆**还书", preview = true)
+        val drag = swipe(page)
+        assertTrue(drag.to(6)); assertTrue(drag.to(5)); assertTrue(drag.back())
+        assertEquals("去**图书馆**还书", page.text.toString())
+    }
+
+    @Test fun `spaces deleted first come back in a long note, and a repeated paragraph fools nothing`() {
+        val start = "天气不错，我们出去走走，顺便去**图书馆**把上个月借的那几本书还了，再买点**苹果**和牛奶回来，晚上给妈妈打电话说一声，别忘了带伞。\n"
+        val note = start.repeat(12) + "最后去**图书馆**还书  "
+        for (steps in listOf(listOf(2, 10), listOf(1, 2, 9, 12), listOf(30), listOf(20, 15, 40))) {
+            val page = Page(note, preview = true)
+            val drag = swipe(page)
+            for (count in steps) assertTrue("$steps 第 $count 个", drag.to(count))
+            assertTrue("$steps", drag.back())
+            assertEquals("$steps", note, page.text.toString())
+        }
+    }
+
+    @Test fun `nothing is called undone when nothing came back`() {
+        // 删的只有占位的（比如图片），网页又没有撤销：没得放，照实说没撤回。
+        val page = Page("好**了**", preview = true, undoes = false).apply { text.append("  "); caret = text.length }
+        val drag = swipe(page)
+        assertTrue(drag.to(4))
+        assertTrue(drag.back())
+        assertEquals("好**了  ", page.text.toString())
     }
 }
