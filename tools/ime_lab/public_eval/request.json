@@ -1,6 +1,6 @@
 {
  "half": "all",
- "cases": "life-cases.tsv",
+ "cases": "wechat-cases.tsv",
  "every": 1,
  "shards": 1,
  "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
