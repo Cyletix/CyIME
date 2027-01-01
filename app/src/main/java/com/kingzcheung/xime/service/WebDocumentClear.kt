@@ -114,6 +114,13 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         return true
     }
 
+    suspend fun collapseSelection(ic: InputConnection) {
+        val selected = ic.getSelectedText(0)?.toString().orEmpty()
+        if (selected.isEmpty()) return
+        ic.collapse(selected, toEnd = true)
+        pause(CHECK_MS * 2)
+    }
+
     /** 比对用：只看字母、汉字、数字，实时预览时有时无的 `**`、`==`、`#` 不算；全是标点时照原样比。 */
     private fun words(text: String) = text.filter(Char::isLetterOrDigit).ifEmpty { text.trim('\n') }
     private fun tail(text: String) = words(text.takeLast(FAR)).takeLast(NEAR)

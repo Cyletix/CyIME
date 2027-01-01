@@ -129,8 +129,11 @@ internal suspend fun InputConnection.clearWholeField(document: ClearedDocument, 
     }
     if (!stillCurrent()) return null
     // 只删一轮：网页没照数删掉时，接着一轮轮删只会再啃掉几十个字。
-    return clearDocument(document, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly, maxRounds = 1)
-        ?.takeIf { stillCurrent() && it.remainingBefore.isEmpty() && (beforeOnly || it.remainingAfter.isEmpty()) }
+    // 认选字、不认删除的网页这时还选着一大段，先收起来再按字数删。
+    if (document.selected.isEmpty()) clearer.collapseSelection(this)
+    val now = readDocumentForClear(limit) ?: return null
+    return clearDocument(now, limit, stillCurrent = stillCurrent, beforeOnly = beforeOnly, maxRounds = 1)
+        ?.takeIf { stillCurrent() && getSelectedText(0).isNullOrEmpty() && it.remainingBefore.isEmpty() && (beforeOnly || it.remainingAfter.isEmpty()) }
 }
 
 /** 下滑撤回上滑清空：谁删的由谁放回。网页没有撤销时，把清掉时读到的字放回去。 */
