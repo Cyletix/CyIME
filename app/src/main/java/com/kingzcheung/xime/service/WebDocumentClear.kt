@@ -157,7 +157,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
 internal const val HIDDEN = '\ufffc'
 
 /** 比对用：去掉网页里时有时无、读回来会变样的（占位字符、Markdown 标记、空格），剩下的字要一样。 */
-internal fun solid(text: CharSequence): String = text.filterNot { it == HIDDEN || it in "*=_~`#[]|" || it == ' ' || it == NO_BREAK_SPACE }.toString()
+internal fun solid(text: CharSequence): String = text.filterNot { it == HIDDEN || it in "*=_~`#[]|>-" || it == ' ' || it == NO_BREAK_SPACE }.toString()
 
 /** 和软键盘发退格一样按一下 [key]。 */
 internal fun InputConnection.pressKey(key: Int, meta: Int = 0) {

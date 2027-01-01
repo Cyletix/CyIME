@@ -282,4 +282,38 @@ class WebSpacesTest {
         assertTrue(drag.back())
         assertEquals("好**了  ", page.text.toString())
     }
+
+    @Test fun `holding delete up to a link can be undone too`() {
+        val linked = "请见[文档](https://x.cn)再来"
+        val page = Page(linked, preview = true)
+        val ic = TrackedInputConnection(page.ic, webText = { true })
+        val held = DistanceBackspace.open(ic, pause = {})!!
+        repeat(2) { ic.pressKey(KeyEvent.KEYCODE_DEL) }
+        assertTrue(runBlocking { held.adopt { true } })
+        assertTrue(held.back())
+        assertEquals(linked, page.text.toString())
+    }
+
+    @Test fun `typing after the swipe keeps the old words out`() {
+        for ((note, count) in listOf("去**图书馆**看一看书吧" to 3, "旧的标题" to 4)) {
+            val page = Page(note, preview = true)
+            val drag = swipe(page)
+            assertTrue(drag.to(count))
+            val typed = page.text.toString() + "好的，明天见。"
+            page.edit { page.text.append("好的，明天见。"); page.caret = page.text.length }
+            assertFalse(drag.back())
+            assertEquals(typed, page.text.toString())
+        }
+    }
+
+    @Test fun `a space typed just before the swipe is not lost`() {
+        val page = Page("去**图书馆**看书 ", preview = true).apply { merges = false }
+        page.text.setLength(page.text.length - 1); page.caret--
+        page.edit { page.text.append(' '); page.caret++ }
+        page.merges = true
+        val drag = swipe(page)
+        assertTrue(drag.to(6))
+        assertTrue(drag.back())
+        assertEquals("去**图书馆看书 ", page.text.toString())
+    }
 }

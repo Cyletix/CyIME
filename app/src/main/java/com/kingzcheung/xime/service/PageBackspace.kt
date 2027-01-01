@@ -98,11 +98,11 @@ internal class PageBackspace(
         return false
     }
 
-    /** 别人没改过就接着做；标记露出来、藏起来了就按现在的样子算。 */
+    /** 别人没改过就接着做；标记露出来、藏起来了就按现在的样子算。光标动过的不算：滑完又打了字，撤回会插在新打的后面。 */
     private fun untouched(): Boolean {
         if (unsure) return false
         val now = read() ?: return false
-        if (!sameRaw(now, known) && !fits(now, known)) return false
+        if (!sameRaw(now, known) && !(now.caret == known.caret && fits(now, known))) return false
         known = now
         return true
     }
@@ -183,10 +183,10 @@ internal class PageBackspace(
         }
         val before = original.before.toString()
         val gone = original.caret - now.caret
-        // 藏着的标记露出来以后字数会差几个：先照光标算，对不上再往两边找。
-        val near = (0..if (hidden(now, original)) SLACK else 0).flatMap { listOf(gone - it, gone + it) }
-        val cut = near.firstOrNull { it in 1..before.length && fits(now, original.copy(caret = original.caret - it, before = before.dropLast(it))) &&
-            (!hidden(now, original) || original.caret > before.length || solid(now.before) == solid(before.dropLast(it))) } ?: return false
+        // 藏着的标记露出来以后字数会差几个，露出网址来差得更多：先照光标算，对不上再往两边找。
+        val near = (0..if (hidden(now, original)) ADDRESS else 0).flatMap { if (it <= SLACK) listOf(gone - it, gone + it) else listOf(gone + it) }
+        val cut = near.firstOrNull { it in 1..before.length &&
+            fits(now, original.copy(caret = original.caret - it, before = before.dropLast(it)), before.takeLast(it)) } ?: return false
         // 每按一下网页可能记成一步撤销：中间的样子照原来读到的推出来。
         val removed = ArrayList<String>()
         for (piece in nearest(original, cut)) {
@@ -215,7 +215,8 @@ internal class PageBackspace(
         val state = states[index].window
         val whole = state.caret == state.before.length
         fits(now, state) && (!whole || now.caret == now.before.length && solid(now.before) == solid(state.before)) &&
-            kotlin.math.abs(now.caret - state.caret) <= 2 * SLACK
+            // 滑之前的样子光标要正好：滑之前刚打的空格和这次并成一步撤掉了，只比字看不出来。
+            kotlin.math.abs(now.caret - state.caret) <= (if (index == 0) 0 else 2 * SLACK)
     }.minByOrNull { index ->
         val state = states[index].window
         if (sameRaw(now, state)) 0 else 1 + kotlin.math.abs(now.caret - state.caret) + kotlin.math.abs(now.after.length - state.after.length)
