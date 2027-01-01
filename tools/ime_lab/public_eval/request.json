@@ -1,15 +1,15 @@
 {
- "half": "all",
- "cases": "wechat-cases.tsv",
- "every": 1,
- "shards": 1,
+ "half": "final",
+ "cases": "cases.tsv",
+ "every": 5,
+ "shards": 3,
  "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
  "list": 25,
  "dump": true,
  "runs": [
   {
    "tag": "old",
-   "ref": "f19794fce6a200b4ea53e2a4790aa2b4fb66b078",
+   "ref": "27b5282103a4600a3d110b93f945bea3071ad07d",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
@@ -19,25 +19,11 @@
    }
   },
   {
-   "tag": "r4",
-   "ref": "f19794fce6a200b4ea53e2a4790aa2b4fb66b078",
+   "tag": "new",
+   "ref": "27b5282103a4600a3d110b93f945bea3071ad07d",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_READ_NEXT": "4"
-   }
-  },
-  {
-   "tag": "r6",
-   "ref": "f19794fce6a200b4ea53e2a4790aa2b4fb66b078",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_READ_NEXT": "6"
    }
   }
  ]
