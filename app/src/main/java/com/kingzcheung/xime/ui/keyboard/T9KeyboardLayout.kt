@@ -661,6 +661,9 @@ private fun T9KeyboardContent(
                     maxLines = 1, softWrap = false)
                 val availableTextWidth = with(LocalDensity.current) { (maxWidth - 8.dp).toPx() }.coerceAtLeast(1f)
                 val candidateFontSize = metrics.fontSizeSp * minOf(1f, availableTextWidth / sample.size.width.coerceAtLeast(1))
+                // 标点跟按键上的字一起放大；读音不跟，它跟候选字。
+                val symbolFontSize = railSymbolSp(candidateFontSize, LocalKeyboardInputPreferences.current.keyTextScale,
+                    metrics.rowHeightDp, LocalDensity.current.fontScale)
                 // 超出四格时右缘显示滚动条；空闲的符号列末尾放「编辑」，点开这一栏的符号设置。
                 val railState = androidx.compose.foundation.lazy.rememberLazyListState()
                 // 符号列滑下去后开始打字，拼音列要从第一个起；读音换了（选完一段到下一段、又按了键）也回到第一个
@@ -696,10 +699,12 @@ private fun T9KeyboardContent(
                             backgroundColor = keyBackgroundColor,
                             accentColor = accentColor,
                             // 读音和候选字一样大，每个各自缩到放得下；符号列表小一号。
-                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else candidateFontSize).sp,
+                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else symbolFontSize).sp,
                             isSelected = isSelected,
                             approximate = option?.near == true,
-                            fitWidth = option != null,
+                            // 标点放大以后，自己填的长一点的（.com）也各自缩到放得下；没放大时照旧不缩。
+                            fitWidth = option != null || symbolFontSize > candidateFontSize,
+                            centerInk = option == null,
                             fitTo = if (showCandidates) displayItems else emptyList(),
                             modifier = Modifier.fillMaxWidth().height(metrics.rowHeightDp.dp)
                                 .testTag("t9-pinyin-option:$index")
@@ -708,7 +713,7 @@ private fun T9KeyboardContent(
                     }
                     if (!showCandidates) item(key = "edit") {
                         SideRailEditItem(SideSymbolTarget.T9, keyTextColor, keyBackgroundColor,
-                            iconSize = (candidateFontSize * 1.1f).dp, onPress = { onKeyPressDown?.invoke("edit") },
+                            iconSize = (symbolFontSize * 1.1f).dp, onPress = { onKeyPressDown?.invoke("edit") },
                             modifier = Modifier.fillMaxWidth().height(metrics.rowHeightDp.dp).testTag("t9-side-symbols-edit"))
                     }
                 }
@@ -1314,6 +1319,8 @@ internal fun T9CandidateItem(
     fitWidth: Boolean = false,
     /** 同一栏的全部读音，整栏按最宽的一个用同一个字号（见 [FittedRailText]）。 */
     fitTo: List<String> = emptyList(),
+    /** 符号列：单个全角标点的笔画挪到正中（见 [centerRailInk]）。 */
+    centerInk: Boolean = false,
 ) {
     var keyDown by remember { mutableStateOf(false) }
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
@@ -1356,7 +1363,9 @@ internal fun T9CandidateItem(
             }
         } else {
             FittedRailText(shown, if (approximate) approximateRailColor(textColor) else textColor, fontSize,
-                FontWeight.Normal, approximate, if (fitWidth) available else null, modifierWithMeaning, fitTo = fitTo)
+                FontWeight.Normal, approximate, if (fitWidth) available else null,
+                if (centerInk) modifierWithMeaning.centerRailInk(shown, fontSize, AppFonts.candidateFontFamily)
+                else modifierWithMeaning, fitTo = fitTo)
         }
     }
 }

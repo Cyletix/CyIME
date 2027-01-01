@@ -409,14 +409,15 @@ private fun NumberSymbolKey(
     ) {
         val fittedSize = keyLabelSizeSp(text, fontSize.value, maxWidth.value, maxHeight.value - 4f, density.fontScale,
             LocalKeyboardInputPreferences.current.keyTextScale)
+        val shown = punctuationKeyLabel(text)
         Text(
-            text = punctuationKeyLabel(text),
+            text = shown,
             color = textColor,
             fontSize = fittedSize.sp,
             lineHeight = (fittedSize * 1.2f).sp,
             fontWeight = FontWeight.Normal,
             maxLines = 1,
-            modifier = Modifier.padding(vertical = 2.dp),
+            modifier = Modifier.padding(vertical = 2.dp).centerRailInk(shown, fittedSize.sp, AppFonts.keyFontFamily),
             fontFamily = AppFonts.keyFontFamily
         )
     }

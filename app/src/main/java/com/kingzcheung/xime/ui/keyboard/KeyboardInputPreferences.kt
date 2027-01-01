@@ -12,7 +12,7 @@ import com.kingzcheung.xime.settings.SchemaInfo
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.KeyEffectPreferences
 
-private const val DEFAULT_KEY_TEXT_SCALE = 1.2f
+internal const val DEFAULT_KEY_TEXT_SCALE = 1.2f
 
 internal fun normalizeHandwritingPause(value: Float): Float =
     ((value.takeIf { it.isFinite() } ?: 0.5f).coerceIn(0.1f, 2.5f) * 10).roundToInt() / 10f

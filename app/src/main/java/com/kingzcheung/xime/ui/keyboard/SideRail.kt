@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -28,9 +29,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -95,6 +103,46 @@ internal fun Modifier.railScrollIndicator(state: LazyListState, color: Color): M
         drawRoundRect(color, topLeft = Offset(size.width - width - 2.dp.toPx(), top), size = Size(width, thumb),
             cornerRadius = CornerRadius(width / 2), alpha = alpha)
     }
+}
+
+/**
+ * 侧栏标点跟「键盘上显示的字的大小」放大几倍（GitHub 1438：字母调大了，九键左栏的标点还是原来那么小）。
+ * 默认档和更小的档照旧：侧栏本来就比按键小一号，再缩就看不清了。
+ */
+internal fun railSymbolGrowth(keyTextScale: Float): Float = (keyTextScale / DEFAULT_KEY_TEXT_SCALE).coerceAtLeast(1f)
+
+/** 九键左栏标点的字号：[baseSp] 按 [railSymbolGrowth] 放大，最多到一格放得下；原来就超过的不动。 */
+internal fun railSymbolSp(baseSp: Float, keyTextScale: Float, rowHeightDp: Float, fontScale: Float): Float {
+    val tallest = (rowHeightDp - 6f).coerceAtLeast(1f) / (fontScale.coerceAtLeast(0.1f) * 1.4f)
+    return minOf(baseSp * railSymbolGrowth(keyTextScale), maxOf(baseSp, tallest))
+}
+
+/** 单个全角标点：字占一整格，笔画只在格子一边（大陆字形的 ，。！？ 偏左，「“」偏右）。 */
+internal fun isLopsidedPunctuation(text: String): Boolean = text.length == 1 &&
+    (text[0] in '\u3001'..'\u3002' || text[0] in '\u3008'..'\u301F' || text[0] in '\u2018'..'\u201F' ||
+        text[0] in '\uFF01'..'\uFF0F' || text[0] in '\uFF1A'..'\uFF20' || text[0] in '\uFF3B'..'\uFF40' ||
+        text[0] in '\uFF5B'..'\uFF65')
+
+/**
+ * 把侧栏里单个全角标点的笔画横着挪到正中（GitHub 1438：看着整列偏左）。按实际字体量，字形本来就在中间的不动；
+ * 上下不挪，，。本来就该在下面。
+ */
+@Composable
+internal fun Modifier.centerRailInk(text: String, fontSize: TextUnit, fontFamily: FontFamily?,
+    fontWeight: FontWeight = FontWeight.Normal): Modifier {
+    if (!isLopsidedPunctuation(text)) return this
+    val typeface by LocalFontFamilyResolver.current.resolve(fontFamily, fontWeight)
+    val density = LocalDensity.current
+    val shift = remember(text, fontSize, typeface, density) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface as? android.graphics.Typeface
+            textSize = with(density) { fontSize.toPx() }
+        }
+        val ink = android.graphics.Rect()
+        paint.getTextBounds(text, 0, text.length, ink)
+        if (ink.isEmpty) 0 else (paint.measureText(text) / 2f - ink.exactCenterX()).roundToInt()
+    }
+    return if (shift == 0) this else offset { IntOffset(shift, 0) }
 }
 
 /** 侧栏末尾的「编辑」格：点一下打开「按键符号」里这一栏的编辑页（用户 10-30：能调整符号但别人找不到）。 */
