@@ -198,11 +198,11 @@ enum class KeyLabelCaseChoice(val label: String) {
 
 /**
  * 空格长按和整个键盘滑动移光标：原「滑动移动光标」（长按空格／键盘滑动／关闭）和「长按空格」两处都能选
- * “长按空格移动光标”。现在长按空格是一个三选一，整个键盘滑动是一个开关；存的仍是 cursorGesture 和 spaceHold。
+ * “长按空格移动光标”。现在长按空格是一个独立选项，整个键盘滑动是一个开关；存的仍是 cursorGesture 和 spaceHold。
  * 长按空格=移动光标 ↔ cursorGesture=SPACE；开关开 ↔ KEYBOARD；其余 ↔ NONE。
  */
 object CursorChoices {
-    val spaceHoldChoices = listOf(SpaceHoldAction.CURSOR, SpaceHoldAction.REPEAT, SpaceHoldAction.VOICE_TOGGLE)
+    val spaceHoldChoices = listOf(SpaceHoldAction.CURSOR, SpaceHoldAction.LANGUAGE, SpaceHoldAction.REPEAT, SpaceHoldAction.VOICE_TOGGLE)
 
     /** 有键盘开着「移动光标」时 cursorGesture 是 KEYBOARD，长按空格那一项记在 spaceHold（见 withLegacyFromSlides）。 */
     fun spaceHold(settings: KeyboardInputPreferences): SpaceHoldAction = settings.effectiveSpaceHold

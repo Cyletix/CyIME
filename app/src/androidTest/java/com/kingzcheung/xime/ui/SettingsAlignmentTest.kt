@@ -57,7 +57,7 @@ class SettingsAlignmentTest {
         screenshot("english-card-alignment")
     }
 
-    @Test fun spaceHoldOptionsShareOneFullWidthRowAndStillPersistSelection() {
+    @Test fun spaceHoldOptionsUseTwoAlignedRowsAndPersistSelection() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val keys = listOf("space_hold_action", "cursor_gesture_mode", "cursor_step_dp", "key_text_scale", "fixed_symbols", "handwriting_pause_seconds", "handwriting_pause_seconds_v2")
@@ -70,6 +70,9 @@ class SettingsAlignmentTest {
                     }
                 }
             } }
+            val language = rule.onNodeWithTag("space-hold:LANGUAGE")
+            language.performClick().assertIsSelected()
+            rule.runOnIdle { assertEquals(SpaceHoldAction.LANGUAGE, KeyboardInputPreferences.read(context).effectiveSpaceHold) }
             val left = rule.onNodeWithTag("space-hold:REPEAT")
             val right = rule.onNodeWithTag("space-hold:VOICE_TOGGLE")
             val a = left.fetchSemanticsNode().boundsInRoot

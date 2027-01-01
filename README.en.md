@@ -63,6 +63,7 @@ Features marked "off by default" have to be turned on in the settings.
 
 **Keyboard and look**
 
+- In **Keys & gestures › Cursor & space › Hold space**, select **Choose language** to give the globe key’s width to Space on QWERTY. Hold Space and tap a language, or slide to it and release. A quick sideways swipe still moves the cursor.
 - Docked, floating or split. The floating keyboard can be moved, resized and rotated; on tablets, pull the handle on top of the docked keyboard to make it float.
 - Letter layouts: QWERTY, Colemak, QWJRTK, Cyletix10, a Typewise-style hexagon layout, or your own.
 - Color themes, glass effect, your own picture as background, rounded / square / sharp key shapes.

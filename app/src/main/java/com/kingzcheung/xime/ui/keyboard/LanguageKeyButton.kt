@@ -162,141 +162,25 @@ fun LanguageKeyButton(
     shadowShapeRadius: Dp = 8.dp,
     languageLabel: String? = null,
 ) {
-    val actions = LocalKeyboardInputActions.current
+    val menu = rememberLanguageMenu()
+    val hasMenu = menu.available
     val context = LocalContext.current
-    val schemas by rememberUpdatedState(com.kingzcheung.xime.settings.InputModes.languageChoices(
-        actions.schemas, actions.currentInputModeId,
-        com.kingzcheung.xime.settings.InputModes.rememberedModes(context, actions.schemas),
-        com.kingzcheung.xime.settings.InputModes.languageOrder(context),
-        com.kingzcheung.xime.settings.InputModes.selectedProfiles(context), actions.fieldNativeModeId))
-    val switchSchema by rememberUpdatedState(actions.onSwitchSchema)
-    val hasMenu = schemas.isNotEmpty() && switchSchema != null
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val suppressCursorMove = LocalSuppressCursorMove.current
-    var keyWindowBounds by remember { mutableStateOf(Rect.Zero) }
-    var keyScreenPosition by remember { mutableStateOf(Offset.Zero) }
-    var menuSchemas by remember { mutableStateOf<List<SchemaInfo>>(emptyList()) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var pointer by remember { mutableStateOf(Offset.Unspecified) }
-    var viewport by remember { mutableStateOf(Rect.Zero) }
-    var selectedId by remember { mutableStateOf<String?>(null) }
-    // 松手后菜单仍开着（点选模式）。
-    var menuSticky by remember { mutableStateOf(false) }
-    // 手指从语言键滑进菜单必然先经过底边；进到边缘以内一次后，边缘才开始自动滚动，
-    // 免得一滑进去列表就自己往下跑。
-    var edgeScrollArmed by remember { mutableStateOf(false) }
-    val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val panelBounds = LocalLanguageMenuPanel.current
-    val fallbackBounds = Rect(0f, 0f, view.width.toFloat(), view.height.toFloat())
-    // 语言多时菜单往上长出键盘，最高到状态栏下沿（键盘窗口比键盘高，上面是透明的）。
-    val windowCeiling = remember(view, menuOpen) { languageMenuWindowCeiling(view) }
-    val menuGeometry = languageMenuGeometry(
-        panelBounds.takeIf { it.width > 0f && it.height > 0f } ?: fallbackBounds,
-        keyWindowBounds, density.density, menuSchemas.size, windowCeiling)
-    val rowHeight = menuGeometry.rowHeightPx
-    // 下面的按键手势只在 hasMenu 变化时重建：直接用 rowHeight 会停在菜单还没打开时（0 种语言）算的行高。
-    // 语言多、键上方放不下时菜单把行高压低，手指越往下滑，命中的行就差得越多（GitHub #40：差半行）。
-    val currentRowHeight by rememberUpdatedState(rowHeight)
-    val edgeSize = with(density) { 20.dp.toPx() }
-    val scrollStep = with(density) { 8.dp.toPx() }
-
-    LaunchedEffect(menuOpen) {
-        if (menuOpen) scroll.scrollTo(languageMenuInitialScroll(menuGeometry,
-            menuSchemas.indexOfFirst { it.schemaId == actions.currentInputModeId }, density.density))
-    }
-    // 仅在手指进入边缘时滚动；新菜单不继承上次手势的位置。
-    LaunchedEffect(menuOpen, pointer, viewport) {
-        if (!menuOpen || selectedId == null || !pointer.x.isFinite() || !pointer.y.isFinite() ||
-            pointer.x < viewport.left || pointer.x >= viewport.right) return@LaunchedEffect
-        if (!edgeScrollArmed) {
-            if (pointer.y >= viewport.top + edgeSize && pointer.y <= viewport.bottom - edgeSize) edgeScrollArmed = true
-            return@LaunchedEffect
-        }
-        val delta = when {
-            pointer.y < viewport.top + edgeSize -> -scrollStep
-            pointer.y > viewport.bottom - edgeSize -> scrollStep
-            else -> return@LaunchedEffect
-        }
-        while (menuOpen) {
-            if (scroll.scrollBy(delta) == 0f) break
-            selectedId = languageMenuSelection(menuSchemas, pointer, viewport, scroll.value, rowHeight)
-            // 滑出列表了：不再滚，松手是取消。
-            if (selectedId == null) break
-            delay(30L)
-        }
-    }
-
     val menuHoldSeconds by rememberUpdatedState(
         normalizeLanguageMenuHoldSeconds(LocalKeyboardInputPreferences.current.languageMenuHoldSeconds))
     // 「长按语言键切换输入法」（GitHub #60 #68，默认关）：长按到时弹系统的输入法选择框，不弹语言列表。
     val imePicker by rememberUpdatedState(LocalKeyboardInputPreferences.current.languageKeyImePicker)
-    fun closeMenu() {
-        menuOpen = false
-        menuSticky = false
-        selectedId = null
-        pointer = Offset.Unspecified
-        edgeScrollArmed = false
-    }
-    fun choose(id: String) {
-        closeMenu()
-        switchSchema?.invoke(id)
-    }
-    // 常驻菜单时键盘被收起，下次弹出不再残留上次的菜单。
-    // 返回键先收起菜单（12-14）：弹窗不抢焦点，返回键只到输入法服务，服务看 KeyboardPopupBack。
-    // 按住时按返回：这次按压剩下的事件吃掉，松手不换语言、也不算点了语言键。
-    val backDismissed = remember { booleanArrayOf(false) }
-    DisposableEffect(view, menuOpen) {
-        if (!menuOpen) return@DisposableEffect onDispose { }
-        val stop = watchWindowHidden(view) { closeMenu() }
-        val unregisterBack = KeyboardPopupBack.register {
-            backDismissed[0] = true
-            closeMenu()
-        }
-        onDispose {
-            stop()
-            unregisterBack()
-        }
-    }
-    val keyboardPanel = panelBounds.takeIf { it.width > 0f && it.height > 0f } ?: fallbackBounds
-    // 弹窗盖住整块面板；菜单长出键盘时弹窗跟着往上伸到菜单顶。
-    val menuPanel = if (menuGeometry.bounds.top < keyboardPanel.top)
-        keyboardPanel.copy(top = menuGeometry.bounds.top) else keyboardPanel
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    // 记忆型调用不放在 && 后面（条件为假时跳过会让后面的 remember 槽位错位，见 XimeInputMethodService fillBlankAreas）。
-    val menuBlurAvailable = rememberFloatingGlassBlurAvailable()
-    val blurBehind = glass.enabled && glass.normalized().blurRadiusDp >= 1f && menuBlurAvailable
-    // 玻璃下菜单和面板一样透出后面：菜单区域先叠一层实时模糊（盖在按键上面），再画半透明主题色。
-    // 必须先于下面的 Popup 加入窗口，同类子窗口按加入顺序叠放。
-    if (menuOpen && blurBehind) {
-        val cornerPx = with(density) { CompactMenuStyle.CornerRadius.toPx() }
-        PopupGlassBlur(
-            role = "language-menu",
-            boundsInWindow = {
-                val b = menuGeometry.bounds
-                android.graphics.Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt())
-            },
-            blurRadiusDp = glass.normalized().blurRadiusDp,
-            cornerRadiusPx = cornerPx,
-        )
-    }
     Box(
         modifier.fillMaxWidth().fillMaxHeight()
-            .onGloballyPositioned {
-                keyWindowBounds = it.boundsInWindow()
-                keyScreenPosition = it.positionOnScreen()
-            }
-            .pointerInput(hasMenu) {
+            .onGloballyPositioned { menu.anchor(it) }
+            .pointerInput(hasMenu, menu) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     if (down.isConsumed) return@awaitEachGesture
-                    var chosenId: String? = null
-                    var keepOpen = false
+                    var opened = false
                     var pickerShown = false
-                    // 这次按住进过列表没有（指着过某一行）：进过再滑出去松手是取消，没进过松手是菜单留着。
-                    var entered = false
-                    backDismissed[0] = false
                     // 按在语言键上就不让键盘的滑动移光标接手，菜单弹出前后都一样。
                     suppressCursorMove.value = true
                     val menuJob = if (imePicker) scope.launch {
@@ -309,13 +193,7 @@ fun LanguageKeyButton(
                         imm?.showInputMethodPicker()
                     } else if (hasMenu) scope.launch {
                         delay((menuHoldSeconds * 1000).roundToLong())
-                        menuSchemas = schemas
-                        selectedId = null
-                        viewport = Rect.Zero
-                        pointer = Offset.Unspecified
-                        menuSticky = false
-                        edgeScrollArmed = false
-                        menuOpen = true
+                        opened = menu.open()
                         suppressCursorMove.value = true
                         view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     } else null
@@ -324,21 +202,15 @@ fun LanguageKeyButton(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (change.isConsumed) break
-                            if (pickerShown || backDismissed[0]) {
+                            if (pickerShown || (opened && !menu.menuOpen)) {
                                 // 选择框已弹出 / 按返回收了菜单：吃掉这次按压剩下的事件，松手不再算一次点按（不切语言）。
                                 change.consume()
                                 if (!change.pressed) break
-                            } else if (menuOpen) {
+                            } else if (opened) {
                                 change.consume()
-                                pointer = keyScreenPosition + change.position
-                                selectedId = languageMenuSelection(menuSchemas, pointer, viewport, scroll.value, currentRowHeight)
-                                if (selectedId != null) entered = true
+                                menu.point(change.position)
                                 if (!change.pressed) {
-                                    when (val release = languageMenuRelease(selectedId, entered)) {
-                                        is LanguageMenuRelease.Choose -> chosenId = release.schemaId
-                                        LanguageMenuRelease.KeepOpen -> keepOpen = true
-                                        LanguageMenuRelease.Cancel -> Unit
-                                    }
+                                    menu.release()
                                     break
                                 }
                             } else {
@@ -352,12 +224,8 @@ fun LanguageKeyButton(
                     } finally {
                         menuJob?.cancel()
                         suppressCursorMove.value = false
-                        if (keepOpen) {
-                            menuSticky = true
-                            pointer = Offset.Unspecified
-                        } else closeMenu()
+                        if (opened) menu.cancelDrag()
                     }
-                    chosenId?.let { switchSchema?.invoke(it) }
                 }
             }
     ) {
@@ -382,6 +250,176 @@ fun LanguageKeyButton(
             shadowShapeRadius = shadowShapeRadius,
             customHoldMillis = if (imePicker || hasMenu) (menuHoldSeconds * 1000).roundToLong() else null,
         )
+        menu.PopupContent()
+    }
+}
+
+/** 地球键和空格各自计时。弹出后共用同一份语言列表、滑选、松手点选和取消逻辑。 */
+@Composable
+internal fun rememberLanguageMenu(): LanguageMenuState {
+    val actions = LocalKeyboardInputActions.current
+    val context = LocalContext.current
+    val schemas by rememberUpdatedState(com.kingzcheung.xime.settings.InputModes.languageChoices(
+        actions.schemas, actions.currentInputModeId,
+        com.kingzcheung.xime.settings.InputModes.rememberedModes(context, actions.schemas),
+        com.kingzcheung.xime.settings.InputModes.languageOrder(context),
+        com.kingzcheung.xime.settings.InputModes.selectedProfiles(context), actions.fieldNativeModeId))
+    val switchSchema by rememberUpdatedState(actions.onSwitchSchema)
+    val scroll = rememberScrollState()
+    return remember(scroll) { LanguageMenuState(scroll, { schemas }, { switchSchema }) }
+}
+
+internal class LanguageMenuState(
+    private val scroll: androidx.compose.foundation.ScrollState,
+    private val choices: () -> List<SchemaInfo>,
+    private val switch: () -> ((String) -> Unit)?,
+) {
+    val available: Boolean get() = choices().isNotEmpty() && switch() != null
+    private var keyWindowBounds by mutableStateOf(Rect.Zero)
+    private var keyScreenPosition = Offset.Zero
+    private var menuSchemas by mutableStateOf<List<SchemaInfo>>(emptyList())
+    var menuOpen by mutableStateOf(false)
+        private set
+    private var pointer by mutableStateOf(Offset.Unspecified)
+    private var viewport by mutableStateOf(Rect.Zero)
+    private var selectedId by mutableStateOf<String?>(null)
+    private var menuSticky by mutableStateOf(false)
+    private var edgeScrollArmed by mutableStateOf(false)
+    private var hitRowHeight = 0f
+    private var entered = false
+
+    fun anchor(coordinates: androidx.compose.ui.layout.LayoutCoordinates) {
+        keyWindowBounds = coordinates.boundsInWindow()
+        keyScreenPosition = coordinates.positionOnScreen()
+    }
+
+    fun open(): Boolean {
+        if (!available) return false
+        menuSchemas = choices()
+        entered = false
+        selectedId = null
+        viewport = Rect.Zero
+        pointer = Offset.Unspecified
+        menuSticky = false
+        edgeScrollArmed = false
+        menuOpen = true
+        return true
+    }
+
+    fun point(position: Offset) {
+        if (!menuOpen) return
+        pointer = keyScreenPosition + position
+        selectedId = languageMenuSelection(menuSchemas, pointer, viewport, scroll.value, hitRowHeight)
+        if (selectedId != null) entered = true
+    }
+
+    fun release() {
+        if (!menuOpen) return
+        when (val result = languageMenuRelease(selectedId, entered)) {
+            is LanguageMenuRelease.Choose -> choose(result.schemaId)
+            LanguageMenuRelease.KeepOpen -> {
+                menuSticky = true
+                pointer = Offset.Unspecified
+            }
+            LanguageMenuRelease.Cancel -> closeMenu()
+        }
+    }
+
+    fun cancelDrag() {
+        if (menuOpen && !menuSticky) closeMenu()
+    }
+
+    private fun closeMenu() {
+        menuOpen = false
+        menuSticky = false
+        selectedId = null
+        pointer = Offset.Unspecified
+        edgeScrollArmed = false
+    }
+
+    private fun choose(id: String) {
+        closeMenu()
+        switch()?.invoke(id)
+    }
+
+    @Composable
+    fun PopupContent() {
+        if (!menuOpen) return
+        val currentModeId = LocalKeyboardInputActions.current.currentInputModeId
+        val view = LocalView.current
+        val density = LocalDensity.current
+        val panelBounds = LocalLanguageMenuPanel.current
+        val fallbackBounds = Rect(0f, 0f, view.width.toFloat(), view.height.toFloat())
+        // 语言多时菜单往上长出键盘，最高到状态栏下沿（键盘窗口比键盘高，上面是透明的）。
+        val windowCeiling = remember(view) { languageMenuWindowCeiling(view) }
+        val menuGeometry = languageMenuGeometry(
+            panelBounds.takeIf { it.width > 0f && it.height > 0f } ?: fallbackBounds,
+            keyWindowBounds, density.density, menuSchemas.size, windowCeiling)
+        val rowHeight = menuGeometry.rowHeightPx
+        SideEffect { hitRowHeight = rowHeight }
+        val edgeSize = with(density) { 20.dp.toPx() }
+        val scrollStep = with(density) { 8.dp.toPx() }
+
+        LaunchedEffect(Unit) {
+            scroll.scrollTo(languageMenuInitialScroll(menuGeometry,
+                menuSchemas.indexOfFirst { it.schemaId == currentModeId }, density.density))
+        }
+        // 仅在手指进入边缘时滚动；新菜单不继承上次手势的位置。
+        LaunchedEffect(menuOpen, pointer, viewport) {
+            if (!menuOpen || selectedId == null || !pointer.x.isFinite() || !pointer.y.isFinite() ||
+                pointer.x < viewport.left || pointer.x >= viewport.right) return@LaunchedEffect
+            if (!edgeScrollArmed) {
+                if (pointer.y >= viewport.top + edgeSize && pointer.y <= viewport.bottom - edgeSize) edgeScrollArmed = true
+                return@LaunchedEffect
+            }
+            val delta = when {
+                pointer.y < viewport.top + edgeSize -> -scrollStep
+                pointer.y > viewport.bottom - edgeSize -> scrollStep
+                else -> return@LaunchedEffect
+            }
+            while (menuOpen) {
+                if (scroll.scrollBy(delta) == 0f) break
+                selectedId = languageMenuSelection(menuSchemas, pointer, viewport, scroll.value, rowHeight)
+                // 滑出列表了：不再滚，松手是取消。
+                if (selectedId == null) break
+                delay(30L)
+            }
+        }
+
+        // 常驻菜单时键盘被收起，下次弹出不再残留上次的菜单。
+        // 返回键先收起菜单（12-14）：弹窗不抢焦点，返回键只到输入法服务，服务看 KeyboardPopupBack。
+        DisposableEffect(view) {
+            val stop = watchWindowHidden(view) { closeMenu() }
+            val unregisterBack = KeyboardPopupBack.register {
+                closeMenu()
+            }
+            onDispose {
+                stop()
+                unregisterBack()
+            }
+        }
+        val keyboardPanel = panelBounds.takeIf { it.width > 0f && it.height > 0f } ?: fallbackBounds
+        // 弹窗盖住整块面板；菜单长出键盘时弹窗跟着往上伸到菜单顶。
+        val menuPanel = if (menuGeometry.bounds.top < keyboardPanel.top)
+            keyboardPanel.copy(top = menuGeometry.bounds.top) else keyboardPanel
+        val glass = LocalKeyboardInputPreferences.current.frostedGlass
+        // 记忆型调用不放在 && 后面（条件为假时跳过会让后面的 remember 槽位错位，见 XimeInputMethodService fillBlankAreas）。
+        val menuBlurAvailable = rememberFloatingGlassBlurAvailable()
+        val blurBehind = glass.enabled && glass.normalized().blurRadiusDp >= 1f && menuBlurAvailable
+        // 玻璃下菜单和面板一样透出后面：菜单区域先叠一层实时模糊（盖在按键上面），再画半透明主题色。
+        // 必须先于下面的 Popup 加入窗口，同类子窗口按加入顺序叠放。
+        if (blurBehind) {
+            val cornerPx = with(density) { CompactMenuStyle.CornerRadius.toPx() }
+            PopupGlassBlur(
+                role = "language-menu",
+                boundsInWindow = {
+                    val b = menuGeometry.bounds
+                    android.graphics.Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt())
+                },
+                blurRadiusDp = glass.normalized().blurRadiusDp,
+                cornerRadiusPx = cornerPx,
+            )
+        }
         if (menuOpen) {
             // 弹窗铺满整块面板：常驻时点菜单外任何地方只关菜单，不会顺手打出下面的键。
             val positionProvider = remember(menuPanel) {
@@ -410,7 +448,7 @@ fun LanguageKeyButton(
                             .pointerInput(Unit) { detectTapGestures { closeMenu() } } else Modifier)) {
                         LanguageMenuCard(
                             schemas = menuSchemas,
-                            selectedId = selectedId ?: actions.currentInputModeId,
+                            selectedId = selectedId ?: currentModeId,
                             width = with(density) { menuGeometry.bounds.width.toDp() },
                             height = with(density) { menuGeometry.bounds.height.toDp() },
                             rowHeight = with(density) { rowHeight.toDp() },

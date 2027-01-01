@@ -78,7 +78,7 @@ enum class FormulaDelimiter(val label: String, val open: String, val close: Stri
 
 enum class SpaceHoldAction(val label: String) {
     /** VOICE_TOGGLE 行为是按住说话、松手结束（10-30 起）；名字「语音开关」不改。 */
-    CURSOR("移动光标"), REPEAT("连续空格"), VOICE_TOGGLE("语音开关")
+    CURSOR("移动光标"), REPEAT("连续空格"), VOICE_TOGGLE("语音开关"), LANGUAGE("选择语言")
 }
 
 enum class CursorGestureMode(val label: String) {
@@ -445,7 +445,7 @@ data class KeyboardInputPreferences(
     /** 设置页选长按空格连续空格/语音：长按空格正在移动光标时一并把移动光标改成 [cursorGestureAfterLeavingSpace]，选了立刻生效。 */
     fun withSpaceHold(action: SpaceHoldAction): KeyboardInputPreferences = copy(spaceHold = action,
         cursorGesture = if (cursorGesture == CursorGestureMode.SPACE) cursorGestureAfterLeavingSpace else cursorGesture)
-    /** 空格的所有长按行为（移动光标、连续空格、语音）共用“空格长按触发”时长，默认 0.2 秒。 */
+    /** 空格的所有长按行为（移动光标、连续空格、语音、选择语言）共用“空格长按触发”时长，默认 0.2 秒。 */
     val spaceHoldDelayMs: Long get() = (normalizeCursorHoldSeconds(cursorHoldSeconds) * 1000).roundToInt().toLong()
     val symbolKeyHoldMs: Long get() = (normalizeSymbolKeyHoldSeconds(symbolKeyHoldSeconds) * 1000).roundToInt().toLong()
     val symbolLongPressMs: Long get() = (normalizeSymbolLongPressSeconds(symbolLongPressSeconds) * 1000).roundToInt().toLong()

@@ -637,7 +637,7 @@ fun HandwritingKeyboardLayout(
                 .testTag("handwriting-bottom-row")) {
                 // The expand control occupies QWERTY's punctuation slot, so every
                 // bottom-row boundary stays in place when switching input modes.
-                HandwritingFrame.bottomKeys(expanded).forEach { (action, weight) ->
+                HandwritingFrame.bottomKeys(expanded, LocalKeyboardInputPreferences.current.effectiveSpaceHold).forEach { (action, weight) ->
                     val special = action != "space"
                     HandwritingFunctionKey(action, { press(action) },
                         if (special) specialKeyBackgroundColor else keyBackgroundColor,

@@ -397,19 +397,20 @@ fun CommonSymbolKeyboardLayout(
                                 shadowShapeRadius = shadowShapeRadius,
                                 fontSize = 14.sp,
                             )
+                            val wideSpace = LocalKeyboardInputPreferences.current.effectiveSpaceHold == SpaceHoldAction.LANGUAGE
                             SpaceKeyButton(
                                 schemaName = "空格",
                                 onClick = { onKeyPress("space") },
                                 backgroundColor = keyBackgroundColor,
                                 textColor = keyTextColor,
-                                modifier = Modifier.weight(2.5f),
+                                modifier = Modifier.weight(2.5f + if (wideSpace) 1f else 0f),
                                 onPress = { onKeyPressDown?.invoke("space") },
                                 shadowEnabled = shadowEnabled,
                                 shadowElevation = shadowElevation,
                                 shadowShapeRadius = shadowShapeRadius,
                                 fontSize = 14.sp,
                             )
-                            LanguageKeyButton(
+                            if (!wideSpace) LanguageKeyButton(
                                 text = if (localAsciiMode) "中" else "En",
                                 onClick = {
                                     FileLogger.i("XimeKeyboard", "panel En key tapped: localAsciiMode=$localAsciiMode -> ${!localAsciiMode}, uiAscii=$isAsciiMode")
@@ -735,19 +736,20 @@ internal fun CommonSymbolLandscapeContent(
                 Row(modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)) {
+                    val wideSpace = LocalKeyboardInputPreferences.current.effectiveSpaceHold == SpaceHoldAction.LANGUAGE
                     SpaceKeyButton(
                         schemaName = "空格",
                         onClick = { onKeyPress("space") },
                         backgroundColor = keyBackgroundColor,
                         textColor = keyTextColor,
-                        modifier = Modifier.weight(1.25f),
+                        modifier = Modifier.weight(1.25f + if (wideSpace) 0.7f else 0f),
                         onPress = { onKeyPressDown?.invoke("space") },
                         shadowEnabled = shadowEnabled,
                         shadowElevation = shadowElevation,
                         shadowShapeRadius = shadowShapeRadius,
                         fontSize = 12.sp,
                     )
-                    LanguageKeyButton(
+                    if (!wideSpace) LanguageKeyButton(
                         text = if (isAsciiMode) "中" else "En",
                         onClick = { onToggleAsciiMode?.invoke() },
                         backgroundColor = specialKeyBackgroundColor,

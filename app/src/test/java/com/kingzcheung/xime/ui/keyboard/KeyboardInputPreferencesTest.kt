@@ -741,4 +741,19 @@ class KeyboardInputPreferencesTest {
         // 开着 26 键滑行时角标被锁成长按输入，同样跟着时长走。
         assertEquals(150L, KeyboardInputPreferences(glideTyping = true, symbolLongPressSeconds = 0.15f).glideHoldMs)
     }
+
+    @Test fun languageHoldPersistsWithoutChangingTheGlobeOrOtherGestures() {
+        val original = KeyboardInputPreferences.read(context).copy(languageKeyImePicker = true)
+        assertEquals(SpaceHoldAction.CURSOR, original.effectiveSpaceHold)
+        CursorChoices.withSpaceHold(original, SpaceHoldAction.LANGUAGE).save(context)
+        val saved = KeyboardInputPreferences.read(context)
+        assertEquals(SpaceHoldAction.LANGUAGE, saved.effectiveSpaceHold)
+        assertTrue(saved.languageKeyImePicker)
+        assertEquals(original.keySlides, saved.keySlides)
+        for (keyboard in SlideKeyboard.entries) {
+            assertEquals(SpaceHoldAction.LANGUAGE, saved.forSlideKeyboard(keyboard).effectiveSpaceHold)
+        }
+        CursorChoices.withSpaceHold(saved, SpaceHoldAction.CURSOR).save(context)
+        assertEquals(SpaceHoldAction.CURSOR, KeyboardInputPreferences.read(context).effectiveSpaceHold)
+    }
 }

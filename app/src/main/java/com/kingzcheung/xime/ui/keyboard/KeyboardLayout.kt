@@ -1441,6 +1441,7 @@ fun KeyboardLayout(
                     // 底排保留共用权重及逗号/地球等宽；宽屏实体字母错位不移动底排。
                     // 注音的底排同 26 键的比例（首行 11 键不是旧式布局）。
                     val bottom = letterKeyboardBottomRow(keyRows, fourteenKey || zhuyin)
+                        .forSpaceHold(LocalKeyboardInputPreferences.current.effectiveSpaceHold)
                     // 空格左侧逗号、右侧句号；只开逗号时沿用原配置的逗号键。
                     val bottomPrefs = LocalKeyboardInputPreferences.current
                     val commaOnLeft = bottomPrefs.qwertyCommaKey
@@ -1764,7 +1765,7 @@ fun KeyboardLayout(
 
                         // 中/英切换 + 回车（硬编码 + 配置驱动）
                         if (isVoiceMode && !isVoiceSticky) {
-                            DummyKeyButton(
+                            if (bottom.language > 0f) DummyKeyButton(
                                 backgroundColor = keyBackgroundColor.copy(alpha = 0.5f),
                                 modifier = Modifier.weight(bottom.language)
                             )
@@ -1773,6 +1774,7 @@ fun KeyboardLayout(
                                 modifier = Modifier.weight(bottom.enter)
                             )
                         } else {
+                            if (bottom.language > 0f) {
                             // earth — 从配置读取
                             val k4KeyGesture = KeysConfigHelper.getKeyGesture("earth", isAsciiMode)
                             val k4TapAction = k4KeyGesture?.tap?.action
@@ -1893,6 +1895,7 @@ fun KeyboardLayout(
                                 )
                             }
 
+                            }
                             // 回车 — 硬编码。按住 !@# 时另一根手指点回车、或从 !@# 拖到回车上松手：Ctrl+回车，发送（用户 11-03）。
                             // 按住 Shift 点回车、或从 Shift 拖到回车上松手：Shift+回车，换行（用户 11-04）。
                             // 只认手指按着的 Shift：自动大写、单次大写、大写锁定时的回车照常（不把句首回车变成换行）。

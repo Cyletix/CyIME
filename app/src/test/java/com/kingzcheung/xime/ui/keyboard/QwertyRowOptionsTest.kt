@@ -163,4 +163,31 @@ class QwertyRowOptionsTest {
         assertFalse(typingWord("what'"))
         assertFalse(typingWord("2"))
     }
+
+    @Test fun movingLanguageSelectionToSpacePreservesRowWidthAndSplitAlignment() {
+        for (base in listOf(QwertyBottomRowWeights.Standard, QwertyBottomRowWeights.Legacy)) {
+            for (action in SpaceHoldAction.entries) {
+                val row = base.forSpaceHold(action)
+                if (action != SpaceHoldAction.LANGUAGE) {
+                    assertEquals(base, row)
+                    continue
+                }
+                assertEquals(0f, row.language, 0f)
+                assertEquals(base.total, row.total, 0.0001f)
+                assertEquals(base.space + base.language, row.space, 0.0001f)
+                for (punctuation in 0..2) {
+                    val width = row.space + row.punctuation * (1 - punctuation)
+                    val (left, right) = SplitKeyboardGeometry.spaceSplit(row, width)
+                    assertTrue(left > 0 && right > 0)
+                    assertEquals(width, left + right, 0.0001f)
+                }
+            }
+        }
+        for (expanded in listOf(true, false)) {
+            val keys = HandwritingFrame.bottomKeys(expanded, SpaceHoldAction.LANGUAGE)
+            assertFalse(keys.any { it.first == "ime_switch" })
+            assertTrue(keys.all { it.second > 0f })
+            assertEquals(HandwritingFrame.bottom.total, keys.map { it.second }.sum(), 0.0001f)
+        }
+    }
 }

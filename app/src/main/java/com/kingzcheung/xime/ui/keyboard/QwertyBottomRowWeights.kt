@@ -4,6 +4,10 @@ internal data class QwertyBottomRowWeights(
     val mode: Float, val punctuation: Float, val space: Float, val language: Float, val enter: Float,
 ) {
     val total: Float get() = mode * 2 + punctuation + space + language + enter
+    /** 总宽度不变。分体布局按转移后的空格宽度再切两半。 */
+    fun forSpaceHold(action: SpaceHoldAction): QwertyBottomRowWeights =
+        if (action == SpaceHoldAction.LANGUAGE) copy(space = space + language, language = 0f) else this
+
     companion object {
         // 总权重10：逗号、地球各占1个字母键；符号/数字入口各加宽20%。
         val Standard = QwertyBottomRowWeights(1.2f, 1f, 3.9f, 1f, 1.7f)

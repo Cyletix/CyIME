@@ -265,19 +265,26 @@ internal fun InputExperienceSettings(
             if (InputExperiencePart.CURSOR in parts) {
             divider()
             // 原「滑动移动光标」（长按空格／键盘滑动／关闭）和「长按空格」两处都能选“长按空格移动光标”（11-01 合并）：
-            // 长按空格三选一 + 「键盘面板滑动光标」开关，存的值不变，见 CursorChoices。
+            // 长按空格四选一 + 「键盘面板滑动光标」开关，存的值不变，见 CursorChoices。
             Column(Modifier.settingsSearchAnchor("长按空格", bleed = 16.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("长按空格", style = MaterialTheme.typography.titleSmall)
                 val spaceHold = com.kingzcheung.xime.ui.keyboard.CursorChoices.spaceHold(settings)
-                Row(Modifier.fillMaxWidth().choiceCardRowHeight(132.dp).testTag("space-hold-options"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.kingzcheung.xime.ui.keyboard.CursorChoices.spaceHoldChoices.forEach { action ->
-                        IllustratedChoiceCard(action.label, spaceHold == action,
-                            onClick = { settings = com.kingzcheung.xime.ui.keyboard.CursorChoices.withSpaceHold(settings, action); settings.save(context) },
-                            modifier = Modifier.weight(1f), tag = "space-hold:${action.name}") {
-                            SpaceHoldChoiceIllustration(action)
+                Column(Modifier.fillMaxWidth().testTag("space-hold-options"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.kingzcheung.xime.ui.keyboard.CursorChoices.spaceHoldChoices.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth().choiceCardRowHeight(132.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { action ->
+                                IllustratedChoiceCard(action.label, spaceHold == action,
+                                    onClick = { settings = com.kingzcheung.xime.ui.keyboard.CursorChoices.withSpaceHold(settings, action); settings.save(context) },
+                                    modifier = Modifier.weight(1f), tag = "space-hold:${action.name}") {
+                                    SpaceHoldChoiceIllustration(action)
+                                }
+                            }
                         }
                     }
+                }
+                if (spaceHold == SpaceHoldAction.LANGUAGE) {
+                    Text("长按空格选择语言，底排的语言键并入空格。快速左右滑动空格仍可移动光标。", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // 语音总开关关着时，这里选了语音也不会开麦（键盘上只提示去打开），写明，免得以为没生效。
                 if (spaceHold == SpaceHoldAction.VOICE_TOGGLE && !SettingsPreferences.isSttEnabled(context)) {
@@ -367,6 +374,7 @@ internal fun InputExperienceSettings(
             @Composable fun spaceHoldSlider() {
                 val actionText = when (settings.effectiveSpaceHold) {
                     SpaceHoldAction.CURSOR -> "移动光标"; SpaceHoldAction.REPEAT -> "连续输入空格"; SpaceHoldAction.VOICE_TOGGLE -> "说话"
+                    SpaceHoldAction.LANGUAGE -> "选择语言"
                 }
                 Column(Modifier.settingsSearchAnchor("长按空格多久开始", bleed = 16.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("长按空格多久开始$actionText：${"%.1f".format(settings.cursorHoldSeconds)} 秒")
