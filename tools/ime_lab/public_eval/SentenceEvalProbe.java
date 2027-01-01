@@ -345,6 +345,16 @@ public final class SentenceEvalProbe {
           // -Dremoved.learned=true: what was deleted went in here a moment ago, chosen from the list after the same text, with
           // learning on, as it is for everybody (the user directory learns: it is a disposable copy).
           if (Boolean.getBoolean("removed.learned") && removed != null) commit(e, nine, idle, settleMs, given, keys, removed);
+          // -Dremoved.twice=true with it: typed again, what led then went in (one more choice) and was deleted as well.
+          if (Boolean.getBoolean("removed.twice") && removed != null) {
+            e.nativeSetT9LeftContext(given); e.nativeSetTextAfter(null); e.nativeSetTextRemoved(removed);
+            for (char c : keys.toCharArray()) { e.nativeProcessKey(c, 0); if (nine) e.nativeT9FlushRimeInput(); }
+            settle(e, idle, settleMs);
+            String then = first(e);
+            if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); }
+            e.nativeSetInput("");
+            removed = then;
+          }
           if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);

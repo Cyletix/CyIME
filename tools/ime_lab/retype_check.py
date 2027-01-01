@@ -4,7 +4,8 @@
 每条：光标前的字，拼音，刚删掉的。删掉的先在同一处照候选上屏一遍，学习开着，和真用时一样；再重打。看三样：
   1. 打完那一下的首选和停一下以后一样；
   2. 刚删掉的没有从候选里消失（删过头的人要它），在前三个里；
-  3. 它后面或前面还有别的整句可选，不是只剩它一个。
+  3. 它后面或前面还有别的整句可选，不是只剩它一个；
+  4. 重打出来的又不对、再删再打：第一次删掉的那个不回到第一。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/retype_check.py 工作目录
@@ -41,7 +42,7 @@ CASES = [
 def main() -> int:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
-    work, bad, seen = Path(sys.argv[1]).resolve(), 0, 0
+    work, bad, seen, led = Path(sys.argv[1]).resolve(), 0, 0, set()
     libraries = json.loads((work / "paths.json").read_text(encoding="utf-8"))
     env = {**os.environ, "LC_ALL": "C.UTF-8", "LD_LIBRARY_PATH": ":".join(libraries.values())}
     with tempfile.TemporaryDirectory(dir=work) as directory:
@@ -56,9 +57,9 @@ def main() -> int:
             syllables = pinyin.split()  # 双拼那一列这里用不上，只看长度。
             rows.append(f"{number}\t{removed}\t{chr(39).join(syllables)}\t{'xx' * len(syllables)}\t-\t{before}\x1c\x1c{removed}")
         (run / "cases.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-        for schema in SCHEMAS:
+        for schema, twice in [(name, more) for name in SCHEMAS for more in (False, True)]:
             shutil.copytree(work / "tpl", user, symlinks=True)
-            result = subprocess.run(["java", "-Xmx1g", "-Dremoved.learned=true", "-Dstages=true", "-Dpause.each=true",
+            result = subprocess.run(["java", "-Xmx1g", "-Dremoved.learned=true", "-Dstages=true", "-Dpause.each=true", f"-Dremoved.twice={str(twice).lower()}",
                                      "-Dfile.encoding=UTF-8", "-cp", str(classes),
                                      "SentenceEvalProbe", libraries["engine"], str(user), str(run / "cases.tsv"),
                                      str(run / "out.tsv"), schema, "0/1"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -69,6 +70,17 @@ def main() -> int:
                 row = line.split("\t")
                 at_once, paused, top = row[-1], row[5], row[6].split("|")
                 whole = [text for text in top[:3] if len(text) == len(removed)]
+                if twice:
+                    seen += 1
+                    wrong = at_once == removed or paused == removed
+                    # 本来就没换（两个模型都认定是它）的，第二次删的还是它，不算。
+                    kept = before + pinyin + schema in led
+                    bad += wrong and not kept
+                    if wrong and not kept:
+                        print(f"{schema} {before}【{pinyin}】删掉 {removed}、又删掉重打出来的：打完 {at_once}，停后 {row[6]}  ← 第一次删掉的又排第一")
+                    continue
+                if paused == removed:
+                    led.add(before + pinyin + schema)
                 wrong = [why for why, yes in (("停一下首选换了", at_once != paused), ("删掉的不在前三个里", removed not in top[:3]),
                                               ("没有别的可选", len(whole) < 2)) if yes]
                 seen += 1

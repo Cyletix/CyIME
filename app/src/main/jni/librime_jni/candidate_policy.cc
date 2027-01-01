@@ -557,6 +557,7 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 struct WeighedBefore {
   string input, before;
   string removed;  // what had just been deleted there when they were weighed: it lost for that already
+  std::set<string> rejected;  // deleted there since, one after another
   string lead;     // what led when the pause was done (by learning, a correction, an English word too); empty: not done
   struct Item {
     string text;
@@ -2034,14 +2035,14 @@ class PolicyTranslation : public Translation {
     };
     struct Best { string text; double worth = -std::numeric_limits<double>::infinity(); an<Candidate> candidate; } gone, other;
     const auto look = [&](const string& text, double worth, const an<Candidate>& candidate) {
-      if (!std::isfinite(worth) || hidden.count(text)) return;
+      if (!std::isfinite(worth) || hidden.count(text) || (text != removed && before && before->rejected.count(text))) return;
       auto& best = text == removed ? gone : other;
       if (worth > best.worth) best = {text, worth, candidate};
     };
     bool behind = false;
     if (before) {
       for (const auto& item : before->items) look(item.text, item.worth - (item.text == removed ? item.less : 0.0), item.candidate);
-      if (before->lead != removed) {
+      if (before->lead != removed && !before->rejected.count(before->lead)) {
         // Led by another one, or this pause has decided.
         behind = true;
         if (before->lead != other.text) {
@@ -3548,7 +3549,10 @@ class CandidatePolicy : public Filter {
     note.removed = T9TextRemovedAt(TextBefore(engine_->context()));
     // What went in and was deleted was learned on the way: what it was weighed at before that stays. Nor do the pauses on the
     // way to the last key push it out.
-    if (!note.removed.empty() && FindWeighed(note.input, note.before)) return;
+    if (const auto old = note.removed.empty() ? nullptr : FindWeighed(note.input, note.before)) {
+      old->rejected.insert(note.removed);
+      return;
+    }
     weighed_before_.remove_if([&](const auto& old) {
       return (!note.removed.empty() && !old->removed.empty()) || (old->input == note.input && old->before == note.before);
     });
@@ -3566,7 +3570,10 @@ class CandidatePolicy : public Filter {
     if (!first || first->end() != context->input().size()) return;
     const string input = context->input().substr(rest), before = cyime::TextRead(context);
     if (weighed_before_.empty() || weighed_before_.front()->input != input || weighed_before_.front()->before != before) {
-      if (FindWeighed(input, before)) return;
+      if (const auto old = FindWeighed(input, before)) {
+        if (const string removed = T9TextRemovedAt(TextBefore(context)); !removed.empty()) old->rejected.insert(removed);
+        return;
+      }
       WeighedBefore note;
       note.input = input, note.before = before;
       KeepNote(std::move(note));
@@ -3592,7 +3599,7 @@ class CandidatePolicy : public Filter {
       note.items.push_back({sentence->text(), worth, weighed->weight * T9RemovedCost(), sentence});
     NoteWeighed(std::move(note));
   }
-  std::shared_ptr<const WeighedBefore> FindWeighed(const string& input, const string& before) const {
+  std::shared_ptr<WeighedBefore> FindWeighed(const string& input, const string& before) const {
     for (const auto& note : weighed_before_)
       if (note->input == input && note->before == before && !note->lead.empty()) return note;
     return nullptr;
