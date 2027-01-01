@@ -2035,7 +2035,7 @@ class PolicyTranslation : public Translation {
     };
     struct Best { string text; double worth = -std::numeric_limits<double>::infinity(); an<Candidate> candidate; } gone, other;
     const auto look = [&](const string& text, double worth, const an<Candidate>& candidate) {
-      if (!std::isfinite(worth) || hidden.count(text) || (text != removed && before && before->rejected.count(text))) return;
+      if (!std::isfinite(worth) || hidden.count(text) || (text != removed && before && (before->rejected.count(text) || text == before->removed))) return;
       auto& best = text == removed ? gone : other;
       if (worth > best.worth) best = {text, worth, candidate};
     };
@@ -3022,7 +3022,8 @@ class CandidatePolicy : public Filter {
   // among the sentences unlisted; it is this one with another 他/她/它. `choice->extra`: this one is not in the menu.
   // `choice->weighed`: what each came to, for DeletedBehind.
   struct Choice { bool line = false, open = false, extra = false; string made_from; WeighedBefore weighed; };
-  string ChooseWord(Menu* menu, bool pieces, Choice* choice) const {
+  // `supposed` (Rehearse): as if this were typed again after it was deleted here; what it loses for that is not taken off.
+  string ChooseWord(Menu* menu, bool pieces, Choice* choice, const string& supposed = {}) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
     // For the models the numbers are read as they are said (number_before.h).
@@ -3034,7 +3035,7 @@ class CandidatePolicy : public Filter {
     // Characters right after the cursor (T9SetTextAfter), a word put right in the middle of a text, or what was just deleted
     // here (T9SetTextRemoved): they say which word it is also where nothing before the cursor does, so it is weighed there
     // too, of whatever length and on nine keys.
-    const string removed = T9TextRemovedAt(typed_before);
+    const string removed = supposed.empty() ? T9TextRemovedAt(typed_before) : supposed;
     const auto deleted = [&](const string& text) { return T9BeginsWith(text, removed); };
     const auto shown = menu->GetCandidateAt(0);
     const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || (shown && deleted(shown->text())));
@@ -3355,7 +3356,7 @@ class CandidatePolicy : public Filter {
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       // 餐馆 just deleted here is not what is wanted, however often people say it (everyday_words.h).
-      if (deleted(words[i])) scores[i] -= everyday(words[i]);
+      if (supposed.empty() && deleted(words[i])) scores[i] -= everyday(words[i]);
       values[i] += model_weight * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);
@@ -3423,8 +3424,12 @@ class CandidatePolicy : public Filter {
     choice->weighed.input = context->input().substr(start);
     choice->weighed.before = cyime::TextRead(context);
     if (others) choice->weighed.describe = unlisted->describe;
+    // Rehearsed, what it lost until 2027-01-02 once the pause was done (WeighRemoved): nothing before the cursor speaks for it or
+    // against it, and at 2.5 fewer of those put in wrong came right (an empty box, 800 common words, 3.25, 4, 5 tried: 14 keys
+    // 57, 75, 88, 105 of 185 put in wrong right, 136, 123, 112, 96 of 185 put in right still first; 87 and 113 before).
+    const double gone = supposed.empty() ? T9RemovedCost() : 4.0;
     for (size_t i = 0; i < words.size(); ++i)
-      choice->weighed.items.push_back({words[i], values[i], model_weight * (T9RemovedCost() + everyday(words[i])), taken[i]});
+      choice->weighed.items.push_back({words[i], values[i], model_weight * (gone + everyday(words[i])), taken[i]});
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
     // (learned_context.h), counted as everywhere. The two models read the same text, so together they are surer than
     // they should be: at full strength a word put right once led the next time at 53 of 80 places (nine keys), at half
@@ -3580,12 +3585,33 @@ class CandidatePolicy : public Filter {
     }
     auto& note = *weighed_before_.front();
     // The second step of the same pause (TakeFurtherLook) has the last word, a later typing after a deletion has none.
-    if (!note.lead.empty() && note.removed != T9TextRemovedAt(TextBefore(context))) return;
+    if (const string removed = T9TextRemovedAt(TextBefore(context)); !note.lead.empty() && note.removed != removed) {
+      if (!removed.empty()) note.rejected.insert(removed);  // (KeepNote did where this pause weighed the words again)
+      return;
+    }
     const auto genuine = Candidate::GetGenuineCandidate(first);
     note.lead = genuine->text();
+    Rehearse(menu.get(), &note);
     if (std::none_of(note.items.begin(), note.items.end(), [&](const auto& item) { return item.text == note.lead; }) &&
         As<Phrase>(genuine) && first->type() != "cyime_omission" && first->type() != "cyime_spelling_edit")
       note.items.push_back({note.lead, -std::numeric_limits<double>::infinity(), 0.0, genuine});
+  }
+  // Where nothing before the cursor tells words apart (an empty box; nine keys right after a mark) a pause weighs none, but
+  // the one after a deletion does (`ahead` in ChooseWord): so which comes next when this one is deleted was not known, and
+  // the first choice still changed a moment after the last key (时间, deleted in an empty box: 时间, then 实践). Weighed
+  // here as it will be then. Changes nothing that is listed now.
+  void Rehearse(Menu* menu, WeighedBefore* note) const {
+    if (note->items.size() > 1 || !note->removed.empty()) return;
+    // A key queued from here on stops the second model's reading, as in RefineWordChoice.
+    struct Choosing {
+      Choosing() { T9SetChoosingWords(true); }
+      ~Choosing() { T9SetChoosingWords(false); }
+    } choosing;
+    Choice choice;
+    ChooseWord(menu, false, &choice, note->lead);
+    if (choice.weighed.items.size() < 2) return;
+    note->items = std::move(choice.weighed.items);
+    note->describe = std::move(choice.weighed.describe);
   }
   // The sentences of the pause just made, when they are of these keys here and no words were weighed: those decided then.
   void NoteWeighedSentences() {
