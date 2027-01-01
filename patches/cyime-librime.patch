@@ -1437,7 +1437,7 @@ index 85cac5c..2a7ebe5 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,306 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,314 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1587,7 +1587,15 @@ index 85cac5c..2a7ebe5 100644
 +  // Nine keys (digit neighbours) search there too: a sentence runs past 32 digits within a few words, and a row that
 +  // lost its corrections when the input grew made the joint decoder build the whole sentence again on every key.
 +  const bool digits = !merged_neighbors_.empty() && merged_neighbors_[0] >= '2' && merged_neighbors_[0] <= '9';
-+  if (far_from_end && !stray_initials_ && !digits && !ReadsFarBack()) return;
++  // 14 keys: u and i share a key and begin no syllable. Hit first, beside y or o, nothing reads from there, and at the 33rd key
++  // the whole list went empty, after a pause too (2027-01-01).
++  bool unread = false;
++  if (far_from_end && !merged_neighbors_.empty() && merged_neighbors_[0] >= 'A' && merged_neighbors_[0] <= 'Z') {
++    vector<Prism::Match> typed;
++    const_cast<Prism&>(prism).CommonPrefixSearch(whole_key.substr(0, 8), &typed);
++    unread = typed.empty();
++  }
++  if (far_from_end && !stray_initials_ && !digits && !unread && !ReadsFarBack()) return;
 +  const string key = far_from_end ? whole_key.substr(0, 16) : whole_key;
 +  const auto& adjacent = engine_ ? neighbors_ : keyboard_map;
 +  const hash_set<char> empty;
@@ -1613,7 +1621,7 @@ index 85cac5c..2a7ebe5 100644
 +  }
 +  if (border_only && touch_offset == string::npos) return;  // also when touch points were not read (pause only)
 +  // Points that do not line up with these keys are none.
-+  if (far_from_end && !stray_initials_ && !digits && touch_offset == string::npos) return;
++  if (far_from_end && !stray_initials_ && !digits && !unread && touch_offset == string::npos) return;
 +  const double border = border_only && OnPause() ? touch_border_on_pause_ : touch_border_;
 +  // The keys the finger may have meant at `pos` of `key`, each with its cost.
 +  vector<std::pair<char, double>> fallback;
@@ -1756,7 +1764,7 @@ index 85cac5c..2a7ebe5 100644
        }
      }
    }
-@@ -299,6 +564,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +572,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {

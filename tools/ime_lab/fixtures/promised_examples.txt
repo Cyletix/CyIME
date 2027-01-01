@@ -118,3 +118,4 @@ ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=�
 这家店 九 | 九 | zhejiadiandedizhizainali=这家店的地址在哪里
 单打的跟着她 | 26 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的 ; tamen=他们
 单打的跟着她 九 | 九 | 选 wozuotianjiandaotale=我昨天见到她了 ; 前 好的， ; tashuo=她说 ; 前 你知道 ; tade=她的
+第一个键按偏、打过 32 个键 | 14 | 前 ; uouwentinijiurangtamenquzhaofangdong=有问题你就让他们去找房东 ; uinweizhegeshiqingyaoshibataqianchejinqu=因为这个事情要是把他牵扯进去@2
