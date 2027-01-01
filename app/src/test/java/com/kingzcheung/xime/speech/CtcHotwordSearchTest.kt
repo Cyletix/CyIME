@@ -37,6 +37,37 @@ class CtcHotwordSearchTest {
         assertArrayEquals(intArrayOf(3, 4), CtcHotwordSearch(listOf(intArrayOf(3, 4) to 1f)).searchGated(close, plain, VoiceWords.SV_ACOUSTIC_GATE))
     }
 
+    @Test fun handAddedWord_winsUnlessTheSoundIsClearlyDifferent() {
+        val plain = CtcHotwordSearch(emptyList())
+        val lambda = VoiceWords.SV_MANUAL_LAMBDA
+        val word = listOf(intArrayOf(3, 4) to lambda)
+        // 学到的词过不了门槛的那一句（差 1.6），手工加的词赢。
+        assertArrayEquals(intArrayOf(3, 4), CtcHotwordSearch(word).searchGated(yanfei, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = word))
+        // 声音上差得远（两个字共差 6，比加的 4 分多）：还是听到的那个。
+        val clear = listOf(frame(1 to -0.1f, 3 to -3.1f, 0 to -5f), frame(0 to -0.1f), frame(2 to -0.1f, 4 to -3.1f, 0 to -5f), frame(0 to -0.1f))
+        assertArrayEquals(intArrayOf(1, 2), CtcHotwordSearch(word).searchGated(clear, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = word))
+        // 改出来的不是手工加的词：门槛照旧。
+        assertArrayEquals(intArrayOf(1, 2), CtcHotwordSearch(listOf(intArrayOf(3, 4) to 3f))
+            .searchGated(yanfei, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = listOf(intArrayOf(5, 5) to lambda)))
+    }
+
+    @Test fun handAddedPhrase_oneCharacterOff_doesNotOverrideTheSound() {
+        // 短语「燕飞花烟」，念的是「燕飞花绯」：只差最后一个字，声音差 5。整条短语有 8 分，但改一个字最多准许 3 + 1。
+        val heard = listOf(1, 2, 5).flatMap { listOf(frame(it to -0.01f, 0 to -5f), frame(0 to -0.01f)) } +
+            listOf(frame(4 to -0.01f, 3 to -5f, 0 to -6f), frame(0 to -0.01f))
+        val phrase = listOf(intArrayOf(1, 2, 5, 3) to VoiceWords.SV_MANUAL_LAMBDA)
+        val plain = CtcHotwordSearch(emptyList())
+        assertArrayEquals(intArrayOf(1, 2, 5, 3), CtcHotwordSearch(phrase).search(heard))
+        assertArrayEquals(intArrayOf(1, 2, 5, 4), CtcHotwordSearch(phrase).searchGated(heard, plain, VoiceWords.SV_ACOUSTIC_GATE, firm = phrase))
+    }
+
+    @Test fun wholeWordKeepsItsBonus_whenALongerWordBreaksOff() {
+        // 词表有「烟绯」和「烟绯花燕」，念「烟绯花飞」：长的断在第四个字，「烟绯」的分照留。
+        val rest = listOf(frame(5 to -0.01f, 0 to -5f), frame(0 to -0.01f), frame(2 to -0.01f, 0 to -5f), frame(0 to -0.01f))
+        val words = listOf(intArrayOf(3, 4) to 1f, intArrayOf(3, 4, 5, 1) to 1f)
+        assertArrayEquals(intArrayOf(3, 4, 5, 2), CtcHotwordSearch(words).search(yanfei + rest))
+    }
+
     @Test fun brokenPartialMatch_givesBonusBack() {
         // 「烟」比「燕」差 0.2，下一字明显是「花」：半路的 +2 要退回，留「燕花」。
         val frames = listOf(frame(1 to -0.6f, 3 to -0.8f, 0 to -4f), frame(5 to -0.1f, 4 to -6f, 0 to -4f), frame(0 to -0.05f, 5 to -4f))

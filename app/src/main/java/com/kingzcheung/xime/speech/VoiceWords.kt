@@ -31,6 +31,18 @@ internal object VoiceWords {
      */
     const val SV_USER_LAMBDA = 1.0f
     const val SV_CELL_LAMBDA = 0.5f
+    /**
+     * 手工加的词（我的短语、个人词库）每个 token 的加分，声音上准许比 [SV_ACOUSTIC_GATE] 多差这么多（见 [SV_MANUAL_CHANGED]）。
+     * 收紧是因为学到的词里杂词多，手工加的没有这个问题。2027-01-01 公开录音 4,981 段里念到的人名地名（每人约 60 个词，另混 1000 个学到的词，
+     * 其中两成是写错的同音词），连同融合里不改掉用户的词（[EvidenceFusion.fuse]）：名字认对 79 → 93%，名单里没有念到的词时字错率不变；
+     * 名字和常用词完全同音（邢栋、行动）时把常用词写成名字的 0.2%。加到 3 再多对 1.5 个百分点，误写多一倍多。量法：tools/speech_lab/public_speech。
+     */
+    const val SV_MANUAL_LAMBDA = 2.0f
+    /**
+     * 手工加的词每改一个字最多准许声音差这么多。没有这个上限时，念的话和 6 个字的短语只差一个字（上午、下午），
+     * 7% 会被改成短语；有了是 0.2%，名字认对的少不到 1 个百分点。
+     */
+    const val SV_MANUAL_CHANGED = 3.0f
     /** 加词结果的声音可能性比不加词低 e^这么多以上就不用（[CtcHotwordSearch.searchGated]）。 */
     const val SV_ACOUSTIC_GATE = 1.0f
     const val COMMON_RESOURCE = "/speech/voice-common-words.txt"
@@ -47,7 +59,8 @@ internal object VoiceWords {
     /** 虚词开头或结尾的短语（与 Windows VoiceWords.Phrase 同一张字表）。 */
     fun grammarPhrase(text: String) = text.isNotEmpty() && (text[0] in FUNCTION_START || text[text.length - 1] in FUNCTION_END)
 
-    data class Word(val text: String, val user: Boolean)
+    /** [user]：用户自己的词（false 是细胞词库的）；[manual]：其中手工加的。 */
+    data class Word(val text: String, val user: Boolean, val manual: Boolean = false)
 
     private fun isHan(c: Char) = c in '㐀'..'鿿'
     fun eligible(text: String) = text.length in 2..MAX_CHARS && text.all(::isHan)
@@ -73,7 +86,7 @@ internal object VoiceWords {
             if (limit <= 0) emptyList()
             else words.map { it.trim() }
                 .filter { eligible(it) && it !in seen && !common(it) && (skipGrammarFilter || !grammarPhrase(it)) }
-                .onEach { seen.add(it) }.take(limit).map { Word(it, isUser) }.toList()
+                .onEach { seen.add(it) }.take(limit).map { Word(it, isUser, manual = skipGrammarFilter) }.toList()
         val ownManual = take(manual, MAX_USER, isUser = true, skipGrammarFilter = true)
         val ownLearned = take(user, MAX_USER - ownManual.size, isUser = true, skipGrammarFilter = false)
         return ownManual + ownLearned + take(cell, MAX_CELL, isUser = false, skipGrammarFilter = false)
