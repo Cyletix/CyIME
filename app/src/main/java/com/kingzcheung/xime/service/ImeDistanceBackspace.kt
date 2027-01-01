@@ -128,9 +128,10 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
      * 只在同一个输入框、滑完后没再改过时放回（[DistanceBackspace.move] 自己核对光标和两边的字）。
      * 在主线程、输入队列里调用，滑动的删字任务都已做完。
      */
-    override fun undo(): Boolean {
+    override suspend fun undo(): Boolean {
         val text = document ?: return false
-        if (!text.hasRemoved || ic == null || !current() || service.editorConnection() !== ic || !text.move(0)) return false
+        if (!text.hasRemoved || ic == null || !current() || service.editorConnection() !== ic ||
+            !text.undo { current() && service.editorConnection() === ic }) return false
         invalid = true
         if (!text.forward && !internal) {
             service.predictionManager.invalidatePendingPredictions()

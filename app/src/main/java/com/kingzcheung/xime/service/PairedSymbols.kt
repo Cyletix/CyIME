@@ -162,5 +162,11 @@ internal fun InputConnection.deleteEmptyPairAroundCursor(): Boolean {
     val before = textBeforeToReplace(1)
     val after = runCatching { getTextAfterCursor(1, 0) }.getOrNull()
     if (!PairedSymbols.isEmptyPairAround(before, after)) return false
+    // 有的网页编辑器（CodeMirror）只删前面那个，后一半括号留在框里：改发按键。先删后面的，它把退格推迟一帧才做。
+    if ((this as? TrackedInputConnection)?.webText?.invoke() == true) {
+        pressKey(android.view.KeyEvent.KEYCODE_FORWARD_DEL)
+        pressKey(android.view.KeyEvent.KEYCODE_DEL)
+        return true
+    }
     return deleteSurroundingText(1, 1)
 }

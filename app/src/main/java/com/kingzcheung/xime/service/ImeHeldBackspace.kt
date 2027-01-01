@@ -49,9 +49,9 @@ internal class ImeHeldBackspace(private val service: XimeInputMethodService, pri
         }
     }
 
-    override fun undo(): Boolean {
+    override suspend fun undo(): Boolean {
         val text = document ?: return false
-        if (!current() || !idle() || !text.hasRemoved || !text.move(0)) return false
+        if (!current() || !idle() || !text.hasRemoved || !text.undo(::current)) return false
         document = null
         // 键盘自己的输入框不进联想上下文（和在里面上屏一样）。
         if (!internal) {

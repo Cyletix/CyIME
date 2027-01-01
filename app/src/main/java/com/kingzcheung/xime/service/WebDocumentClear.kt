@@ -23,6 +23,9 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         /** 撤回以后核对光标两边这么多个字。 */
         const val NEAR = 8
         const val FAR = 40
+        /** 撤回左右滑删字：最多撤这么多步，核对这么多个字。 */
+        const val MOST_UNDOS = 40
+        const val FAR_BACK = 200
         /** 比这长的文章读不全，少了几个字看不准，不重做。 */
         const val SHORT = 600
 
@@ -55,8 +58,8 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         var now: Shown = original
         /** 删光标一边，等到那边空了（或等满）为止。有的编辑器（CodeMirror）把退格推迟一帧才做，不等就发下一个键会删错地方。 */
         suspend fun erase(home: Boolean, done: (Shown) -> Boolean): Boolean {
-            ic.press(if (home) KeyEvent.KEYCODE_MOVE_HOME else KeyEvent.KEYCODE_MOVE_END, CTRL or SHIFT)
-            ic.press(KeyEvent.KEYCODE_DEL)
+            ic.pressKey(if (home) KeyEvent.KEYCODE_MOVE_HOME else KeyEvent.KEYCODE_MOVE_END, CTRL or SHIFT)
+            ic.pressKey(KeyEvent.KEYCODE_DEL)
             for (check in 1..CHECKS) {
                 pause(CHECK_MS)
                 if (!stillCurrent()) return false
@@ -93,7 +96,7 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         var now: Shown = cleared
         // 光标前、光标后是分两次删的，多数网页要撤两次；有的并成一次。光标前那段回来了就停，不多撤。
         while (undone < 2) {
-            ic.press(KeyEvent.KEYCODE_Z, CTRL)
+            ic.pressKey(KeyEvent.KEYCODE_Z, CTRL)
             undone++
             val last = now.text
             var moved = false
@@ -122,11 +125,42 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         // 少了光标前刚打的字才重做；别的不一样（撤销后不恢复光标的编辑器）字都在，不再动。
         if (document.partial || document.text.length > SHORT ||
             now.text.length >= document.text.length + cleared.text.trim('\n').length) return true
-        repeat(undone) { ic.press(KeyEvent.KEYCODE_Z, CTRL or SHIFT) }
+        repeat(undone) { ic.pressKey(KeyEvent.KEYCODE_Z, CTRL or SHIFT) }
         for (check in 1..CHECKS) {
             pause(CHECK_MS)
             if (!stillCurrent()) return true
             if (ic.shown(limit)?.let { it.text == cleared.text } == true) return false
+        }
+        return true
+    }
+
+    /**
+     * 让网页撤销左右滑、按住删除删掉的那一段（[DistanceBackspace.undo]）：[whole] 是删以前光标那一边的字，撤到它们都回来为止。
+     * 连删几下网页可能记成几步，也可能并成一步。[open]：那一边没读到头。一个字都没撤回来才返回 false。
+     */
+    suspend fun undoDeletion(ic: InputConnection, whole: String, forward: Boolean, open: Boolean, stillCurrent: () -> Boolean): Boolean {
+        val goal = solid(whole).let { if (forward) it.take(FAR_BACK) else it.takeLast(FAR_BACK) }
+        fun side(shown: Shown) = solid(if (forward) shown.selected + shown.after else shown.before + shown.selected)
+        var now = ic.shown(SHORT) ?: return false
+        val start = solid(now.text).length
+        if (now.selected.isNotEmpty()) return false
+        for (step in 1..MOST_UNDOS) {
+            val last = now
+            ic.pressKey(KeyEvent.KEYCODE_Z, CTRL)
+            for (check in 1..CHECKS) {
+                pause(CHECK_MS)
+                if (!stillCurrent()) return true
+                now = ic.shown(SHORT) ?: continue
+                if (now.text != last.text) break
+            }
+            if (now.text == last.text) return step > 1
+            val side = side(now)
+            val back = if (open) { if (forward) side.startsWith(goal) else side.endsWith(goal) } else side.length >= solid(whole).length
+            // 字反而少了：撤到这次删除以前打的字了，重做回来。
+            val tooFar = !back && solid(now.text).length < solid(last.text).length
+            if (tooFar) ic.pressKey(KeyEvent.KEYCODE_Z, CTRL or SHIFT)
+            if (back) ic.collapse(now.selected, toEnd = !forward)
+            if (back || tooFar) return back || solid(last.text).length > start
         }
         return true
     }
@@ -149,12 +183,19 @@ internal class WebDocumentClear(private val pause: suspend (Long) -> Unit = { de
         val letter = selected.lastOrNull { it.isLetter() }
         val rightToLeft = letter != null && Character.getDirectionality(letter).let {
             it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
-        press(if (toEnd != rightToLeft) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+        pressKey(if (toEnd != rightToLeft) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
     }
+}
 
-    private fun InputConnection.press(key: Int, meta: Int = 0) {
-        val now = SystemClock.uptimeMillis()
-        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) sendKeyEvent(KeyEvent(now, now, action, key, 0, meta,
-            KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
-    }
+/** 藏起来的标记、网页里的图片，读出来是这一个占位字符。 */
+internal const val HIDDEN = '\ufffc'
+
+/** 比对用：去掉网页里时有时无、读回来会变样的（占位字符、Markdown 标记、空格），剩下的字要一样。 */
+internal fun solid(text: CharSequence): String = text.filterNot { it == HIDDEN || it in "*=_~`#[]|" || it == ' ' || it == NO_BREAK_SPACE }.toString()
+
+/** 和软键盘发退格一样按一下 [key]。 */
+internal fun InputConnection.pressKey(key: Int, meta: Int = 0) {
+    val now = SystemClock.uptimeMillis()
+    for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) sendKeyEvent(KeyEvent(now, now, action, key, 0, meta,
+        KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
 }
