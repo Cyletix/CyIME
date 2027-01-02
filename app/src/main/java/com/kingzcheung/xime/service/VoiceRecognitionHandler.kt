@@ -173,7 +173,6 @@ class VoiceRecognitionHandler(
         onSessionStart()
         inputSession = getState().inputSessionId
         inputLanguages = languages
-        wholeSentenceOfSession = null
         requestedRecordingLanguage = language
         toolbarSession = getState().voiceSticky
         remoteSink = remoteTyping()
@@ -322,11 +321,6 @@ class VoiceRecognitionHandler(
     private var finishing = false
     // 输入法窗口隐藏等场景：丢弃本会话，迟到结果不得写入任何输入框
     private var sessionAbandoned = false
-    /**
-     * 这次会话走不走整句定稿：每个会话只问一次。说话中每出一次预览都要规整一次文字，整句定稿关着时要查调度表、
-     * 逐个看模型文件在不在（[SettingsPreferences.isSttWholeSentence]），不能每次预览都查。下次开始说话时重新问。
-     */
-    private var wholeSentenceOfSession: Boolean? = null
     private var errorToast: Toast? = null
 
     private val finishTimeoutRunnable = Runnable { onFinishTimeout() }
@@ -861,8 +855,6 @@ class VoiceRecognitionHandler(
         val segments = parts ?: listOf(SpeechSegment(text, inputLanguage ?: language, false))
         val automatic = SettingsPreferences.isSttAutoPunctuation(context)
         val local = SettingsPreferences.isSttUseLocal(context)
-        val localSentences = local && (wholeSentenceOfSession
-            ?: SettingsPreferences.isSttWholeSentence(context).also { wholeSentenceOfSession = it })
         val marks = voiceMarks()
         // 预览和定稿走同一条转换，说到一半出的 300 和说完的 325 是同一种写法，不会中文、数字来回跳。
         val arabicNumbers = SettingsPreferences.isSttArabicNumbers(context)
@@ -875,12 +867,12 @@ class VoiceRecognitionHandler(
                 else traditionalRules.takeIf { it.first == rules }?.second ?: traditional(rules).also { traditionalRules = rules to it }
             }) else null
         // 定稿时记一笔标点走了哪条路（不记文字本身）：下次有人说没有标点，日志里能看出是识别没出标点还是这里没留。
-        if (isFinal) FileLogger.i(TAG, "voice punctuation: auto=$automatic local=$local whole=$localSentences " +
+        if (isFinal) FileLogger.i(TAG, "voice punctuation: auto=$automatic local=$local " +
             "segments=${segments.joinToString { "${it.language.id}/server=${it.serverPunctuation}/marks=${it.text.any { c -> c in "，。？！、；,.?!;" }}" }}")
         return segments.mapIndexed { index, part ->
-            // 本地整句定稿只在中文上带模型标点。段语言是「未标注语言」时也按中文识别，标点一样留（#415）。
-            // 英文、日语照旧换成空格。
-            val keep = automatic && (part.serverPunctuation || (localSentences &&
+            // 本地识别只在中文上带模型标点：整句定稿，或者只用「X-ASR 流式」（#1441）；别的走法识别进程里就已经换成空格。
+            // 段语言是「未标注语言」时也按中文识别，标点一样留（#415）。英文、日语照旧换成空格。
+            val keep = automatic && (part.serverPunctuation || (local &&
                 (part.language == InputLanguage.CHINESE || part.language == InputLanguage.UNSPECIFIED)))
             normalizeVoiceText(part.text, language, keep, if (index == segments.lastIndex) marks else marks.copy(trailing = true),
                 arabicNumbers)

@@ -24,6 +24,15 @@ internal interface LocalSpeechEngine : AutoCloseable {
     fun captionDetector(): SpeechDetector = detector()
     fun accept(samples: FloatArray): String
     fun finishStream(): String
+    /**
+     * 边说边出的模型自己写标点、后面又没有第二遍（只用「X-ASR 流式」，#1441）：它写的标点留下。这种模型要听到下一句
+     * 开头才写上一句后面的标点，所以停顿处流不断（[endOfRegion]），那个标点跟着下一段的字一起出来。
+     */
+    val streamWritesMarks: Boolean get() = false
+    /** 一段到 [boundary] 为止的字。默认收流；[streamWritesMarks] 的引擎让流接着听，只给这一段新出的字。 */
+    fun endOfRegion(boundary: SpeechBoundary): String = finishStream()
+    /** 说完了：流还开着、有字没给出来时给出来（最后停了很久才松手，或正好断在到上限处）。 */
+    fun flushStream(): String = ""
     fun refine(samples: FloatArray): String
     /**
      * 第二遍与首遍 [first] 逐处融合后的文字（[EvidenceFusion]）；[punctuated] 同 [refinePunctuated]。
@@ -151,7 +160,8 @@ internal class LocalSpeechSession(
      * 整句定稿时保留模型标点，但不保留停顿处的：第二遍只听到这一段，段尾总会补一个标点，说话停一下就是一个逗号、句号。
      * 说话中只显示段内的标点，结束时整段重识别按整句的意思重新加。
      */
-    private val transcript = SpeechTranscript(keepMarks = wholeSentenceActive, pauseMarks = false)
+    private val transcript = if (engine.streamWritesMarks) SpeechTranscript(keepMarks = true, joined = true)
+        else SpeechTranscript(keepMarks = wholeSentenceActive, pauseMarks = false)
     private val decodeTimeoutMs = if (wholeSentenceActive) maxOf(engine.decodeTimeoutMs, WHOLE_SENTENCE_DECODE_TIMEOUT_MS)
         else engine.decodeTimeoutMs
     private fun worker(name: String, capacity: Int) = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -334,7 +344,7 @@ internal class LocalSpeechSession(
         if (wholeSentenceActive && boundary == SpeechBoundary.PAUSE) sessionPauses.add(sessionSamples)
         onRegion(id, samples.size, boundary)
         previewAudio.clear()
-        val preview = if (engine.isStreaming) engine.finishStream() else ""
+        val preview = if (engine.isStreaming) engine.endOfRegion(boundary) else ""
         if (wholeSentenceActive && engine.isStreaming) previewEnds.add(sessionSamples to preview)
         if (engine.isStreaming) publish(id, preview, boundary, confirmed = !engine.hasRefinement)
         // 整句定稿: the end-of-input re-read covers the last sentence, so the stop region is not decoded twice
@@ -374,6 +384,13 @@ internal class LocalSpeechSession(
                 fail(if (engine.hasRefinement) "第二遍识别队列已满，请在语音设置里把「说完后」改成「不校正」再试" else "离线识别跟不上录音，请缩短录音后重试")
             }
         }
+    }
+
+    /** 流一直没断的引擎：最后一段停顿以后才出来的字、标点，接在最后面（录音线程，收尾时）。 */
+    private fun flushStream() {
+        if (!engine.streamWritesMarks) return
+        val rest = engine.flushStream()
+        if (rest.isNotBlank()) publish(activeId + 1, rest, SpeechBoundary.STOP, confirmed = true)
     }
 
     /** 整段重识别的一块 [start, end) 对应的首遍原文：预览结束位置落在块里的各段，按顺序拼起来。 */
@@ -466,7 +483,7 @@ internal class LocalSpeechSession(
                 accepting = false
                 // Allow a bounded wait for the stop marker; report overload instead of dropping it silently.
                 val queued = audio.queue.offer(Runnable {
-                    if (!abandoned.get()) try { segmenter.finishInput() }
+                    if (!abandoned.get()) try { segmenter.finishInput(); flushStream() }
                     catch (e: Exception) { fail("语音收尾失败：${e.message}") }
                 }, 100, TimeUnit.MILLISECONDS)
                 if (!queued) { fail("语音收尾队列已满，未完成的预览不会作为最终结果"); audio.queue.clear() }

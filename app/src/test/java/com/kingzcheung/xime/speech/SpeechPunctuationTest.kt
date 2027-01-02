@@ -140,6 +140,71 @@ class SpeechPunctuationTest {
         assertEquals("你好，世界。", LocalSpeechSession(Engine(), {}, {}, wholeSentence = true).apply { acceptPcm(pcm) }.finish())
     }
 
+    /** 只用「X-ASR 流式」（#1441）：一条流听到底，[said] 里每段是那一段新出的字，标点在听到下一句开头时才出。 */
+    private class StreamOnly(private val said: List<String>, private val rest: String = "") : LocalSpeechEngine {
+        override val hasRefinement = false
+        override val isStreaming = true
+        override val streamWritesMarks = true
+        override val useEnergyPause = false
+        override val maxSegmentMs = 60000
+        private var at = 0
+        val ends = mutableListOf<SpeechBoundary>()
+        override fun detector(): SpeechDetector = object : SpeechDetector {
+            override fun speech(frame: FloatArray) = frame.any { it > .01f }
+            override fun reset() { }
+        }
+        override fun accept(samples: FloatArray) = said[at].take(2)
+        override fun finishStream() = error("the stream stays open until flushStream")
+        override fun endOfRegion(boundary: SpeechBoundary): String { ends.add(boundary); return said[at++] }
+        override fun flushStream() = rest
+        override fun refine(samples: FloatArray): String = error("no second pass")
+        override fun reset() { }
+        override fun close() { }
+    }
+    private fun speak(engine: LocalSpeechEngine, sentences: Int, shown: MutableList<String> = mutableListOf()): String {
+        fun pcm(seconds: Double, loud: Boolean) = ByteArray((seconds * 32000).toInt() / 2 * 2) { if (it % 2 == 1 && loud) 8 else if (it % 2 == 0) 9 else 0 }
+        return LocalSpeechSession(engine, { shown.add(it) }, { error(it) }).apply {
+            repeat(sentences) { if (it > 0) acceptPcm(pcm(1.5, false)); acceptPcm(pcm(1.0, true)) }
+        }.finish()
+    }
+
+    @Test fun `a streaming model alone keeps the marks it writes (#1441)`() {
+        val engine = StreamOnly(listOf("两个月前，我参加了毕业典礼", "。作为校友，被邀请致辞", "，很荣幸"))
+        val shown = mutableListOf<String>()
+        assertEquals("两个月前，我参加了毕业典礼。作为校友，被邀请致辞，很荣幸", speak(engine, 3, shown))
+        assertEquals(listOf(SpeechBoundary.PAUSE, SpeechBoundary.PAUSE, SpeechBoundary.STOP), engine.ends)
+        assertTrue(shown.toString(), shown.all { shown.last().startsWith(it) }) // 已经出来的字、标点不回头改
+        // 最后停了很久才松手：那时才出来的字不丢
+        assertEquals("好的。明天见", speak(StreamOnly(listOf("好的"), rest = "。明天见"), 1))
+    }
+
+    @Test fun `regions of one stream join with its own marks`() {
+        fun join(vararg parts: Pair<String, SpeechBoundary>): String {
+            val t = SpeechTranscript(keepMarks = true, joined = true)
+            var out = ""
+            parts.forEachIndexed { i, (text, boundary) -> out = t.update(i + 1L, text, boundary) }
+            return normalizeVoiceText(out, InputLanguage.CHINESE, keepMarks = true)
+        }
+        val pause = SpeechBoundary.PAUSE
+        assertEquals("这是第四次。我们想了想", join("这是第四次。" to pause, "我们想了想" to pause)) // 句号不改成逗号
+        assertEquals("我想了想 算了", join("我想了想" to pause, "算了" to pause)) // 模型没写标点：照旧一个空格
+        assertEquals("你去吗？我去", join("你去吗" to pause, "？" to pause, "我去" to pause)) // 一段里只有标点
+        assertEquals("你去吗？我去", join("你去吗？" to pause, "，我去" to pause)) // 不叠两个
+        assertEquals("昨天是 Monday, today is 礼拜二", join("昨天是 Monday" to pause, "， today is 礼拜二" to pause))
+        // 说得很长、在上限处断开：词没断开就不加空格，新词照旧有空格
+        assertEquals("这是北京的国家会议中心", join("这是北京的国" to SpeechBoundary.LIMIT, "家会议中心" to pause))
+        assertEquals("on Monday", join("on Mon" to SpeechBoundary.LIMIT, "day" to pause))
+        assertEquals("on Monday", join("on" to SpeechBoundary.LIMIT, " Monday" to pause))
+        // 开头的标点没有前一句可跟，不留
+        assertEquals("好的", join("，好的" to pause))
+    }
+
+    @Test fun `auto punctuation off gives the same text as before for a streaming model alone`() {
+        val t = SpeechTranscript(keepMarks = true, joined = true)
+        t.update(1, "两个月前，我参加了36.5度的典礼", SpeechBoundary.PAUSE)
+        assertEquals("两个月前 我参加了36.5度的典礼 作为校友", normalizeVoiceText(t.update(2, "。作为校友", SpeechBoundary.STOP)))
+    }
+
     @Test fun `pause segments shown while speaking keep no mark of their own`() {
         // 2026-11-18 用户：断句太碎导致全是逗号句号。A lone pause segment always ends with a mark; only marks inside
         // a segment, ？！ and the final stop stay, and the end-of-input re-read decides the sentence marks.

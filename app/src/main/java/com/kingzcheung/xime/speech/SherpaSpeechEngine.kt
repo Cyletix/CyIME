@@ -4,6 +4,8 @@ import android.content.Context
 import com.k2fsa.sherpa.onnx.*
 import java.io.File
 
+/** 只用「X-ASR 流式」时流最多连着听这么久，之后在下一个停顿处重新开始（#1441）。 */
+private const val STREAM_ON_MS = 60000
 private val CJK_MARK_SPACE = Regex("(?<=[，。？！、；：])\\s+")
 
 /** 0.25 s; X-ASR fails below 1440 samples (see [SherpaSpeechEngine.createXasr]). */
@@ -54,8 +56,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     /** X-ASR 480 ms 流式（[SpeechModelCatalog.XSTREAM]）：自带标点，句尾要多补静音。 */
     private val xstream get() = selection.first?.id == SpeechModelCatalog.XSTREAM
     override val hasRefinement get() = selection.first != null && selection.secondDir != null
+    override val streamWritesMarks get() = xstream && !hasRefinement
+    /** 流里已经给出去的字数（原文），和流听了多少样本（[endOfRegion] 让流接着听时用）。 */
+    private var given = 0
+    private var heard = 0
     override val isStreaming get() = online != null
-    override val maxSegmentMs get() = if (japanese) 20000 else super.maxSegmentMs
+    override val maxSegmentMs get() = if (japanese) 20000 else if (streamWritesMarks) STREAM_ON_MS else super.maxSegmentMs
     override val minimumPauseMs get() = if (japanese) 1000 else super.minimumPauseMs
     override val hasRollingPreview get() = japanese
     override val lockedChinese get() = selection.recognitionLanguage == "zh"
@@ -141,9 +147,22 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val recognizer = online ?: return ""
         val s = stream ?: recognizer.createStream().also { stream = it }
         s.acceptWaveform(samples, 16000)
+        heard += samples.size
         while (recognizer.isReady(s)) recognizer.decode(s)
-        return streamingText(recognizer.getResult(s).text)
+        return fresh(recognizer.getResult(s).text)
     }
+    /** 流里还没给出去的那些字。 */
+    private fun fresh(text: String): String = streamingText(text.drop(given))
+    override fun endOfRegion(boundary: SpeechBoundary): String {
+        val recognizer = online
+        val s = stream
+        // 听得太久（[STREAM_ON_MS]）就在停顿处重新开始，流里的字不无限攒下去。
+        if (!streamWritesMarks || recognizer == null || s == null || boundary == SpeechBoundary.STOP ||
+            boundary == SpeechBoundary.PAUSE && heard >= STREAM_ON_MS * 16) return finishStream()
+        val text = recognizer.getResult(s).text
+        return fresh(text).also { given = text.length }
+    }
+    override fun flushStream(): String = if (stream == null) "" else finishStream()
     override fun finishStream(): String {
         val recognizer = online ?: return ""
         val s = stream ?: return ""
@@ -154,8 +173,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             else s.acceptWaveform(FloatArray(if (xstream) 16000 else 4800), 16000)
             s.inputFinished()
             while (recognizer.isReady(s)) recognizer.decode(s)
-            return streamingText(recognizer.getResult(s).text)
-        } finally { s.release(); stream = null }
+            return fresh(recognizer.getResult(s).text)
+        } finally { s.release(); stream = null; given = 0; heard = 0 }
     }
     /** X-ASR 流式在中文标点后面带一个空格（「第一， 我就」），去掉；别的模型不出标点，原样。 */
     private fun streamingText(text: String): String = if (xstream) text.replace(CJK_MARK_SPACE, "") else text
@@ -265,7 +284,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             return JapaneseZipformerDecoding.spaced(JapaneseZipformerDecoding.Output(r.text, r.tokens.toList(), r.timestamps.toList()))
         } finally { s.release() }
     }
-    override fun reset() { stream?.release(); stream = null; vad?.reset() }
+    override fun reset() { stream?.release(); stream = null; given = 0; heard = 0; vad?.reset() }
     /** 阶梯释放后在第一次定稿时重新加载 SenseVoice；日语模型本身就是离线识别器，不在此释放。 */
     private fun refiner(): OfflineRecognizer = offline ?: run {
         check(!japanese)
