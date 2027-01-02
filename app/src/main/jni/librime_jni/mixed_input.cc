@@ -1762,14 +1762,9 @@ class MixedOrder : public Filter {
       if (!Model() || !mixed->scored()) {
         place = (spelt_whole || (spelt_partial && (mixed->partial_tail() || keys_merged_))) ? 1 : 0;
       } else {
-        const auto first_wholes = ExtractWholeSpans(model_.get(), first);
-        std::vector<Token> first_tokens;
         // 她 where the sentence model goes on about her, although the word model finds 他 likelier: that is no reason for a
         // sentence with letters in it to go first.
-        Tokenize(model_.get(), cyime::PronounAsIn(first->text(), mixed->text()), &first_tokens, &first_wholes);
-        ChainState first_state;
-        Extend(model_.get(), first_tokens, &first_state);
-        gap = mixed->score() - first_state.score;
+        gap = mixed->score() - ChineseScore(cyime::PronounAsIn(first->text(), mixed->text()), first);
         if (spelt_whole || (spelt_partial && mixed->partial_tail())) {
           place = gap > kFullLead ? 0 : gap > -kFullKeep ? 1 : -1;
         } else if (partial_win) {
@@ -1826,6 +1821,22 @@ class MixedOrder : public Filter {
       model_generation_ = generation;
     }
     return model_.get();
+  }
+
+  // What the model makes of `text`, the pinyin sentence `cand`, at its best: with the words the model lacks priced whole, or
+  // put together of the words it has. A phrase of everyday words the dictionary has and the model lacks (我跟他说) may cost
+  // more whole than its words do: 帮我跟他说声抱歉 was -46 with it and -30 without, and bang我跟他说声抱歉, -42, went first.
+  double ChineseScore(const std::string& text, const an<Candidate>& cand) {
+    const auto priced = [&](const std::vector<WholeSpan>* wholes) {
+      std::vector<Token> tokens;
+      Tokenize(model_.get(), text, &tokens, wholes);
+      ChainState state;
+      Extend(model_.get(), tokens, &state);
+      return state.score;
+    };
+    const double plain = BestSplit(1) ? model_->Worth(text, false) : priced(nullptr);
+    const auto wholes = ExtractWholeSpans(model_.get(), cand);
+    return wholes.empty() ? plain : std::max(plain, priced(&wholes));
   }
 
   // The mixed sentence that led as the typing stopped, gone from the menu the pause made again (face最多给他一些丧葬不住 gave

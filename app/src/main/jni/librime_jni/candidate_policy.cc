@@ -1520,6 +1520,9 @@ class PolicyTranslation : public Translation {
       double here = by_pause(others[0]), there = by_pause(others[1]);
       if (!std::isfinite(here) || !std::isfinite(there))
         here = worths[0], there = worths[1];
+      // Said of a person: the other one is a person as well, unless 它 is clearly likelier.
+      const auto thing = [at](const an<Phrase>& one) { return one->text().compare(at, 3, "它") == 0; };
+      if (!thing(first)) (thing(others[0]) ? here : there) -= ThingLead();
       if (there > here) other = others[1];
     }
     const string& text = other->text();
@@ -1534,6 +1537,14 @@ class PolicyTranslation : public Translation {
   // Ln units of the word model. 357 sentences of dialogue where the other one was meant: 2 lay further behind (她长什么样), most
   // within 6; 马耳她给 lies 10.1 behind 马耳他给, 马耳她共和国 14, 奥司她韦 26.
   static constexpr double kNoPronoun = 10.0;
+  static double ThingLead() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double lead = [] { const char* v = std::getenv("CYIME_THING_LEAD"); return v ? std::atof(v) : 2.0; }();
+    return lead;
+#else
+    return 2.0;
+#endif
+  }
   // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
   // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.
   // Nine keys (`nine_keys`) list two sentences over all the keys at most (the author's rule of 11-29; more is IME-013): there
@@ -2454,6 +2465,7 @@ class CandidatePolicy : public Filter {
   bool Likely(const string& edited, const string& first, double margin, bool sentence_start = true) const {
     if (!edit_model_) return true;
     auto score = [&](const string& text) {
+      if (BestSplit(32)) return edit_model_->Worth(text, sentence_start);
       std::vector<int32_t> parts;
       edit_model_->Decompose(text, &parts);
       return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, sentence_start, parts, nullptr,
@@ -2582,6 +2594,7 @@ class CandidatePolicy : public Filter {
     }
     if (menu_by_likelihood_ && edit_model_ && whole && !numeric && !explicit_aux)
       context.likelihood = [this](const std::string& text) {
+        if (BestSplit(16)) return edit_model_->Worth(text, false);
         std::vector<int32_t> parts;
         edit_model_->Decompose(text, &parts);
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr);
@@ -2623,6 +2636,7 @@ class CandidatePolicy : public Filter {
         return unlisted && unlisted->input == keys && unlisted->before == before ? unlisted : nullptr;
       };
       context.piece_worth = [this](const std::string& text) {
+        if (BestSplit(2)) return edit_model_->Worth(text, true);
         std::vector<int32_t> parts;
         edit_model_->Decompose(text, &parts);
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
@@ -2824,6 +2838,7 @@ class CandidatePolicy : public Filter {
     const double weight = sentence ? line_weight_ : word_weight_;
     pull *= PronounShare(sentence) * weight;  // what the sentence model says counts that much too
     const auto value = [&](const string& words) {
+      if (BestSplit(4)) return edit_model_->Worth(words, true);
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
       return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
@@ -2916,6 +2931,7 @@ class CandidatePolicy : public Filter {
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
     if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
     const auto value = [&](const string& words) {
+      if (BestSplit(8)) return edit_model_->Worth(words, true);
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
       return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);

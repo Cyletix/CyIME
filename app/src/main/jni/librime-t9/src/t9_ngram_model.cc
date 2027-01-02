@@ -374,6 +374,48 @@ void T9NgramModel::Decompose(const std::string& text, std::vector<int32_t>* part
   std::reverse(parts->begin(), parts->end());
 }
 
+double T9NgramModel::Worth(const std::string& text, bool sentence_start, std::vector<int32_t>* parts) const {
+  constexpr size_t kMaxChars = 8;
+  std::vector<size_t> starts;
+  for (size_t i = 0; i < text.size(); ++i)
+    if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) starts.push_back(i);
+  starts.push_back(text.size());
+  const size_t n = starts.size() - 1;
+  if (parts) parts->clear();
+  if (n == 0) return 0;
+  // A word with the likeliest way to it, and the word before it on that way.
+  struct Word { int32_t id, before; double score; size_t from, last; };
+  std::vector<std::vector<Word>> ending(n + 1);
+  for (size_t i = 0; i < n; ++i) {
+    if (i && ending[i].empty()) continue;
+    for (size_t j = i + 1; j <= n && j - i <= kMaxChars; ++j) {
+      const int32_t id = Id(text.data() + starts[i], starts[j] - starts[i]);
+      if (id == kUnseen && j > i + 1) continue;
+      Word word{id, sentence_start ? Bos() : kUnseen, -std::numeric_limits<double>::infinity(), i, 0};
+      if (i == 0) word.score = Start(id, sentence_start);
+      for (size_t k = 0; k < ending[i].size(); ++k) {
+        const Word& last = ending[i][k];
+        const double score = last.score + LogProb3(last.before, last.id, id);
+        if (score > word.score) word.score = score, word.before = last.id, word.last = k;
+      }
+      ending[j].push_back(word);
+    }
+  }
+  size_t best = 0;
+  for (size_t k = 1; k < ending[n].size(); ++k)
+    if (ending[n][k].score > ending[n][best].score) best = k;
+  const double worth = ending[n][best].score;
+  if (parts) {
+    for (size_t at = n, k = best; at > 0;) {
+      const Word& word = ending[at][k];
+      parts->push_back(word.id);
+      at = word.from, k = word.last;
+    }
+    std::reverse(parts->begin(), parts->end());
+  }
+  return worth;
+}
+
 double T9NgramModel::Chain(int32_t history2, int32_t history, bool first, bool sentence_start,
                            const std::vector<int32_t>& parts, int32_t* last2, int32_t* last,
                            const Pairs* typo_bigrams) const {

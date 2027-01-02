@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,6 +19,11 @@
 #include "person_names.h"
 #include "t9_ngram_format.h"
 
+// Evaluation only: which comparisons use Worth (CYIME_BEST_SPLIT, bits; all by default).
+inline bool BestSplit(int bit) {
+  static const int on = [] { const char* v = std::getenv("CYIME_BEST_SPLIT"); return v ? std::atoi(v) : 255; }();
+  return on & bit;
+}
 class T9NgramModel {
  public:
   // A dictionary word that never occurred in the corpus, or no history.
@@ -62,6 +68,10 @@ class T9NgramModel {
   // phrase) is estimated from its parts: split into model words by frequency (characters
   // outside the model stay kUnseen), then scored as a chain after the two histories.
   void Decompose(const std::string& text, std::vector<int32_t>* parts) const;
+  // ln P of a whole text at its likeliest split, 0 for none. Decompose's split looks at how common the words are, not at what
+  // stands beside them: 我跟他 is a word of the model and 我跟她 is not, so 帮我跟他说声抱歉 was read 帮|我跟他|说声|抱歉 and came
+  // out 11 below 帮我|跟她|说声|抱歉. Whatever compares two texts by the model wants this one.
+  double Worth(const std::string& text, bool sentence_start, std::vector<int32_t>* parts = nullptr) const;
   // A word the user picked that is no word of the model and none of whose parts is one either (徐梓菡: three single
   // characters), or picked three times or more: a name, which any model finds unlikely wherever it stands. A phrase
   // put together of known words (去 + 名叫) picked once or twice may be a mistake and is weighed like the others.

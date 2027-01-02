@@ -2095,7 +2095,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto found = lm_entries.find(entry.get());
     if (found != lm_entries.end()) return found->second;
     T9LmEntry lm{o.t9_ngram_->Id(entry->text), {}};
-    if (lm.id == ::T9NgramModel::kUnseen) o.t9_ngram_->Decompose(entry->text, &lm.parts);
+    if (lm.id == ::T9NgramModel::kUnseen) {
+      if (BestSplit(64)) o.t9_ngram_->Worth(entry->text, false, &lm.parts);
+      else o.t9_ngram_->Decompose(entry->text, &lm.parts);
+    }
     if (const auto* typos = o.t9_ngram_typo_bigrams_.get()) {
       const int32_t head = lm.parts.empty() ? lm.id : lm.parts.front();
       for (const auto& pair : *typos) if (pair.second == head) lm.typo_follow = true;
@@ -4179,7 +4182,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       };
       const auto said_of = [&](const DictEntry& word) {
         Said said{o.t9_ngram_->Id(word.text), {}, 0, cyime::ModernWord(word.text), reading_of(word), {}};
-        if (said.id == ::T9NgramModel::kUnseen) o.t9_ngram_->Decompose(word.text, &said.parts);
+        if (said.id == ::T9NgramModel::kUnseen) {
+          if (BestSplit(64)) o.t9_ngram_->Worth(word.text, false, &said.parts);
+          else o.t9_ngram_->Decompose(word.text, &said.parts);
+        }
         said.own = word.evidence > 0
             ? (cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus)
                    ? word.sentence_weight - word.evidence_bonus : -std::numeric_limits<double>::infinity())
