@@ -9,7 +9,21 @@ import kotlinx.coroutines.ensureActive
 /** Clipboard I/O and session state belong to one host dispatcher; transport may suspend on IO. */
 data class SyncClipboardSnapshot(val text: String?, val revision: Long, val sensitive: Boolean = false)
 
+/** 剪贴板上现在这一条，能不能被对方的内容换掉。 */
+enum class ClipboardReceiving {
+    /** 平常的：对方的和手头不一样就换。 */
+    ANY,
+    /** 在密码框、无痕里复制（或第一次读到）、一直不往外发的：对方又复制了新的才换，对方原来那条不盖掉它。 */
+    NEWER,
+    /** 同上，而且现在还在密码框、无痕里：只记对方手头是哪一条，不动剪贴板。 */
+    WATCH,
+    /** 系统标了敏感的、验证码、联系人，或读不了剪贴板：不拉。 */
+    NONE,
+}
+
 interface SyncClipboardPort {
+    fun receiving(current: SyncClipboardSnapshot): ClipboardReceiving =
+        if (current.sensitive) ClipboardReceiving.NONE else ClipboardReceiving.ANY
     fun read(): SyncClipboardSnapshot
     /** Recheck immediately before writing. Android cannot provide an OS-wide atomic compare/set. */
     fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean
@@ -33,6 +47,8 @@ class ClipboardSyncSession(
     private var pending: SyncClipboardSnapshot? = null
     private var lastObserved: SyncClipboardSnapshot? = null
     private var selfWritten: SyncClipboardSnapshot? = null
+    /** 对方手头最近的一条（拉到过的，或推过去的）的哈希，见 [ClipboardReceiving.NEWER]。 */
+    private var remoteSeen: String? = null
     private var generation = 0L
     private var active = true
     // Push and pull share one backoff: an offline peer doubles the wait up to a day, not every few seconds.
@@ -101,6 +117,7 @@ class ClipboardSyncSession(
                         check(plugin.push(profile)) { "剪贴板推送未被接收" }
                         currentCoroutineContext().ensureActive()
                         if (!active) return
+                        remoteSeen = profile.hash
                         if (pending == copy) pending = null
                         succeeded()
                     } catch (cancelled: CancellationException) { throw cancelled }
@@ -112,16 +129,27 @@ class ClipboardSyncSession(
             }
             if (pending != null || !shouldPull() || !active || now() < retryAt) return
             val before = clipboard.read()
-            if (before.sensitive) return
+            val receiving = clipboard.receiving(before)
+            if (receiving == ClipboardReceiving.NONE) return
             val requestGeneration = generation
             try {
                 val remote = plugin.pull() ?: run { succeeded(); return }
                 currentCoroutineContext().ensureActive()
-                if (!active || !shouldPull() || generation != requestGeneration || clipboard.read() != before) return
+                if (!active || !shouldPull() || generation != requestGeneration || clipboard.read() != before ||
+                    clipboard.receiving(before) != receiving) return
                 val bytes = remote.text.toByteArray(Charsets.UTF_8)
                 require(remote.type == "text" && !remote.hasData && remote.dataName == null &&
                     remote.text.isNotBlank() && !remote.text.contains('\u0000') && bytes.size <= maxTextBytes &&
                     remote.hash == ClipboardProfile.sha256Hex(bytes)) { "远端剪贴板校验失败" }
+                if (receiving != ClipboardReceiving.ANY) {
+                    val known = remoteSeen
+                    // 还不知道对方原来是哪条时，头一次拉到的就当是原来那条。没写进剪贴板，不回「收到了」。
+                    if (receiving == ClipboardReceiving.WATCH || known == null || known == remote.hash) {
+                        remoteSeen = remote.hash
+                        succeeded()
+                        return
+                    }
+                }
                 if (before.text != remote.text) {
                     if (!clipboard.writeIfUnchanged(before, remote.text)) {
                         return
@@ -130,6 +158,7 @@ class ClipboardSyncSession(
                     lastObserved = selfWritten
                     if (pending == selfWritten) pending = null // Also tolerate synchronous host notifications.
                 }
+                remoteSeen = remote.hash
                 plugin.acknowledgePull(remote.hash)
                 succeeded()
             } catch (cancelled: CancellationException) { throw cancelled }

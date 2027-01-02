@@ -10,6 +10,7 @@ import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.clipboard.PrivateCopies
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
+import com.kingzcheung.xime.plugin.core.sync.ClipboardReceiving
 import com.kingzcheung.xime.plugin.core.sync.ClipboardSyncSession
 import com.kingzcheung.xime.plugin.core.sync.SyncClipboardPort
 import com.kingzcheung.xime.plugin.core.sync.SyncClipboardSnapshot
@@ -64,6 +65,8 @@ class ClipboardSyncBridge(
     private val port = object : SyncClipboardPort {
         /** 上次读到的那一条。每次拉取要前后比对几次剪贴板：复制时间（只看描述，不算读取）没变就用它，不再读内容（用户 11-01 嫌读剪贴板太多）。 */
         private var lastRead: SyncClipboardSnapshot? = null
+        /** [lastRead] 不往外发，只因为读到它时在密码框、无痕里；它自己不是系统标的敏感内容、验证码、联系人。 */
+        private var lastHeld = false
 
         override fun read(): SyncClipboardSnapshot {
             val stamp = try { systemClipboard.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) {
@@ -85,13 +88,25 @@ class ClipboardSyncBridge(
             // 只记手动无痕的。浏览器无痕页、密码框打开着不等于这一条是在那里复制的：记下去平常复制的字就进不了历史了。
             // 复制那一刻就在密码框里的，剪贴板历史那边记（ClipboardManager.readClipboard 的 live）。
             if (incognito && clip != null) PrivateCopies.remember(appContext, copiedAt, text)
-            return SyncClipboardSnapshot(text, copiedAt,
-                description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
-                    description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
-                    // 关了无痕再读到的还是那一条（同步关了又开、键盘重新弹出）：照旧不发。
-                    privateNow || PrivateCopies.contains(appContext, copiedAt, text) ||
-                    // 通讯录插件开着时，联系人的名字、号码不发到别的设备。
-                    com.kingzcheung.xime.contacts.ContactSuggestions.isContactText(text)).also { lastRead = it }
+            val secret = description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
+                description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
+                // 通讯录插件开着时，联系人的名字、号码不发到别的设备。
+                com.kingzcheung.xime.contacts.ContactSuggestions.isContactText(text)
+            // 关了无痕再读到的还是那一条（同步关了又开、键盘重新弹出）：照旧不发。
+            val held = privateNow || PrivateCopies.contains(appContext, copiedAt, text)
+            return SyncClipboardSnapshot(text, copiedAt, secret || held).also { lastRead = it; lastHeld = held && !secret }
+        }
+
+        /**
+         * 离开密码框、关了无痕以后还是那一条：它照旧不发，但对方新复制的要收得到（#1445，以前一直停到再复制一次）。
+         * 加密配对的电脑、平板新内容是对方推过来的，不靠这里拉，照旧。
+         */
+        override fun receiving(current: SyncClipboardSnapshot): ClipboardReceiving = when {
+            !current.sensitive -> ClipboardReceiving.ANY
+            mesh || !lastHeld || current != lastRead -> ClipboardReceiving.NONE
+            com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext) ||
+                com.kingzcheung.xime.settings.IncognitoState.active -> ClipboardReceiving.WATCH
+            else -> ClipboardReceiving.NEWER
         }
         override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
             if (read() != expected) return false
