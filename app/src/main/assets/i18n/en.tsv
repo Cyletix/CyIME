@@ -1215,6 +1215,7 @@ PCM 必须是 16 位单声道	PCM must be 16-bit mono
 硅基流动	SiliconFlow
 小米 MiMo	Xiaomi MiMo
 阿里百炼	Alibaba Bailian
+阿里百炼 Qwen-Audio 3.1	Alibaba Bailian Qwen-Audio 3.1
 腾讯 TokenHub	Tencent TokenHub
 火山引擎（豆包）	Volcano Engine (Doubao)
 副本写入失败	Failed to write the copy
@@ -3348,7 +3349,7 @@ vivo / iQOO(OriginOS)的输入法选择框可能是空的。请点下面按钮�
 API 密钥	API key
 资源 ID	Resource ID
 自定义 POST 请求体（可选）	Custom POST body (optional)
-留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值。	Leave empty to use the provider's format. When customizing, enter the full URL; the JSON can use {{audio}}, {{model}} and {{language}} as string values.
+留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值；接口要 data: 前缀时，音频写成 "data:audio/wav;base64,{{audio}}"。	Leave empty to use the provider's format. When customizing, enter the full URL; the JSON can use {{audio}}, {{model}} and {{language}} as string values; if the API wants a data: prefix, write the audio as "data:audio/wav;base64,{{audio}}".
 响应文字路径（可选）	Response text path (optional)
 例如 data.text	e.g. data.text
 状态：{0}	Status: {0}

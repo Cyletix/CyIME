@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
  * 内置在线语音：设置 › 语音转文本 › 在线语音里直接填地址、密钥、模型，不用装插件。
  * 接口按地址和模型区分：OpenAI 兼容 `/audio/transcriptions`（OpenAI、Groq、硅基流动等，multipart 上传），
  * 对话接口带音频 `/chat/completions`（小米 MiMo mimo-v2.5-asr、阿里 qwen3-asr：音频 Base64 放进 input_audio，文字在 choices[0].message.content），
+ * 阿里百炼 Qwen-Audio 3.x（百炼地址 + 模型名 qwen-audio-3.1-asr-flash 这类，只有原生接口，文字在 output.text，见 [isQwenAudio]），
  * 腾讯 TokenHub 同步语音识别（地址含 /asrproxy/ 或以 sync_transcribe 结尾，JSON 上传 Base64 WAV，文字在 output.text），
  * 火山引擎(豆包)语音识别（地址是 openspeech.bytedance.com 或 wss:// 开头，见 [VolcengineSpeechApi]），
  * DeepSeek 语音识别（地址以 /tools/asr 结尾：multipart 只传 file，不传模型和语种，文字在 text）。
@@ -57,6 +58,7 @@ object OnlineSpeechApi {
         Preset("硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"),
         Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2.5-asr"),
         Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"),
+        Preset("阿里百炼 Qwen-Audio 3.1", "https://dashscope.aliyuncs.com/api/v1", "qwen-audio-3.1-asr-flash"),
         Preset("腾讯 TokenHub", "https://tokenhub.tencentmaas.com/v1/wand/asrproxy/sync_transcribe", "hy-asr-3.0-preview"),
         Preset("火山引擎（豆包）", "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async", VolcengineSpeechApi.DEFAULT_STREAM_RESOURCE),
         // DeepSeek 语音识别没有模型名：模型一栏留空（11-26 用户要的预设）。
@@ -172,9 +174,40 @@ object OnlineSpeechApi {
             m.startsWith("mimo-") || m.startsWith("qwen3-asr") || m.startsWith("qwen-audio-asr")
     }
 
+    private const val QWEN_AUDIO_PATH = "/services/aigc/multimodal-generation/generation"
+    private val QWEN_AUDIO_MODEL = Regex("qwen-audio-\\d.*asr.*")
+    private val ALIYUN_HOST = Regex("(?i)^(https?://(?:[^/@]+\\.)?(?:aliyuncs\\.com|qwenaiapi\\.com))(?:[:/].*)?$")
+
+    /**
+     * 阿里百炼的 Qwen-Audio 3.x 识别（#694）：不在 OpenAI 兼容接口里，只有百炼原生接口。
+     * 地址已经填全，或是百炼、千问平台的域名加上这类模型名才算；别家转接的同名模型照旧按 OpenAI 那样请求。
+     */
+    internal fun isQwenAudio(baseUrl: String, model: String): Boolean {
+        val url = baseUrl.trim().trimEnd('/')
+        return url.endsWith(QWEN_AUDIO_PATH) ||
+            QWEN_AUDIO_MODEL.matches(model.trim().lowercase()) && ALIYUN_HOST.matches(url)
+    }
+
+    /** 百炼原生接口的地址：域名后面换成 /api/v1/…，填的是兼容模式地址（/compatible-mode/v1）也行。 */
+    private fun qwenAudioEndpoint(baseUrl: String): String {
+        val url = baseUrl.trim().trimEnd('/')
+        if (url.endsWith(QWEN_AUDIO_PATH)) return url
+        return ALIYUN_HOST.find(url)!!.groupValues[1] + "/api/v1" + QWEN_AUDIO_PATH
+    }
+
+    /** Qwen-Audio 的请求体：音频要带 data: 前缀；采样率按文档写成字符串。语种不传，中英混说、方言交给接口自己认。 */
+    internal fun qwenAudioBody(model: String, wav: ByteArray): JSONObject {
+        val audio = JSONObject().put("data", "data:audio/wav;base64," + Base64.getEncoder().encodeToString(wav))
+        val content = JSONArray().put(JSONObject().put("type", "input_audio").put("input_audio", audio))
+        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", content))
+        return JSONObject().put("model", model).put("input", JSONObject().put("messages", messages))
+            .put("parameters", JSONObject().put("format", "wav").put("sample_rate", SAMPLE_RATE.toString()))
+    }
+
     /** 用户填的地址 → 实际请求地址：填到 /v1 为止也行，填全也行。 */
     internal fun endpoint(baseUrl: String, model: String = ""): String {
         if (VolcengineSpeechApi.isVolcengine(baseUrl)) return VolcengineSpeechApi.endpoint(baseUrl)
+        if (isQwenAudio(baseUrl, model)) return qwenAudioEndpoint(baseUrl)
         val url = baseUrl.trim().trimEnd('/')
         if (isTokenHub(url) || isDeepSeekAsr(url) || url.endsWith("/audio/transcriptions") || url.endsWith("/chat/completions")) return url
         return if (isChatAudio(url, model)) "$url/chat/completions" else "$url/audio/transcriptions"
@@ -247,7 +280,8 @@ object OnlineSpeechApi {
             // 不认识的服务商：OpenAI 式地址 404，换成对话接口再试一次；还不行就把两个地址都写出来。
             // 服务商明说是模型名不对（Groq：The model `x` does not exist）时不换接口，直接说模型名。
             if (e.modelMissing) error("模型名不对（404）：${config.model}" + (e.detail?.let { "（$it）" } ?: ""))
-            val fallback = if (e.code == 404 && !isChatAudio(config.baseUrl, config.model)) chatFallback(config.baseUrl) else null
+            val fallback = if (e.code == 404 && !isChatAudio(config.baseUrl, config.model) &&
+                !isQwenAudio(config.baseUrl, config.model)) chatFallback(config.baseUrl) else null
             if (fallback == null) throw e
             try {
                 post(fallback, config, wav, language)
@@ -275,14 +309,17 @@ object OnlineSpeechApi {
         val chat = url.endsWith("/chat/completions")
         val body = when {
             config.bodyTemplate.isNotBlank() -> {
-                // Replace complete JSON string values so model names and audio cannot break the JSON.
-                val body = config.bodyTemplate.replace("\"{{audio}}\"", JSONObject.quote(Base64.getEncoder().encodeToString(wav)))
+                require("{{audio}}" in config.bodyTemplate) { "请求体缺少 {{audio}} 字段值" }
+                // 模型名、语种整个值一起换，里面有引号也不会弄坏 JSON；Base64 没有要转义的字符，
+                // 可以直接填进一段文字里，要 data: 前缀的接口就写 "data:audio/wav;base64,{{audio}}"（#694）。
+                val body = config.bodyTemplate
                     .replace("\"{{model}}\"", JSONObject.quote(config.model))
                     .replace("\"{{language}}\"", JSONObject.quote(language.id))
-                require("\"{{audio}}\"" in config.bodyTemplate) { "请求体缺少 {{audio}} 字段值" }
+                    .replace("{{audio}}", Base64.getEncoder().encodeToString(wav))
                 require(runCatching { JSONObject(body) }.isSuccess) { "请求体不是有效的 JSON 对象" }
                 body.toRequestBody("application/json".toMediaType())
             }
+            isQwenAudio(url, config.model) -> qwenAudioBody(config.model, wav).toString().toRequestBody("application/json".toMediaType())
             // 语种不传：中英混说、方言都交给接口自己认。
             isTokenHub(url) -> JSONObject().put("model", config.model).put("data", Base64.getEncoder().encodeToString(wav))
                 .put("voice_encode_format", "wav").toString().toRequestBody("application/json".toMediaType())
@@ -357,7 +394,7 @@ object OnlineSpeechApi {
 
     /** HTTP 200 但 code 不为 0、带 error、或 status 为 failed 也算失败。 */
     private fun businessError(json: JSONObject): String? {
-        val code = json.opt("code")?.takeIf { it != JSONObject.NULL }?.toString()
+        val code = json.opt("code")?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
         val failed = code != null && code !in setOf("0", "200") || json.has("error") && !json.isNull("error") ||
             json.optString("status") == "failed" || json.optJSONObject("Response")?.has("Error") == true
         if (!failed) return null

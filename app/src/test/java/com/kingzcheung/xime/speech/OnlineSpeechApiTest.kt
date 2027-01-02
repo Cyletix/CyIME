@@ -197,6 +197,74 @@ class OnlineSpeechApiTest {
         }
     }
 
+    @Test fun `Qwen-Audio 3：百炼的地址换成原生接口，别家转接的同名模型照旧`() {
+        val path = "/api/v1/services/aigc/multimodal-generation/generation"
+        val model = "qwen-audio-3.1-asr-flash"
+        val native = "https://dashscope.aliyuncs.com$path"
+        assertEquals(native, OnlineSpeechApi.endpoint("https://dashscope.aliyuncs.com/api/v1", model))
+        // 原来用百炼预设的人只改模型名也行
+        assertEquals(native, OnlineSpeechApi.endpoint("https://dashscope.aliyuncs.com/compatible-mode/v1/", model))
+        assertEquals("https://ws1.cn-beijing.maas.aliyuncs.com$path", OnlineSpeechApi.endpoint("https://ws1.cn-beijing.maas.aliyuncs.com", model))
+        assertEquals("https://cn-beijing.maas.qwenaiapi.com$path", OnlineSpeechApi.endpoint("https://cn-beijing.maas.qwenaiapi.com$path", model))
+        assertEquals("https://x.cn/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://x.cn/v1", model))
+        assertEquals("https://notaliyuncs.com/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://notaliyuncs.com/v1", model))
+        assertEquals("https://x.cn/aliyuncs.com/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://x.cn/aliyuncs.com/v1", model))
+        // 老模型仍走对话接口
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            OnlineSpeechApi.endpoint("https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"))
+        val preset = OnlineSpeechApi.presets.single { it.model == model }
+        assertEquals(native, OnlineSpeechApi.endpoint(preset.url, preset.model))
+        assertEquals("设置页按地址认服务商，两个预设不能同一个地址",
+            OnlineSpeechApi.presets.size, OnlineSpeechApi.presets.map { it.url }.toSet().size)
+    }
+
+    @Test fun `Qwen-Audio 3：请求体按官方格式，文字从 output text 取，出错说出原因`() {
+        val path = "/api/v1/services/aigc/multimodal-generation/generation"
+        var reply = 200 to """{"request_id":"r","code":"","output":{"text":"明天下午三点开会。","sentence":{"text":"开会。"}},"usage":{"duration":2}}"""
+        FakeServer { if (it == "/v1$path") reply else 404 to "{}" }.use { server ->
+            configure(server.base + path, "qwen-audio-3.1-asr-flash")
+            fun listen() = OnlineSpeechApi.transcribe(app, ByteArray(3200), com.kingzcheung.xime.settings.InputLanguage.CHINESE)
+            assertEquals("明天下午三点开会。", listen().getOrThrow())
+            val body = JSONObject(server.bodies.single())
+            assertEquals("qwen-audio-3.1-asr-flash", body.getString("model"))
+            val message = body.getJSONObject("input").getJSONArray("messages").getJSONObject(0)
+            assertEquals("user", message.getString("role"))
+            val part = message.getJSONArray("content").getJSONObject(0)
+            assertEquals("input_audio", part.getString("type"))
+            assertTrue(part.getJSONObject("input_audio").getString("data").startsWith("data:audio/wav;base64,UklGR"))
+            assertEquals("wav", body.getJSONObject("parameters").getString("format"))
+            assertEquals("16000", body.getJSONObject("parameters").get("sample_rate"))
+
+            reply = 200 to """{"output":{"text":""},"request_id":"r"}"""
+            assertTrue(OnlineSpeechApi.test(app).startsWith("可用"))
+            reply = 401 to """{"code":"InvalidApiKey","message":"Invalid API-key provided.","request_id":"r"}"""
+            val denied = listen().exceptionOrNull()!!.message!!
+            assertTrue(denied, denied.contains("密钥不对") && denied.contains("Invalid API-key provided."))
+            reply = 404 to """{"code":"ModelNotFound","message":"Model not exist."}"""
+            val before = server.paths.size
+            val missing = listen().exceptionOrNull()!!.message!!
+            assertTrue(missing, missing.contains("Model not exist."))
+            assertEquals("404 不再去试对话接口", before + 1, server.paths.size)
+        }
+    }
+
+    @Test fun `自定义请求体：音频前面可以加 data 前缀，没写音频的不发出去`() {
+        FakeServer { 200 to """{"output":{"text":"好"}}""" }.use { server ->
+            val config = OnlineSpeechApi.Config(server.base + "/custom", "test-key", "a\"b",
+                bodyTemplate = """{"model":"{{model}}","lang":"{{language}}","raw":"{{audio}}","uri":"data:audio/wav;base64,{{audio}}"}""",
+                textPath = "output.text")
+            OnlineSpeechApi.save(app, config)
+            assertTrue(OnlineSpeechApi.test(app).startsWith("可用"))
+            val request = JSONObject(server.bodies.single())
+            assertEquals("a\"b", request.getString("model"))
+            assertTrue(request.getString("raw").startsWith("UklGR"))
+            assertEquals("data:audio/wav;base64," + request.getString("raw"), request.getString("uri"))
+            OnlineSpeechApi.save(app, config.copy(bodyTemplate = """{"model":"{{model}}"}"""))
+            assertTrue(OnlineSpeechApi.test(app).contains("请求体缺少 {{audio}}"))
+            assertEquals(1, server.bodies.size)
+        }
+    }
+
     @Test fun `不认识的服务商：audio transcriptions 404 就换对话接口再试`() {
         FakeServer { path ->
             if (path == "/v1/chat/completions") 200 to """{"choices":[{"message":{"content":"你好"}}]}""" else 404 to """{"error":{"message":"Not Found"}}"""

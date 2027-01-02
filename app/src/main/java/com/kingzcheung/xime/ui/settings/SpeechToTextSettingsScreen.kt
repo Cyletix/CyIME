@@ -1193,7 +1193,7 @@ internal fun OnlineSpeechApiSection(
                             onValueChange = { bodyTemplate = it; save() },
                             label = { Text("自定义 POST 请求体（可选）") },
                             supportingText = {
-                                Text("留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值。")
+                                Text("留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值；接口要 data: 前缀时，音频写成 \"data:audio/wav;base64,{{audio}}\"。")
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
