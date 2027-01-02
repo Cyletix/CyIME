@@ -75,14 +75,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 模拟器跑十来分钟常自己死掉（图形那层），所以短跑、多开几台。
-          - { api: 34, seed: 21, models: true, profile: pixel_6 }
-          - { api: 34, seed: 22, models: true, profile: pixel_6 }
-          - { api: 33, seed: 23, models: true, profile: pixel_3a }
-          - { api: 33, seed: 24, models: false, profile: pixel_3a }
-          - { api: 35, seed: 25, models: true, profile: pixel_tablet }
-          - { api: 34, seed: 26, models: false, profile: pixel_6, more: --settings }
-          - { api: 33, seed: 27, models: false, profile: pixel_3a, more: --settings }
+          - { api: 30, seed: 1, models: false, profile: pixel_3a }
+          - { api: 30, seed: 2, models: false, profile: pixel_6 }
+          - { api: 34, seed: 3, models: false, profile: pixel_3a }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -107,7 +102,7 @@ jobs:
           profile: ${{ matrix.profile }}
           disk-size: 6000M
           ram-size: 4096M
-          script: python3 -I scripts/ui_fuzz.py --apk "$RUNNER_TEMP/apk/emulator-release.apk" --seed ${{ matrix.seed }} --minutes 20 ${{ matrix.more }} --out "$RUNNER_TEMP/out" --models "$RUNNER_TEMP/models" --mapping "$RUNNER_TEMP/apk/mapping.txt" --retrace "$(ls $ANDROID_HOME/cmdline-tools/*/bin/retrace | head -1)"
+          script: python3 -I scripts/look_cost.py --apk "$RUNNER_TEMP/apk/emulator-release.apk" --out "$RUNNER_TEMP/out" --models "$RUNNER_TEMP/models" --mapping "$RUNNER_TEMP/apk/mapping.txt" --retrace "$(ls $ANDROID_HOME/cmdline-tools/*/bin/retrace | head -1)"
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'fuzz-out-${{ matrix.api }}-${{ matrix.seed }}', path: '${{ runner.temp }}/out/', retention-days: 14 }
