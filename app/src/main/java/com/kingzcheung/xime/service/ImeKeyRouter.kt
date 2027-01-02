@@ -3172,15 +3172,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             ?.let { it.input.isNotEmpty() || service.t9PartialSegments.isNotEmpty() }
         val digitIndex = hardwareCandidateDigitIndex(event.keyCode, event.isShiftPressed)
         if (key == HardwareCandidateKey.DIGIT && engineHasInput == true && !snapshot.presentation.association &&
-            digitIndex in snapshot.words.indices && service.t9PartialSegments.isEmpty() &&
-            service.uiState.value.composesEnglishInChinese()) {
+            service.t9PartialSegments.isEmpty() && service.uiState.value.composesEnglishInChinese()) {
             val input = composition?.input.orEmpty()
             val before = withEditor {
                 if (service.uiState.value.inputTarget.isInternal) null
                 else runCatching { service.currentInputConnection?.getTextBeforeCursor(input.length + 2, 0)?.toString() }.getOrNull()
             }
             val digit = keyCodeToKey(event.keyCode, false)
-            if (digit != null && digitFollowsCapitals(input, snapshot.words[digitIndex!!], before)) return commitHardwareLiteral(digit)
+            val candidate = digitIndex?.let { snapshot.words.getOrNull(it) }
+            if (digit != null && candidate != null && digitFollowsCapitals(input, candidate, before)) return commitHardwareLiteral(digit)
         }
         val arrowMode = service.uiState.value.hardwareOptions.arrowKeys
         val isArrow = key in listOf(HardwareCandidateKey.LEFT, HardwareCandidateKey.RIGHT,

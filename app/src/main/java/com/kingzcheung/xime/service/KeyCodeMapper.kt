@@ -132,7 +132,7 @@ internal fun digitFollowsCapitals(input: String, candidate: String, before: Stri
     if (input.any { it in 'A'..'Z' }) return true
     // 边打边在输入框里预览时，光标前已经有这几个字母。
     val text = before.orEmpty().removeSuffix(input)
-    return text.isNotEmpty() && text.last() in 'A'..'Z' &&
+    return text.lastOrNull()?.let { it in 'A'..'Z' } == true &&
         text.getOrNull(text.length - 2)?.let { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } != true
 }
 
