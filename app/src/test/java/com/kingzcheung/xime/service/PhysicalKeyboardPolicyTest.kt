@@ -184,6 +184,26 @@ class PhysicalKeyboardPolicyTest {
         assertTrue(capitals < body.indexOf("if (hardwarePageDirection != 0 &&"))
     }
 
+    /** 大写后面接数字：对应的候选就是刚打的字母时，数字照字面打（Win10），不当成选词丢掉；别的候选照旧选。 */
+    @Test fun `a digit after capitals never picks the letters themselves`() {
+        assertTrue(digitFollowsCapitals("iPhone", "iPhone", ""))
+        assertTrue(digitFollowsCapitals("iPhone", "iphone", ""))
+        assertTrue("W 已经直接上屏", digitFollowsCapitals("in", "in", "我用W"))
+        assertTrue("输入框里有预览", digitFollowsCapitals("in", "in", "Win"))
+        assertTrue("记住过的 Win10", digitFollowsCapitals("in", "in10", "W"))
+        assertTrue(digitFollowsCapitals("iPhone", "iPhone15", ""))
+
+        assertFalse("没有大写", digitFollowsCapitals("win", "win", ""))
+        assertFalse("没有大写", digitFollowsCapitals("in", "in", "w"))
+        assertFalse("别的词照旧选", digitFollowsCapitals("Github", "GitHub", ""))
+        assertFalse(digitFollowsCapitals("ython", "ythonic", "P"))
+        assertFalse("汉字照旧选", digitFollowsCapitals("ge", "歌", "K"))
+        assertFalse("一串字母数字后面不算", digitFollowsCapitals("ge", "ge", "5G"))
+        assertFalse(digitFollowsCapitals("in", "in", null))
+        assertFalse(digitFollowsCapitals("", "1", "W"))
+        assertFalse("带隔音符的是拼音", digitFollowsCapitals("Xi'an", "Xi'an", ""))
+    }
+
     /**
      * #548：, . 是翻页键，从 onKeyDown 的翻页分支进来时不带 hardwareEvent。数字后半角（#527）和大写后原样（#528）
      * 都得认 hardwarePageDirection，不然 104 里 123. 还是「。」、AGENTS. 的点还是翻页。

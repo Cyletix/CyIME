@@ -40,6 +40,33 @@ class HardwareArrowNavigationImeTest {
         verifyChineseNavigationInBothSurfaces()
     }
 
+    /** 大写后面接着打数字：候选第一个就是刚打的字母，数字不能当成选它而丢掉（Win10 → Win0、iPhone17 → iPhone7）。 */
+    @Test fun digitsAfterCapitalsStayInTheText() = withIme("rime_ice") {
+        fun shifted(name: String) { shell("input keycombination KEYCODE_SHIFT_LEFT KEYCODE_$name") }
+        fun composing() = rule.waitUntil(15_000) { engine.getInput().isNotEmpty() && has("bar-candidate:0") }
+        val typed = mutableListOf<String>()
+        for (full in listOf(false, true)) {
+            resetEditor("")
+            surface(full)
+            shifted("W"); key("I", "N"); composing(); rule.waitForIdle(); key("1", "0")
+            rule.waitUntil(10_000) { engine.getInput().isEmpty() && document().endsWith("0") }
+            typed += document()
+
+            resetEditor("")
+            surface(full)
+            key("I"); shifted("P"); key("H", "O", "N", "E"); composing(); rule.waitForIdle(); key("1", "7")
+            rule.waitUntil(10_000) { engine.getInput().isEmpty() && document().endsWith("7") }
+            typed += document()
+        }
+        assertEquals(listOf("Win10", "iPhone17", "Win10", "iPhone17"), typed)
+        // 没有大写的照旧按数字选词。
+        resetEditor("")
+        surface(false)
+        key("N", "I"); composing(); key("1")
+        rule.waitUntil(10_000) { engine.getInput().isEmpty() && document().isNotEmpty() }
+        assertTrue(document(), document().all { it.code in 0x4E00..0x9FFF })
+    }
+
     @Test fun englishSuggestionsNeverStealArrowsSpacesOrDigits() = withIme("rime_ice") {
         key("SHIFT_LEFT")
         rule.waitUntil(10_000) { engine.isAsciiMode() && languageIs("EN") }
@@ -265,6 +292,7 @@ class HardwareArrowNavigationImeTest {
             engine.setOption("ascii_mode", false)
             engine.setUserConfigBool("var/option/ascii_mode", false)
             SettingsPreferences.setCurrentSchema(context, schema)
+            shell("ime enable ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             shell("ime set ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             rule.setContent {
                 AndroidView(factory = { ctx ->
