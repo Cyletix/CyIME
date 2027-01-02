@@ -7012,6 +7012,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         keyRouter.cancelPendingSendFallback()
         com.kingzcheung.xime.ui.keyboard.KeyPressOrder.discardDeferredTaps()
         keyRouter.dismissDeletionRecovery()
+        // 提示是单独的浮窗：界面停下之前收掉，不然下次弹出键盘先闪一下旧的（#1444）。
+        keyRouter.dismissForgetUndo()
         keyboardViewModel.setAutoCaps(false)
         keyboardViewModel.clearAutoCapsSuppression()
         gameShowExplicit = false

@@ -3532,15 +3532,13 @@ fun KeyboardView(
         // 它在正式包里会超过 256 个寄存器，R8 会写错指令（见 proguard-rules.pro）。
         state.voiceNotice?.let { notice -> KeyboardVoiceNoticeLayer(notice, keyTextColor, keyboardBgColor, keyboardContext) }
         // 这一行浮在键盘上沿外面，不盖候选（#1444）。
-        state.forgetUndoMessage?.let { message ->
-            KeyboardForgetUndoLayer(
-                message,
-                keyTextColor,
-                keyboardBgColor,
-                callbacks.onUndoForget.takeIf { com.kingzcheung.xime.service.CandidateForgetUndo.canUndo.value },
-                callbacks.onDismissForgetUndo,
-            )
-        }
+        KeyboardForgetUndoLayer(
+            state.forgetUndoMessage,
+            keyTextColor,
+            keyboardBgColor,
+            callbacks.onUndoForget.takeIf { com.kingzcheung.xime.service.CandidateForgetUndo.canUndo.value },
+            callbacks.onDismissForgetUndo,
+        )
         // 轻量版整句模型没装好：不打字时键盘顶上一行进度（12-14 他）。同上，单独一个函数。
         KeyboardSentenceModelNoticeLayer(candidateState, state.inputSessionId,
             !previewLetterLayout && !inSettingsPreview && !state.isVoiceMode && state.voiceNotice == null && state.forgetUndoMessage == null,

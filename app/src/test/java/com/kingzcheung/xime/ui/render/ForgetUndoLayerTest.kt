@@ -139,17 +139,42 @@ class ForgetUndoLayerTest {
     }
 
     @Test fun noticePositionKeepsInsideTheWindow() {
-        fun at(keyboard: IntRect, preeditTop: Int?, size: IntSize) = ForgetNoticePosition(margin = 8, gap = 4, preeditTop)
+        fun at(keyboard: IntRect, preeditTop: Int?, size: IntSize) = ForgetNoticePosition(gap = 4, preeditTop)
             .calculatePosition(keyboard, IntSize(1080, 2200), LayoutDirection.Ltr, size)
         val keyboard = IntRect(0, 1400, 1080, 2200)
         assertEquals(IntOffset(240, 1296), at(keyboard, null, IntSize(600, 100)))
         assertEquals(IntOffset(240, 1226), at(keyboard, 1330, IntSize(600, 100)))
         // 开着翻译栏时小签在键盘上沿以下算错了也不许压到键盘里。
         assertEquals(1296, at(keyboard, 1500, IntSize(600, 100)).y)
-        // 靠右的窄键盘：右边留边，不切掉「撤销」。
-        assertEquals(1080 - 8 - 600, at(IntRect(800, 1400, 1080, 2200), null, IntSize(600, 100)).x)
-        // 键盘几乎顶到头：放在最上面，不跑出屏幕。
+        // 靠右的窄键盘：不出右边，不切掉「撤销」。
+        assertEquals(1080 - 600, at(IntRect(800, 1400, 1080, 2200), null, IntSize(600, 100)).x)
+        // 悬浮键盘拖到屏幕顶上：摆到键盘下面，不压回候选栏。
+        assertEquals(804, at(IntRect(200, 40, 900, 800), null, IntSize(600, 100)).y)
+        // 上下都放不下：放在最上面，不跑出屏幕。
         assertEquals(0, at(IntRect(0, 40, 1080, 2200), null, IntSize(600, 100)).y)
+    }
+
+    /** 收起时先透明、不接触摸，再拆窗口：不留残影，底下的应用马上点得到。 */
+    @Test fun closingHidesTheWindowBeforeRemovingIt() {
+        val message = androidx.compose.runtime.mutableStateOf<String?>("已忘记「银行」")
+        rule.setContent {
+            Box(Modifier.fillMaxWidth().height(240.dp)) { KeyboardForgetUndoLayer(message.value, Color.Black, Color.White, onUndo = {}) }
+        }
+        rule.onNodeWithTag("forget-undo").assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            message.value = null
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithTag("forget-undo").assertDoesNotExist()
+        fun windows() = rule.runOnUiThread { android.view.inspector.WindowInspector.getGlobalWindowViews()
+            .mapNotNull { it.layoutParams as? android.view.WindowManager.LayoutParams }.filter { it.title == "CyIME preedit" } }
+        val closing = windows().single()
+        assertEquals(0f, closing.alpha)
+        assertTrue(closing.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        rule.mainClock.advanceTimeBy(400)
+        assertTrue("窗口要拆掉", windows().isEmpty())
     }
 
     private fun noticeWindow(): IntRect {

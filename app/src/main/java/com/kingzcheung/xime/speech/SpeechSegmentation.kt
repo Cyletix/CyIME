@@ -436,13 +436,22 @@ internal fun cleanSenseVoiceText(text: String, detectedLanguage: String = "", ke
  * a mark, so that mark says nothing about the sentence. It is dropped at every pause or forced cut (？！ stay);
  * marks inside a segment stay, and the end-of-input re-read puts the real sentence marks back
  * (2026-11-18 用户：断句太碎导致全是逗号句号).
+ * [joined] (只用「X-ASR 流式」，#1441): one stream hears every region, so it writes the mark between two regions itself,
+ * at the head of the later one and knowing what follows: that mark stays as written (a stop is not read as a comma).
  */
-internal class SpeechTranscript(private val keepMarks: Boolean = false, private val pauseMarks: Boolean = true) {
-    private data class Region(var text: String = "", var boundary: SpeechBoundary = SpeechBoundary.STOP)
+internal class SpeechTranscript(private val keepMarks: Boolean = false, private val pauseMarks: Boolean = true,
+    private val joined: Boolean = false) {
+    private data class Region(var text: String = "", var boundary: SpeechBoundary = SpeechBoundary.STOP,
+        /** [joined]：这一段开头、属于前一句末尾的标点；[sameWord]：接在前一段的半个英文词后面，中间没有空格。 */
+        var lead: Char? = null, var sameWord: Boolean = false)
     private val regions = sortedMapOf<Long, Region>()
     fun update(id: Long, text: String, boundary: SpeechBoundary? = null): String {
         val region = regions.getOrPut(id) { Region() }
         region.text = cleanSpeechText(text, keepMarks)
+        if (joined) {
+            region.lead = text.trimStart().firstOrNull()?.let { keptMarks[it] }
+            region.sameWord = text.firstOrNull()?.isWhitespace() == false
+        }
         if (boundary != null) region.boundary = boundary
         return text()
     }
@@ -453,12 +462,14 @@ internal class SpeechTranscript(private val keepMarks: Boolean = false, private 
         var previous = SpeechBoundary.STOP
         for (region in regions.values) {
             val regionText = shown(region)
+            // Full width after Latin too: the cleanup at the UI boundary picks the width and the space.
+            if (region.lead != null && isNotEmpty() && last() !in "，。？！、；：,.;:?!") append(region.lead)
             if (regionText.isNotEmpty()) {
                 // The second pass ends every pause segment with a full stop, but most pauses fall inside a
                 // sentence (on the user's recordings the whole re-read keeps a stop at 108 of 397). Once more
                 // speech follows, the stop reads as a comma; ？！ stay, and the end-of-input re-read decides
                 // the real sentence ends when the session is stopped rather than cancelled.
-                if (keepMarks && isNotEmpty() && previous != SpeechBoundary.STOP && last() in "。.") {
+                if (keepMarks && !joined && isNotEmpty() && previous != SpeechBoundary.STOP && last() in "。.") {
                     val ascii = last() == '.'
                     setLength(length - 1)
                     append(if (ascii) ',' else '，')
@@ -470,7 +481,7 @@ internal class SpeechTranscript(private val keepMarks: Boolean = false, private 
                     continue
                 }
                 if (isNotEmpty() && (previous != SpeechBoundary.LIMIT ||
-                    last().isLetterOrDigit() && last().code < 128 && regionText.first().code < 128)) append(' ')
+                    !region.sameWord && (joined || last().isLetterOrDigit()) && last().code < 128 && regionText.first().code < 128)) append(' ')
                 append(regionText)
             }
             previous = region.boundary
