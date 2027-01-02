@@ -73,6 +73,14 @@ constexpr char kDeskWordsSeldom[] =  // kKnownWord
     "事假 补仓 加仓 满仓 套牢 提成 续签 征信 理赔 角球 闪退 全马 固态 盖帽 置顶 止损 包间 群面 专票 首付 年审 保单 过户 寄件 "
     "值机 加油卡 宽带 毛坯 述职 生鲜 工牌 ";
 
+// What one owes, signs and brings to an office, illnesses, and things about the house (being measured).
+constexpr char kOfficeWords[] =
+    "逾期 低价 监测 保健 报酬 季度 借贷 期货 图表 污水 油价 额度 涨幅 违纪 仲裁 增值 网点 石块 利率 汇率 余额 "
+    "信贷 担保 租赁 转让 备案 证件 拆迁 借款 津贴 缴纳 偿还 促销 融资 投资人 摘要 筹备 延期 推迟 获批 违约 "
+    "限度 期限 款项 票据 报表 保费 分红 佣金 中标 投标 竞标 闲置 出具 解禁 冻结 抵押 征收 入账 结算 供货 进价 "
+    "现货 报关 水灾 抹布 衣架 雨衣 水壶 台灯 插座 被套 枕套 胶水 订书机 胃癌 炎症 疗程 癫痫 肝炎 病变 流产 "
+    "贫血 骨折 脱臼 淤青 眼科 妇科 急诊 探亲 继母 乡亲 钟表 腐乳 ";
+
 // Neither new nor rare: what people who know each other do to each other (2026-12-30). In the public replies nobody sends anybody anything: 发你
 // stands at -11.5 there, 转你 at -15.7, 发我 and 转我 are no words at all, and split they are dearer still. On nine keys 发你 lost to 放 and 当,
 // one character on the same keys (我马上放, 资料都放了), on 14 to 打你; 转你 to 赚. Of 270 such messages, written by one who had seen none of this,
@@ -134,6 +142,7 @@ inline double ModernWord(const std::string& word) {
     add(kErrandWords, kKnownWord);
     add(kDeskWords, kDeskWord);
     add(kDeskWordsSeldom, kKnownWord);
+    add(kOfficeWords, ModernLevel("CYIME_OFFICE_WORD", -40));
     for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
     const double more = ModernLevel("CYIME_TO_PERSON", 0);
     for (const auto& one : kToPerson) add(one.words, one.value + more);

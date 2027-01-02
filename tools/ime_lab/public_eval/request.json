@@ -1,6 +1,6 @@
 {
  "half": "tune",
- "list": 200,
+ "list": 40,
  "shards": 1,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "dump": true,
@@ -8,10 +8,43 @@
  "runs": [
   {
    "tag": "base",
-   "ref": "ff0144164e4a7b150df85f9da434e83e112ebf78",
+   "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   }
+  },
+  {
+   "tag": "w13",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_OFFICE_WORD": "-13"
+   }
+  },
+  {
+   "tag": "w12",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_OFFICE_WORD": "-12"
+   }
+  },
+  {
+   "tag": "w112",
+   "ref": "HEAD",
+   "files": {
+    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
+    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_OFFICE_WORD": "-11.2"
    }
   }
  ]
