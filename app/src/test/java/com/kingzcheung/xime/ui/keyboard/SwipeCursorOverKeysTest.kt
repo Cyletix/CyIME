@@ -39,6 +39,8 @@ class SwipeCursorOverKeysTest {
 
     private val typed = mutableListOf<String>()
     private var moved = 0
+    /** 手指挪多远才算动（dp）：抖的幅度照它定，抖少了键不当回事，测不到。 */
+    private var slop = 0f
     private var prefs by mutableStateOf(KeyboardInputPreferences())
 
     private fun show() {
@@ -50,6 +52,7 @@ class SwipeCursorOverKeysTest {
         val vm = KeyboardViewModel(app)
         val suppress = mutableStateOf(false)
         rule.setContent {
+            slop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop / rule.density.density
             CompositionLocalProvider(LocalKeyboardExplicitWidth provides true, LocalKeyboardInputPreferences provides prefs,
                 LocalSuppressCursorMove provides suppress) {
                 MaterialTheme {
@@ -95,6 +98,8 @@ class SwipeCursorOverKeysTest {
 
     @Test fun aSidewaysSweepMovesTheCursorWhateverTheCornersDo() {
         show()
+        val shake = slop * 1.4f
+        println("RESULT 触摸阈值 $slop dp，抖 $shake dp")
         val wrong = mutableListOf<String>()
         var count = 0
         for (mode in CornerMode.entries) {
@@ -109,8 +114,8 @@ class SwipeCursorOverKeysTest {
                         "往下斜一点" to sweep(170f * sign) { it * 30f },
                         "往上斜一点" to sweep(170f * sign) { it * -30f },
                         "弧线" to sweep(170f * sign) { -60f * it * (1 - it) },
-                        "开头往上抖" to listOf(Offset(0f, -6f), Offset(1f * sign, -12f)) + sweep(170f * sign) { -12f },
-                        "开头往下抖" to listOf(Offset(0f, 6f), Offset(1f * sign, 12f)) + sweep(170f * sign) { 12f },
+                        "开头往上抖" to listOf(Offset(0f, -shake / 2), Offset(1f * sign, -shake)) + sweep(170f * sign) { -shake },
+                        "开头往下抖" to listOf(Offset(0f, shake / 2), Offset(1f * sign, shake)) + sweep(170f * sign) { shake },
                     )
                     for ((shape, path) in paths) {
                         val (steps, out) = swipe(Offset(at.center.x, y), path)
@@ -124,8 +129,10 @@ class SwipeCursorOverKeysTest {
         for (shape in listOf("平着", "往下斜一点", "往上斜一点", "弧线", "开头往上抖", "开头往下抖"))
             println("RESULT   $shape 不对 ${wrong.count { " $shape：" in it }}")
         wrong.take(40).forEach { println("RESULT   $it") }
-        assertTrue("${wrong.size} / $count\n" + wrong.take(20).joinToString("\n"), wrong.isEmpty())
+        assertTrue("${wrong.size} / $count（阈值 $slop dp；" + paths(wrong) + "）\n" + wrong.take(20).joinToString("\n"), wrong.isEmpty())
     }
+
+    private fun paths(wrong: List<String>) = wrong.groupingBy { it.substringBefore("：").substringAfterLast(' ') }.eachCount().toString()
 
     /** 对照：竖着滑照旧，有角标的方向出角标、没有的按手指下的键；开头横着抖一下再竖着滑也一样；都不移光标。 */
     @Test fun aVerticalSlideStillDoesWhatItDid() {
