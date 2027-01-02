@@ -262,7 +262,7 @@ internal class LocalSpeechSession(
         try {
             if (!softFeeding) {
                 softRecent.addLast(samples); softRecentSamples += samples.size
-                while (softRecentSamples - (softRecent.firstOrNull() ?: break).size >= 16000)
+                while (softRecent.isNotEmpty() && softRecentSamples - softRecent[0].size >= 16000)
                     softRecentSamples -= softRecent.removeFirst().size
                 if (!gate.loud(samples)) return
                 softFeeding = true
