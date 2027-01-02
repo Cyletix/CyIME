@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.service
 
 import android.os.SystemClock
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import com.kingzcheung.xime.settings.IncognitoState
 
 /**
@@ -17,7 +19,7 @@ import com.kingzcheung.xime.settings.IncognitoState
  *   就不再用。键盘开着时同一个框重启输入的除外（2027-01-02，[restarted]）：很多应用发完用 setText("") 清空，系统也给新连接，
  *   以前在这些应用里这一项等于没开。前文是别的对话里的时，首选反而变差得更多：同一套 9745 句换成别的对话的上一条，34 MB 九键
  *   63.3% → 60.2%、26 键 74.0% → 71.7%（17 MB 九键 61.1% → 57.4%），所以宁可少用。
- * - 只记 [MAX_CHARS] 个字；换了应用、隔了 [MAX_AGE_MS] 没打字、无痕、密码框和不许学习的输入框都清掉，不记；
+ * - 给引擎最后 [MAX_CHARS] 个字（内存里存 [KEPT] 个，只为删空以后退得回原样）；换了应用、隔了 [MAX_AGE_MS] 没打字、无痕、密码框和不许学习的输入框都清掉，不记；
  *   粘贴、剪切、删字也清掉（输入框是删空的，或者里面不是自己打的）。
  * - 只有一种删字不清（2027-01-02）：发完一条、在空框里打了几个字又正好删空，退回到打这几个字以前。以前整份清掉，
  *   删掉重打时前文变了，引擎按前文记的「刚删掉的是哪个」对不上，首选照旧先出刚删掉的、停一下再跳（#1437）。
@@ -73,8 +75,23 @@ internal object PreviousMessage {
         if (sent > text.length) sent = text.length
     }
 
-    /** 同一个输入框重启了输入，系统给的连接从 [before] 换成了 [now]：记着的接着算。 */
-    @Synchronized fun restarted(before: Any?, now: Any?) { if (before != null && before === owner) owner = now }
+    /** 同一个输入框重启了输入，系统给的连接从 [before] 换成了 [now]：记着的接着算。[empty]：框现在空着，记着的都发出去了。 */
+    @Synchronized fun restarted(before: Any?, now: Any?, empty: Boolean = false) {
+        if (before == null || before !== owner) return
+        owner = now
+        if (empty && erased == 0) sent = text.length
+    }
+
+    /**
+     * 重启输入的真是一个框，还是换到了旁边的框：网页、Compose、没设编号的原生框，同一界面里几个框的 [fieldId] 都一样，填表单时
+     * 「收货人」不该当「详细地址」的前文。有编号的才认；没编号的只认能写多行、或回车就是发送的（聊天框），网页一律不认。
+     * 搜索框点 × 清空的也不认：那是不要了，不是发出去了。
+     */
+    fun restartsOneBox(fieldId: Int, inputType: Int, imeOptions: Int): Boolean {
+        val action = imeOptions and EditorInfo.IME_MASK_ACTION
+        if (isWebTextField(inputType) || action == EditorInfo.IME_ACTION_SEARCH) return false
+        return fieldId > 0 || action == EditorInfo.IME_ACTION_SEND || inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+    }
 
     /** 用户删了光标前 [count] 个字（按一下退格算一个）。删光了没有，下次读到输入框空着、或接着上屏时才知道（[backToSent]）。 */
     @Synchronized fun erased(count: Int, connection: Any? = null) {

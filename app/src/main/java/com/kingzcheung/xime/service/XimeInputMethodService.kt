@@ -6050,9 +6050,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // 有的宿主每改一次字就重启一次输入：同一个框接着算。重启时系统给的是新连接，记着的从旧的那个搬过来。
             connection.removedBefore?.let { before -> if (sameField) removed.continueFrom(before) }
             connection.removedBefore = null
-            // 键盘一直开着、同一个框重启输入：多半是点了发送，应用把框清空了。刚发的那条接着当前文。收起来过的可能换了聊天对象，不接。
-            if (sameField && imeWindowShown && !editorSecret) PreviousMessage.restarted(connection.baseBefore, connection.base)
-            connection.baseBefore = null
+            keepPreviousMessage(connection, attribute, sameField)
             if (restarting && !editorSecret && !TerminalEditor.active)
                 removed.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
             else removed.started(enabled = !editorSecret && !TerminalEditor.active)
@@ -7836,10 +7834,24 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         return true
     }
 
+    /**
+     * 键盘一直开着、同一个框重启输入：多半是点了发送，应用把框清空了。刚发的那条接着当前文（[PreviousMessage.restarted]）。
+     * 收起来过的可能换了聊天对象，不接。
+     */
+    private fun keepPreviousMessage(connection: TrackedInputConnection, attribute: EditorInfo?, sameField: Boolean) {
+        if (sameField && attribute != null && imeWindowShown && !editorSecret &&
+            PreviousMessage.restartsOneBox(attribute.fieldId, attribute.inputType, attribute.imeOptions))
+            PreviousMessage.restarted(connection.baseBefore, connection.base, empty = attribute.initialSelStart == 0 && attribute.initialSelEnd == 0)
+        connection.baseBefore = null
+    }
+
     /** 接着用上一个连接里的输入会话：只换成新连接的框属性，拼音、候选、队列都不动。 */
     private fun continueFieldAfterRestart(attribute: EditorInfo, restarting: Boolean) {
-        lastEditorIdentity = Triple(attribute.packageName, attribute.fieldId, attribute.inputType)
+        val identity = Triple(attribute.packageName, attribute.fieldId, attribute.inputType)
+        val sameField = restarting && identity == lastEditorIdentity
+        lastEditorIdentity = identity
         beginEditorField(attribute, restarting)
+        (currentInputConnection as? TrackedInputConnection)?.let { keepPreviousMessage(it, attribute, sameField) }
         keyRouter.onHangulSameFieldRestarted()
         englishEditorReadCapability.clear()
         uiState.value = uiState.value.copy(cursorAnchor = null, editorBounds = null)

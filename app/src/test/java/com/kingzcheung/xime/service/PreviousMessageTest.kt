@@ -1,9 +1,13 @@
 package com.kingzcheung.xime.service
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import com.kingzcheung.xime.settings.IncognitoState
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,6 +128,28 @@ class PreviousMessageTest {
         PreviousMessage.clear()
         PreviousMessage.restarted(null, emptied)
         assertEquals("", PreviousMessage.before("", chat, secret = false, now = 1, connection = emptied))
+    }
+
+    /** 发完第二条、还没打字先按了一下退格：框里本来就空着，刚发的那条还在。 */
+    @Test fun `a backspace in the box just emptied deletes nothing`() {
+        val one = Any(); val two = Any(); val three = Any()
+        PreviousMessage.committed(chat, "晚上几点到", secret = false, now = 0, connection = one)
+        PreviousMessage.restarted(one, two, empty = true)
+        PreviousMessage.committed(chat, "嗯", secret = false, now = 1, connection = two)
+        PreviousMessage.restarted(two, three, empty = true)
+        PreviousMessage.erased(1, three)
+        assertEquals("晚上几点到嗯\u001d", PreviousMessage.before("", chat, secret = false, now = 2, connection = three))
+    }
+
+    @Test fun `only a box that is surely the same one goes on`() {
+        val text = InputType.TYPE_CLASS_TEXT
+        val many = text or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        assertTrue("有编号的聊天框", PreviousMessage.restartsOneBox(7, text, EditorInfo.IME_ACTION_NONE))
+        assertTrue("没编号，写得了多行", PreviousMessage.restartsOneBox(-1, many, EditorInfo.IME_ACTION_NONE))
+        assertTrue("没编号，回车发送", PreviousMessage.restartsOneBox(-1, text, EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_FULLSCREEN))
+        assertFalse("没编号的单行框：表单", PreviousMessage.restartsOneBox(-1, text, EditorInfo.IME_ACTION_NEXT))
+        assertFalse("网页", PreviousMessage.restartsOneBox(7, many or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, EditorInfo.IME_ACTION_NONE))
+        assertFalse("搜索框点 ×", PreviousMessage.restartsOneBox(7, text, EditorInfo.IME_ACTION_SEARCH))
     }
 
     @Test fun `a full memory goes back to the same characters`() {

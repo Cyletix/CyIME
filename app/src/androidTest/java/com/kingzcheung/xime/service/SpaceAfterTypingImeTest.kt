@@ -101,6 +101,7 @@ class SpaceAfterTypingImeTest {
                 // 不学习：不然打过一遍的句子以后总排第一，量不出整理前后的差别。
                 editor = EditText(it).apply {
                     inputType = InputType.TYPE_CLASS_TEXT
+                    id = View.generateViewId()  // 像聊天框那样有编号（PreviousMessage.restartsOneBox）
                     if (!learns) imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                 }
                 editor.addTextChangedListener(object : android.text.TextWatcher {
@@ -395,6 +396,15 @@ class SpaceAfterTypingImeTest {
                 check(!models || atOnce == again, "$how 删掉「$wrong」重打，打完那一下首选「$atOnce」，停一下以后「$again」")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
             }
+            // 应用清空得慢：下一条的第一个键已经按下，编码还在候选栏。
+            rule.runOnUiThread { PreviousMessage.clear() }
+            clear("setText")
+            firstAfterPause("rime_ice", "wanshangchifan"); press("space")
+            val late = editor.text.toString()
+            firstAfterPause("rime_ice", "n")
+            clear("setText")
+            service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+            check(before() == late + end, "打着字时应用才清空，前文是「${before().replace(end, "|")}」，刚发的是「$late」")
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             rule.runOnUiThread { imm.hideSoftInputFromWindow(editor.windowToken, 0) }
             SystemClock.sleep(1_500)
