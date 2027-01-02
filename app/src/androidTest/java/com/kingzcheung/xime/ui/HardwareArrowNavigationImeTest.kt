@@ -293,6 +293,7 @@ class HardwareArrowNavigationImeTest {
             engine.setOption("ascii_mode", false)
             engine.setUserConfigBool("var/option/ascii_mode", false)
             SettingsPreferences.setCurrentSchema(context, schema)
+            shell("ime enable ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             shell("ime set ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             rule.setContent {
                 AndroidView(factory = { ctx ->
