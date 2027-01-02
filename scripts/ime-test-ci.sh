@@ -41,5 +41,7 @@ put t9_ngram-v11b-67m-v3.c3.lm t9_ngram.lm && put t9_rerank-r7-pro.onnx t9_reran
 $adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
 echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
+# 测试自己截的图（有的用例才有）。
+$adb pull /data/local/tmp/ime-screens "$out/" > /dev/null 2>&1 || true
 $adb logcat -d -b crash | tail -80 | tee "$out/crash.log"
 exit $status
