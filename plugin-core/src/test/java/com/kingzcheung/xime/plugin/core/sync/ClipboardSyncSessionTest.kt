@@ -188,61 +188,59 @@ class ClipboardSyncSessionTest {
         assertEquals("secret", f.port.value.text)
     }
 
-    /** #1445：在密码框里第一次读到的那一条不往外发，但离开以后电脑新复制的要收得到。 */
-    @Test fun `copy held back in a password field still gives way to a newer remote copy`() = runBlocking {
-        val f = Fixture()
-        f.copy("手机上原来的", sensitive = true)
-        f.port.receiving = ClipboardReceiving.WATCH
-        f.session.pump { true }
-        f.transport.remote = ClipboardProfile.fromText("在密码框时电脑复制的")
-        f.session.pump { true }
-        f.port.receiving = ClipboardReceiving.NEWER
+    private fun heldFixture(text: String) = Fixture().apply {
+        port.receiving = ClipboardReceiving.NEWER
+        copy(text, sensitive = true)
+    }
+
+    /** #1445：在密码框里第一次读到的那一条不往外发，但电脑新复制的要收得到；电脑原来那条不盖掉它。 */
+    @Test fun `copy held back in a password field gives way only to a newer remote copy`() = runBlocking {
+        val f = heldFixture("手机上的")
         repeat(3) { f.session.pump { true } }
-        assertEquals("电脑没有新内容时不盖掉手头这条", "手机上原来的", f.port.value.text)
-        assertTrue("没写进剪贴板的不算收到", f.transport.acknowledged.isEmpty())
+        assertEquals("手机上的", f.port.value.text)
+        assertEquals("看过就说一声，不再整份重下", 3, f.transport.acknowledged.size)
         f.transport.remote = ClipboardProfile.fromText("电脑新复制的")
         f.session.pump { true }
         assertEquals("电脑新复制的", f.port.value.text)
-        assertEquals(1, f.transport.acknowledged.size)
+        f.transport.remote = ClipboardProfile.fromText("电脑接着又复制的")
+        f.session.pump { true }
+        assertEquals("还在密码框里，接着来的也收得到", "电脑接着又复制的", f.port.value.text)
         assertTrue("手头那条从头到尾没发出去", f.transport.sent.isEmpty())
         assertTrue(f.errors.isEmpty())
     }
 
-    /** 重建同步以后还没拉过：头一次拉到的是电脑早就有的那条，不拿它盖掉刚复制的。 */
-    @Test fun `first pull after a held copy only learns what the peer already had`() = runBlocking {
+    /** 收起键盘期间电脑先复制、手机后复制：手机那条更新，不能被更早的盖掉。 */
+    @Test fun `remote copy made before the held one never replaces it`() = runBlocking {
         val f = Fixture()
-        f.copy("刚复制的", sensitive = true)
+        f.session.pump { true }
+        f.transport.remote = ClipboardProfile.fromText("电脑先复制的")
         f.port.receiving = ClipboardReceiving.NEWER
-        f.session.pump { true }
-        assertEquals("刚复制的", f.port.value.text)
-        f.transport.remote = ClipboardProfile.fromText("新的")
-        f.session.pump { true }
-        assertEquals("新的", f.port.value.text)
+        f.copy("手机后复制的", sensitive = true)
+        repeat(2) { f.session.pump { true } }
+        assertEquals("手机后复制的", f.port.value.text)
+        // 换一条再来一次：重新记对方原来是哪条。
+        f.transport.remote = ClipboardProfile.fromText("电脑又先复制的")
+        f.copy("手机又复制的", sensitive = true)
+        repeat(2) { f.session.pump { true } }
+        assertEquals("手机又复制的", f.port.value.text)
     }
 
-    @Test fun `what the phone pushed earlier is not a newer copy`() = runBlocking {
-        val f = Fixture()
-        f.copy("发过去的"); f.session.pump { false }
-        f.transport.remote = ClipboardProfile.fromText("发过去的")
-        f.copy("无痕里复制的", sensitive = true)
-        f.port.receiving = ClipboardReceiving.NEWER
+    /** 电脑剪贴板原来是空的、图片，或没变过（204、304）：下一条就是新的，不能当成原来那条吞掉。 */
+    @Test fun `first remote text after an empty answer is new`() = runBlocking {
+        val f = heldFixture("手机上的")
+        f.transport.remote = null
         f.session.pump { true }
-        assertEquals("无痕里复制的", f.port.value.text)
+        f.transport.remote = ClipboardProfile.fromText("电脑新复制的")
+        f.session.pump { true }
+        assertEquals("电脑新复制的", f.port.value.text)
     }
 
-    @Test fun `entering a password field while GET is in flight leaves the clipboard alone`() = runBlocking {
+    @Test fun `clipboard that turned private while GET is in flight is left alone`() = runBlocking {
         val f = Fixture()
-        f.copy("手头的", sensitive = true)
-        f.port.receiving = ClipboardReceiving.NEWER
+        f.transport.pullAction = { f.port.receiving = ClipboardReceiving.NEWER }
         f.session.pump { true }
-        f.transport.remote = ClipboardProfile.fromText("新的")
-        f.transport.pullAction = { f.port.receiving = ClipboardReceiving.WATCH }
-        f.session.pump { true }
-        assertEquals("手头的", f.port.value.text)
-        f.transport.pullAction = {}
-        f.port.receiving = ClipboardReceiving.NEWER
-        f.session.pump { true }
-        assertEquals("没用上的那次不算见过", "新的", f.port.value.text)
+        assertEquals("手机原内容", f.port.value.text)
+        assertEquals(0, f.port.writes)
     }
 
     @Test fun `invalid hash and unsupported remote cannot touch clipboard`() = runBlocking {

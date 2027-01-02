@@ -15,8 +15,6 @@ enum class ClipboardReceiving {
     ANY,
     /** 在密码框、无痕里复制（或第一次读到）、一直不往外发的：对方又复制了新的才换，对方原来那条不盖掉它。 */
     NEWER,
-    /** 同上，而且现在还在密码框、无痕里：只记对方手头是哪一条，不动剪贴板。 */
-    WATCH,
     /** 系统标了敏感的、验证码、联系人，或读不了剪贴板：不拉。 */
     NONE,
 }
@@ -47,8 +45,9 @@ class ClipboardSyncSession(
     private var pending: SyncClipboardSnapshot? = null
     private var lastObserved: SyncClipboardSnapshot? = null
     private var selfWritten: SyncClipboardSnapshot? = null
-    /** 对方手头最近的一条（拉到过的，或推过去的）的哈希，见 [ClipboardReceiving.NEWER]。 */
-    private var remoteSeen: String? = null
+    /** [ClipboardReceiving.NEWER]：[keptFor] 这一条在手头时，对方原来是哪一条（哈希；没有、没变过是 null）。换了一条就重新记。 */
+    private var keptFor: SyncClipboardSnapshot? = null
+    private var keptRemote: String? = null
     private var generation = 0L
     private var active = true
     // Push and pull share one backoff: an offline peer doubles the wait up to a day, not every few seconds.
@@ -117,7 +116,6 @@ class ClipboardSyncSession(
                         check(plugin.push(profile)) { "剪贴板推送未被接收" }
                         currentCoroutineContext().ensureActive()
                         if (!active) return
-                        remoteSeen = profile.hash
                         if (pending == copy) pending = null
                         succeeded()
                     } catch (cancelled: CancellationException) { throw cancelled }
@@ -133,7 +131,11 @@ class ClipboardSyncSession(
             if (receiving == ClipboardReceiving.NONE) return
             val requestGeneration = generation
             try {
-                val remote = plugin.pull() ?: run { succeeded(); return }
+                val remote = plugin.pull() ?: run {
+                    // 对方没有文字，或还是上次那条：之后拉到的就是新的。
+                    if (receiving == ClipboardReceiving.NEWER && keptFor != before) { keptFor = before; keptRemote = null }
+                    succeeded(); return
+                }
                 currentCoroutineContext().ensureActive()
                 if (!active || !shouldPull() || generation != requestGeneration || clipboard.read() != before ||
                     clipboard.receiving(before) != receiving) return
@@ -141,14 +143,12 @@ class ClipboardSyncSession(
                 require(remote.type == "text" && !remote.hasData && remote.dataName == null &&
                     remote.text.isNotBlank() && !remote.text.contains('\u0000') && bytes.size <= maxTextBytes &&
                     remote.hash == ClipboardProfile.sha256Hex(bytes)) { "远端剪贴板校验失败" }
-                if (receiving != ClipboardReceiving.ANY) {
-                    val known = remoteSeen
-                    // 还不知道对方原来是哪条时，头一次拉到的就当是原来那条。没写进剪贴板，不回「收到了」。
-                    if (receiving == ClipboardReceiving.WATCH || known == null || known == remote.hash) {
-                        remoteSeen = remote.hash
-                        succeeded()
-                        return
-                    }
+                if (receiving == ClipboardReceiving.NEWER && (keptFor != before || keptRemote == remote.hash)) {
+                    // 头一次拉到的当作对方原来就有的。照样回「看过了」，不然每次都整份重新下载。
+                    keptFor = before; keptRemote = remote.hash
+                    plugin.acknowledgePull(remote.hash)
+                    succeeded()
+                    return
                 }
                 if (before.text != remote.text) {
                     if (!clipboard.writeIfUnchanged(before, remote.text)) {
@@ -156,9 +156,10 @@ class ClipboardSyncSession(
                     }
                     selfWritten = clipboard.read()
                     lastObserved = selfWritten
+                    // 在密码框里收到的这条也算「不往外发」的：对方原来是哪条已经知道，下一条马上就收。
+                    keptFor = selfWritten; keptRemote = remote.hash
                     if (pending == selfWritten) pending = null // Also tolerate synchronous host notifications.
                 }
-                remoteSeen = remote.hash
                 plugin.acknowledgePull(remote.hash)
                 succeeded()
             } catch (cancelled: CancellationException) { throw cancelled }

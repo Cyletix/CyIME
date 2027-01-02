@@ -98,14 +98,12 @@ class ClipboardSyncBridge(
         }
 
         /**
-         * 离开密码框、关了无痕以后还是那一条：它照旧不发，但对方新复制的要收得到（#1445，以前一直停到再复制一次）。
+         * 在密码框、无痕里读到的那一条：一直不发，但对方新复制的要收得到，不然离开以后也一直停着，直到再复制一次（#1445）。
          * 加密配对的电脑、平板新内容是对方推过来的，不靠这里拉，照旧。
          */
         override fun receiving(current: SyncClipboardSnapshot): ClipboardReceiving = when {
             !current.sensitive -> ClipboardReceiving.ANY
             mesh || !lastHeld || current != lastRead -> ClipboardReceiving.NONE
-            com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext) ||
-                com.kingzcheung.xime.settings.IncognitoState.active -> ClipboardReceiving.WATCH
             else -> ClipboardReceiving.NEWER
         }
         override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {

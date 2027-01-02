@@ -37,7 +37,7 @@ class ClipboardSyncHeldCopyTest {
     private val plugin = object : ClipboardSyncPlugin {
         override fun onLoad(context: PluginContext) {}
         override fun onUnload() {}
-        override suspend fun push(profile: ClipboardProfile): Boolean { pushed += profile.text; return true }
+        override suspend fun push(profile: ClipboardProfile): Boolean { pushed += profile.text; return true }  // 电脑那边假装没换
         override suspend fun pull(): ClipboardProfile { pulls++; return remote }
         override suspend fun testConnection(): String? = null
     }
@@ -64,6 +64,7 @@ class ClipboardSyncHeldCopyTest {
         bridge.start()
         show(password = true)
         assertEquals("手机原来的", text())
+        pulls = 0
         show(password = false)
         assertTrue("回到普通输入框要接着拉", pulls > 0)
         assertEquals("电脑没有新内容，不动手机上的", "手机原来的", text())
@@ -82,9 +83,13 @@ class ClipboardSyncHeldCopyTest {
         IncognitoState.sensitiveEditor = true
         copy("刚复制的密码"); pass(6)
         assertEquals("刚复制的密码", text())
+        // 键盘收着的时候电脑先复制、手机后复制：手机的更新。
+        bridge.setKeyboardVisible(false); pass(1)
+        remote = ClipboardProfile.fromText("电脑先复制的")
+        copy("又复制的密码"); pass(1)
         show(password = false)
-        assertEquals("刚复制的密码", text())
-        assertTrue("刚复制的密码" !in pushed)
+        assertEquals("又复制的密码", text())
+        assertTrue("$pushed", pushed.none { "密码" in it })
         // 平常再复制一条，照旧发过去。
         copy("再复制一条"); pass(6)
         assertEquals("再复制一条", pushed.last())
