@@ -185,13 +185,13 @@ private fun decimalAt(text: String, start: Int, end: Int, guarded: BooleanArray,
     if (fractionEnd == fractionStart) return null
     val read = text.substring(fractionStart, fractionEnd)
     // 三点五万、五点八亿：万、亿留着当单位（以前写成「三点5万」）。
-    val scaled = read.length > 1 && read.last() in "万亿"
-    val fraction = if (scaled) read.dropLast(1) else read
+    val scale = if (read.length > 1) read.lastOrNull()?.takeIf { it in "万亿" } else null
+    val fraction = if (scale != null) read.dropLast(1) else read
     if (!fraction.all { it in FRACTION_DIGITS }) return null
     val whole = integerPart(text.substring(start, end)) ?: return null
     val next = text.getOrNull(fractionEnd)
     if (next == '刻') return null // 三点一刻 是时间
-    if (scaled) return Converted("$whole.${fraction.map { digitValues.getValue(it) }.joinToString("")}${read.last()}", fractionEnd)
+    if (scale != null) return Converted("$whole.${fraction.map { digitValues.getValue(it) }.joinToString("")}$scale", fractionEnd)
     if (!percent && fraction.length == 1 && whole in 1..24 && startsAnotherWord(text, fraction[0], fractionEnd)) return null
     // 三点五六个人：约数，不是 3.56。
     if (fraction.length == 2 && next == '个' && text.getOrNull(fractionEnd + 1)?.let { it in COUNTED_PEOPLE } == true) return null

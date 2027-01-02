@@ -246,7 +246,7 @@ internal class NumberRunTracker {
         if (!pending) return emptyList()
         if (before == null) { reset(); return emptyList() }
         // 正在打的这一段；整段删掉以后就是它前面那一段。
-        val last = run ?: chain.last().number
+        val last = run ?: chain.lastOrNull()?.number
         // 正删着的这一段前面还挨着它：一位一位删，前面几段先留着。
         if (run == null && last != null && spacedDigitsBefore(before) == last) return emptyList()
         // 光标前停在横杠后面（090-1234- 时删字）也是在改这串。

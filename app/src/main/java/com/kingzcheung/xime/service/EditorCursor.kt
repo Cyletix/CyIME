@@ -125,8 +125,10 @@ internal class EditorCursor(
 
     /** 哪头变了，哪头就在动；两头都变了（网页里的字也跟着变了）照原来的算，从没选字开始的看按的是哪个方向。 */
     private fun noteHostSelection(start: Int, end: Int) {
-        val oldStart = minOf(reportedStart ?: return, reportedEnd ?: return)
-        val oldEnd = maxOf(reportedStart!!, reportedEnd!!)
+        val from = reportedStart ?: return
+        val to = reportedEnd ?: return
+        val oldStart = minOf(from, to)
+        val oldEnd = maxOf(from, to)
         hostMovesStart = when {
             start == end -> hostKeyBackwards
             oldStart == oldEnd -> if (start == oldStart) false else if (end == oldStart) true else hostKeyBackwards

@@ -111,6 +111,6 @@ internal fun towardOtherScript(sw: SchemaSwitchUiState, backTo: Int?): SchemaSwi
     val sides = scriptSides(sw) ?: return sw
     if (sw.options.isEmpty()) return sw
     val target = if (sw.currentIndex in sides.traditional) sides.simplified
-        else listOf(backTo, sw.reset).firstOrNull { it in sides.traditional } ?: sides.traditional.first()
+        else listOf(backTo, sw.reset).firstOrNull { it in sides.traditional } ?: sides.traditional.firstOrNull() ?: return sw
     return sw.copy(currentIndex = Math.floorMod(target - 1, sw.options.size))
 }

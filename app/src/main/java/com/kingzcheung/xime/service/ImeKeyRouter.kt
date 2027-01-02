@@ -5288,8 +5288,8 @@ internal fun emojiToned(text: String, base: String, toned: String): String? {
 /** 键盘自己的框里打一个字：选着一段时换掉选中的（和应用的输入框一样），返回写在哪里。 */
 internal fun android.widget.EditText.replaceSelected(typed: CharSequence): Int {
     val length = text?.length ?: 0
-    val from = minOf(selectionStart, selectionEnd).coerceIn(0, length)
-    val to = maxOf(selectionStart, selectionEnd).coerceIn(from, length)
+    val from = minOf(selectionStart, selectionEnd).coerceIn(0, length)  // p0-ok: 长度至少是 0
+    val to = maxOf(selectionStart, selectionEnd).coerceIn(from, length)  // p0-ok: from 上一行已经不超过 length
     text?.replace(from, to, typed)
     return from
 }

@@ -259,7 +259,7 @@ object HandwritingContribution {
         if (!samples.isFile) return emptyList()
         val text = samples.readText(Charsets.UTF_8)
         val lines = text.split('\n').map { it.removeSuffix("\r") }
-        val torn = lines.last().let { it.isNotBlank() && runCatching { JSONObject(it) }.isFailure }
+        val torn = lines.lastOrNull().orEmpty().let { it.isNotBlank() && runCatching { JSONObject(it) }.isFailure }
         return (if (torn) lines.dropLast(1) else lines).filter { it.isNotBlank() }
     }
 

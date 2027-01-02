@@ -123,7 +123,7 @@ internal class SoftSpeechGate {
         if (frame.all { it == 0f }) return 0f
         var energy = 0.0
         for (v in frame) energy += v.toDouble() * v
-        recent.addLast((energy / frame.size).toFloat())
+        recent.addLast((energy / frame.size).toFloat())  // p0-ok: 空的一帧在第一行就返回了（all 对空数组为真）
         if (recent.size > 312) recent.removeFirst()
         if (recent.size < 12) return 0f
         val floor = maxOf(recent.sorted()[((recent.size - 1) * .1).toInt()], 1e-8f)
