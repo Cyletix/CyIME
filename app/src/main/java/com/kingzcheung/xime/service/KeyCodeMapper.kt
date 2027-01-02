@@ -121,6 +121,22 @@ internal fun capitalsKeepLiteralKey(key: String): Boolean = key.length == 1 && (
 internal fun compositionIsAllCapitals(input: String?): Boolean = !input.isNullOrEmpty() && input.all { it in 'A'..'Z' }
 
 /**
+ * 实体键盘打了大写、后面接数字（Win10、iPhone17）：数字对应的候选 [candidate] 就是刚打的字母 [input]（或全小写），选它等于没选、
+ * 数字却没了（Win0、iPhone7）；记住过的 Win10 也一样，会变成 Win100。这两种数字照字面接在字母后面。别的候选照旧选。
+ * 大写可以在 [input] 里（iPhone），也可以是已经直接上屏、挨着光标的那一个（W 上屏后打 in，[before] 是光标前的字）。
+ */
+internal fun digitFollowsCapitals(input: String, candidate: String, before: String?): Boolean {
+    if (input.isEmpty() || !input.all { it in 'a'..'z' || it in 'A'..'Z' }) return false
+    if (candidate != input && candidate != input.lowercase() && !(candidate.startsWith(input, ignoreCase = true) &&
+            candidate.getOrNull(input.length)?.let { it in '0'..'9' } == true)) return false
+    if (input.any { it in 'A'..'Z' }) return true
+    // 边打边在输入框里预览时，光标前已经有这几个字母。
+    val text = before.orEmpty().removeSuffix(input)
+    return text.isNotEmpty() && text.last() in 'A'..'Z' &&
+        text.getOrNull(text.length - 2)?.let { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } != true
+}
+
+/**
  * 屏幕键盘数字行：雾凇 26 键和同样能输入英文的 26 键双拼，纯大写接数字原样上屏（N1）。
  * 14 键、双拼 14 键、自建合并键的编码本来就是大写代表字母（打 di 送进引擎的是 DU），那里打拼音再点 2 照旧得到「第2」。
  */
