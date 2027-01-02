@@ -1,10 +1,51 @@
 {
- "half": "tune",
- "list": 40,
- "shards": 1,
+ "half": "all",
+ "list": 80,
+ "shards": 3,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "dump": true,
- "cases": "office-cases.tsv",
+ "cases": "spoken-cases.tsv",
+ "near": [
+  "fen hong",
+  "bao guan",
+  "ji mu",
+  "yu qi",
+  "zhong cai",
+  "yi jia",
+  "qi huo",
+  "rong zi",
+  "zhai yao",
+  "xian huo",
+  "ma bu",
+  "bei tao",
+  "gan yan",
+  "liu chan",
+  "bao biao",
+  "bao fei",
+  "shui zai",
+  "fu ke",
+  "tu biao",
+  "jiao shui",
+  "dan bao",
+  "wei yue",
+  "jing biao",
+  "chu ju",
+  "ru zhang",
+  "jin jia",
+  "tai deng",
+  "ji zhen",
+  "ding shu ji",
+  "yan zheng",
+  "wei ai",
+  "liao cheng",
+  "bing bian",
+  "yong jin",
+  "xian zhi",
+  "jie jin",
+  "kuan xiang",
+  "zhen tao",
+  "jiao na",
+  "you jia"
+ ],
  "runs": [
   {
    "tag": "base",
@@ -12,39 +53,17 @@
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+   },
+   "env": {
+    "CYIME_HOUSE_WORD": "-40"
    }
   },
   {
-   "tag": "w13",
+   "tag": "house",
    "ref": "HEAD",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
     "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_OFFICE_WORD": "-13"
-   }
-  },
-  {
-   "tag": "w12",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_OFFICE_WORD": "-12"
-   }
-  },
-  {
-   "tag": "w112",
-   "ref": "HEAD",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   },
-   "env": {
-    "CYIME_OFFICE_WORD": "-11.2"
    }
   }
  ]
