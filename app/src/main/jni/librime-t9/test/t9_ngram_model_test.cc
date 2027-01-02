@@ -44,6 +44,17 @@ ModelTables TinyModel() {
   return m;
 }
 
+// The same with 们的 as one word, commoner than 们 and 的 side by side, and never seen after 我.
+ModelTables FusedModel() {
+  ModelTables m = TinyModel();
+  m.eos = 4; m.bos = 5;
+  const std::string fused = "们的";
+  m.keys.insert(m.keys.begin() + 3, cyime_t9_ngram::Hash(fused.data(), fused.size()));
+  m.entries.insert(m.entries.begin() + 3, WordEntry{-9.0f, -4.5f, 0.0f, 0});
+  m.begin.insert(m.begin.begin() + 3, 3);
+  return m;
+}
+
 class NgramModelTest : public ::testing::Test {
  protected:
   std::filesystem::path directory;
@@ -88,6 +99,9 @@ class NgramModelTest : public ::testing::Test {
     const double chain = model->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, &last2, &last);
     EXPECT_NEAR(-2.5 + -0.5 + more + -0.125, chain, 3 * tol);
     EXPECT_EQ(men, last2); EXPECT_EQ(de, last);
+    EXPECT_NEAR(chain, model->Worth("我们的", false), 1e-9);
+    EXPECT_NEAR(-1.0 + -0.5 + more + -0.125, model->Worth("我们的", true), 3 * tol);
+    EXPECT_EQ(0, model->Worth("", true));
     // A listed misspelling pair (们 的) is scored from lower(的) instead of the stored trigram -0.125;
     // the other transitions and the returned histories are unchanged.
     const T9NgramModel::Pairs typo{{men, de}};
@@ -110,6 +124,21 @@ TEST_F(NgramModelTest, OriginalAndCompactLayoutsGiveTheSameProbabilities) {
   EXPECT_LT(v3.bytes, v2.bytes);
   CheckModel(p2, cyime_t9_ngram::kVersion);
   CheckModel(p3, cyime_t9_ngram::kVersion3);
+}
+
+// Decompose takes 们的 for the commoner word; what the text is worth goes by the likeliest way through it.
+TEST_F(NgramModelTest, WorthOfATextIsItsLikeliestSplit) {
+  cyime_t9_ngram::WriteStats stats;
+  const std::string path = (directory / "fused.lm").string();
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, FusedModel(), &stats));
+  const auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  const double tol = 1.5 / cyime_t9_ngram::kLogScale, more = model->Gain(model->Id("们"));
+  std::vector<int32_t> parts;
+  model->Decompose("我们的", &parts);
+  ASSERT_EQ(2u, parts.size());
+  EXPECT_LT(model->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr), -11.0);
+  EXPECT_NEAR(-2.5 + -0.5 + more + -0.125, model->Worth("我们的", false), 3 * tol);
 }
 
 // everyday_words.h: 发货, which the model has too seldom, gets what it is short of by every way it can be asked for, once.

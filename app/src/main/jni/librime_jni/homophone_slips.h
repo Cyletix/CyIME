@@ -580,6 +580,50 @@ inline std::vector<Slip> Find(const std::string& text) {
   return found;
 }
 
+// 做｜得很好, 慢慢｜地走过来, typed a word at a time: what the first 的 of `text` stands behind is in the text already (`before`, its
+// Han characters right before the cursor). Of 611 such with 得 the first candidate was written with 的 in 240 (26 keys, 2027-01-02).
+// The rules above and their pulls, and a few beginnings they leave alone because inside one sentence nobody needs them: 弄｜得还不错,
+// 他跑｜得也快. Anything else is not asked about: 最近忙｜的项目, 写完｜的先回家, 昨天吵｜的都是小事 (an independent review).
+inline std::vector<Slip> FindFirst(std::string before, const std::string& text) {
+  constexpr double kUnknown = 1.5;
+  std::vector<Slip> found;
+  if (before.empty() || !OneOf(text, 0, {"的"}) || text.size() <= 3) return found;
+  // The text may be traditional, the lists are not: 我們買｜的很便宜. All of three bytes.
+  struct Form { const char *traditional, *simplified; };
+  for (const Form& w : std::initializer_list<Form>{{"們", "们"}, {"這", "这"}, {"裡", "里"}, {"裏", "里"}, {"誰", "谁"}, {"買", "买"}, {"賣", "卖"},
+                                                         {"選", "选"}, {"發", "发"}, {"帶", "带"}, {"訂", "订"}, {"點", "点"}, {"給", "给"}, {"說", "说"},
+                                                         {"講", "讲"}, {"種", "种"}, {"題", "题"}, {"員", "员"}, {"貴", "贵"}, {"熱", "热"}, {"舊", "旧"}})
+    for (std::size_t at = before.find(w.traditional); at != std::string::npos; at = before.find(w.traditional, at + 3)) before.replace(at, 3, w.simplified);
+  const std::string all = before + text;
+  const std::size_t at = before.size();
+  for (const auto& pair : Pairs()) {
+    if (std::string(pair.from) != "的") continue;
+    double pull = pair.pull;
+    bool after_long = false;
+    if (ParticlePull(all, at, pair, &pull, &after_long)) {
+      // 深深｜的伤害, 热烈｜的欢迎, 准确｜的判断: two characters and no more are a noun as often as not.
+      if (std::string(pair.to) == "地" && text.size() == 9) continue;
+      // 昨天看｜的很好看, 他们家卖｜的很便宜: the thing itself.
+      if (std::string(pair.to) == "得" && EndsWithOneOf(all, at, {"看", "卖", "画", "用", "穿", "住"})) pull = std::min(pull, 1.0);
+      // 刚才聊｜的还算数吗; 最近忙｜的项目: 忙, 气, 累 go on with whom or what it came to (气｜得我睡不着), not with any word.
+      if (std::string(pair.to) == "得" && (OneOf(text, 3, {"还算数"}) ||
+          (pull == pair.pull && !SaysHow(all, at + 3) && !FourSayHow(all, at + 3) &&
+           EndsWithOneOf(all, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"}) &&
+           !OneOf(text, 3, {"我", "你", "他", "她", "人", "大家", "直", "连", "饭", "觉", "话", "水都", "一", "满", "浑身", "全身", "眼", "脸", "嗓", "头", "手", "脚", "腿", "心", "睡", "说不",
+                            "晕", "发", "不行", "不得", "不轻", "没", "都", "要", "想", "像", "跟", "够呛", "团团", "受不", "走不", "停不", "喘不", "合不", "睁不", "站不", "坐不", "哭", "跳", "跺"})))) continue;
+      found.push_back({0, &pair, pull, after_long});
+    } else if (std::string(pair.to) == "得" && text.find("的", 3) == std::string::npos &&
+               OneOf(text, 3, {"也快", "也突然", "也早", "也晚", "还不错", "还真不错", "还挺", "还行", "还早",
+                               "还好", "还可以", "没那么", "不顺", "不疼", "异常", "尤为", "特别", "格外", "多好", "好舒服", "比我", "比你", "比他", "比她", "比以前", "比现在", "比之前"}) &&
+               !EndsWithOneOf(all, at, {"我", "你", "您", "他", "她", "它", "们", "谁", "这", "那", "家", "人", "里", "上", "下", "天", "真", "多", "男", "女", "别", "目", "没", "买", "选",
+                                        "送", "挑", "带", "发", "给", "订", "定", "点", "借", "拿", "寄", "租", "种", "要", "卖", "看", "画", "用", "穿", "住", "完", "好", "新", "旧", "贵",
+                                        "便宜", "便", "宜", "大", "小", "的", "吃", "喝"})) {
+      found.push_back({0, &pair, kUnknown, false});
+    }
+  }
+  return found;
+}
+
 inline std::string Written(std::string text, const Slip& slip) {
   return text.replace(slip.at, std::string(slip.pair->to).size(), slip.pair->to);
 }

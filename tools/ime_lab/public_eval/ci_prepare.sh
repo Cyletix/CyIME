@@ -41,6 +41,8 @@ python3 "$java/public_eval/build_start_set.py" "$work/dialogs" "$work/chinese/bu
 python3 "$java/public_eval/build_first_word_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval/first-cases.tsv"
 python3 -I "$java/public_eval/build_mark_set.py" "$work/eval/start-cases.tsv" "$work/eval/first-cases.tsv" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval/mark-cases.tsv"
 python3 "$java/public_eval/build_particle_set.py" "$work/formal-text" "$work/eval/spoken-cases.tsv" "$work/eval/particle-cases.tsv"; rm -rf "$work/formal-text"
+# 前面已经上屏，从「的、得、地」接着打（build_de_piece_set.py）。
+python3 -I "$java/public_eval/build_de_piece_set.py" "$work/eval/particle-cases.tsv" "$work/eval/formal-cases.tsv" "$work/eval/de-piece-cases.tsv"
 python3 -I "$java/public_eval/build_misread_set.py" "$tools/app/data/cyime_misread.tsv" "$work/eval/misread-cases.tsv" "$work/eval/cases.tsv" "$work/eval/spoken-cases.tsv"
 python3 -I "$java/public_eval/build_erhua_set.py" "$work/eval/erhua-cases.tsv" "$work/eval/spoken-cases.tsv" "$work/eval/cases.tsv"
 # 回头改句子中间的一个词（build_middle_set.py）。
@@ -58,6 +60,7 @@ python3 "$java/public_eval/build_wechat_set.py" "$work/eval"
 python3 "$java/public_eval/build_life_set.py" "$work/eval"
 python3 "$java/public_eval/build_season_set.py" "$work/eval"
 python3 "$java/public_eval/build_desk_set.py" "$work/eval"
+python3 "$java/public_eval/build_campus_set.py" "$work/eval"
 python3 "$java/public_eval/build_number_talk_set.py" "$work/eval"
 python3 "$java/public_eval/build_counter_set.py" "$work/eval"
 python3 "$java/public_eval/build_person_set.py" "$work/eval"

@@ -62,6 +62,12 @@ class T9NgramModel {
   // phrase) is estimated from its parts: split into model words by frequency (characters
   // outside the model stay kUnseen), then scored as a chain after the two histories.
   void Decompose(const std::string& text, std::vector<int32_t>* parts) const;
+  // ln P of a whole text at its likeliest split, 0 for none. Decompose's split looks at how common the words are, not at what
+  // stands beside them: 我跟他 is a word of the model and 我跟她 is not, so 帮我跟他说声抱歉 was read 帮|我跟他|说声|抱歉 and came
+  // out 11 below 帮我|跟她|说声|抱歉. For a 他 against a 她, and a text
+  // with letters against one without. The sentences themselves are ordered without it: with it in every comparison of
+  // candidate_policy.cc one first candidate of 11 thousand changed (2027-01-02).
+  double Worth(const std::string& text, bool sentence_start) const;
   // A word the user picked that is no word of the model and none of whose parts is one either (徐梓菡: three single
   // characters), or picked three times or more: a name, which any model finds unlikely wherever it stands. A phrase
   // put together of known words (去 + 名叫) picked once or twice may be a mistake and is weighed like the others.

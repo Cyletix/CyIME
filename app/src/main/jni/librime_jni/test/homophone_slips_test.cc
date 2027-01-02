@@ -8,6 +8,7 @@ static int failures = 0;
 
 using cyime::homophone::Ahead;
 using cyime::homophone::Find;
+using cyime::homophone::FindFirst;
 using cyime::homophone::Pairs;
 using cyime::homophone::Written;
 
@@ -136,6 +137,25 @@ int main() {
   CHECK(places == 2);
   const auto slips = Find("他带着眼镜");
   CHECK(slips.size() == 1 && Ahead(slips[0], -2, 0.31) > 0 && Ahead(slips[0], -2, 0.29) < 0);
+  // 做｜得很好: the text before is there already.
+  const auto first = [](const std::string& before, const std::string& text, const std::string& to) {
+    for (const auto& slip : FindFirst(before, text))
+      if (slip.at == 0 && slip.pair->to == to) return slip.pull;
+    return -1.0;
+  };
+  CHECK(first("做", "的很好", "得") == 2.25 && first("头发掉", "的厉害", "得") == 2.25 && first("慢慢", "的走过来", "地") == 2);
+  CHECK(first("你说", "的对", "得") == 0);          // 你说的对 is as good: no more help than in one sentence
+  CHECK(first("弄", "的还真不错", "得") == 1.5 && first("你说", "的没错", "得") == -1);  // no rule knows them
+  // Nothing was done there, or a noun or another clause begins: not asked about (independent review, 2027-01-02).
+  const char* const plain[][2] = {{"我", "的电话"}, {"昨天买", "的是"}, {"防范措施", "的落实"}, {"睡", "的床太软"}, {"最近忙", "的项目"}, {"门口站", "的都是人"},
+                                  {"昨天吵", "的都是小事"}, {"写完", "的先回家"}, {"有空", "的来帮忙"}, {"刚才聊", "的还算数吗"}, {"他说", "的很多话"}, {"便宜", "的太差了"},
+                                  {"他笑", "的样子"}};
+  for (const auto& one : plain) CHECK(first(one[0], one[1], "得") == -1);
+  CHECK(first("昨天买", "的还不错", "得") == 0 && first("气", "的我睡不着", "得") == 1.5 && first("累", "的走不动了", "得") == 2.25);
+  for (const auto& one : {"感情", "伤害", "等待", "欢迎", "判断"}) CHECK(first("深深", std::string("的") + one, "地") == -1);
+  CHECK(first("我們買", "的很便宜", "得") == first("我们买", "的很便宜", "得") && first("我們買", "的很便宜", "得") == 0);
+  CHECK(first("昨天看", "的很好看", "得") == 1);
+  CHECK(FindFirst("", "的很好").empty() && FindFirst("做", "的").empty() && FindFirst("做", "做的很好").empty());
   if (!failures) std::puts("homophone_slips_test passed");
   return failures != 0;
 }

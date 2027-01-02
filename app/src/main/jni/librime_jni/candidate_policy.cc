@@ -1520,6 +1520,9 @@ class PolicyTranslation : public Translation {
       double here = by_pause(others[0]), there = by_pause(others[1]);
       if (!std::isfinite(here) || !std::isfinite(there))
         here = worths[0], there = worths[1];
+      // Said of a person: the other one is a person as well, unless 它 is clearly likelier.
+      const auto thing = [at](const an<Phrase>& one) { return one->text().compare(at, 3, "它") == 0; };
+      if (!thing(first)) (thing(others[0]) ? here : there) -= ThingLead();
       if (there > here) other = others[1];
     }
     const string& text = other->text();
@@ -1534,6 +1537,14 @@ class PolicyTranslation : public Translation {
   // Ln units of the word model. 357 sentences of dialogue where the other one was meant: 2 lay further behind (她长什么样), most
   // within 6; 马耳她给 lies 10.1 behind 马耳他给, 马耳她共和国 14, 奥司她韦 26.
   static constexpr double kNoPronoun = 10.0;
+  static double ThingLead() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double lead = [] { const char* v = std::getenv("CYIME_THING_LEAD"); return v ? std::atof(v) : 2.0; }();
+    return lead;
+#else
+    return 2.0;
+#endif
+  }
   // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
   // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.
   // Nine keys (`nine_keys`) list two sentences over all the keys at most (the author's rule of 11-29; more is IME-013): there
@@ -2622,11 +2633,7 @@ class CandidatePolicy : public Filter {
         auto unlisted = T9UnlistedSentences();
         return unlisted && unlisted->input == keys && unlisted->before == before ? unlisted : nullptr;
       };
-      context.piece_worth = [this](const std::string& text) {
-        std::vector<int32_t> parts;
-        edit_model_->Decompose(text, &parts);
-        return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
-      };
+      context.piece_worth = [this](const std::string& text) { return edit_model_->Worth(text, true); };
     }
     if (at_end && !explicit_aux && !auto_aux && comp.back().start < input.size() && RestStart(comp) != kNoRest && ReadsAnyWay()) {
       context.removed = T9TextRemovedAt(TextBefore(engine_->context()));
@@ -2877,9 +2884,13 @@ class CandidatePolicy : public Filter {
   an<Phrase> HomophoneToLead(const an<Sentence>& first, const string& shown, const string& before) {
     const string& was = first->text();
     const size_t length = HanCharacters(was).size();
-    if (length < 3 || length > T9MostCharacters() || shown.size() != was.size() || !edit_model_ || word_model_.empty() ||
+    if (length < 2 || length > T9MostCharacters() || shown.size() != was.size() || !edit_model_ || word_model_.empty() ||
         !PutsHomophonesRight()) return nullptr;
-    const auto slips = cyime::homophone::Find(was);
+    vector<cyime::homophone::Slip> slips;
+    if (length > 2) slips = cyime::homophone::Find(was);
+    // Typed a word at a time (做 is in the text, 的很好 on the keys): what the 的 stands behind is the text before.
+    const string tail = was.compare(0, 3, "的") == 0 && cyime::GoesOnAfterHan(before) ? cyime::PlaceBefore(before) : string();
+    for (const auto& slip : cyime::homophone::FindFirst(tail, was)) slips.push_back(slip);
     if (slips.empty() || !T9SentenceModelLoaded(word_model_)) return nullptr;
     const vector<string> syllables = Spelt(first->code());
     if (syllables.size() != length) return nullptr;
@@ -2920,12 +2931,13 @@ class CandidatePolicy : public Filter {
       edit_model_->Decompose(words, &parts);
       return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
     };
-    const double own = value(was);
+    const double own = value(was), own_there = tail.empty() ? own : edit_model_->Worth(tail + was, true);
     // The best at each place; the places do not know of each other.
     std::map<size_t, std::pair<double, size_t>> best;
     for (size_t i = 0; i < asked.size(); ++i) {
       if (!std::isfinite(scores[i + 1])) continue;
-      const double words = value(texts[i + 1]) - own, characters = scores[i + 1] - scores[0];
+      const double words = asked[i].at == 0 && !tail.empty() ? edit_model_->Worth(tail + texts[i + 1], true) - own_there : value(texts[i + 1]) - own;
+      const double characters = scores[i + 1] - scores[0];
       const double ahead = cyime::homophone::Ahead(asked[i], words, characters);
 #if defined(CYIME_T9_WORK_COUNTERS)
       // Host only: CYIME_HOMOPHONE_DUMP=FILE writes what each was worth, to choose the pulls by.
