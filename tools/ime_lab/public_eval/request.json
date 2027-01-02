@@ -3,7 +3,7 @@
  "list": 80,
  "shards": 3,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "cases": "spoken-cases.tsv",
+ "cases": "everyday-cases.tsv",
  "near": [
   "fen hong",
   "bao guan",
