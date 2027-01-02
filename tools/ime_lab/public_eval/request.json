@@ -1,10 +1,10 @@
 {
  "half": "tune",
- "every": 4,
+ "every": 2,
  "list": 25,
  "shards": 9,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "cases": "everyday-cases.tsv",
+ "cases": "spoken-cases.tsv",
  "runs": [
   {
    "tag": "base",
