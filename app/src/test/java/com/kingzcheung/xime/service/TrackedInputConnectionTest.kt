@@ -50,6 +50,12 @@ class TrackedInputConnectionTest {
                 }
                 true
             }
+            on { deleteSurroundingText(any(), any()) } doAnswer {
+                val from = maxOf(0, caret - it.getArgument<Int>(0))
+                text.delete(from, minOf(text.length, caret + it.getArgument<Int>(1)))
+                caret = from
+                true
+            }
             on { finishComposingText() } doReturn true
             on { setSelection(any(), any()) } doAnswer { caret = it.getArgument(0); true }
         }
@@ -86,6 +92,22 @@ class TrackedInputConnectionTest {
         ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_FORWARD_DEL))
         ic.performContextMenuAction(android.R.id.cut)
         assertEquals("退格一下一个字，说不清删了什么的是 0", listOf(1, 3, 0, 0, 0), erased)
+    }
+
+    /** 听写途中的字收回去、什么也没定下来：不是用户删的，接着手打同一个词不往后排（[RemovedText]）。用户自己删的照旧算。 */
+    @Test fun `text dictation takes back is not a word the user rejected`() {
+        val host = Host("")
+        val ic = tracked(host)
+        fun removed() = ic.removed.read(host.text.toString(), 48, "")
+        val voice = StreamingVoiceText()
+        voice.update(ic, "时间")
+        assertEquals("时间", host.text.toString())
+        voice.update(ic, "")
+        assertEquals("", host.text.toString())
+        assertEquals(null, removed())
+        ic.commitText("时间", 1)
+        ic.deleteSurroundingText(2, 0)
+        assertEquals("时间", removed())
     }
 
     @Test fun `steady typing stops asking the editor after the first word`() {

@@ -46,21 +46,6 @@ class StreamingVoiceTextRereadTest {
         assertEquals("清华与伯克利的布姆开了个好头！两者结合等于翻倍", editor.toString())
     }
 
-    /** 途中的字收回去、什么也没定下来：不是用户删的，接着手打同一个词不往后排。用户自己删的照旧算。 */
-    @Test fun `text dictation takes back is not a word the user rejected`() {
-        val tracked = TrackedInputConnection(ic)
-        fun removed() = tracked.removed.read(editor.toString(), 48, "")
-        val text = StreamingVoiceText()
-        removed()
-        text.update(tracked, "时间")
-        text.update(tracked, "")
-        assertEquals("", editor.toString())
-        assertEquals(null, removed())
-        tracked.commitText("时间", 1)
-        tracked.deleteSurroundingText(2, 0)
-        assertEquals("时间", removed())
-    }
-
     /** 听写中点了发送，框空了，定稿才到：不在空框里单独冒出一个「。」；接着说的话照常上屏。 */
     @Test fun `a final mark does not land alone in the emptied box`() {
         val text = StreamingVoiceText()
