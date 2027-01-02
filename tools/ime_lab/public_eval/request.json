@@ -1,6 +1,6 @@
 {
  "half": "final",
- "list": 40,
+ "list": 45,
  "shards": 6,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "cases": "number-cases.tsv",
