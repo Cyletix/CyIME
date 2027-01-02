@@ -6,6 +6,8 @@ import java.io.File
 
 /** 只用「X-ASR 流式」时流最多连着听这么久，之后在下一个停顿处重新开始（#1441）。 */
 private const val STREAM_ON_MS = 60000
+/** 流不断时停顿处补的静音（样本数）。 */
+private const val PAUSE_PAD = 16000
 private val CJK_MARK_SPACE = Regex("(?<=[，。？！、；：])\\s+")
 
 /** 0.25 s; X-ASR fails below 1440 samples (see [SherpaSpeechEngine.createXasr]). */
@@ -159,6 +161,11 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         // 听得太久（[STREAM_ON_MS]）就在停顿处重新开始，流里的字不无限攒下去。
         if (!streamWritesMarks || recognizer == null || s == null || boundary == SpeechBoundary.STOP ||
             boundary == SpeechBoundary.PAUSE && heard >= STREAM_ON_MS * 16) return finishStream()
+        // 停顿本身的一秒安静还不够把最后一个字催出来（公开录音接起来量，近三成停顿处的字掉到下一段，显示成「重大发 现」）。
+        if (boundary == SpeechBoundary.PAUSE) {
+            s.acceptWaveform(FloatArray(PAUSE_PAD), 16000)
+            while (recognizer.isReady(s)) recognizer.decode(s)
+        }
         val text = recognizer.getResult(s).text
         return fresh(text).also { given = text.length }
     }

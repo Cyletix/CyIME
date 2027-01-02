@@ -235,7 +235,8 @@ internal class LocalSpeechSession(
             if (engine.isStreaming) {
                 val text = engine.accept(samples)
                 segmenter.charactersPerSecond = cleanSpeechText(text).length / (segmentSamples / 16000f).coerceAtLeast(.5f)
-                publish(id, text)
+                // 没有第二遍，出来的字就是定稿：中途出错时留着，不清掉（一段现在能有一分钟）。
+                publish(id, text, confirmed = engine.streamWritesMarks)
             } else if (engine.hasRollingPreview) {
                 previewAudio.add(samples)
             }

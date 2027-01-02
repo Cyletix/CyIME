@@ -178,6 +178,18 @@ class SpeechPunctuationTest {
         assertEquals("好的。明天见", speak(StreamOnly(listOf("好的"), rest = "。明天见"), 1))
     }
 
+    @Test fun `a failure keeps what a streaming model alone has shown`() {
+        val engine = object : LocalSpeechEngine by StreamOnly(listOf("说了很久")) {
+            var calls = 0
+            override fun accept(samples: FloatArray): String { if (++calls > 20) error("坏了"); return "说了很久，都看见了" }
+        }
+        val shown = mutableListOf<String>(); val errors = mutableListOf<String>()
+        val pcm = ByteArray(64000) { if (it % 2 == 1) 8 else 9 }
+        assertEquals("说了很久，都看见了", LocalSpeechSession(engine, { shown.add(it) }, { errors.add(it) }).apply { acceptPcm(pcm) }.finish())
+        assertEquals(1, errors.size)
+        assertEquals("说了很久，都看见了", shown.last())
+    }
+
     @Test fun `regions of one stream join with its own marks`() {
         fun join(vararg parts: Pair<String, SpeechBoundary>): String {
             val t = SpeechTranscript(keepMarks = true, joined = true)
@@ -195,6 +207,7 @@ class SpeechPunctuationTest {
         assertEquals("这是北京的国家会议中心", join("这是北京的国" to SpeechBoundary.LIMIT, "家会议中心" to pause))
         assertEquals("on Monday", join("on Mon" to SpeechBoundary.LIMIT, "day" to pause))
         assertEquals("on Monday", join("on" to SpeechBoundary.LIMIT, " Monday" to pause))
+        assertEquals("on Monday. today", join("on Monday." to SpeechBoundary.LIMIT, " today" to pause))
         // 开头的标点没有前一句可跟，不留
         assertEquals("好的", join("，好的" to pause))
     }

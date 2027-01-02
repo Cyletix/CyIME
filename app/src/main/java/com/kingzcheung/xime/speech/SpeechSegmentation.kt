@@ -481,7 +481,7 @@ internal class SpeechTranscript(private val keepMarks: Boolean = false, private 
                     continue
                 }
                 if (isNotEmpty() && (previous != SpeechBoundary.LIMIT ||
-                    !region.sameWord && last().isLetterOrDigit() && last().code < 128 && regionText.first().code < 128)) append(' ')
+                    !region.sameWord && (joined || last().isLetterOrDigit()) && last().code < 128 && regionText.first().code < 128)) append(' ')
                 append(regionText)
             }
             previous = region.boundary
