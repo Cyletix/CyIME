@@ -236,7 +236,7 @@ box.innerHTML=area?"<textarea id=e style='width:96%;height:45vh;font-size:18px'>
 var e=document.getElementById('e')
 document.addEventListener('keydown',function(){keys++},true)
 function count(n,o){var r=document.createRange();r.setStart(e,0);r.setEnd(n,o);return r.toString().length}
-function load(d){if(area)e.value=d;else{e.innerHTML='';d.split('\\n').forEach(function(l){var p=document.createElement('p');p.style.margin='0';if(l)p.textContent=l;else p.innerHTML='<br>';e.appendChild(p)})}}
+function load(d){if(area)e.value=d;else{e.innerHTML='';d.split('\n').forEach(function(l){var p=document.createElement('p');p.style.margin='0';if(l)p.textContent=l;else p.innerHTML='<br>';e.appendChild(p)})}}
 function place(at){e.focus();if(area){e.setSelectionRange(at,at);return}
 var w=document.createTreeWalker(e,4),n,left=at;while(n=w.nextNode()){if(left<=n.length){getSelection().collapse(n,left);return}left-=n.length}getSelection().collapse(e.firstChild||e,0)}
 load('今天')
