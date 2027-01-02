@@ -6,6 +6,7 @@
 #include "fuzzy_rank.h"
 #include "last_key.h"
 #include "number_before.h"
+#include "number_units.h"
 
 #include <algorithm>
 #include <cmath>
@@ -981,8 +982,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       const bool keep = wholes.empty() && !with_context;
       vector<vector<State>> states(n + 1);
       if (with_context && after_number) {
-        states[0].push_back({-std::log(2.0), context_prev2, context_prev1, true});
-        states[0].push_back({-std::log(2.0), ::T9NgramModel::kUnseen, ngram->Bos(), true});
+        // And as what is counted there (number_units.h).
+        const auto kind = cyime::UnitShare() > 0 ? cyime::NumberedAt(left_context.substr(0, left_context.size() - 1)) : cyime::Numbered::kNothing;
+        const bool counts = kind != cyime::Numbered::kNothing;
+        const double half = std::log((1.0 - (counts ? cyime::UnitShare() : 0.0)) / 2);
+        states[0].push_back({half, context_prev2, context_prev1, true});
+        states[0].push_back({half, ::T9NgramModel::kUnseen, ngram->Bos(), true});
+        if (counts)
+          states[0].push_back({std::log(cyime::UnitShare()), ::T9NgramModel::kUnseen,
+                               kind == cyime::Numbered::kOrdinal ? ::T9NgramModel::kAfterOrdinal : ::T9NgramModel::kAfterAmount, true});
       } else if (with_context) states[0].push_back({0, context_prev2, context_prev1, true});
       else states[0].push_back({0, root, root, false});
       size_t first = 1;

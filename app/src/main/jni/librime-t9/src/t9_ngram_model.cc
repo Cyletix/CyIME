@@ -1,6 +1,7 @@
 #include "t9_ngram_model.h"
 
 #include "everyday_words.h"
+#include "number_units.h"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -144,7 +145,18 @@ bool T9NgramModel::Map(const std::string& path) {
            size_ >= sizeof(Header3)) valid = MapV3(bytes);
   if (!valid) { munmap(data_, size_); data_ = nullptr; return false; }
   MakeGains();
+  MakeUnits();
   return true;
+}
+
+void T9NgramModel::MakeUnits() {
+  for (const auto kind : {cyime::Numbered::kAmount, cyime::Numbered::kOrdinal}) {
+    std::map<int32_t, double> units;
+    cyime::ForUnits(kind, [&](const std::string& word, double value) {
+      if (const int32_t id = Id(word); id != kUnseen) units.emplace(id, value);
+    });
+    units_[kind == cyime::Numbered::kOrdinal].assign(units.begin(), units.end());
+  }
 }
 
 void T9NgramModel::MakeGains() {
@@ -313,6 +325,7 @@ double T9NgramModel::Start(int32_t word, bool sentence_start) const {
 }
 
 double T9NgramModel::LogProb(int32_t history, int32_t word) const {
+  if (history < kUnseen) return Unit(history, word);
   const double gain = Gain(word), lower = word == kUnseen ? unseen_lower_ : LnLower(word) + gain;
   if (history == kUnseen) return lower;
   if (word != kUnseen) {
@@ -324,7 +337,7 @@ double T9NgramModel::LogProb(int32_t history, int32_t word) const {
 
 double T9NgramModel::LogProb3(int32_t history2, int32_t history, int32_t word) const {
   const double bigram = LogProb(history, word);
-  if (history2 == kUnseen || history == kUnseen) return bigram;
+  if (history2 < 0 || history < 0) return bigram;
   // The decoder scores every candidate word after one path before moving to the next path, so the
   // same (history2, history) pair comes many times in a row: remember its index per thread.
   struct PairMemo {

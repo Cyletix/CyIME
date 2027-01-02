@@ -6,6 +6,7 @@
 #include "fuzzy_rank.h"
 #include "homophone_slips.h"
 #include "numeral_spans.h"
+#include "number_units.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -1800,6 +1801,18 @@ class PolicyTranslation : public Translation {
     const size_t winner = ModelLead(context, false, nullptr);
     if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
   }
+  // What is counted or numbered right behind `read`, a text that ends in a number (number_units.h): the history the word model has
+  // for it, kUnseen where nothing is.
+  static int32_t AfterCounted(const string& read) {
+    const auto kind = cyime::UnitShare() > 0 ? cyime::NumberedAt(read) : cyime::Numbered::kNothing;
+    return kind == cyime::Numbered::kNothing ? T9NgramModel::kUnseen
+        : kind == cyime::Numbered::kOrdinal ? T9NgramModel::kAfterOrdinal : T9NgramModel::kAfterAmount;
+  }
+  // ln: two readings of what comes, `other` and the list's `unit`, each with its share.
+  static double WithUnits(double other, int32_t counted, double unit) {
+    if (counted == T9NgramModel::kUnseen) return other;
+    return cyime::PersonNames::Either(other + std::log(1.0 - cyime::UnitShare()), unit + std::log(cyime::UnitShare()));
+  }
   // Whether numbers in general go before the text: the model has it joined to most of these.
   static bool Counted(const T9NgramModel& model, const string& text) {
     int joined = 0;
@@ -1840,9 +1853,10 @@ class PolicyTranslation : public Translation {
     constexpr auto unseen = T9NgramModel::kUnseen;
     const auto prev = parts.back();
     const auto prev2 = parts.size() > 1 ? parts[parts.size() - 2] : run == read.begin() + 1 ? unseen : model.Bos();
+    const int32_t counted = number ? AfterCounted(read) : unseen;
     const auto here = [&](int32_t id) {
       const double p = model.LogProb3(prev2, prev, id);
-      return number ? cyime::AfterNumber(p, model.Start(id, true)) : p;
+      return number ? WithUnits(cyime::AfterNumber(p, model.Start(id, true)), counted, model.LogProb(counted, id)) : p;
     };
     const auto top = model.Id(first->text());
     if (prev == unseen || top == unseen) return 0;
@@ -3083,6 +3097,8 @@ class CandidatePolicy : public Filter {
     }
     const bool numeric = NineKeys(context->input());
     const bool after_mark = run == left.end();
+    const int32_t counted = number ? AfterCounted(left) : T9NgramModel::kUnseen;
+    const bool counts = counted != T9NgramModel::kUnseen;
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
     if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
@@ -3108,7 +3124,7 @@ class CandidatePolicy : public Filter {
     const auto prev2 = after_mark ? unseen : parts.size() > 1 ? parts[parts.size() - 2]
         : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
-    vector<double> values, picks, typed;
+    vector<double> values, picks, typed, counted_as;
     CandidateList taken;  // the candidate of each, as it is in the menu or would be
     vector<char> lines;
     vector<char> made;     // of several words
@@ -3143,11 +3159,15 @@ class CandidatePolicy : public Filter {
     // (Behind a first word typed in full those that are not have places of their own.)
     const size_t most_words = initials && initials_lead ? initials->words : 12;
     size_t in_part = 0;
-    menu->Prepare(most_read);
+    // Behind a number the menu is looked through further for what is counted there: 折 and 件 stand behind some forty other characters.
+    constexpr size_t kUnitMenu = 120;
+    const auto unit_of = [&](const string& text) { return counts ? model.LogProb(counted, model.Id(text)) : T9NgramModel::kNotCounted; };
+    const size_t looked = counts ? kUnitMenu : most_read;
+    menu->Prepare(looked);
     size_t next = 0, from_menu = 0;
     for (size_t i = 0;; ++i) {
       an<Candidate> c;
-      if (!next && i < most_read && words.size() - in_part < most_words) c = menu->GetCandidateAt(i);
+      if (!next && i < looked && (counts || words.size() - in_part < most_words)) c = menu->GetCandidateAt(i);
       if (!c) {
         if (!next) from_menu = words.size();  // what follows is not in the menu
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
@@ -3179,6 +3199,7 @@ class CandidatePolicy : public Filter {
         if (!i) return {};
         continue;
       }
+      if (counts && !next && (i >= most_read || words.size() - in_part >= most_words) && !(unit_of(p->text()) > T9NgramModel::kNotCounted)) continue;
       // After a mark or a message no word of one character, the first or one further down (nine keys mix lengths): the
       // model reads it as the end of the clause before (帮 -> 棒).
       if (after_mark && !ahead && count < 2 && i) continue;
@@ -3211,13 +3232,17 @@ class CandidatePolicy : public Filter {
       // model finds it after this text than anywhere. A line of several words has only the word model's estimate.
       vector<int32_t> units;
       model.Decompose(p->text(), &units);
-      double here = 0, anywhere = 0, anew = 0;
-      int32_t last2 = prev2, last = prev, before = unseen, start2 = unseen, start1 = model.Bos();
+      double here = 0, anywhere = 0, anew = 0, unit_first = 0;
+      int32_t last2 = prev2, last = prev, before = unseen, start2 = unseen, start1 = model.Bos(), unit2 = unseen, unit1 = counted;
       for (const auto unit : units) {
         here += model.LogProb3(last2, last, unit);
         if (number) {
           anew += model.LogProb3(start2, start1, unit);
           start2 = start1; start1 = unit;
+          if (counts) {
+            unit_first += model.LogProb3(unit2, unit1, unit);
+            unit2 = unit1; unit1 = unit;
+          }
         }
         anywhere += model.LogProb(before, unit);
         last2 = last; last = before = unit;
@@ -3231,7 +3256,7 @@ class CandidatePolicy : public Filter {
           anywhere = cyime::PersonNames::Either(anywhere, model.LogProb(unseen, surname) + as_name);
         }
       }
-      if (number) here = cyime::AfterNumber(here, anew);
+      if (number) here = WithUnits(cyime::AfterNumber(here, anew), counted, unit_first);
       double common = 0.0;
       if (!sentence || sentence->components().size() == 1) {
         common = !sentence ? p->weight() : sentence->components().front().weight;
@@ -3253,7 +3278,12 @@ class CandidatePolicy : public Filter {
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
       const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
       const double part = by_initials ? initials->cost : 0.0;
-      values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy - part);
+      double value = by_place_too ? common + here - anywhere : common;
+      // What is counted there counts for what the list says, whatever the dictionary has: by itself 岁 is rare in it, and 随 led 25 sui.
+      const double unit_value = counts ? unit_first + std::log(cyime::UnitShare()) : cyime::PersonNames::Never();
+      if (counts && one_word(p)) value = cyime::PersonNames::Either(value, unit_value);
+      counted_as.push_back(unit_value);
+      values.push_back(value - fuzzy - part);
       alone.push_back(common - fuzzy - part);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
@@ -3308,6 +3338,7 @@ class CandidatePolicy : public Filter {
       of.push_back(words[i]);
       words.push_back(text); taken.push_back(nullptr); values.push_back(by_place); alone.push_back(by_word);
       picks.push_back(0.0); typed.push_back(0.0); lines.push_back(lines[i]); made.push_back(true); hand.push_back(hand[i]);
+      counted_as.push_back(cyime::PersonNames::Never());
     }
     vector<double> scores, turns;
     // Leaves the words of the menu, and those made from them.
@@ -3328,7 +3359,7 @@ class CandidatePolicy : public Filter {
         for (size_t i = 0; i < kept.size(); ++i) (*list)[i] = (*list)[kept[i]];
         list->resize(kept.size());
       };
-      keep(&taken); keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&hand); keep(&scores); keep(&turns);
+      keep(&taken); keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&hand); keep(&counted_as); keep(&scores); keep(&turns);
       for (size_t i = 0; i < kept.size(); ++i) words[i] = words[kept[i]];
       words.resize(kept.size());
       of.swap(kept_of);
@@ -3363,6 +3394,9 @@ class CandidatePolicy : public Filter {
     if (std::isfinite(scores[0]) && !deleted(words[0]) && T9KnowsCharacters(word_model_, words[0]))
       for (size_t i = 1; i < words.size(); ++i)
         if (scores[i] > scores[0] && !(picks[i] > 0) && !hand[i] && !T9KnowsCharacters(word_model_, words[i])) scores[i] = scores[0];
+    // The sentence model saw as little of what is counted after figures: 爷 for 5 ye, 好 for 2 hao.
+    if (counts) for (size_t i = 0; i < words.size(); ++i)
+      if (std::isfinite(scores[i])) scores[i] = cyime::PersonNames::Either(scores[i], counted_as[i]);
     const auto everyday = [&](const string& word) {
       return cyime::EverydayInSentence(word, {word}, [&](const char* text, size_t bytes) { return model.Gain(model.Id(text, bytes)); });
     };

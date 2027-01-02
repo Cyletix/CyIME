@@ -22,6 +22,10 @@ class T9NgramModel {
  public:
   // A dictionary word that never occurred in the corpus, or no history.
   static constexpr int32_t kUnseen = -1;
+  // Histories that are no word: a number in figures stands there, or 第 and a number (number_units.h). After them the words of the
+  // list have a chance and no others. For LogProb and LogProb3 only, and never the word asked for.
+  static constexpr int32_t kAfterAmount = -2, kAfterOrdinal = -3;
+  static constexpr double kNotCounted = -60.0;  // ln, for the others
 
   // One mapping per path for the process lifetime; nullptr when the file is absent
   // or invalid (the decoder then keeps its previous scoring).
@@ -138,6 +142,12 @@ class T9NgramModel {
   bool MapV2(const char* bytes);
   bool MapV3(const char* bytes);
   void MakeGains();
+  void MakeUnits();
+  double Unit(int32_t history, int32_t word) const {
+    const auto& units = units_[history == kAfterOrdinal];
+    const auto found = std::lower_bound(units.begin(), units.end(), word, [](const auto& unit, int32_t id) { return unit.first < id; });
+    return word >= 0 && found != units.end() && found->first == word ? found->second : kNotCounted;
+  }
 
   double LnLower(int32_t word) const {
     return compact_ ? cyime_t9_ngram::DequantizeLog(words3_[word * 3]) : words_[word].ln_lower;
@@ -204,6 +214,7 @@ class T9NgramModel {
   size_t size_ = 0;
   std::vector<uint64_t> gained_;                 // a bit for each word: whether it is in gains_
   std::vector<std::pair<int32_t, double>> gains_;  // by word
+  std::vector<std::pair<int32_t, double>> units_[2];  // by word: after an amount, after an ordinal
 };
 
 #endif  // CYIME_T9_NGRAM_MODEL_H_

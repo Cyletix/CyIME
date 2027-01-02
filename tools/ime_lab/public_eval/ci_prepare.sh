@@ -35,6 +35,9 @@ python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/buil
 pip install -q --break-system-packages jieba
 # 发出上一条消息以后，单打第一个词（build_first_word_dialog_set.py）。
 python3 "$java/public_eval/build_first_word_dialog_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval/message-cases.tsv" --most 12 --cped "$work/CPED" --both; rm -rf "$work/CPED"
+# 数字后面接着打：公开对话里的，和自己写的日常量词（unit）、数字后面不是量词的说法（other）。
+python3 -I "$java/public_eval/build_number_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+tail -n +2 "$java/fixtures/after_number_units_20270102.tsv" >> "$work/eval/number-cases.tsv"
 # 一段一段打（1–6 个字一段，光标前有字）。
 python3 "$java/public_eval/build_piece_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_start_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
