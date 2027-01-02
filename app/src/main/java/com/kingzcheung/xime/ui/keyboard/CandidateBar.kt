@@ -2477,6 +2477,7 @@ private fun PreeditPreview(text: String, visuals: CandidateBarVisuals, onEdit: (
         PreeditBubbleBlurAt({ bubbleBounds.value?.let { IntRect(it.left, it.top + inset, it.right, it.bottom - inset) } },
             glass.blurRadiusDp, with(density) { 4.dp.toPx() }, hidden)
     }
+    ReportPreeditWindowTop(hidden) { bubbleBounds.value?.top }
     val origin = LocalPreeditOrigin.current
     val fontSp = PreeditStyle.FontSize.value
     val vertical = with(density) { 6.dp.roundToPx() }
@@ -2623,6 +2624,7 @@ private fun PreeditTab(text: androidx.compose.ui.text.AnnotatedString, textColor
             cornerRadiiPx = floatArrayOf(topLeftPx, topLeftPx, topRightPx, topRightPx, 0f, 0f, 0f, 0f),
         )
     }
+    ReportPreeditWindowTop(hidden) { tabBounds.value?.top }
     val sizeSp = (if (block) 18f else PREEDIT_TAB_TEXT_SP) * LocalCandidateSizeFactor.current
     val size = sizeSp.sp
     val height = if (block) PREEDIT_BLOCK_HEIGHT else PREEDIT_TAB_HEIGHT

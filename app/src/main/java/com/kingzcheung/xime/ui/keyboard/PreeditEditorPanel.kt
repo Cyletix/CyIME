@@ -187,6 +187,7 @@ internal fun PreeditEditorBar(
     val iconColor = floatingColor?.let { codeColor } ?: textColor
     val halo = remember(codeColor, floatingColor) { floatingPreeditHalo(codeColor, floatingColor) }
     val editorBounds = remember { mutableStateOf<IntRect?>(null) }
+    ReportPreeditWindowTop(hidden = inline) { editorBounds.value?.top }
     // 浮着时摆在翻译栏、工具面板上面（见 [LocalPreeditPopupLiftPx]）；放在候选栏里（inline）不挪。
     val lift = if (inline) 0 else LocalPreeditPopupLiftPx.current
     val position = remember(gap, origin, lift) { object : PopupPositionProvider {
