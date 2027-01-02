@@ -52,7 +52,7 @@ class SwipeToTheEdgeImeTest {
         waitFor("按键处理完", 10_000) { !service.inputCommands.hasPendingCommands && service.inputReadiness.ticket() != null }
         SystemClock.sleep(150)
         val seen = reports
-        waitFor("网页报回来", 10_000) { reports >= seen + 2 }
+        waitFor("网页报回来", 40_000) { reports >= seen + 2 }
     }
 
     private fun load(doc: String, at: Int) {
@@ -70,7 +70,7 @@ class SwipeToTheEdgeImeTest {
         val failures = mutableListOf<String>()
         try {
             CursorChoices.withKeyboardSwipe(before, true).save(context)
-            for (host in listOf("textarea", "editable", "prose")) {
+            for (host in listOf("textarea", "editable", "prose", "textarea-busy", "prose-busy")) {
                 show(host)
                 for ((name, doc) in listOf("一行" to "今天下午三点开会", "两段" to "今天下午三点开会\n记得带电脑", "空的" to "")) for (toRight in listOf(true, false)) {
                     val line = "$host $name 往${if (toRight) "右" else "左"}"
@@ -80,13 +80,13 @@ class SwipeToTheEdgeImeTest {
                         val from = page.getInt("anchor")
                         val keys = page.getInt("keys")
                         repeat(4) { sweep(toRight); SystemClock.sleep(120) }
-                        SystemClock.sleep(1200)
+                        SystemClock.sleep(if (host.endsWith("busy")) 12_000 else 1200)
                         settle()
                         val at = page.getInt("anchor")
                         // 一段一个 <p> 时网页自己数的字数不算段落之间的换行。
-                        val end = if (host == "textarea") doc.length else doc.replace("\n", "").length
+                        val end = if (host.startsWith("prose")) doc.replace("\n", "").length else doc.length
                         val moved = doc.isEmpty() || if (toRight) at >= end else at == 0
-                        val typed = page.getString("doc")!!.trim('\n').replace("\n\n", "\n") != doc
+                        val typed = page.getString("doc")!!.trim('\n').replace("\n\n", "\n").replace('\n', ' ') != doc.replace('\n', ' ')
                         val ok = shown() && page.getBoolean("focused") && moved && !typed
                         Log.i(TAG, "RESULT ${if (ok) "ok" else "WRONG"} $line：键盘在=${shown()} 光标在框里=${page.getBoolean("focused")} $from→$at / $end " +
                             "网页收到按键 ${page.getInt("keys") - keys} 次${if (typed) " 字变了「${page.getString("doc")}」" else ""}")

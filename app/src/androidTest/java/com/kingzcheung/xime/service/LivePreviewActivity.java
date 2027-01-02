@@ -63,11 +63,13 @@ public final class LivePreviewActivity extends Activity {
 
     /** 不带编辑器的网页：textarea，或直接能写字的一段（contenteditable，邮箱、公众号、笔记应用里常见）。 */
     private String plain(String kind) {
-        boolean area = kind.equals("textarea"), prose = kind.equals("prose");
+        boolean area = kind.startsWith("textarea"), prose = kind.startsWith("prose"), busy = kind.endsWith("busy");
         return (area ? "<textarea id=e style='width:96%;height:200px;font-size:18px'></textarea>"
             : "<div id=e contenteditable style='min-height:200px;outline:none'></div>")
             + "<script>var e=document.getElementById('e'),area=" + area + ",prose=" + prose + ",keys=0;"
             + "document.addEventListener('keydown',function(){keys++},true);"
+            // 长对话的网页：光标每动一下就忙一阵，攒多了键盘两秒内读不到字。
+            + (busy ? "document.addEventListener('selectionchange',function(){var t=performance.now();while(performance.now()-t<150);});" : "")
             + "function count(n,o){var r=document.createRange();r.setStart(e,0);r.setEnd(n,o);return r.toString().length}"
             // ProseMirror（ChatGPT 的输入框用它）的样子：一段一个 <p>，空的段落里放一个占位的 <br>。
             + "function load(d){if(area)e.value=d;else if(prose){e.innerHTML='';d.split('\\n').forEach(function(l){var p=document.createElement('p');"
