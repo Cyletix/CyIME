@@ -36,6 +36,18 @@ public final class LivePreviewActivity extends Activity {
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         frame.setPadding(0, 200, 0, 0);
         frame.addView(page);
+        // 网页上下各有一个能拿焦点的控件，像浏览器的地址栏和工具条：网页没用掉的方向键会把焦点移过去，键盘就收了。
+        if (getIntent().getBooleanExtra("neighbors", false)) {
+            android.widget.EditText above = new android.widget.EditText(this);
+            above.setHint("address"); above.setSingleLine(true);
+            frame.addView(above, new android.widget.FrameLayout.LayoutParams(-1, 120, android.view.Gravity.TOP));
+            ((android.widget.FrameLayout.LayoutParams) above.getLayoutParams()).topMargin = -130;
+            android.widget.Button below = new android.widget.Button(this);
+            below.setText("below");
+            frame.addView(below, new android.widget.FrameLayout.LayoutParams(-1, 120, android.view.Gravity.BOTTOM));
+            page.setPadding(0, 0, 0, 120);
+            page.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, 900, android.view.Gravity.TOP));
+        }
         setContentView(frame);
         page.loadDataWithBaseURL("https://example.invalid/",
             "<!doctype html><meta name=viewport content='width=device-width'><style>.b{font-weight:bold}</style><body style='margin:0;font-size:18px'>"
@@ -51,18 +63,22 @@ public final class LivePreviewActivity extends Activity {
 
     /** 不带编辑器的网页：textarea，或直接能写字的一段（contenteditable，邮箱、公众号、笔记应用里常见）。 */
     private String plain(String kind) {
-        boolean area = kind.equals("textarea");
+        boolean area = kind.equals("textarea"), prose = kind.equals("prose");
         return (area ? "<textarea id=e style='width:96%;height:200px;font-size:18px'></textarea>"
             : "<div id=e contenteditable style='min-height:200px;outline:none'></div>")
-            + "<script>var e=document.getElementById('e'),area=" + area + ";"
+            + "<script>var e=document.getElementById('e'),area=" + area + ",prose=" + prose + ",keys=0;"
+            + "document.addEventListener('keydown',function(){keys++},true);"
             + "function count(n,o){var r=document.createRange();r.setStart(e,0);r.setEnd(n,o);return r.toString().length}"
-            + "function load(d){if(area)e.value=d;else e.textContent=d.replace(/  /g,' \\u00a0')}"
+            // ProseMirror（ChatGPT 的输入框用它）的样子：一段一个 <p>，空的段落里放一个占位的 <br>。
+            + "function load(d){if(area)e.value=d;else if(prose){e.innerHTML='';d.split('\\n').forEach(function(l){var p=document.createElement('p');"
+            + "p.style.margin='0';if(l)p.textContent=l;else p.innerHTML='<br class=ProseMirror-trailingBreak>';e.appendChild(p)})}else e.textContent=d.replace(/  /g,' \\u00a0')}"
             + "function place(at){e.focus();if(area){e.setSelectionRange(at,at);return}"
             + "var w=document.createTreeWalker(e,4),n,left=at;while(n=w.nextNode()){if(left<=n.length){getSelection().collapse(n,left);return}left-=n.length}"
             + "getSelection().collapse(e,0)}"
             + "load(" + JSONObject.quote(getIntent().getStringExtra("doc")) + ");"
             + "setInterval(function(){var s=getSelection(),text=area?e.value:e.innerText,a=area?e.selectionStart:0,h=area?e.selectionEnd:0;"
             + "if(!area&&s.anchorNode&&e.contains(s.anchorNode)){a=count(s.anchorNode,s.anchorOffset);h=count(s.focusNode,s.focusOffset)}"
+            + "host.focus(document.activeElement===e&&document.hasFocus(),keys);"
             + "host.state(text,a,h,text)},60)</script>";
     }
 
@@ -75,12 +91,20 @@ public final class LivePreviewActivity extends Activity {
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
 
+    private volatile boolean focused = true;
+    private volatile int keys;
+
+    /** 光标还在不在网页的框里；网页收到过几次按键。只有 [plain] 的网页报。 */
+    @JavascriptInterface public void focus(boolean inField, int pressed) { focused = inField; keys = pressed; }
+
     @JavascriptInterface public void state(String doc, int anchor, int head, String shown) {
         int[] at = new int[2];
         page.getLocationOnScreen(at);
         Bundle data = new Bundle();
         data.putString("doc", doc);
         data.putString("shown", shown);
+        data.putBoolean("focused", focused);
+        data.putInt("keys", keys);
         data.putInt("anchor", anchor);
         data.putInt("head", head);
         data.putInt("number", getIntent().getIntExtra("number", -1));
