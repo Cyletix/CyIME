@@ -676,6 +676,19 @@ class SentenceBeginning : public Sentence {
   };
 };
 
+// What is counted or numbered right behind `read`, a text that ends in a number (number_units.h): the history the word model has
+// for it, kUnseen where nothing is.
+int32_t AfterCounted(const string& read) {
+  const auto kind = cyime::UnitShare() > 0 ? cyime::NumberedAt(read) : cyime::Numbered::kNothing;
+  return kind == cyime::Numbered::kNothing ? T9NgramModel::kUnseen
+      : kind == cyime::Numbered::kOrdinal ? T9NgramModel::kAfterOrdinal : T9NgramModel::kAfterAmount;
+}
+// ln: two readings of what comes, `other` and the list's `unit`, each with its share.
+double WithUnits(double other, int32_t counted, double unit) {
+  if (counted == T9NgramModel::kUnseen) return other;
+  return cyime::PersonNames::Either(other + std::log(1.0 - cyime::UnitShare()), unit + std::log(cyime::UnitShare()));
+}
+
 class PolicyTranslation : public Translation {
  public:
   PolicyTranslation(an<Translation> source, const std::string& input, bool numeric, Translator* omission,
@@ -1800,18 +1813,6 @@ class PolicyTranslation : public Translation {
   void PreferHomophone(const PhraseContext& context) {
     const size_t winner = ModelLead(context, false, nullptr);
     if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
-  }
-  // What is counted or numbered right behind `read`, a text that ends in a number (number_units.h): the history the word model has
-  // for it, kUnseen where nothing is.
-  static int32_t AfterCounted(const string& read) {
-    const auto kind = cyime::UnitShare() > 0 ? cyime::NumberedAt(read) : cyime::Numbered::kNothing;
-    return kind == cyime::Numbered::kNothing ? T9NgramModel::kUnseen
-        : kind == cyime::Numbered::kOrdinal ? T9NgramModel::kAfterOrdinal : T9NgramModel::kAfterAmount;
-  }
-  // ln: two readings of what comes, `other` and the list's `unit`, each with its share.
-  static double WithUnits(double other, int32_t counted, double unit) {
-    if (counted == T9NgramModel::kUnseen) return other;
-    return cyime::PersonNames::Either(other + std::log(1.0 - cyime::UnitShare()), unit + std::log(cyime::UnitShare()));
   }
   // Whether numbers in general go before the text: the model has it joined to most of these.
   static bool Counted(const T9NgramModel& model, const string& text) {
