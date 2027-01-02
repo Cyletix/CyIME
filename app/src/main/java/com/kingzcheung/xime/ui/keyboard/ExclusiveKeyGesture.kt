@@ -333,7 +333,10 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     // 从没有动作的那一边出去才算（上边看 onUp、下边看 onDown，「无」被挡住的方向也算，12-18 不吞）；
                     // 左右两边看 slideSides，正在上下滑时不算。已经往有动作的方向滑过阈值的不改。
                     // 正在横着滑（合并键左右选字母）时斜着擦出上下边也不算，照旧选字母。
-                    if (slid || !actionSwipe && !(actions.sweepsMoveCursor && change.pressed && couldBecomeSweep(dx, dy)) && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
+                    // 横扫移光标还没起来的先等着；横着带出老远才松手的也不算按别的键，不然隔着几列冒出一个字母。
+                    val sweeping = actions.sweepsMoveCursor && couldBecomeSweep(dx, dy) &&
+                        (change.pressed || abs(dx) >= horizontalCancelThreshold)
+                    if (slid || !actionSwipe && !sweeping && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
                         actions.slideSides && verticalDrag != true && (p.x < 0f || p.x > size.width))) {
                         if (!slid && slideIsDrift(down.position, p, size.width.toFloat(), size.height.toFloat(),
                                 change.uptimeMillis - down.uptimeMillis)) drifted = true
@@ -453,7 +456,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                 // Reserve paired-letter drags before the whole-keyboard cursor's
                 // activation distance, even when the user sets a longer threshold.
                 val dragClaimed = verticalDrag != null && !(actions.sweepsMoveCursor && verticalDrag == true)
-                if (slid || longPressed || crossedSwipeThreshold || dragClaimed || flickClaimed || actions.reserveHorizontalSwipe && !reserveDragForGlide &&
+                if (slid || longPressed || crossedSwipeThreshold || dragClaimed || flickClaimed || actions.reserveHorizontalSwipe && !actions.sweepsMoveCursor && !reserveDragForGlide &&
                     abs(dx) > viewConfiguration.touchSlop && abs(dx) > abs(dy) * 1.1f) change.consume()
                 else {
                     // 父层光标/滚动手势可能在 Main 后半段消费；取消后不得补出普通字符。

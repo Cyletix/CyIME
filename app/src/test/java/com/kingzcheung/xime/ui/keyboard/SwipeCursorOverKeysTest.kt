@@ -166,6 +166,17 @@ class SwipeCursorOverKeysTest {
         assertTrue("$out", out.single() != "g")
     }
 
+    /** 斜得太多（不到 4 倍）移不起光标，也不许隔着几列打出一个字母。 */
+    @Test fun aSweepTooSlantedForTheCursorTypesNothing() {
+        show()
+        for (mode in CornerMode.entries) for (sign in listOf(-1f, 1f)) {
+            use(mode)
+            val at = key("g")
+            val (steps, out) = swipe(Offset(at.center.x, at.top + at.height * .12f), sweep(130f * sign) { it * -43f })
+            assertEquals("$mode $sign", 0 to emptyList<String>(), steps to out)
+        }
+    }
+
     @Test fun tapsStillType() {
         show()
         for (mode in CornerMode.entries) {
