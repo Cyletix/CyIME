@@ -759,7 +759,7 @@ fun SwipeableKeyButton(
             slideCancel = { ctrlTargets.slideCancel(slideOrigin) },
             slideSides = sides,
         )
-    })
+    }.let { if (cursorOwnsSides && flick == null && it.onLeft == null && it.onRight == null) it.copy(sweepsMoveCursor = true) else it })
     // 门禁测试拿键上实际挂的手势和设置页算的比对（KeyGesturePlanGateTest）；平时是 null，不做事。
     LocalKeyActionsProbe.current?.let { probe -> androidx.compose.runtime.SideEffect { probe(letterGroup ?: text, currentActions) } }
 

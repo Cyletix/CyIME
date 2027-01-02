@@ -97,6 +97,11 @@ internal data class KeyGestureActions(
     val slideOver: ((Offset) -> Unit)? = null,
     /** 从左右两边滑出去也算滑到别的键（[slideOver]）；开着左右滑移动光标、或这个方向有动作时为假。 */
     val slideSides: Boolean = true,
+    /**
+     * 左右横扫归整个键盘移光标（「左右滑移动光标」开着，这个键左右也没有动作）：滑过阈值出了角标以前，这一下还可能变成横扫，
+     * 键不抢走这根手指（见 [couldBecomeSweep]）。以前开头竖着抖一下、中途擦出键的上下边，整次都不移光标，后一种还打出旁边那排的字母（#1459）。
+     */
+    val sweepsMoveCursor: Boolean = false,
     val slideRelease: (() -> Unit)? = null,
     val slideCancel: () -> Unit = {},
 )
@@ -328,7 +333,10 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     // 从没有动作的那一边出去才算（上边看 onUp、下边看 onDown，「无」被挡住的方向也算，12-18 不吞）；
                     // 左右两边看 slideSides，正在上下滑时不算。已经往有动作的方向滑过阈值的不改。
                     // 正在横着滑（合并键左右选字母）时斜着擦出上下边也不算，照旧选字母。
-                    if (slid || !actionSwipe && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
+                    // 横扫移光标还没起来的先等着；横着带出老远才松手的也不算按别的键，不然隔着几列冒出一个字母。
+                    val sweeping = actions.sweepsMoveCursor && couldBecomeSweep(dx, dy) &&
+                        (change.pressed || abs(dx) >= horizontalCancelThreshold)
+                    if (slid || !actionSwipe && !sweeping && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
                         actions.slideSides && verticalDrag != true && (p.x < 0f || p.x > size.width))) {
                         if (!slid && slideIsDrift(down.position, p, size.width.toFloat(), size.height.toFloat(),
                                 change.uptimeMillis - down.uptimeMillis)) drifted = true
@@ -447,7 +455,8 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                 }
                 // Reserve paired-letter drags before the whole-keyboard cursor's
                 // activation distance, even when the user sets a longer threshold.
-                if (slid || longPressed || crossedSwipeThreshold || verticalDrag != null || flickClaimed || actions.reserveHorizontalSwipe && !reserveDragForGlide &&
+                val dragClaimed = verticalDrag != null && !(actions.sweepsMoveCursor && verticalDrag == true)
+                if (slid || longPressed || crossedSwipeThreshold || dragClaimed || flickClaimed || actions.reserveHorizontalSwipe && !actions.sweepsMoveCursor && !reserveDragForGlide &&
                     abs(dx) > viewConfiguration.touchSlop && abs(dx) > abs(dy) * 1.1f) change.consume()
                 else {
                     // 父层光标/滚动手势可能在 Main 后半段消费；取消后不得补出普通字符。
@@ -538,6 +547,12 @@ internal fun slideIsDrift(down: Offset, now: Offset, keyWidth: Float, keyHeight:
 
 internal const val SLIDE_DRIFT_MS = 200L
 internal const val SLIDE_DRIFT_KEYS = 0.9f
+
+/**
+ * 手指擦出键的上下边时，这一下像不像横扫移光标：横向超过竖向的 2 倍。真正开始移光标要 4 倍（[keyboardSwipeHorizontal]），
+ * 拇指走的是弧线，半路上常常还不到 4 倍，所以放宽一点先不改按别的键；松手时还没移起光标的，照旧按手指下的键。
+ */
+internal fun couldBecomeSweep(dx: Float, dy: Float): Boolean = abs(dx) > abs(dy) * 2f
 
 /** 这个键上新按下的一根手指；已经结算过、还按着的手指不算。 */
 private suspend fun AwaitPointerEventScope.awaitNewDown(): PointerInputChange {
