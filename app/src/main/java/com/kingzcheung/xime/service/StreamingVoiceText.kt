@@ -90,6 +90,8 @@ internal class StreamingVoiceText(
                     ic.finishComposingText()
                     if (deleteLen > 0) ic.deleteSurroundingText(deleteLen, 0)
                     if (addText.isNotEmpty()) ic.commitText(addText, 1)
+                    // 听写自己收回途中的字，不是用户不要这个词：接着手打同一个词不往后排（[RemovedText]）。
+                    else (ic as? TrackedInputConnection)?.removed?.clear()
                 } finally { ic.endBatchEdit() }
             }
             if (inFlightTails.size >= 4) inFlightTails.removeFirst()

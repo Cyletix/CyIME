@@ -3429,7 +3429,11 @@ class CandidatePolicy : public Filter {
     // Rehearsed, what it lost until 2027-01-02 once the pause was done (WeighRemoved): nothing before the cursor speaks for it or
     // against it, and at 2.5 fewer of those put in wrong came right (an empty box, 800 common words, 3.25, 4, 5 tried: 14 keys
     // 57, 75, 88, 105 of 185 put in wrong right, 136, 123, 112, 96 of 185 put in right still first; 87 and 113 before).
-    const double gone = supposed.empty() ? T9RemovedCost() : 4.0;
+    // After the previous message of an empty box as in one with none: that is where it is typed again most, and the message speaks for the
+    // wrong word nearly as often as for the right one. 900 first words of messages, one in four put in wrong, 2.5 -> 4: right when typed
+    // again 56 -> 84 of 253 on nine keys, 65 -> 86 of 226 on 14, 43 -> 52 of 155 on 26; still the deleted one 110 -> 42, 92 -> 43, 66 -> 39;
+    // put in right, deleted too far and still first 213 -> 165 of 253, 206 -> 179 of 226, 146 -> 128 of 155.
+    const double gone = supposed.empty() && !after_message ? T9RemovedCost() : 4.0;
     for (size_t i = 0; i < words.size(); ++i)
       choice->weighed.items.push_back({words[i], values[i], model_weight * (gone + everyday(words[i])), taken[i]});
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters

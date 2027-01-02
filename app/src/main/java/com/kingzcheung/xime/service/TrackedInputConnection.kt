@@ -19,8 +19,8 @@ internal class TrackedInputConnection(
     internal val base: InputConnection,
     /** 上屏成功的文字（[PreviousMessage]）。 */
     private val onCommitted: (CharSequence) -> Unit = {},
-    /** 删了字、剪切或粘贴：之后输入框空了，那是删空的，不是发出去了（[PreviousMessage] 清掉）。 */
-    private val onErased: () -> Unit = {},
+    /** 删了光标前几个字；说不清删了什么（往后删、剪切、粘贴）时 0。之后输入框空了，那是删空的，不是发出去了（[PreviousMessage.erased]）。 */
+    private val onErased: (Int) -> Unit = {},
     /** 输入法自己换字，先去掉末尾几个（[PreviousMessage.replacing]）。 */
     private val onReplacing: (Int) -> Unit = {},
     /** 网页里的输入框（浏览器内核自己报的），用的时候才问。 */
@@ -33,6 +33,8 @@ internal class TrackedInputConnection(
     internal val removed = RemovedText()
     /** 系统换连接以前那个框里记的：是同一个框重启输入时接着算（[RemovedText.continueFrom]），用过就放掉。 */
     internal var removedBefore: RemovedText? = null
+    /** 同上，那时候宿主给的连接（[PreviousMessage.restarted]）。 */
+    internal var baseBefore: InputConnection? = null
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
 
@@ -126,7 +128,7 @@ internal class TrackedInputConnection(
     }
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-        runCatching(onErased)
+        runCatching { onErased(if (afterLength > 0) 0 else beforeLength) }
         return erase(beforeLength, afterLength)
     }
 
@@ -148,7 +150,7 @@ internal class TrackedInputConnection(
         memory.edited()
         typed.deleted(beforeLength)
         removed.erased(beforeLength)
-        runCatching(onErased)
+        runCatching { onErased(if (afterLength > 0) 0 else beforeLength) }
         return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
     }
 
@@ -159,8 +161,12 @@ internal class TrackedInputConnection(
         if (event == null || event.keyCode != KeyEvent.KEYCODE_DEL || event.isCtrlPressed || event.isAltPressed) typed.clear()
         else if (event.action == KeyEvent.ACTION_DOWN) { typed.deleted(1); removed.erased(1) }
         if (event != null && event.keyCode in SENDS) removed.clear()
-        // 回车是发出去，不清；退格、向后删清掉。
-        if (event?.keyCode == KeyEvent.KEYCODE_DEL || event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching(onErased)
+        // 回车是发出去，不清；退格记一个字（按下、抬起只算一次），带 Ctrl、Alt 的退格和向后删清掉。
+        if (event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching { onErased(0) }
+        else if (event?.keyCode == KeyEvent.KEYCODE_DEL) {
+            if (event.isCtrlPressed || event.isAltPressed) runCatching { onErased(0) }
+            else if (event.action == KeyEvent.ACTION_DOWN) runCatching { onErased(1) }
+        }
         return super.sendKeyEvent(event)
     }
 
@@ -174,7 +180,7 @@ internal class TrackedInputConnection(
         textEdits++
         memory.edited()
         typed.clear()
-        runCatching(onErased)
+        runCatching { onErased(0) }
         return super.performContextMenuAction(id)
     }
 

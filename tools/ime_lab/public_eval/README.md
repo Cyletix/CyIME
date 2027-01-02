@@ -19,6 +19,9 @@
 - `life-cases.tsv`（2026-12-29，`build_life_set.py`）：过日子说的话 12 个话题各 120 句（学校、带娃、装修、搬家家居、健身减肥、养生身体、做饭、宠物、出游、游戏追剧、农村老家、开车骑车），写的人没看过词表和规则。`"cases": "life-cases.tsv"`。`tune` 半逐句看过错在哪，`final` 半只记数
 - `term-cases.tsv`、`termlist-cases.tsv`（2027-01-02，`build_term_set.py`）：句子里夹着三个字以上的专门词。前一份手写 165 句（药、病、化学材料、地方、办事技术、吃用动植物），后一份从词典照词尾抽 300 个词、各套一句常说的话，多半是词组模型没见过的。`"cases": "termlist-cases.tsv"`。`tune` 半定过数，`final` 半只记数
 
+- `season-cases.tsv`（2027-01-02，`build_season_set.py`）：过年、上班、找工作、感情、理财、看球、电脑手机、办事、天气、聚会十类平常话 600 句，写的时候没看过词表和引擎。`tune` 半逐句看过错在哪，`final` 半只记数。`"cases": "season-cases.tsv"`
+- `desk-cases.tsv`（同日，`build_desk_set.py`）：353 个办事、理财、请假、抢票的词各写两句，`modern_words.h` 的 `kDeskWords` 是照 `tune` 半挑的；`final` 半是同一批词另写的句子
+
 - `number-talk-cases.tsv`（2026-12-29，`build_number_talk_set.py`）：平常说话里用拼音打的数（价钱零头、工资、身高体重、打折、楼层、日期、比分）和听着像数其实不是的，自己写的。`"cases": "number-talk-cases.tsv"`，`"half": "all"`。`tune` 半照着定过规则，`final` 半只记数
 
 - `counter-cases.tsv`（2026-12-29，`build_counter_set.py`）：照每条规则的条件**反着写**的平常话，规则不该动它们，自己写的。公开语料「一句没变」看不出误伤，**新加或放宽规则先往这里加几十句再量**。`"cases": "counter-cases.tsv"`，`"half": "all"`
