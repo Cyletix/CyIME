@@ -603,8 +603,10 @@ inline std::vector<Slip> FindFirst(std::string before, const std::string& text) 
     if (ParticlePull(all, at, pair, &pull, &after_long)) {
       // 深深｜的伤害, 热烈｜的欢迎, 准确｜的判断: two characters and no more are a noun as often as not.
       if (std::string(pair.to) == "地" && text.size() == 9) continue;
-      // 昨天看｜的很好看, 他们家卖｜的很便宜: the thing itself.
+      // 昨天看｜的很好看; 他们家卖｜的很便宜, 我妈做｜的还挺好吃: the thing itself.
       if (std::string(pair.to) == "得" && EndsWithOneOf(all, at, {"看", "卖", "画", "用", "穿", "住"})) pull = std::min(pull, 1.0);
+      for (const char* of : {"便宜", "贵", "好吃", "难吃", "好喝"})
+        if (std::string(pair.to) == "得" && text.find(of) != std::string::npos) pull = 0;
       // 刚才聊｜的还算数吗; 最近忙｜的项目: 忙, 气, 累 go on with whom or what it came to (气｜得我睡不着), not with any word.
       if (std::string(pair.to) == "得" && (OneOf(text, 3, {"还算数"}) ||
           (pull == pair.pull && !SaysHow(all, at + 3) && !FourSayHow(all, at + 3) &&
