@@ -125,6 +125,8 @@ ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=�
 上班办事的词 26 | 26 | 前 ; jidequshenbaogeshui=记得去申报个税 ; shenfenzhengdiuleqububan=身份证丢了去补办 ; daobantaishangshentile=倒班太伤身体了 ; zhongguoduichuxianle=中国队出现了
 上班办事的词 九 | 九 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
 上班办事的词 14 | 14 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
+欠款、看病、家里的东西 26 | 26 | 前 ; yigeliaochengduoshaoqian=一个疗程多少钱 ; tajiujiuchachuweiai=他舅舅查出胃癌 ; sangziyouyanzheng=嗓子有炎症 ; niandiyoufenhongma=年底有分红吗 ; yeyetuixiuhoukaishizhongcai=爷爷退休后开始种菜
+欠款、看病、家里的东西 九 | 九 | 前 ; yigeliaochengduoshaoqian=一个疗程多少钱 ; niyinggaicanguanjingdude=你应该参观京都的
 发完一条接着打 26 | 26 | 前 晚上几点到 ; shijian=时间
 接着前面打得、地 26 | 26 | 前 做 ; dehenhao=得很好 ; 前 吃 ; detaiduole=得太多了 ; 前 慢慢 ; dezouguolai=地走过来 ; 前 最近忙 ; dexiangmu=的项目 ; 前 昨天买 ; dehenpianyi=的很便宜 ; 前 深深 ; deganqing=的感情
 接着前面打得、地 14 | 14 | 前 写 ; detailiaocaole=得太潦草了 ; 前 认真 ; detinglaoshijiangke=地听老师讲课 ; 前 睡 ; dechuangtairuan=的床太软

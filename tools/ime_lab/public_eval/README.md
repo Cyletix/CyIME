@@ -23,6 +23,7 @@
 - `desk-cases.tsv`（同日，`build_desk_set.py`）：353 个办事、理财、请假、抢票的词各写两句，`modern_words.h` 的 `kDeskWords` 是照 `tune` 半挑的；`final` 半是同一批词另写的句子
 
 - `campus-cases.tsv`（同日，`build_campus_set.py`）：校园、打游戏、二手买卖、追剧、同事之间、穿搭、旅行、心情、吐槽、群通知、点菜、人情往来十二类平常话 600 句，写的时候没看过词表和引擎。`tune` 半逐句看过错在哪，`final` 半只记数
+- `office-cases.tsv`（同日，`build_office_set.py`）：欠款借贷、单位办事、看病、家里用的东西 129 个词各写四句。词是拿公开词频和词组模型比出来的。`tune` 半用来挑词，`final` 半由没看过结果的人另写，只记数
 - `de-piece-cases.tsv`（同日，`build_de_piece_set.py`）：前面的字已经上屏，从「的、得、地」接着打的一段（做｜得很好）
 
 - `number-talk-cases.tsv`（2026-12-29，`build_number_talk_set.py`）：平常说话里用拼音打的数（价钱零头、工资、身高体重、打折、楼层、日期、比分）和听着像数其实不是的，自己写的。`"cases": "number-talk-cases.tsv"`，`"half": "all"`。`tune` 半照着定过规则，`final` 半只记数

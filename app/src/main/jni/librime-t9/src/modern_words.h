@@ -73,6 +73,19 @@ constexpr char kDeskWordsSeldom[] =  // kKnownWord
     "事假 补仓 加仓 满仓 套牢 提成 续签 征信 理赔 角球 闪退 全马 固态 盖帽 置顶 止损 包间 群面 专票 首付 年审 保单 过户 寄件 "
     "值机 加油卡 宽带 毛坯 述职 生鲜 工牌 ";
 
+// What one owes, signs and takes to an office, illnesses, and things about the house (2027-01-02): 年底有分红吗 came out 粉红 with every
+// letter typed, 实在不行就去仲裁 …种菜, 拿个衣架来 哪个一家来. Found by comparing how common words are in public text with how rare the word model
+// has them, and typing 129 of them in two sentences each; here are those it helped, each at the lowest of three levels that was
+// enough, and lower where it took a common word's place in 16554 public sentences with the same keys (分红 and 分工, 仲裁 and 种菜, 报关 and
+// 参观, 衣架 and 宜家). Left out: nothing here was enough, or a common word has the same keys: 进价 (金价), 现货 (找过), 防治 (防止), 查处 (查出), 核算 (核酸), 惯例 (管理), 钟表 (中标),
+// 乡亲 (相亲), 探亲 (弹琴), 余额 (月), 雨衣 (五一 on nine keys), 受理 (手机), 调研 (点赞), 眼科, 癫痫, 募集, 票据.
+constexpr double kHouseWord = -11.2;
+constexpr char kHouseWords[] = "继母 逾期 ";
+constexpr char kHouseWordsLess[] =  // kDeskWord
+    "分红 仲裁 衣架 期货 融资 摘要 抹布 肝炎 报表 保费 水灾 妇科 图表 胶水 ";
+constexpr char kHouseWordsSeldom[] =  // kKnownWord
+    "担保 违约 竞标 出具 入账 台灯 急诊 订书机 炎症 胃癌 疗程 病变 佣金 闲置 解禁 款项 枕套 缴纳 油价 报关 流产 被套 ";
+
 // Neither new nor rare: what people who know each other do to each other (2026-12-30). In the public replies nobody sends anybody anything: 发你
 // stands at -11.5 there, 转你 at -15.7, 发我 and 转我 are no words at all, and split they are dearer still. On nine keys 发你 lost to 放 and 当,
 // one character on the same keys (我马上放, 资料都放了), on 14 to 打你; 转你 to 赚. Of 270 such messages, written by one who had seen none of this,
@@ -108,7 +121,8 @@ constexpr ToPerson kToPerson[] = {
     {-13.0, "换他 换她 挠我 挠你 "},
 };
 #if defined(CYIME_T9_WORK_COUNTERS)
-// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them, CYIME_TO_PERSON=-40 the one without kToPerson.
+// Host comparisons only: CYIME_SENT_WORD=-40 and so on are the engine without them, CYIME_TO_PERSON=-40 the one without kToPerson,
+// CYIME_HOUSE_WORD=-40 the one without kHouseWords.
 inline double ModernLevel(const char* name, double usual) {
   const char* v = std::getenv(name);
   return v && *v ? std::atof(v) : usual;
@@ -134,6 +148,10 @@ inline double ModernWord(const std::string& word) {
     add(kErrandWords, kKnownWord);
     add(kDeskWords, kDeskWord);
     add(kDeskWordsSeldom, kKnownWord);
+    const double house = ModernLevel("CYIME_HOUSE_WORD", 0);
+    add(kHouseWords, kHouseWord + house);
+    add(kHouseWordsLess, kDeskWord + house);
+    add(kHouseWordsSeldom, kKnownWord + house);
     for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
     const double more = ModernLevel("CYIME_TO_PERSON", 0);
     for (const auto& one : kToPerson) add(one.words, one.value + more);
