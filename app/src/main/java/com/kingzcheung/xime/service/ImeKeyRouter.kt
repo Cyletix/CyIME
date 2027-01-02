@@ -4935,10 +4935,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             withEditor {
                 if (service.uiState.value.inputSessionId != sessionId) return@withEditor
                 val message = if (done) "已忘记联想「$word」，以后手打会自动恢复" else "未能忘记联想「$word」"
+                // 同 [showForgetResult]：只说一遍，不再另弹压在键盘上的系统 Toast（#1444）。
                 forgetUndo.notice(message)
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    android.widget.Toast.makeText(service, message, android.widget.Toast.LENGTH_SHORT).show()
-                }
             }
         }
     }
@@ -5213,7 +5211,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     internal fun showForgetResult(text: String, result: Int, sentence: Boolean = false) {
-        // 只在键盘顶上那一行说（实体键盘候选窗同样显示这一行）；不再另弹系统 Toast：
+        // 只在键盘上沿外那一行说（实体键盘候选窗同样显示这一行）；不再另弹系统 Toast：
         // 同一句话出现两遍，Toast 还压在应用上多留两秒（12-21 群友：提示停太久）。
         forgetUndo.notice(forgetMessage(text, result, sentence))
     }
