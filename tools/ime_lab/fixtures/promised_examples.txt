@@ -126,3 +126,7 @@ ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=�
 上班办事的词 九 | 九 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
 上班办事的词 14 | 14 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
 发完一条接着打 26 | 26 | 前 晚上几点到 ; shijian=时间
+接着前面打得、地 26 | 26 | 前 做 ; dehenhao=得很好 ; 前 吃 ; detaiduole=得太多了 ; 前 慢慢 ; dezouguolai=地走过来 ; 前 最近忙 ; dexiangmu=的项目 ; 前 昨天买 ; dehenpianyi=的很便宜 ; 前 深深 ; deganqing=的感情
+接着前面打得、地 14 | 14 | 前 写 ; detailiaocaole=得太潦草了 ; 前 认真 ; detinglaoshijiangke=地听老师讲课 ; 前 睡 ; dechuangtairuan=的床太软
+接着前面打得、地 九 | 九 | 前 说 ; dehenhao=得很好 ; 前 攻略做 ; dehenxiangxi=得很详细 ; 前 我喜欢 ; deren=的人
+bang 不挤掉帮 | 26 | 前 ; bangwogentashuoshengbaoqian=帮我跟他说声抱歉@2

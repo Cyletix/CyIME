@@ -155,6 +155,7 @@ int main() {
   for (const auto& one : {"感情", "伤害", "等待", "欢迎", "判断"}) CHECK(first("深深", std::string("的") + one, "地") == -1);
   CHECK(first("我們買", "的很便宜", "得") == first("我们买", "的很便宜", "得") && first("我們買", "的很便宜", "得") == 0);
   CHECK(first("昨天看", "的很好看", "得") == 1);
+  CHECK(first("他们家卖", "的很便宜", "得") == 0 && first("我妈做", "的还挺好吃", "得") == 0);
   CHECK(FindFirst("", "的很好").empty() && FindFirst("做", "的").empty() && FindFirst("做", "做的很好").empty());
   if (!failures) std::puts("homophone_slips_test passed");
   return failures != 0;
