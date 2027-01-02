@@ -1,7 +1,7 @@
 {
  "half": "final",
  "every": 1,
- "list": 25,
+ "list": 26,
  "shards": 2,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "cases": "de-piece-cases.tsv",
