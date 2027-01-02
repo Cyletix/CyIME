@@ -64,13 +64,13 @@ constexpr char kErrandWords[] =
 // learnt from (月供 -13.6, 台账 -14.6, 补办 -14.1), and the sentence model reads them as worse than that. Found by typing 353 such words in two
 // sentences each; here are those it helped, each at the lower of the two levels that was enough. Left out, because a common word has
 // the same keys or nothing here was enough: 出线 (出现), 灯会 (等会), 乙方 (一方), 安检 (案件), 打款 (大款), 随礼 (随机), 罚单 (打饭), 报备 (宝贝),
-// 打卡机 (法拉利), 定损, 赎回, 止盈, 散台.
+// 打卡机 (法拉利), 考公 (老公), 车险 (车站), 撤回 (别回), 定损, 赎回, 止盈, 散台.
 constexpr double kDeskWord = -12.0;
 constexpr char kDeskWords[] =
-    "候补 福字 无座 倒班 开票 台账 返工 排期 复盘 短会 考公 猎头 背调 个税 定投 月供 续保 补办 挂失 公证 销户 年检 代办 越位 半马 "
-    "解绑 注销 撤回 寒潮 接亲 补卡 证件照 转院 摇号 验房 空腹 候车室 报税 住院部 ";
+    "候补 福字 无座 倒班 开票 台账 返工 排期 复盘 短会 猎头 背调 个税 定投 月供 续保 补办 挂失 公证 销户 年检 代办 越位 半马 "
+    "解绑 注销 寒潮 接亲 补卡 证件照 转院 摇号 验房 空腹 候车室 报税 住院部 ";
 constexpr char kDeskWordsSeldom[] =  // kKnownWord
-    "事假 补仓 加仓 满仓 套牢 提成 续签 征信 车险 理赔 角球 闪退 全马 固态 盖帽 置顶 止损 包间 群面 专票 首付 年审 保单 过户 寄件 "
+    "事假 补仓 加仓 满仓 套牢 提成 续签 征信 理赔 角球 闪退 全马 固态 盖帽 置顶 止损 包间 群面 专票 首付 年审 保单 过户 寄件 "
     "值机 加油卡 宽带 毛坯 述职 生鲜 工牌 ";
 
 // Neither new nor rare: what people who know each other do to each other (2026-12-30). In the public replies nobody sends anybody anything: 发你
