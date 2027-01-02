@@ -56,7 +56,7 @@ jobs:
           parts=$(echo '${{ needs.plan.outputs.parts }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
           mkdir heard
           for m in $(echo '${{ needs.plan.outputs.models }}' | python3 -c "import json,sys; print(*json.load(sys.stdin))"); do
-            if [ $m = frames ] || [ $m = tongues ]; then python3 tools/speech_lab/public_speech/$m.py clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts
+            if [ $m = frames ] || [ $m = tongues ] || [ $m = marks ]; then python3 tools/speech_lab/public_speech/$m.py clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts
             else python3 tools/speech_lab/public_speech/hear.py $m clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts || { echo "$m 没跑成"; bad=1; }; fi
           done
           exit ${bad:-0}
