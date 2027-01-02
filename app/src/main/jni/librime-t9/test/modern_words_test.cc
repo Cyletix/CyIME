@@ -17,6 +17,9 @@ TEST(ModernWords, WhatTheyAreWorth) {
   EXPECT_DOUBLE_EQ(ModernWord("春招"), cyime::kKnownWord) << "the last of the second";
   EXPECT_DOUBLE_EQ(ModernWord("抄送"), cyime::kKnownWord);
   EXPECT_DOUBLE_EQ(ModernWord("长牙"), cyime::kKnownWord) << "the last of the third";
+  EXPECT_DOUBLE_EQ(ModernWord("候补"), cyime::kDeskWord);
+  EXPECT_DOUBLE_EQ(ModernWord("定投"), cyime::kDeskWord);
+  EXPECT_DOUBLE_EQ(ModernWord("事假"), cyime::kKnownWord);
   EXPECT_DOUBLE_EQ(ModernWord("发我"), cyime::kSentWord);
   EXPECT_DOUBLE_EQ(ModernWord("打你"), cyime::kHitWord);
   EXPECT_DOUBLE_EQ(ModernWord("赚我"), cyime::kEarnedWord) << "the last of these five";
@@ -29,7 +32,7 @@ TEST(ModernWords, WhatTheyAreWorth) {
 
 TEST(ModernWords, TheLists) {
   std::set<std::string> seen;
-  std::vector<const char*> lists{cyime::kEverydayWords, cyime::kKnownWords, cyime::kErrandWords};
+  std::vector<const char*> lists{cyime::kEverydayWords, cyime::kKnownWords, cyime::kErrandWords, cyime::kDeskWords, cyime::kDeskWordsSeldom};
   for (const auto& one : cyime::kToSomebody) lists.push_back(one.words);
   double before = 0;
   for (const auto& one : cyime::kToPerson) {

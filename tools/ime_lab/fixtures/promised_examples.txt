@@ -122,3 +122,7 @@ ok没问题 | 26 | okmeiwenti=ok没问题 ; gaosuLisa=告诉Lisa ; danshiwomen=�
 专门词 26 | 26 | 前 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平 ; baobaodeleyouerjizhen=宝宝得了幼儿急疹@3 ; nitaoyanyingyujiushiba=你讨厌英语就是吧
 专门词 14 | 14 | 前 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平
 专门词 用过一次 | 26 | 选 xiaobendiping=硝苯地平 ; jiangyayaohuanchenglexiaobendiping=降压药换成了硝苯地平
+上班办事的词 26 | 26 | 前 ; jidequshenbaogeshui=记得去申报个税 ; shenfenzhengdiuleqububan=身份证丢了去补办 ; daobantaishangshentile=倒班太伤身体了 ; zhongguoduichuxianle=中国队出现了
+上班办事的词 九 | 九 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
+上班办事的词 14 | 14 | 前 ; jidequshenbaogeshui=记得去申报个税 ; daobantaishangshentile=倒班太伤身体了
+发完一条接着打 26 | 26 | 前 晚上几点到 ; shijian=时间

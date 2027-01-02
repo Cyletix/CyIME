@@ -34,9 +34,9 @@ constexpr char kKnownWords[] =
     "大牌平替 磕糖 嗑糖 磕到了 嗑到了 追更 破圈 社牛症 班搭子 职场牛马 打工牛马 鸡娃 普信女 妈宝男 工具人 小孩哥 "
     "小孩姐 牛头人 雄竞 早八人 早八妆 伪素颜 隔离霜 唇釉 双眼皮贴 刷酸 水光针 热玛吉 光子嫩肤 玻尿酸 "
     "肉毒素 穿戴甲 空气刘海 法式刘海 羊毛卷 高颅顶 锁骨发 小白鞋 德训鞋 勃肯鞋 老爹鞋 马丁靴 打底裤 鲨鱼裤 瑜伽裤 冲锋裤 "
-    "始祖鸟 露露乐蒙 迪卡侬 企业微信 挑战杯 实验报告 文献综述 查重率 谈薪 背调 颗粒度 周会 晨会 "
+    "始祖鸟 露露乐蒙 迪卡侬 企业微信 挑战杯 实验报告 文献综述 查重率 谈薪 颗粒度 周会 晨会 "
     "欠薪 劳动仲裁 失业金 社保断缴 提取公积金 公积金贷款 等额本金 等额本息 存量房贷 提前还款 大额存单 定存 余额宝 零钱通 "
-    "货基 债基 定投 北交所 新股 涨停 跌停 解套 候补票 动卧 靠窗 地铁口 退烧贴 布洛芬 奥司他韦 连花清瘟 幽门螺旋杆菌 "
+    "货基 债基 北交所 新股 涨停 跌停 解套 候补票 动卧 靠窗 地铁口 退烧贴 布洛芬 奥司他韦 连花清瘟 幽门螺旋杆菌 "
     "甲状腺结节 乳腺结节 根管治疗 种植牙 隐形牙套 近视手术 干眼症 腱鞘炎 腰肌劳损 筋膜炎 无痛分娩 纸尿裤 托班 "
     "托管班 课外班 张雪峰 董宇辉 李佳琦 余承东 董明珠 赵丽颖 杨紫 毛不易 虞书欣 单依纯 潘展乐 全红婵 孙颖莎 王楚钦 "
     "郑钦文 崩铁 三角洲行动 元梦之星 黑神话 艾尔登法环 双人成行 小保底 代拍 地推 一键三连 仅三天可见 已读不回 "
@@ -58,6 +58,20 @@ constexpr char kErrandWords[] =
     "尿不湿 打疫苗 兴趣班 婴儿车 安抚奶嘴 吸奶器 育儿嫂 待产包 猫抓板 牵引绳 还款日 账单日 退税 工资条 工资卡 手续费 借条 "
     "登机口 登机牌 退房 房卡 送站 检票口 快递单号 取件码 快递柜 晒单 吊牌 报价单 压缩包 收件人 收货地址 付款码 群公告 "
     "小程序 堂食 取餐 挂号 主卧 驱虫 吊顶 转租 朝南 早教 绘本 彩超 变道 长牙 ";
+
+// What people say of leave and timesheets, loans and funds, tickets home and forms to fill in (2027-01-02): 记得去申报个税 came out …个水
+// with every letter typed, 身份证丢了去补办 …去不办, 倒班太伤身体了 盗版…. The word model has most of them, about as rare as in the replies it
+// learnt from (月供 -13.6, 台账 -14.6, 补办 -14.1), and the sentence model reads them as worse than that. Found by typing 353 such words in two
+// sentences each; here are those it helped, each at the lower of the two levels that was enough. Left out, because a common word has
+// the same keys or nothing here was enough: 出线 (出现), 灯会 (等会), 乙方 (一方), 安检 (案件), 打款 (大款), 随礼 (随机), 罚单 (打饭), 报备 (宝贝),
+// 打卡机 (法拉利), 定损, 赎回, 止盈, 散台.
+constexpr double kDeskWord = -12.0;
+constexpr char kDeskWords[] =
+    "候补 福字 无座 倒班 开票 台账 返工 排期 复盘 短会 考公 猎头 背调 个税 定投 月供 续保 补办 挂失 公证 销户 年检 代办 越位 半马 "
+    "解绑 注销 撤回 寒潮 接亲 补卡 证件照 转院 摇号 验房 空腹 候车室 报税 住院部 ";
+constexpr char kDeskWordsSeldom[] =  // kKnownWord
+    "事假 补仓 加仓 满仓 套牢 提成 续签 征信 车险 理赔 角球 闪退 全马 固态 盖帽 置顶 止损 包间 群面 专票 首付 年审 保单 过户 寄件 "
+    "值机 加油卡 宽带 毛坯 述职 生鲜 工牌 ";
 
 // Neither new nor rare: what people who know each other do to each other (2026-12-30). In the public replies nobody sends anybody anything: 发你
 // stands at -11.5 there, 转你 at -15.7, 发我 and 转我 are no words at all, and split they are dearer still. On nine keys 发你 lost to 放 and 当,
@@ -118,6 +132,8 @@ inline double ModernWord(const std::string& word) {
     add(kEverydayWords, kEverydayWord);
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
+    add(kDeskWords, kDeskWord);
+    add(kDeskWordsSeldom, kKnownWord);
     for (const auto& one : kToSomebody) add(one.words, ModernLevel(one.name, one.value));
     const double more = ModernLevel("CYIME_TO_PERSON", 0);
     for (const auto& one : kToPerson) add(one.words, one.value + more);
