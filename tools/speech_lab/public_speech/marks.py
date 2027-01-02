@@ -6,6 +6,7 @@ marks.py 录音目录 结果.tsv 第几份 共几份
   接着  停顿处流不断，也不补静音（停顿本身够长，字已经出来了；没出来的跟着下一段出）
   接着补 停顿处流不断，补 1 秒静音把字催出来
   接着60 同「接着」，满 60 秒才找小停顿切（1.16.14 是 12 秒），切了就断流
+  补0.5 同「接着60」，停顿处补 0.5 秒静音；补后面的数字是秒
 每行：组、第几次、办法、人工写的、认出来的（⏸ 是停顿切的地方，⏹ 是说到上限切的地方）、实际算了多少秒声音。
 """
 import csv, hashlib, multiprocessing, os, sys
@@ -87,8 +88,8 @@ def decode(r, x, cuts, way):
     for a, b, why in cuts:
         feed(x[a:b])
         cut = way == "断开" or not why or why == "⏸" and since >= RESET_AFTER * 16000
-        if cut or why == "⏸" and way == "接着补":
-            feed(np.zeros(16000, np.float32))
+        if cut or why == "⏸" and way.startswith(("接着补", "补")):
+            feed(np.zeros(int(16000 * float(way[1:] if way[0] == "补" and not cut else 1)), np.float32))
         if cut:
             s.input_finished()
             while r.is_ready(s):
@@ -119,7 +120,7 @@ def listen(folder, groups):
             x.append(y)
         x = np.concatenate(x)
         for way in WAYS:
-            t, cost = decode(r, x, regions(x, vad, 60000 if way == "接着60" else 12000), way)
+            t, cost = decode(r, x, regions(x, vad, 60000 if way == "接着60" or way[0] == "补" else 12000), way)
             said.append(f"{rows[0][0]}\t{name}\t{way}\t{'⏸'.join(row[2] for row in rows)}\t{t}\t{cost:.1f}\n")
     return said
 
@@ -160,12 +161,14 @@ def score(*files):
                 mark = "句末" if set(got) & stops else "逗号" if set(got) & commas else "没有"
                 if "⏸" in want:
                     c["接缝" + mark] += 1
+                    # 停顿处的空格加在 ⏸ 那里：字跟到后面去了，屏幕上就是「重大发 现」
+                    c["字掉到停顿后"] += "⏸" not in got and any("⏸" in bm.get(k, "") for k in range(j - 4, j))
                 else:
                     w = bool((set(want) & (stops | commas))); g = mark != "没有"
                     c["句中都有"] += w and g; c["句中多写"] += g and not w; c["句中漏写"] += w and not g
     for (who, way), c in sorted(count.items()):
         print(f"{who}\t{way}\t{c['次']} 次 {c['字']} 字\t字错率 {100 * c['错'] / c['字']:.2f}%\t接缝：句末 {c['接缝句末']} 逗号 {c['接缝逗号']} 没有 {c['接缝没有']}"
-              f"\t句中标点：都有 {c['句中都有']} 多 {c['句中多写']} 漏 {c['句中漏写']}\t算了 {c['秒'] / 3600:.2f} 小时声音")
+              f"\t句中标点：都有 {c['句中都有']} 多 {c['句中多写']} 漏 {c['句中漏写']}\t字掉到停顿后 {c['字掉到停顿后']}\t算了 {c['秒'] / 3600:.2f} 小时声音")
 
 
 def main(folder, out, part=0, parts=1, together=4):

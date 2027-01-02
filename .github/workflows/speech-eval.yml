@@ -51,7 +51,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: clips, path: clips, run-id: '${{ needs.plan.outputs.clips || github.run_id }}', github-token: '${{ github.token }}' }
       - run: pip install -q numpy soundfile sherpa-onnx==1.13.8 kaldi-native-fbank onnxruntime
-      - env: { ONLY: '${{ needs.plan.outputs.only }}', WAYS: '接着60' }
+      - env: { ONLY: '${{ needs.plan.outputs.only }}', WAYS: '补0.25 补0.5 补0.75 补1.0' }
         run: |
           parts=$(echo '${{ needs.plan.outputs.parts }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
           mkdir heard
