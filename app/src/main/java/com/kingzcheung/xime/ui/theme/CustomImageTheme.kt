@@ -194,7 +194,7 @@ object CustomImageTheme {
         }
         val bitmap = com.kingzcheung.xime.ocr.loadOcrGalleryImage(context, uri)
         // 轮播图片一次选好几张，同一毫秒里也不能重名。
-        val name = if (prefix == SLIDE_PREFIX) "$prefix${System.currentTimeMillis()}-${(0..99999).random()}.jpg"
+        val name = if (prefix == SLIDE_PREFIX) "$prefix${System.currentTimeMillis()}-${(0..99999).random()}.jpg"  // p0-ok: 固定范围，不会空
             else "$prefix${System.currentTimeMillis()}.jpg"
         val target = File(dir, name)
         try {

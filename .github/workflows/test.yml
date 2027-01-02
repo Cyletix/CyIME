@@ -423,6 +423,11 @@ jobs:
             run :app:testDebugUnitTest "${args[@]}"
           fi
         
+      # 发版门禁里的静态检查（空集合、宽 0、!! 这类会崩的写法）：以前只有发版前才跑，攒了十天 27 处才有人看到（2027-01-02）。
+      - name: P0 lint
+        if: ${{ always() && github.event.inputs.tests == '' }}
+        run: python3 -I scripts/p0_lint.py
+
       # Gradle 只在日志里写一行「某某异常 at 某文件」，完整堆栈在附件里，有的环境下载不了附件。
       - name: Print the stack traces of failed tests
         if: failure()

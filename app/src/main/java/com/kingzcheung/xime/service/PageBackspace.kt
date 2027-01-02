@@ -44,7 +44,7 @@ internal class PageBackspace(
     private val states = arrayListOf(State(original, emptyList()))
     /** 网页现在的样子（最近一次读回来的）。 */
     private var known = original
-    private val pieces get() = states.last().pieces
+    private val pieces get() = states.lastOrNull()?.pieces.orEmpty()
     /** 最后一步网页动了，动成什么样对不上：不再往下删，撤回只认网页自己撤销。 */
     private var unsure = false
     /** 自己最后一次改完时 [edits] 是多少：多了就是滑完又打过字，撤回会插在新打的后面。 */
@@ -119,18 +119,20 @@ internal class PageBackspace(
         if (!accepted) return false
         var now: DistanceBackspace.Window? = null
         for (check in 0..CHECKS) {
-            now = read()
-            if (now != null && !sameRaw(now, known) && fits(now, wanted, deleted, inserted)) {
+            val seen = read()
+            now = seen
+            if (seen != null && !sameRaw(seen, known) && fits(seen, wanted, deleted, inserted)) {
+                var settled: DistanceBackspace.Window = seen
                 // 挨着藏起来的标记了：等它露出来，接着删的、放回去的就是真的标记。图片不会露，等一会儿就算了。
                 for (wait in 0..REVEAL) {
-                    val near = if (forward) now!!.after.firstOrNull() else now!!.before.lastOrNull()
+                    val near = if (forward) settled.after.firstOrNull() else settled.before.lastOrNull()
                     if (near != HIDDEN || wait == REVEAL) break
                     pause(CHECK_MS)
                     if (!stillCurrent()) return false
-                    now = read()?.takeIf { fits(it, wanted, deleted, inserted) } ?: now
+                    read()?.takeIf { fits(it, wanted, deleted, inserted) }?.let { settled = it }
                 }
-                known = now!!
-                states += State(now, after)
+                known = settled
+                states += State(settled, after)
                 return true
             }
             pause(CHECK_MS)
@@ -148,7 +150,7 @@ internal class PageBackspace(
         val text = (if (forward) from.after else from.before).toString()
         val breaks = BreakIterator.getCharacterInstance().apply { setText(text) }
         val found = ArrayList<String>()
-        var at = if (forward) breaks.first() else breaks.last()
+        var at = if (forward) breaks.first() else breaks.last()  // p0-ok: BreakIterator 的方法，空文字返回 0
         while (found.size < count) {
             val next = if (forward) breaks.next() else breaks.previous()
             if (next == BreakIterator.DONE) break

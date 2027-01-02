@@ -89,7 +89,7 @@ internal class SenseVoiceCtc(
      */
     class Result(val frames: List<CtcHotwordSearch.Frame>, val lang: String, val event: String = "", val cantonese: Boolean = false) {
         /** 每帧最像的那个字平均有多像：同一段录音两种听法比哪个更顺。 */
-        internal val confidence: Double get() = if (frames.isEmpty()) Double.NEGATIVE_INFINITY else frames.sumOf { it.logp[0].toDouble() } / frames.size
+        internal val confidence: Double get() = if (frames.isEmpty()) Double.NEGATIVE_INFINITY else frames.sumOf { it.logp[0].toDouble() } / frames.size  // p0-ok: 前半句已经挡住空的
     }
 
     /** 带 ITN（同 sherpa-onnx useInverseTextNormalization = true）。按中文听、听出是粤语时再按粤语听一遍，留更顺的那遍。 */

@@ -192,7 +192,8 @@ object OnlineSpeechApi {
     private fun qwenAudioEndpoint(baseUrl: String): String {
         val url = baseUrl.trim().trimEnd('/')
         if (url.endsWith(QWEN_AUDIO_PATH)) return url
-        return ALIYUN_HOST.find(url)!!.groupValues[1] + "/api/v1" + QWEN_AUDIO_PATH
+        val host = ALIYUN_HOST.find(url)?.groupValues?.get(1) ?: return url
+        return host + "/api/v1" + QWEN_AUDIO_PATH
     }
 
     /** Qwen-Audio 的请求体：音频要带 data: 前缀；采样率按文档写成字符串。语种不传，中英混说、方言交给接口自己认。 */

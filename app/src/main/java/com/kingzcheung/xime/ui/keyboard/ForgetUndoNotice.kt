@@ -122,7 +122,7 @@ internal class ForgetNoticePosition(private val gap: Int, private val preeditTop
         val top = above - gap - popupContentSize.height
         val below = anchorBounds.bottom + gap
         return IntOffset(
-            x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),  // p0-ok: 上界至少是 0
             if (top >= 0) top else if (below + popupContentSize.height <= windowSize.height) below else 0)
     }
 }
