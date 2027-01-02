@@ -39,8 +39,8 @@ class SwipeCursorOverKeysTest {
 
     private val typed = mutableListOf<String>()
     private var moved = 0
-    /** 手指挪多远才算动（dp）：抖的幅度照它定，抖少了键不当回事，测不到。 */
-    private var slop = 0f
+    /** 手指挪多远才算动（dp）：测试环境里是 16，照真机的 8 来；抖的幅度也照它定，抖少了键不当回事，测不到。 */
+    private val slop = 8f
     private var prefs by mutableStateOf(KeyboardInputPreferences())
 
     private fun show() {
@@ -52,8 +52,11 @@ class SwipeCursorOverKeysTest {
         val vm = KeyboardViewModel(app)
         val suppress = mutableStateOf(false)
         rule.setContent {
-            slop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop / rule.density.density
-            CompositionLocalProvider(LocalKeyboardExplicitWidth provides true, LocalKeyboardInputPreferences provides prefs,
+            val usual = androidx.compose.ui.platform.LocalViewConfiguration.current
+            val phone = object : androidx.compose.ui.platform.ViewConfiguration by usual {
+                override val touchSlop = slop * rule.density.density
+            }
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides phone, LocalKeyboardExplicitWidth provides true, LocalKeyboardInputPreferences provides prefs,
                 LocalSuppressCursorMove provides suppress) {
                 MaterialTheme {
                     Box(Modifier.requiredSize(360.dp, 260.dp).then(keyboardSwipeCursor({ moved += it }, prefs, suppress))) {
