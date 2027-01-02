@@ -51,7 +51,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: clips, path: clips, run-id: '${{ needs.plan.outputs.clips || github.run_id }}', github-token: '${{ github.token }}' }
       - run: pip install -q numpy soundfile sherpa-onnx==1.13.8 kaldi-native-fbank onnxruntime
-      - env: { ONLY: '${{ needs.plan.outputs.only }}' }
+      - env: { ONLY: '${{ needs.plan.outputs.only }}', WAYS: '接着60' }
         run: |
           parts=$(echo '${{ needs.plan.outputs.parts }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
           mkdir heard
@@ -80,7 +80,7 @@ jobs:
       - run: |
           cd heard; mkdir ../all
           for m in $(ls | cut -d. -f1 | sort -u); do cat $m.*.tsv > ../all/$m.tsv; done
-      - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py $(ls all/*.tsv | grep -v -e frames -e tongues)
+      - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py $(ls all/*.tsv | grep -v -e frames -e tongues -e marks)
       - run: |
           test -f all/frames.tsv || exit 0
           pip install -q numpy

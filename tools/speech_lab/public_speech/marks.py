@@ -5,6 +5,7 @@ marks.py 录音目录 结果.tsv 第几份 共几份
   断开  每段结束就收流，下一段重新开始（1.16.14）
   接着  停顿处流不断，也不补静音（停顿本身够长，字已经出来了；没出来的跟着下一段出）
   接着补 停顿处流不断，补 1 秒静音把字催出来
+  接着60 同「接着」，满 60 秒才找小停顿切（1.16.14 是 12 秒），切了就断流
 每行：组、第几次、办法、人工写的、认出来的（⏸ 是停顿切的地方，⏹ 是说到上限切的地方）、实际算了多少秒声音。
 """
 import csv, hashlib, multiprocessing, os, sys
@@ -16,7 +17,7 @@ import soundfile as sf
 
 from hear import archive, get, load
 
-WAYS = ("断开", "接着", "接着补")
+WAYS = os.environ.get("WAYS", "断开 接着 接着补 接着60").split()
 RESET_AFTER = 60  # 秒：接着说超过这么久，下一个停顿处断一次
 
 
@@ -41,8 +42,8 @@ class Energy:
         return rms < min(.5, max(1e-4, self.floor * 1.6, self.contrast))
 
 
-def regions(x, vad):
-    """SpeechSegmenter，minimumPause 1000、上限 12 秒：[(起, 止, 怎么切的)]"""
+def regions(x, vad, most=12000):
+    """SpeechSegmenter，minimumPause 1000、上限 most：[(起, 止, 怎么切的)]"""
     vad.reset()
     gate, out, pre, start, quiet_run = Energy(), [], 0, None, 0
     at = 0
@@ -63,7 +64,7 @@ def regions(x, vad):
         else:
             quiet_run = quiet_run + 1 if quiet else 0
         n = at - start
-        why = "⏸" if quiet_run * 32 >= 1000 or n >= 12000 * 16 and quiet_run >= 8 else "⏹" if n >= 14000 * 16 else ""
+        why = "⏸" if quiet_run * 32 >= 1000 or n >= most * 16 and quiet_run >= 8 else "⏹" if n >= (most + 2000) * 16 else ""
         if why:
             out.append((start, at, why)); start = None; pre = 0
     if start is not None:
@@ -85,7 +86,7 @@ def decode(r, x, cuts, way):
 
     for a, b, why in cuts:
         feed(x[a:b])
-        cut = way == "断开" or not why or why == "⏸" and since > RESET_AFTER * 16000
+        cut = way == "断开" or not why or why == "⏸" and since >= RESET_AFTER * 16000
         if cut or why == "⏸" and way == "接着补":
             feed(np.zeros(16000, np.float32))
         if cut:
@@ -117,11 +118,54 @@ def listen(folder, groups):
                 x.append(rng.normal(0, 3e-4, int(rng.uniform(1.2, 2.0) * 16000)).astype(np.float32))
             x.append(y)
         x = np.concatenate(x)
-        cuts = regions(x, vad)
         for way in WAYS:
-            t, cost = decode(r, x, cuts, way)
+            t, cost = decode(r, x, regions(x, vad, 60000 if way == "接着60" else 12000), way)
             said.append(f"{rows[0][0]}\t{name}\t{way}\t{'⏸'.join(row[2] for row in rows)}\t{t}\t{cost:.1f}\n")
     return said
+
+
+def score(*files):
+    """字错率（不算标点）；每句里的标点；接缝处（前后是两句话）写了什么标点。"""
+    from collections import Counter, defaultdict
+    from wrong import align, said as spoken
+    stops, commas = set("。？！.?!"), set("，、；：,;:")
+    count = defaultdict(Counter)
+    rows = [l.rstrip("\n").split("\t") for f in files for l in open(f, encoding="utf-8")]
+    full = Counter((r[1]) for r in rows)
+    ways = len({r[2] for r in rows})
+    def split(text):  # 字，和每个字后面的标点
+        chars, after = [], {}
+        for c in text:
+            if c in stops or c in commas or c == "⏸" or c == "⏹":
+                if chars: after[len(chars) - 1] = after.get(len(chars) - 1, "") + c
+            else:
+                one = spoken(c)[0]
+                chars += one
+        return chars, after
+    for group, name, way, ref, hyp, cost in rows:
+        if full[name] != ways:
+            continue
+        a, am = split(ref)
+        b, bm = split(hyp)
+        if not a:
+            continue
+        _, pairs = align(a, b)
+        for who in (group, "全部"):
+            c = count[who, way]
+            c["字"] += len(a); c["秒"] += float(cost); c["次"] += 1
+            c["错"] += sum(i is None or j is None or a[i] != b[j] for i, j in pairs)
+            at = {i: j for i, j in pairs if i is not None and j is not None}
+            for i, j in at.items():
+                want, got = am.get(i, ""), bm.get(j, "")
+                mark = "句末" if set(got) & stops else "逗号" if set(got) & commas else "没有"
+                if "⏸" in want:
+                    c["接缝" + mark] += 1
+                else:
+                    w = bool((set(want) & (stops | commas))); g = mark != "没有"
+                    c["句中都有"] += w and g; c["句中多写"] += g and not w; c["句中漏写"] += w and not g
+    for (who, way), c in sorted(count.items()):
+        print(f"{who}\t{way}\t{c['次']} 次 {c['字']} 字\t字错率 {100 * c['错'] / c['字']:.2f}%\t接缝：句末 {c['接缝句末']} 逗号 {c['接缝逗号']} 没有 {c['接缝没有']}"
+              f"\t句中标点：都有 {c['句中都有']} 多 {c['句中多写']} 漏 {c['句中漏写']}\t算了 {c['秒'] / 3600:.2f} 小时声音")
 
 
 def main(folder, out, part=0, parts=1, together=4):
@@ -142,4 +186,4 @@ def main(folder, out, part=0, parts=1, together=4):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    score(*sys.argv[2:]) if sys.argv[1] == "score" else main(*sys.argv[1:5])
